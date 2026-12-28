@@ -100,9 +100,16 @@ export async function launch() {
  * `touch`: a touch screen with no mouse (`hover: none`).
  * Returns { context, page, net, role, landing } — `net` is the live list of recorded /api/ calls.
  */
-export async function login(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false } = {}) {
-  const email = ROLES[role];
-  if (!email) throw new Error(`unknown role ${role}`);
+export async function login(browser, role, options) {
+  if (!ROLES[role]) throw new Error(`unknown role ${role}`);
+  const s = await openLogin(browser, role, options);
+  await signInOnPage(s.page, role);
+  await s.page.waitForLoadState('networkidle');
+  return { ...s, landing: new URL(s.page.url()).pathname };
+}
+
+/** A fresh context at `/login` with nobody signed in, its /api/ calls recorded: `{ context, page, net, role }`, as `login` gives it. */
+export async function openLogin(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false } = {}) {
   const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
   await trackAccessToken(context);
   const page = await context.newPage();
@@ -115,10 +122,7 @@ export async function login(browser, role, { viewport = { width: 1440, height: 9
   });
 
   await page.goto(`${WEB_URL}/login`);
-  await signInOnPage(page, role);
-  await page.waitForLoadState('networkidle');
-  const landing = new URL(page.url()).pathname;
-  return { context, page, net, role, landing };
+  return { context, page, net, role };
 }
 
 /**
@@ -164,9 +168,15 @@ export async function trackAccessToken(context) {
 export async function signInOnPage(page, role) {
   const email = ROLES[role];
   if (!email) throw new Error(`unknown role ${role}`);
+  await submitSignIn(page, email, password(), role);
+  if (page.url().includes('/change-password')) throw new Error(`${role}: must change password (run the API's cloud-seed-users.sh)`);
+}
+
+/** The same for anybody: `secret` is only typed, and `who` names them in the log. A temporary password lands on `/change-password`. */
+export async function submitSignIn(page, email, secret, who) {
   await page.getByLabel('اسم المستخدم أو البريد الإلكتروني').fill(email);
   // Exact: the eye button's «إظهار كلمة المرور» holds the same words.
-  await page.getByLabel('كلمة المرور', { exact: true }).fill(password());
+  await page.getByLabel('كلمة المرور', { exact: true }).fill(secret);
   for (let attempt = 1; ; attempt++) {
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/auth/login') && r.request().method() === 'POST'),
@@ -174,15 +184,14 @@ export async function signInOnPage(page, role) {
     ]);
     if (res.status() === 429 && attempt <= 5) {
       const waitS = retryAfterS(res);
-      log(`${role}: login rate limited; waiting ${waitS}s (Retry-After)`);
+      log(`${who}: login rate limited; waiting ${waitS}s (Retry-After)`);
       await sleep(waitS * 1000);
       continue;
     }
-    if (res.status() !== 200) throw new Error(`${role}: login -> ${res.status()}`);
+    if (res.status() !== 200) throw new Error(`${who}: login -> ${res.status()}`);
     break;
   }
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30000 });
-  if (page.url().includes('/change-password')) throw new Error(`${role}: must change password (run the API's cloud-seed-users.sh)`);
 }
 
 /** BS-W0 (W-R7): the text without bidi isolate marks (U+2066–U+2069) — use it in every exact text compare. */

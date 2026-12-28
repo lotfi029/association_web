@@ -74,9 +74,6 @@ export const NEXT_STATUSES: Record<EmploymentStatus, readonly EmploymentStatus[]
   Terminated: [],
 };
 
-/** `GetEmployeesValidator` bounds — page is zero-based, pageSize 1..200 (default 50). Mirrored
- * here so the UI offers a sane limit instead of a 400 (G6's rule). */
-export const EMPLOYEES_MAX_PAGE_SIZE = 200;
 export const EMPLOYEES_DEFAULT_PAGE_SIZE = 20;
 
 /** `EmployeeDetail` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape, read verbatim (HR-REDESIGN: no job title, contract type or profile image). */

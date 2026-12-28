@@ -356,7 +356,7 @@ describe('a role\'s page', () => {
 describe('«الموظفون» without the permissions tab', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('the list and the profile bring the exceptions of a person, not the old matrix', async () => {
+  it('the list and the profile bring the exceptions of a person', async () => {
     const segments = ['employees', ID].map((p) => new UrlSegment(p, {}));
     const profile = detailRoutes().find((r) => r.matcher?.(segments, {} as never, {} as never));
     const list = hubRoutes().find((r) => r.path === 'employees');
@@ -384,7 +384,6 @@ describe('«الموظفون» without the permissions tab', () => {
       },
       { timeout: 4000, interval: 20 },
     );
-    expect(el.querySelector('app-permissions-page')).toBeNull();
     expect(el.querySelector('[role="tab"]')).toBeNull();
   });
 });

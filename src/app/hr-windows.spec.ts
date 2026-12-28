@@ -2,13 +2,14 @@ import { InteractivityChecker } from '@angular/cdk/a11y';
 import { HttpBackend, type HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
+import { LEGACY_ROUTES } from '@core/router/legacy-routes';
 // The pages' own chunks, loaded with this file: a test then times no download, only the window.
 import '@features/departments/page/departments-page';
 import '@features/employees/list/employees-list';
@@ -16,6 +17,10 @@ import '@features/employees/profile/employee-profile-page';
 import '@features/identity/audit-log/audit-log-page';
 import '@features/identity/password-policy/password-policy-page';
 import '@features/organization/letterhead-settings-page';
+import '@features/permissions/everything/employee-everything';
+import '@features/permissions/everything/employee-reach';
+import '@features/permissions/exceptions/employee-exceptions';
+import '@features/permissions/exceptions/expiring-exceptions';
 import '@features/roles/list/roles-list';
 import '@features/roles/page/role-page';
 import { detailRoutes, hubRoutes } from './app.pages';
@@ -35,6 +40,12 @@ const CHANGED_ID = '0193a000-0000-7000-8000-000000000043';
 const CHANGED = { ...ROLE, id: CHANGED_ID, name: 'LoansOfficer', nameAr: 'مسؤول القروض', area: 'Finance', isDefault: true, matchesDefault: false, defaultPermissions: ['Finance.Loans.View'] };
 const HELD = { id: 'r1', name: 'Accountant', nameAr: 'محاسب', description: null, isSystemRole: true, mayGive: true };
 const GIVABLE = { ...ROLE, id: 'r2', mayGive: true };
+/** One exception of the person, which ends soon. */
+const GIVEN = {
+  permission: 'Finance.Loans.View', isGranted: true, overrideState: 'Granted', grantingRoles: [], grantingRoleNamesAr: [], expiresAt: '2999-01-01T21:59:59Z', isLapsed: false,
+  reason: 'تغطية إجازة', madeByNameAr: 'سارة علي',
+};
+const ENDING = { employeeId: ID, permission: GIVEN.permission, isGranted: true, expiresAt: GIVEN.expiresAt, employeeNameAr: 'منى السيد', reason: GIVEN.reason };
 const AUDIT = {
   id: 'a1', atUtc: '2026-12-24T08:42:00Z', action: 'Update', module: 'ben', entityName: 'Family', entityId: ID, actorId: 'e1', actorNameAr: 'منى علي',
   changedColumns: ['MembersCount'], oldValues: { MembersCount: 4 }, newValues: { MembersCount: 5 }, redacted: false, redactedLabel: null, requestMethod: null, requestPath: null,
@@ -47,7 +58,8 @@ const answers = (signIn: boolean): Readonly<Record<string, unknown>> => ({
   [`/api/employees/${ID}`]: { ...EMPLOYEE, hasSystemAccess: signIn, canHoldRoles: signIn },
   [`/api/employees/${ID}/roles`]: signIn ? [HELD] : [],
   [`/api/employees/${ID}/roles/r1/effect`]: { isHeld: true, permissions: [] },
-  [`/api/employees/${ID}/permissions/map`]: { employeeId: ID, permissions: [] },
+  [`/api/employees/${ID}/permissions/map`]: { employeeId: ID, permissions: [GIVEN] },
+  '/api/permissions/expiring': [ENDING],
   '/api/roles': [GIVABLE],
   [`/api/roles/${ID}`]: ROLE,
   [`/api/roles/${CHANGED_ID}`]: CHANGED,
@@ -69,7 +81,7 @@ async function start(url: string, signIn = true) {
   const focusable = (el: HTMLElement): boolean => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0;
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([...hubRoutes(), ...detailRoutes()]),
+      provideRouter([...LEGACY_ROUTES, ...hubRoutes(), ...detailRoutes()]),
       provideHttpClient(),
       { provide: HttpBackend, useValue: { handle } },
       { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
@@ -118,13 +130,20 @@ async function start(url: string, signIn = true) {
 const CENTRED = '.ams-dialog, .ams-confirm-dialog, .ams-reason-dialog, .ams-wizard';
 const FILE = `/employees/${ID}`;
 const ACCESS = `/employees/${ID}?tab=access`;
+const EXCEPTIONS = `/employees/${ID}?tab=exceptions`;
 const ROLE_PAGE = `/roles/${ID}`;
+const CHANGED_PAGE = `/roles/${CHANGED_ID}`;
+/** Presses the role's one permission: a change that waits. */
+const TICK = [['[data-testid^="permission-row-"] input']] as const;
 
 interface HrWindow {
   readonly title: string;
   readonly url: string;
-  /** The button that opens it; without a name, the first row of the table. */
+  /** The button that opens it (or the link, with `link`); without a name, the first row of the table. */
   readonly opener?: string;
+  readonly link?: true;
+  /** The tab it is on in the employee's window. */
+  readonly tab?: string;
   /** Pressed first, as `[selector, name]`. */
   readonly first?: readonly (readonly [string, string?])[];
   readonly signIn?: boolean;
@@ -135,14 +154,19 @@ const STEPS: readonly HrWindow[] = [
   { title: 'منح الدخول', url: ACCESS, opener: 'منح الدخول', signIn: false },
   { title: 'إعادة تعيين كلمة المرور', url: ACCESS, opener: 'إعادة تعيين كلمة المرور' },
   { title: 'إسناد دور', url: ACCESS, opener: 'إسناد دور' },
+  { title: 'كل ما يستطيع فعله', url: ACCESS, opener: 'عرضها كلها' },
+  { title: 'كل ما يستطيع فعله', url: EXCEPTIONS, opener: 'عرضها كلها', tab: 'الصلاحيات الخاصة' },
 ];
 const ON_THE_FILE: readonly HrWindow[] = [
   { title: 'إلغاء الدخول', url: ACCESS, opener: 'إلغاء الدخول' },
   { title: 'إزالة دور «محاسب»', url: ACCESS, opener: 'إزالة دور محاسب' },
+  { title: 'استثناء جديد', url: EXCEPTIONS, opener: 'استثناء جديد', tab: 'الصلاحيات الخاصة' },
+  { title: 'إلغاء الاستثناء', url: EXCEPTIONS, opener: 'إلغاء الاستثناء: عرض القروض', tab: 'الصلاحيات الخاصة' },
 ];
-/** The list's filter; then the new employee, the file's six windows and two questions, the roles' five, and the log's two. */
+/** The list's filter, its notice and the new employee; the employee's page; the roles; the log's two. */
 const WINDOWS: readonly HrWindow[] = [
   { title: 'تصفية الموظفين', url: '/employees', opener: 'تصفية' },
+  { title: 'استثناءات تنتهي قريبًا', url: '/employees', opener: 'عرض' },
   { title: 'موظف جديد', url: '/employees', opener: 'موظف جديد' },
   { title: 'تعديل البيانات', url: FILE, opener: 'تعديل البيانات' },
   { title: 'الرقم الوظيفي والرقم القومي', url: FILE, opener: 'تغيير الرقم الوظيفي أو القومي' },
@@ -151,9 +175,10 @@ const WINDOWS: readonly HrWindow[] = [
   ...ON_THE_FILE,
   { title: 'دور جديد', url: '/roles', opener: 'دور جديد' },
   { title: 'تعديل الاسم والوصف', url: ROLE_PAGE, opener: 'تعديل الاسم والوصف' },
-  { title: 'حفظ صلاحيات «منسق المتطوعين»', url: ROLE_PAGE, opener: 'حفظ الصلاحيات', first: [['[data-testid^="permission-row-"] input']] },
+  { title: 'حفظ صلاحيات «منسق المتطوعين»', url: ROLE_PAGE, opener: 'حفظ الصلاحيات', first: TICK },
+  { title: 'تغييرات لم تُحفظ', url: ROLE_PAGE, opener: 'الأدوار والصلاحيات', link: true, first: TICK },
   { title: 'حذف دور «منسق المتطوعين»', url: ROLE_PAGE, opener: 'حذف الدور' },
-  { title: 'استعادة الصلاحيات الافتراضية', url: `/roles/${CHANGED_ID}`, opener: 'استعادة الصلاحيات الافتراضية' },
+  { title: 'استعادة الصلاحيات الافتراضية', url: CHANGED_PAGE, opener: 'استعادة الصلاحيات الافتراضية' },
   { title: 'تصفية السجل', url: '/settings?s=audit', opener: 'تصفية' },
   { title: 'أسرة', url: '/settings?s=audit' },
 ];
@@ -166,11 +191,11 @@ describe('the windows of the HR pages', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
-  it.each(WINDOWS)('«$title» opens at the side, resizes, takes the focus, and gives it back on Escape', async ({ title, url, opener, first = [], signIn }) => {
+  it.each(WINDOWS)('«$title» opens at the side, resizes, takes the focus, and gives it back on Escape', async ({ title, url, opener, link, first = [], signIn }) => {
     const { root, press, escape, windows, titles } = await start(url, signIn);
     for (const step of first) await press(...step);
     expect(windows()).toHaveLength(0);
-    const control = await (opener ? press('button', opener) : press('[data-row-id]'));
+    const control = await (opener ? press(link ? 'a' : 'button', opener) : press('[data-row-id]'));
     expect(titles()).toEqual([title]);
     expect(windows()[0].classList).toContain('ams-drawer');
     expect(root.querySelector(CENTRED)).toBeNull();
@@ -181,9 +206,9 @@ describe('the windows of the HR pages', () => {
     expect(document.activeElement).toBe(control);
   });
 
-  it.each(ON_THE_FILE)('over the employee\'s window, Escape closes only «$title» and the focus is back on its button', async ({ title, opener, signIn }) => {
+  it.each(ON_THE_FILE)('over the employee\'s window, Escape closes only «$title» and the focus is back on its button', async ({ title, opener, tab = 'الدخول والأدوار', signIn }) => {
     const { root, press, escape, titles } = await start(`/employees?open=${ID}`, signIn);
-    await press('[role="tab"]', 'الدخول والأدوار');
+    await press('[role="tab"]', tab);
     const control = await press('button', opener);
     expect(titles()).toEqual(['منى السيد', title]);
     expect(root.querySelector(CENTRED)).toBeNull();
@@ -194,9 +219,9 @@ describe('the windows of the HR pages', () => {
     expect(titles()).toEqual([]);
   });
 
-  it.each(STEPS)('in the employee\'s window, «$title» takes the place of the file, and Escape closes only it, back to its button', async ({ title, opener, signIn }) => {
+  it.each(STEPS)('in the employee\'s window, «$title» takes the place of the file, and Escape closes only it, back to its button', async ({ title, opener, tab = 'الدخول والأدوار', signIn }) => {
     const { root, press, escape, windows, titles } = await start(`/employees?open=${ID}`, signIn);
-    await press('[role="tab"]', 'الدخول والأدوار');
+    await press('[role="tab"]', tab);
     const control = await press('button', opener);
     expect(titles()).toEqual([title]);
     expect(windows()[0].classList).toContain('ams-drawer');
@@ -208,6 +233,31 @@ describe('the windows of the HR pages', () => {
     expect(document.activeElement).toBe(control);
     await escape();
     expect(titles()).toEqual([]);
+  });
+
+  it.each([
+    ['حذف دور «منسق المتطوعين»', ID, 'حذف الدور', 'منسق المتطوعين'],
+    ['استعادة الصلاحيات الافتراضية', CHANGED_ID, 'استعادة الصلاحيات الافتراضية', 'مسؤول القروض'],
+  ])('over a role\'s window, Escape closes only «%s» and the focus is back on its button', async (title, id, opener, role) => {
+    const { root, press, escape, titles } = await start(`/roles?open=${id}`);
+    const control = await press('button', opener);
+    expect(titles()).toEqual([role, title]);
+    expect(root.querySelector(CENTRED)).toBeNull();
+    await escape();
+    expect(titles()).toEqual([role]);
+    expect(document.activeElement).toBe(control);
+  });
+
+  it('in a role\'s window, «تعديل الاسم والوصف» takes the place of the role, and Escape comes back to it', async () => {
+    const { root, press, escape, windows, titles } = await start(`/roles?open=${ID}`);
+    await press('button', 'تعديل الاسم والوصف');
+    expect(titles()).toEqual(['تعديل الاسم والوصف']);
+    expect(windows()[0].classList).toContain('ams-drawer');
+    expect(root.querySelector(CENTRED)).toBeNull();
+    await escape();
+    expect(titles()).toEqual(['منسق المتطوعين']);
+    // The foot is drawn anew: the same button by its name.
+    expect(nameOf(document.activeElement!)).toBe('تعديل الاسم والوصف');
   });
 
   it.each([
@@ -236,5 +286,38 @@ describe('the windows of the HR pages', () => {
     expect(titles()).toEqual(['تغييرات لم تُحفظ']);
     expect(windows()[0].querySelector('.ams-confirm-dialog')).not.toBeNull();
     expect(root.querySelector('.ams-drawer')).toBeNull();
+  });
+});
+
+/** What a saved link of these pages still opens, through the app's own redirects. */
+describe('the old addresses of the HR pages', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+  });
+  afterEach(() => TestBed.resetTestingModule());
+
+  it.each<readonly [url: string, path: string, heading: string, window: string | null]>([
+    ['/permissions', '/employees', 'الموظفون', null],
+    ['/employees?tab=permissions', '/employees', 'الموظفون', null],
+    [`/permissions?open=${ID}`, '/employees', 'الموظفون', 'منى السيد'],
+    [`/employees?tab=permissions&open=${ID}`, '/employees', 'الموظفون', 'منى السيد'],
+    [`/employees?tab=list&open=${ID}`, '/employees', 'الموظفون', 'منى السيد'],
+    [`/employees?open=${ID}`, '/employees', 'الموظفون', 'منى السيد'],
+    ['/employees?new=1', '/employees', 'الموظفون', 'موظف جديد'],
+    ['/employees?tab=list&new=1', '/employees', 'الموظفون', 'موظف جديد'],
+    [`/employees/${ID}`, `/employees/${ID}`, 'منى السيد', null],
+    ['/roles', '/roles', 'الأدوار والصلاحيات', null],
+    [`/roles?open=${ID}`, '/roles', 'الأدوار والصلاحيات', 'منسق المتطوعين'],
+    [`/roles/${ID}`, `/roles/${ID}`, 'منسق المتطوعين', null],
+    ['/departments', '/departments', 'الأقسام', null],
+  ])('%s opens %s, «%s»', async (from, path, heading, title) => {
+    const { root, find, titles } = await start(from);
+    await vi.waitFor(async () => {
+      await find('h1');
+      expect([...root.querySelectorAll('h1')].map(words)).toEqual([heading]);
+      expect(titles()).toEqual(title ? [title] : []);
+    }, 4000);
+    expect(TestBed.inject(Router).url.split('?')[0]).toBe(path);
   });
 });

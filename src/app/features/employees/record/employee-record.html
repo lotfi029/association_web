@@ -228,7 +228,8 @@
         <app-employee-grant-step
           [person]="d"
           [roles]="givable()"
-          [rolesUnread]="!!allRoles.error()"
+          [rolesLoading]="rolesLoading()"
+          [rolesUnread]="rolesUnread()"
           [held]="assignedRoles.value() ?? null"
           (changed)="stepChanged()"
           (giveRole)="leaveToGiveRole()"

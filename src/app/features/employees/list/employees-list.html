@@ -91,6 +91,6 @@
   (saved)="empForm()?.submit()"
 >
   @if (showCreateForm()) {
-    <app-employee-create-form [compact]="!createDetailed()" (created)="onEmployeeCreated($event)" />
+    <app-employee-create-form [compact]="!createDetailed()" (created)="onEmployeeCreated($event)" (unsure)="reload()" />
   }
 </ams-quick-create>

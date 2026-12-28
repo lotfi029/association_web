@@ -146,6 +146,7 @@ async function open(held: readonly string[], api: Api = {}, { me = 'me', url = '
     alert: () => clean(root.querySelector('[role="alert"]')),
     roles: () => [...root.querySelectorAll('.rec-roles li > div')].map((r) => [...r.children].map(clean).join(': ')),
     link: (name: string) => [...root.querySelectorAll('.rec-roles a')].find((a) => clean(a) === name)?.getAttribute('href') ?? null,
+    lostUnder: () => [...root.querySelectorAll('[data-testid="emp-role-lost"] section')].map((s) => [clean(s.querySelector('h3')), [...s.querySelectorAll('li')].map(clean)]),
     lost: () => [...root.querySelectorAll('[data-testid="emp-role-lost"] li')].map(clean),
     window: () => root.querySelector('[data-testid="confirm-window"]'),
     listReads: () => (harness.routeDebugElement!.componentInstance as ListHost).reads,
@@ -269,6 +270,17 @@ describe("an employee's roles", () => {
       await o.press('رجوع');
       expect(o.window()).toBeNull();
       o.http.expectNone({ method: 'DELETE' });
+    });
+
+    it('names the module of each permission as the rest of the pages do: the families are not «المخزون»', async () => {
+      const permissions = [permission('Inventory.Beneficiaries.View', 'عرض الأسر'), permission('Inventory.Items.View', 'عرض الأصناف'), permission('Identity.Roles.View', 'عرض الأدوار'), permission('Inventory.Beneficiaries.Create', 'إضافة أسرة')];
+      const o = await open(HR, { held: [HR_ROLE], effects: { 'r-hr': { isHeld: true, permissions } } });
+      await o.press('إزالة دور الموارد البشرية');
+      expect(o.lostUnder()).toEqual([
+        ['الأسر والكفالات', ['عرض الأسر', 'إضافة أسرة']],
+        ['المخزون', ['عرض الأصناف']],
+        ['الأدوار والإعدادات', ['عرض الأدوار']],
+      ]);
     });
 
     it('says that nothing is lost when the role takes nothing away', async () => {

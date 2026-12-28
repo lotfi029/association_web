@@ -309,11 +309,16 @@ export class EmployeeRecord {
   protected readonly allRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() =>
     (this.step() === 'grant' || this.step() === 'role') && this.canChangeRoles() && this.canReadRoles() ? '/api/roles' : undefined,
   );
-  /** Null until the roles are read, and when there is none that the reader may give. */
+  /** Null until both the roles and those the person holds are read, and when there is none that the reader may give. */
   protected readonly givable = computed(() => {
-    const roles = givableRoles(this.allRoles.value() ?? [], this.assignedRoles.value() ?? []);
+    const all = this.allRoles.value();
+    const held = this.assignedRoles.value();
+    const roles = all && held ? givableRoles(all, held) : [];
     return roles.length ? roles : null;
   });
+  protected readonly rolesLoading = computed(() => [this.allRoles, this.assignedRoles].some((r) => r.isLoading() && !r.hasValue()));
+  /** A read failed for who could otherwise give a role here. */
+  protected readonly rolesUnread = computed(() => !!this.allRoles.error() || (this.canReadRoles() && !!this.assignedRoles.error()));
 
   // ---- form models ----
   protected readonly password = signal('');

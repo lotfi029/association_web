@@ -77,11 +77,15 @@ const HOW: readonly (ChoiceCard & { readonly value: How })[] = [
     @if (!granted() || roleFailed()) {
       @if (roles()) {
         <ams-field label="الدور" kind="select" [options]="roleOptions()" [hint]="wanted()?.description ?? ''" [disabled]="busy()" [value]="roleId()" (valueChange)="roleId.set($any($event) ?? '')" data-testid="emp-grant-roles" />
+      } @else if (rolesLoading()) {
+        <p class="step-note" role="status">جارٍ تحميل الأدوار…</p>
       } @else if (rolesUnread()) {
         <p class="step-note">تعذّر تحميل الأدوار. امنح الدخول الآن، وأسند الدور لاحقًا.</p>
       }
       @if (earlier(); as names) {
         <p class="step-note">أدواره السابقة ترجع معه: {{ names }}.</p>
+      } @else if (!held() && !rolesLoading()) {
+        <p class="step-note">أدواره السابقة، إن وُجدت، ترجع معه.</p>
       }
     }
   `,
@@ -91,8 +95,9 @@ const HOW: readonly (ChoiceCard & { readonly value: How })[] = [
 export class EmployeeGrantStep extends EmployeeStep {
   /** The roles the reader may give this person; null while they are read, and for who may give none. */
   readonly roles = input<readonly EmployeeRoleAssignment[] | null>(null);
+  readonly rolesLoading = input(false);
   readonly rolesUnread = input(false);
-  /** The roles the person has from before; null when the reader may not read them. */
+  /** The roles the person has from before; null while they are read, and when they cannot be or the reader may not. */
   readonly held = input<readonly EmployeeRoleAssignment[] | null>(null);
   /** Sign-in is on without a role: the reader wants to give one now. */
   readonly giveRole = output<void>();

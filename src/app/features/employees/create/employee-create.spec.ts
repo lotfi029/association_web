@@ -210,6 +210,40 @@ describe('«موظف جديد»', () => {
     expect(text()).toContain('جملة الخادم.');
   });
 
+  it('shows every sentence of a refusal: beside its field, and under them all what has no field in the window', async () => {
+    const { root, press, wrong, posts, fill, settle } = await open();
+    await press('موظف جديد');
+    await fill();
+    const refuse = async (errors: Record<string, string[]>): Promise<void> => {
+      await press('حفظ الموظف');
+      posts()[0].flush({ status: 400, title: 'Validation', errors }, { status: 400, statusText: 'x' });
+      await settle();
+    };
+    const under = (): string => words(root.querySelector('.create-form__error'));
+    await refuse({ FirstNameAr: ['الاسم أطول من المسموح.', 'الاسم فيه رموز.'], DateOfBirth: ['تاريخ الميلاد غير مقبول.'] });
+    expect(wrong()).toEqual({ 'الاسم الأول': 'الاسم أطول من المسموح. الاسم فيه رموز.' });
+    expect(under()).toBe('تاريخ الميلاد غير مقبول.');
+    // The e-mail has no field until «المزيد من التفاصيل».
+    await refuse({ LastNameAr: ['اسم العائلة أطول من المسموح.'], Email: ['البريد غير مقبول.'] });
+    expect(wrong()).toEqual({ 'اسم العائلة': 'اسم العائلة أطول من المسموح.' });
+    expect(under()).toBe('البريد غير مقبول.');
+    await refuse({ LastNameAr: ['اسم العائلة أطول من المسموح.'] });
+    expect(under()).toBe('');
+  });
+
+  it('an answer that never came: says that the person may have been added and where to look, and the list is read again', async () => {
+    const { root, press, posts, fill, settle, reads, control } = await open();
+    await press('موظف جديد');
+    await fill();
+    const before = reads();
+    await press('حفظ الموظف');
+    posts()[0].error(new ProgressEvent('error'));
+    await settle();
+    expect(words(root.querySelector('.create-form__error'))).toBe('انقطع الاتصال قبل وصول الرد، وقد يكون ملف الموظف أُنشئ. راجع قائمة الموظفين قبل المحاولة مرة أخرى.');
+    expect(control('الاسم الأول').value).toBe(' دعاء ');
+    expect(reads()).toBe(before + 1);
+  });
+
   it('saves without an employee number, reads the list again and opens the person at «الدخول والأدوار»; another person opens at «الملف»', async () => {
     const { root, press, type, fill, posts, settle, dialog, reads } = await open();
     await press('موظف جديد');

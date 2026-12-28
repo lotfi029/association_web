@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -70,15 +70,18 @@ interface Setup {
   /** Every role of the system. */
   readonly all?: readonly EmployeeRoleAssignment[];
   readonly rolesFail?: boolean;
+  /** The read of the person's own roles: refused, or not answered until `late` says so. */
+  readonly heldRead?: 'fails' | 'waits';
   readonly rulesFail?: boolean;
 }
 
 const BOTH = [role('r1', 'محاسب'), role('r2', 'باحث اجتماعي')];
 
 /** The person's window (or page) at «الدخول والأدوار», over an API that keeps what is saved in it. */
-async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier = [], all = BOTH, rolesFail = false, rulesFail = false }: Setup = {}) {
+async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier = [], all = BOTH, rolesFail = false, heldRead, rulesFail = false }: Setup = {}) {
   const server = { person: person({ canHoldRoles: earlier.length > 0, ...over }), roles: [...earlier] };
   const reads: string[] = [];
+  const waiting: TestRequest[] = [];
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -104,7 +107,11 @@ async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier
         reads.push(asked);
         if (asked === '/api/employees/e1') r.flush(server.person);
         else if (asked === '/api/employees/e2') r.flush(person({ id: 'e2', firstNameAr: 'هند' }));
-        else if (asked === '/api/employees/e1/roles') r.flush([...server.roles]);
+        else if (asked === '/api/employees/e1/roles') {
+          if (heldRead === 'waits') waiting.push(r);
+          else if (heldRead === 'fails') r.flush(null, failed);
+          else r.flush([...server.roles]);
+        }
         else if (asked === '/api/employees/e1/roles/r2/effect') r.flush({ isHeld: false, permissions: [] });
         else if (asked === '/api/auth/password-rules') r.flush(rulesFail ? null : RULES, rulesFail ? failed : undefined);
         else if (asked === '/api/roles') r.flush(rolesFail ? null : [...all], rolesFail ? failed : undefined);
@@ -158,6 +165,10 @@ async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier
   await settle();
   await press('الدخول والأدوار');
   return {
+    late: async () => {
+      waiting.splice(0).forEach((r) => r.flush([...server.roles]));
+      await settle();
+    },
     root, settle, press, buttons, field, type, choose, answer, silent, reads,
     text: () => (root.textContent ?? '').replace(/\s+/g, ' '),
     title: () => [...root.querySelectorAll('[role="dialog"] h2')].at(-1)?.textContent?.trim(),
@@ -349,6 +360,8 @@ describe('«منح الدخول»', () => {
       await o.press('منح الدخول');
       expect(o.field('الدور')).toBeNull();
       expect(o.text().includes('أدواره السابقة ترجع معه: محاسب.')).toBe(gone === P.roles);
+      expect(o.text().includes('أدواره السابقة، إن وُجدت، ترجع معه.')).toBe(gone === P.assign);
+      expect(o.text()).not.toContain('تعذّر تحميل الأدوار');
       expect(o.reads).not.toContain('/api/roles');
       expect(o.reads.includes('/api/employees/e1/roles')).toBe(gone === P.roles);
       await o.press('منح الدخول');
@@ -357,6 +370,33 @@ describe('«منح الدخول»', () => {
       expect(o.buttons()).not.toContain('إسناد دور');
       TestBed.resetTestingModule();
     }
+  });
+
+  it('until the roles the person has are read, says that they load and offers none; then names them and offers the others', async () => {
+    const o = await open({ earlier: [role('r1', 'محاسب')], heldRead: 'waits' });
+    await o.press('منح الدخول');
+    expect(o.field('الدور')).toBeNull();
+    const step = (): string => o.root.querySelector('app-employee-grant-step')!.textContent!;
+    expect(step()).toContain('جارٍ تحميل الأدوار…');
+    expect(step()).not.toContain('إن وُجدت');
+    await o.late();
+    expect(step()).not.toContain('جارٍ تحميل الأدوار…');
+    expect(step()).toContain('أدواره السابقة ترجع معه: محاسب.');
+    expect(o.options()).toEqual(['بلا دور إضافي', 'باحث اجتماعي']);
+  });
+
+  it('when the roles the person has cannot be read, offers none, says that earlier ones come back, and still gives the sign-in', async () => {
+    const o = await open({ earlier: [role('r1', 'محاسب')], heldRead: 'fails' });
+    await o.press('منح الدخول');
+    expect(o.field('الدور')).toBeNull();
+    const step = o.root.querySelector('app-employee-grant-step')!;
+    expect(step.textContent).toContain('تعذّر تحميل الأدوار. امنح الدخول الآن، وأسند الدور لاحقًا.');
+    expect(step.textContent).toContain('أدواره السابقة، إن وُجدت، ترجع معه.');
+    await o.press('منح الدخول');
+    await o.answer(GENERATED, { password: 'Kp-1234-xyz' });
+    o.silent();
+    expect(o.title()).toBe('فُتح الدخول');
+    expect(o.text()).not.toContain('ليس له دور بعد');
   });
 
   it('a list of roles that cannot be read does not hold up the sign-in', async () => {

@@ -3,6 +3,7 @@ import { afterNextRender, Component, computed, ElementRef, inject, Injector, inp
 import { firstValueFrom } from 'rxjs';
 import { errorCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeMade, noAnswer } from '@core/errors/lost-answer';
 import { formatDateOnly, todayCairo } from '@util/date';
 import { normalizeNationalId, parseNationalId } from '@util/national-id';
 import { ToastBus } from '@util/toast-bus';
@@ -24,6 +25,9 @@ interface CreateFormModel {
 }
 
 type FieldErrors = Partial<Record<keyof CreateFormModel, string>>;
+
+/** The fields that show only after «المزيد من التفاصيل». */
+const MORE: ReadonlySet<string> = new Set<keyof CreateFormModel>(['email', 'phoneNumber', 'address', 'notes']);
 
 /** The refusals that are about one field. */
 const FIELD_OF_CODE: ReadonlyMap<string, keyof CreateFormModel> = new Map([
@@ -54,6 +58,8 @@ export class EmployeeCreateForm {
   readonly compact = input(false);
   /** Saved: the new person's id. */
   readonly created = output<string>();
+  /** No answer came, so the person may be there already: the list is to be read again. */
+  readonly unsure = output<void>();
 
   protected readonly departments = safeHttpResource<readonly DepartmentSummary[]>(() => '/api/departments/lookup');
   protected readonly departmentOptions = computed<readonly FieldOption[]>(() => [
@@ -87,7 +93,7 @@ export class EmployeeCreateForm {
   readonly submitting = signal(false);
   /** What is wrong with each field, shown beside it until that field is edited. */
   protected readonly errors = signal<FieldErrors>({});
-  /** A refusal that is about no field here. */
+  /** What was refused and shows beside no field here. */
   protected readonly formError = signal<string | null>(null);
 
   protected set(key: keyof CreateFormModel, value: string): void {
@@ -158,19 +164,32 @@ export class EmployeeCreateForm {
     }
   }
 
-  /** The server's own sentence: beside the field it is about, else under them all. */
+  /** The server's own sentences: each beside the field it is about, and those without a field in the window under them all. */
   private showRefusal(error: unknown): void {
+    if (noAnswer(error)) {
+      this.refuse({});
+      this.formError.set(mayBeMade('ملف الموظف', 'قائمة الموظفين'));
+      this.unsure.emit();
+      return;
+    }
     if (!(error instanceof HttpErrorResponse)) {
       this.formError.set('حدث خطأ غير متوقع.');
       return;
     }
+    const about: FieldErrors = {};
+    const others: string[] = [];
+    const say = (key: string, sentences: readonly string[]): void => {
+      if (key in this.blank && !(this.compact() && MORE.has(key))) about[key as keyof CreateFormModel] = [...new Set(sentences)].join(' ');
+      else others.push(...sentences);
+    };
     const field = FIELD_OF_CODE.get(errorCode(error) ?? '');
-    const about: FieldErrors = field ? { [field]: this.errorDisplay.messageFor(error) } : {};
-    for (const key of Object.keys(this.blank) as (keyof CreateFormModel)[]) {
-      const said = this.errorDisplay.fieldError(error, key.charAt(0).toUpperCase() + key.slice(1));
-      if (said) about[key] = said;
+    if (field) say(field, [this.errorDisplay.messageFor(error)]);
+    // The API names a field as its own property: `FirstNameAr`.
+    for (const [path, sentences] of Object.entries(this.errorDisplay.problemOf(error)?.errors ?? {})) {
+      if (sentences.length) say(path.charAt(0).toLowerCase() + path.slice(1), sentences);
     }
     this.refuse(about);
-    if (!Object.keys(about).length) this.formError.set(this.errorDisplay.refusalFor(error));
+    if (others.length) this.formError.set([...new Set(others)].join(' '));
+    else if (!Object.keys(about).length) this.formError.set(this.errorDisplay.refusalFor(error));
   }
 }

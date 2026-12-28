@@ -138,7 +138,7 @@ const ON_THE_FILE: readonly HrWindow[] = [
 /** The list's filter; then the new employee, the file's six windows and two questions, the roles' four, and the log's two. */
 const WINDOWS: readonly HrWindow[] = [
   { title: 'تصفية الموظفين', url: '/employees', opener: 'تصفية' },
-  { title: 'إضافة موظف', url: '/employees', opener: 'موظف جديد' },
+  { title: 'موظف جديد', url: '/employees', opener: 'موظف جديد' },
   { title: 'تعديل البيانات', url: FILE, opener: 'تعديل البيانات' },
   { title: 'الرقم الوظيفي والرقم القومي', url: FILE, opener: 'تغيير الرقم الوظيفي أو القومي' },
   { title: 'تغيير الحالة', url: FILE, opener: 'تغيير الحالة' },

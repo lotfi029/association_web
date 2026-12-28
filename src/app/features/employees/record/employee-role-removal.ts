@@ -4,7 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { countAr } from '@util/date';
-import { enumLabel, roleLabel } from '@util/enum-labels';
+import { roleLabel } from '@util/enum-labels';
+import { permissionModuleAr } from '@util/permission-modules';
 import type { EmployeeDetail, EmployeeRoleAssignment, RoleEffect } from '../models/employee.model';
 import { EmployeeApiService } from '../services/employee-api.service';
 
@@ -24,7 +25,7 @@ import { EmployeeApiService } from '../services/employee-api.service';
     >
       @if (lost().length) {
         <div class="lost" data-testid="emp-role-lost">
-          @for (group of lost(); track group.module) {
+          @for (group of lost(); track group.label) {
             <section>
               <h3>{{ group.label }}</h3>
               <ul>
@@ -95,11 +96,7 @@ export class EmployeeRoleRemoval {
   });
   protected readonly lost = computed(() => {
     const all = this.asked()?.effect.permissions ?? [];
-    return [...new Set(all.map((p) => p.module))].map((module) => ({
-      module,
-      label: enumLabel('permissionModule', module),
-      permissions: all.filter((p) => p.module === module),
-    }));
+    return [...new Set(all.map(permissionModuleAr))].map((label) => ({ label, permissions: all.filter((p) => permissionModuleAr(p) === label) }));
   });
 
   async ask(role: EmployeeRoleAssignment): Promise<void> {

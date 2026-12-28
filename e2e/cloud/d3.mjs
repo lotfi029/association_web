@@ -195,7 +195,7 @@ try {
   await pane.locator('[data-testid="role-edit"]').click();
   const ri = adm.page.locator('[data-testid="role-info"]');
   await ri.waitFor();
-  await ri.getByLabel('الوصف').fill(`KPROOF-D3 وصف ${tag}`);
+  await ri.getByLabel('الوصف', { exact: true }).fill(`KPROOF-D3 وصف ${tag}`);
   const [ru] = await Promise.all([resp(adm.page, 'PUT', `/api/roles/${roleId}`), ri.getByRole('button', { name: 'حفظ الدور' }).click()]);
   proof.check('Admin: the role window saves the description (= the API)', ru.status() < 300 && (await lib.api('GET', `/api/roles/${roleId}`, admin)).description === `KPROOF-D3 وصف ${tag}`, `${ru.status()}`);
   await proof.step(adm, 'roles › matrix + info');

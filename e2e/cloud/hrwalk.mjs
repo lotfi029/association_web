@@ -249,6 +249,8 @@ async function editRole(s, name, facts) {
     await look('the page of a role', { allow: [role.name] });
     for (const { permission } of [added, removed]) await pg.locator(`[data-testid="permission-row-${permission}"] input`).click();
     const bar = pg.locator('[data-testid="role-save-bar"]');
+    // The count follows the second press a moment later: wait for it, then read what the bar says.
+    await bar.getByText('تغييران لم يُحفظا').waitFor({ timeout: 5000 }).catch(() => {});
     check('the changes wait to be saved', (await bar.innerText()).includes('تغييران لم يُحفظا'), await bar.innerText());
     await bar.getByRole('button', { name: 'حفظ الصلاحيات' }).click();
     const sure = dialog(`حفظ صلاحيات «${role.nameAr}»`);
@@ -325,7 +327,10 @@ const PEOPLE = ['Admin', 'HR', 'Manager'];
 const only = process.argv.slice(2).filter((a) => PEOPLE.includes(a));
 const browser = await launch();
 try {
-  const [roles, catalog, departments] = await Promise.all(['/api/roles', '/api/permissions/catalog', '/api/departments'].map((path) => must(ADMIN, 'GET', path)));
+  // One after another: the first call signs the Admin in, and three sign-ins at the same moment answer 409.
+  const roles = await must(ADMIN, 'GET', '/api/roles');
+  const catalog = await must(ADMIN, 'GET', '/api/permissions/catalog');
+  const departments = await must(ADMIN, 'GET', '/api/departments');
   const facts = {
     catalog,
     role: roles.find((r) => r.name === EDITED),

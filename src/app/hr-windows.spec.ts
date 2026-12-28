@@ -128,11 +128,11 @@ interface HrWindow {
 /** Steps of the employee: on the page each opens a window; in the employee's window it takes the place of the file. */
 const STEPS: readonly HrWindow[] = [
   { title: 'منح الدخول', url: ACCESS, opener: 'منح الدخول', signIn: false },
+  { title: 'إعادة تعيين كلمة المرور', url: ACCESS, opener: 'إعادة تعيين كلمة المرور' },
   { title: 'إسناد دور', url: ACCESS, opener: 'إسناد دور' },
 ];
 const ON_THE_FILE: readonly HrWindow[] = [
-  { title: 'إعادة تعيين كلمة المرور', url: ACCESS, opener: 'إعادة تعيين كلمة المرور' },
-  { title: 'إلغاء صلاحية الدخول', url: ACCESS, opener: 'إلغاء صلاحية الدخول' },
+  { title: 'إلغاء الدخول', url: ACCESS, opener: 'إلغاء الدخول' },
   { title: 'إزالة دور «محاسب»', url: ACCESS, opener: 'إزالة دور محاسب' },
 ];
 /** The list's filter; then the new employee, the file's six windows and two questions, the roles' four, and the log's two. */

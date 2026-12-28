@@ -17,11 +17,10 @@ const FUNDS = [['General', 'صندوق الخير العام'], ['Kitchen', 'ص�
 
 @Component({
   imports: [TransactionCreateDrawer],
-  template: `<app-transaction-create-drawer [type]="type()" [settlesEntryId]="settles()" (closed)="close()" (changed)="changes = changes + 1" />`,
+  template: `<app-transaction-create-drawer [type]="type()" (closed)="close()" (changed)="changes = changes + 1" />`,
 })
 class Host {
   readonly type = signal<EditableTransactionType | null>(null);
-  readonly settles = signal<string | null>(null);
   changes = 0;
   closes = 0;
   close(): void {
@@ -73,8 +72,6 @@ describe('TransactionCreateDrawer', () => {
           return ok(['c', 'other'].map((id) => ({ id, code: id, nameAr: `بند ${id}`, direction: 'Expense', appliesTo: 'AnyFund', parentId: null })));
         case 'GET /api/finance/accounts':
           return ok(accounts);
-        case 'GET /api/finance/entries/e1':
-          return ok({ id: 'e1', number: 'ENT_1', openAmount: 40, partyName: 'مورد المستحق', fundId: 'General', fundNameAr: 'صندوق الخير العام' });
         case 'POST /api/finance/incomes':
         case 'POST /api/finance/expenses':
         case 'POST /api/finance/transfers':
@@ -106,7 +103,7 @@ describe('TransactionCreateDrawer', () => {
   });
   afterEach(() => document.body.replaceChildren());
 
-  async function open(type: EditableTransactionType, settles: string | null = null) {
+  async function open(type: EditableTransactionType) {
     const fixture = TestBed.createComponent(Host);
     const host = fixture.componentInstance;
     const el = fixture.nativeElement as HTMLElement;
@@ -118,13 +115,12 @@ describe('TransactionCreateDrawer', () => {
       }
       fixture.detectChanges();
     };
-    const show = async (next: EditableTransactionType, entry: string | null = null) => {
-      host.settles.set(entry);
+    const show = async (next: EditableTransactionType) => {
       host.type.set(next);
       await settle();
     };
     await settle();
-    await show(type, settles);
+    await show(type);
     const by = (id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
     const text = (id: string) => by(id)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
     const button = (id: string) => by(id)?.querySelector('button') ?? null;
@@ -365,22 +361,5 @@ describe('TransactionCreateDrawer', () => {
     await w.fill('الاسم', 'شركة المياه');
     await w.press('dialog-save');
     expect(sent('POST', '/expenses')).toMatchObject({ payeeText: 'شركة المياه', payeeSupplierId: null, payeeFamilyId: null });
-  });
-
-  it('settles mode: the entry’s fund, party and category are forced, on a later edit of the draft too', async () => {
-    const w = await open('Expense', 'e1');
-    expect(w.text('settles-banner')).toContain('يسدد: ENT_1');
-    expect([w.by('tx-party'), w.field('المبلغ').value, w.text('tx-fund-name')]).toEqual([null, '40', 'صندوق الخير العام']);
-    await w.press('dialog-cancel');
-    expect(w.host.closes).toBe(1); // what the entry filled is not typed
-
-    await w.show('Expense', 'e1');
-    await w.pick('الحساب', MAIN.nameAr);
-    refuse('submit', 'Entry.OverSettled');
-    await w.press('quick-second');
-    await w.fill('المبلغ', '30');
-    await w.press('quick-second');
-    expect(sent('POST', '/expenses')).toMatchObject({ settlesEntryId: 'e1', payeeText: null, fundId: null });
-    expect(sent('PUT', '/d1')).toMatchObject({ amount: 30, categoryId: 'forced', payeeText: 'مورد المستحق', fundId: null });
   });
 });

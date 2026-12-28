@@ -31,3 +31,22 @@ export interface FamilyPayments {
   readonly lastMovementOn: string | null;
   readonly items: readonly FamilyPaymentItem[];
 }
+
+/** «ما صُرف للأسر» (`GET /api/finance/reports/family-received`): what each family received in a period, by who paid it. */
+export interface FamilyReceivedReport {
+  readonly from: string;
+  readonly to: string;
+  readonly familyId: string | null;
+  readonly lines: readonly FamilyReceivedLine[];
+  readonly total: number;
+}
+
+export interface FamilyReceivedLine {
+  readonly familyId: string;
+  readonly familyNumber: string;
+  readonly familyNameAr: string;
+  readonly sponsorshipNumber: string | null;
+  readonly payerType: 'Program' | 'Association';
+  readonly payerNameAr: string;
+  readonly amount: number;
+}

@@ -28,7 +28,7 @@ describe('IA (D1)', () => {
     ]);
     const tabs = (id: string) => page(id).tabs.map((t) => `${t.id} ${t.label}`);
     expect(tabs('fov')).toEqual(['overview نظرة عامة']);
-    expect(tabs('ftx')).toEqual(['register الحركات', 'entries التسويات البسيطة', 'open المستحقات المفتوحة', 'parties حسابات الكفلاء والمستفيدين']);
+    expect(tabs('ftx')).toEqual(['register الحركات']);
     expect(tabs('facc')).toEqual(['accounts الخزائن والحسابات', 'reconciliations الجرد والمطابقة']);
     expect(tabs('ffund')).toEqual(['funds الصناديق']);
     expect(tabs('floan')).toEqual(['dashboard المطلوب الآن', 'loans القروض', 'collections التحصيلات']);
@@ -94,7 +94,7 @@ describe('IA (D1)', () => {
   });
 
   it('#88: the material requests and transfers keep their address and guard, and bring no page to the menu', () => {
-    expect(IA_PAGES.flatMap((p) => p.tabs.filter((t) => t.unlisted).map((t) => `${p.id}.${t.id}`))).toEqual(['ksupply.material-requests', 'ftx.parties']);
+    expect(IA_PAGES.flatMap((p) => p.tabs.filter((t) => t.unlisted).map((t) => `${p.id}.${t.id}`))).toEqual(['ksupply.material-requests']);
     for (const permission of ['Kitchen.MaterialRequests.View', 'Kitchen.Deliveries.View']) {
       const has = holder(permission);
       expect(pageAllowed(page('ksupply'), has), permission).toBe(false);
@@ -279,7 +279,7 @@ describe('IA (D2)', () => {
   it('knows the whole permission catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(171); // Finance.Funds.AllowNegative. Needs journey: + Beneficiaries.Needs.ViewMoney. NWF N1: + Inventory.Beneficiaries.Needs.Delete. RAP: − 6 Finance.Assets.* / Finance.Payroll.*. PTY P6: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation (the live API catalog, 171). PO-6S: + Kitchen.Purchases.Manage. NOAPP: − the 10 Approve permissions (no approval engine). KLF: − Kitchen.Destinations.View / Manage, − Kitchen.Masters.Delete. KL: − Warehouses.AssignKeeper / OperateAll, − Stock.ViewAllWarehouses, − Kitchen.Extras.Approve. PNK: − 9 (kitchens, seasons and production requests removed). KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll. KPC: − 4 Kitchen permissions that gated nothing. KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve. KD-3/KD-4: + Inventory.PurchaseOrders.FinanceApprove, Kitchen.Purchases.Approve / Receive. SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
+    expect(catalog.size).toBe(166); // − Finance.Entries.* (3), Finance.PartyAccounts.Move, SponsorOrders.ChargeAssociation. Finance.Funds.AllowNegative. Needs journey: + Beneficiaries.Needs.ViewMoney. NWF N1: + Inventory.Beneficiaries.Needs.Delete. RAP: − 6 Finance.Assets.* / Finance.Payroll.*. PTY P6: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation (the live API catalog, 171). PO-6S: + Kitchen.Purchases.Manage. NOAPP: − the 10 Approve permissions (no approval engine). KLF: − Kitchen.Destinations.View / Manage, − Kitchen.Masters.Delete. KL: − Warehouses.AssignKeeper / OperateAll, − Stock.ViewAllWarehouses, − Kitchen.Extras.Approve. PNK: − 9 (kitchens, seasons and production requests removed). KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll. KPC: − 4 Kitchen permissions that gated nothing. KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve. KD-3/KD-4: + Inventory.PurchaseOrders.FinanceApprove, Kitchen.Purchases.Approve / Receive. SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
   });
 });
 

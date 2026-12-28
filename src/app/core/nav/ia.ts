@@ -642,14 +642,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('register', 'الحركات', ['Finance.Transactions.View'], 'fund', {
             badgeKeys: ['fRev'],
           }),
-          // R2W6 (G6-A): simple entries and open amounts. Label «التسويات البسيطة», not «التسويات» (C17: the difference of a
-          // count or a bank match on `facc` is a «تسوية فرق»).
-          tab('entries', 'التسويات البسيطة', ['Finance.Entries.View'], 'fund'),
-          tab('open', 'المستحقات المفتوحة', ['Finance.Entries.View'], 'fund'),
-          // PTY P6: every sponsor, family and the association's money. The API's own any-of gate (amounts null without
-          // Finance.Transactions.View); org-wide list, so no fund scope here. A sponsorship-only reader opens `ftx` through it.
-          // Out of the menu: an order no longer takes from a sponsor's account, so its figures stopped (association_docs#222).
-          tab('parties', 'حسابات الكفلاء والمستفيدين', ['Finance.Transactions.View', 'Beneficiaries.Sponsorships.View'], null, { unlisted: true }),
         ],
       },
       {

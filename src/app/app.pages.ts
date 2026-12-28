@@ -196,9 +196,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   ftx: {
     register: () =>
       import('@features/finance/transactions/transactions-page').then((m) => m.TransactionsPage),
-    entries: () => import('@features/finance/entries/entries-tab').then((m) => m.EntriesTab),
-    open: () => import('@features/finance/entries/open-amounts-tab').then((m) => m.OpenAmountsTab),
-    parties: () => import('@features/finance/party-accounts/party-accounts-page').then((m) => m.PartyAccountsPage),
   },
   // Finance rev. 2 (R2W0–R2W8, R2W-FU)
   floan: {
@@ -600,17 +597,6 @@ export function detailRoutes(): Route[] {
       }),
       providers: SIDE_WINDOWS,
       canDeactivate: [leaveGuard],
-    },
-    {
-      ...record('entry', {
-        title: 'تسوية بسيطة',
-        read: (id) => `/api/finance/entries/${id}`,
-        numberKey: 'number',
-        idInput: 'entryId',
-        missingText: FUND_MISSING,
-        drawer: () => import('@features/finance/entries/entry-drawer').then((m) => m.EntryDrawer),
-      }),
-      providers: SIDE_WINDOWS,
     },
     {
       ...record('account', {

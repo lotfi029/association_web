@@ -2,7 +2,7 @@
 // docs/LOAN-DELIVERY-REVIEW.md rev. 2.1 §4, contract docs/LOAN-READINESS-CONTRACT.md), through the real /login:
 //   1. Admin and FinanceManager: no access message; «ابدأ هنا» = readiness (fresh: ① ✅ ②–⑤ ⚠️).
 //   2. Setup (12,000 / 10 % / 12, a center + village, a project) and 50,000 «تبرعات للقرض الحسن» into «خزينة القرض الحسن»,
-//      approved by the FinanceManager in the UI → the panel and the list banner hide (fresh).
+//      posted by the FinanceManager in one press → the panel and the list banner hide (fresh).
 //   3. LoansOfficer without FundAccess → the access message only; FundAccess granted, signed in again → the workspace.
 //   4. The officer registers 12,000 and pays it out in one press → Active, 12 × 900,
 //      last 900, net 10,800 on the loan page (= psql).
@@ -14,19 +14,18 @@
 //
 // FRESH vs DEV, as the API's ld1: AMS_LD1_DB names the database; `*_fresh` with the seeded account as the loan fund's only
 // account and no funding type → absolute values; otherwise deltas. Data is KPROOF-LD-tagged, nothing deleted (BR-007).
-// Env: AMS_WEB_URL, AMS_API_URL, AMS_TEST_PASSWORD, AMS_SEED_ADMIN_PASSWORD, PGPASSWORD (psql on localhost:5544).
-import { execFileSync } from 'node:child_process';
+// Env: AMS_WEB_URL, AMS_API_URL, AMS_TEST_PASSWORD, AMS_SEED_ADMIN_PASSWORD, and the database variables of chain.mjs.
 import { client, must } from './api.mjs';
-import { axeCheck, collectNav, launch, log, login, Proof, responsiveSweep, ROLES, visit, WEB_URL } from './login.mjs';
-import { approveInUi, categoryByCode, COLLECT_SAVE, field, fillTerms, fundOf, LOAN_MAIN, money, newTag, nid, pickBorrower, pressNewLoan, today } from './r2lib.mjs';
+import { lib } from './chain.mjs';
+import { axeCheck, collectNav, launch, log, login, Proof, responsiveSweep, ROLES, visit } from './login.mjs';
+import { categoryByCode, COLLECT_SAVE, field, fillTerms, fundOf, LOAN_MAIN, money, newTag, nid, pickBorrower, pressNewLoan, today } from './r2lib.mjs';
 
-process.env.WEB_URL ??= WEB_URL; // approveInUi reads WEB_URL
 const DB = process.env.AMS_LD1_DB ?? 'ams_modular';
 const TAG = newTag('LD');
 const SEEDED = 'خزينة القرض الحسن';
 const proof = new Proof('ld1');
 const browser = await launch();
-const sql1 = (q) => execFileSync('psql', ['-h', 'localhost', '-p', '5544', '-U', 'postgres', '-d', DB, '-AtX', '-c', q], { encoding: 'utf8', env: process.env }).trim();
+const { sql1 } = lib;
 const count = (page, id) => page.locator(`[data-testid="${id}"]`).count();
 const readiness = (role = 'Admin') => must(role, 'GET', '/api/finance/loans/readiness');
 const settle = async (page) => {
@@ -127,7 +126,7 @@ try {
     await s.context.close();
   }
 
-  // ─── 2. Setup + 50,000 into «خزينة القرض الحسن», approved in the UI by the FinanceManager ─────────────────────────
+  // ─── 2. Setup + 50,000 into «خزينة القرض الحسن», posted by the FinanceManager ─────────────────────────
   {
     const center = (await must('Admin', 'POST', '/api/finance/loans/centers', { nameAr: `KPROOF-مركز ${TAG}` })).id;
     const village = (await must('Admin', 'POST', '/api/finance/loans/villages', { centerId: center, nameAr: `KPROOF-قرية ${TAG}` })).id;
@@ -140,14 +139,15 @@ try {
       date: today(), amount: 50000, accountId: seededId, fundId: loanFund.id, categoryId: category.id, paymentMethod: null, sourceSupplierId: null,
       sourceText: 'KPROOF-LD متبرع', reference: null, notes: `KPROOF-LD ${TAG}`, kitchenId: null, seasonId: null,
     })).id;
-    await must('Admin', 'POST', `/api/finance/transactions/${income}/submit`, {});
     const fm = await login(browser, 'FinanceManager');
-    await approveInUi(fm.page, income);
-    await proof.step(fm, 'approve the 50,000 donation');
+    await visit(fm.page, `/finance/transactions/${income}`);
+    await fm.page.getByTestId('tx-post').click();
+    await proof.until('the 50,000 donation is posted in one press', async () => sql1(`select "Status" from fin."FinancialTransactions" where "Id"='${income}'`) === '3');
+    await proof.step(fm, 'post the 50,000 donation');
     await fm.context.close();
     const approver = sql1(`select u."Email" from fin."FinancialTransactions" t join hr."AspNetUsers" u on u."Id"=t."ApprovedBy" where t."Id"='${income}'`);
     const balance1 = Number(sql1(`select "Balance" from fin."FinancialAccounts" where "Id"='${seededId}'`));
-    proof.check('the donation approved by the FinanceManager in the UI; account +50,000 (psql)', approver === ROLES.FinanceManager && balance1 === balance0 + 50000, `${approver}; ${balance0} → ${balance1}`);
+    proof.check('the donation posted by the FinanceManager; account +50,000 (psql)', approver === ROLES.FinanceManager && balance1 === balance0 + 50000, `${approver}; ${balance0} → ${balance1}`);
     ctx.balance0 = balance0;
     const r1 = await readiness();
     proof.check('readiness: available +50,000, +1 product / center / project', r1.availableBalance === r0.availableBalance + 50000 && r1.activeProducts === r0.activeProducts + 1 && r1.centersWithActiveVillage === r0.centersWithActiveVillage + 1 && r1.activeProjects === r0.activeProjects + 1, JSON.stringify(r1));
@@ -302,7 +302,7 @@ try {
   if (!FRESH) log('step 7 (deactivated account) skipped: fresh/scratch database only');
   else {
     // An account holding money can't be deactivated (Finance.AccountNotEmpty): on this scratch database the whole balance
-    // first moves to a KPROOF cash account in the general fund (Admin creates, the FinanceManager approves).
+    // first moves to a KPROOF cash account in the general fund (Admin posts it).
     const general = await fundOf('General');
     const sink = (await must('FinanceManager', 'POST', '/api/finance/accounts', {
       nameAr: `KPROOF-خزينة عامة ${TAG}`, type: 'Cash', fundId: general.id, bankName: null, bankBranch: null, accountNumber: null, iban: null,
@@ -311,7 +311,6 @@ try {
     const left = Number(sql1(`select "Balance" from fin."FinancialAccounts" where "Id"='${seededId}'`));
     const trf = (await must('Admin', 'POST', '/api/finance/transfers', { date: today(), amount: left, fundId: loanFund.id, fromAccountId: seededId, toAccountId: sink, paymentMethod: null, reference: null, notes: `KPROOF-LD ${TAG}` })).id;
     await must('Admin', 'POST', `/api/finance/transactions/${trf}/submit`, {});
-    await must('FinanceManager', 'POST', `/api/finance/transactions/${trf}/approve`, {});
     log(`step 7: moved ${left} out of «${SEEDED}» (scratch database), then deactivated it`);
     await must('Admin', 'POST', `/api/finance/accounts/${seededId}/status`, { isActive: false }, [204]);
     try {

@@ -5,8 +5,6 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { EntriesApiService } from '@data/finance/entries-api.service';
-import type { EntryItem } from '@data/finance/models/entry.model';
 import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import type { PaymentMethod, UpdateTransactionRequest } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
@@ -42,8 +40,7 @@ interface Refusal {
  * A fund that is short is asked about here (`FundAsk`): the answer is sent with the submit; «ليس الآن» closes and the draft stays.
  * A press that fails keeps the window and everything typed, says why and what is saved; the next press goes on from there.
  *
- * `Finance.Transactions.Create` gates the window (the page only offers it then, and `send()` re-checks). Settles mode (R2W6,
- * `?settles=`): the entry's fund, party and category are forced by the API, so an edit of that draft sends its own back.
+ * `Finance.Transactions.Create` gates the window (the page only offers it then, and `send()` re-checks).
  */
 @Component({
   selector: 'app-transaction-create-drawer',
@@ -56,7 +53,6 @@ export class TransactionCreateDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
-  private readonly entries = inject(EntriesApiService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly destroyed = inject(DestroyRef);
@@ -68,8 +64,6 @@ export class TransactionCreateDrawer {
   readonly fromFundId = input<string | null>(null);
   /** The same, from a fund below zero: the one it feeds. */
   readonly toFundId = input<string | null>(null);
-  /** R2W6: the open entry this income / expense settles (`?settles=`), or `null`. */
-  readonly settlesEntryId = input<string | null>(null);
   /** The window, or the posted document's after it, was closed. */
   readonly closed = output<void>();
   /** A document was made, posted or changed: what the page lists is old. */
@@ -106,8 +100,6 @@ export class TransactionCreateDrawer {
   /** The fund was short: what it said, and the press to send again. */
   protected readonly ask = new FundAsk();
   private readonly funds = inject(FundScopeStore);
-  protected readonly settles = signal<EntryItem | null>(null);
-  protected readonly settlesError = signal<string | null>(null);
   protected readonly canSubmit = computed(() => this.permissions.has(FinancePermissions.Transactions.Submit));
 
   private readonly balances = accountBalances(
@@ -141,15 +133,6 @@ export class TransactionCreateDrawer {
       this.fields();
       untracked(() => this.ask.clear());
     });
-    effect(() => {
-      const id = this.settlesEntryId();
-      const open = this.type() !== null;
-      untracked(() => {
-        this.settles.set(null);
-        this.settlesError.set(null);
-        if (id && open) void this.loadSettles(id);
-      });
-    });
   }
 
   private reset(): void {
@@ -171,25 +154,11 @@ export class TransactionCreateDrawer {
     this.form.update((f) => ({ ...f, accountId: f.accountId ?? f.fromAccountId, fromAccountId: null, toAccountId: null, paymentMethod: null }));
   }
 
-  private async loadSettles(id: string): Promise<void> {
-    try {
-      const entry = await firstValueFrom(this.entries.get(id));
-      if (this.settlesEntryId() !== id) return;
-      this.settles.set(entry);
-      const forced = { amount: entry.openAmount, partyText: entry.partyName ?? '' };
-      this.form.update((f) => ({ ...f, ...forced }));
-      this.blank.update((f) => ({ ...f, ...forced }));
-    } catch (error: unknown) {
-      this.settlesError.set(transactionErrorMessage(error, this.errorDisplay).message);
-    }
-  }
-
   // ─── one press ───────────────────────────────────────────────────────────────────────────
   protected async send(post: boolean, consent: FundConsent | null = null): Promise<void> {
     const type = this.kind();
     if (!type || this.busy() || !this.permissions.has(FinancePermissions.Transactions.Create)) return;
     if (post && !this.canSubmit()) return;
-    if (this.settlesEntryId() && !this.settles()) return;
     if (this.incomplete(type, post)) return;
     this.refused.set(null);
     if (!consent) this.ask.clear();
@@ -214,8 +183,8 @@ export class TransactionCreateDrawer {
   /** What the API would refuse before it saves anything. A draft may lack all but its date. */
   private incomplete(type: EditableTransactionType, post: boolean): boolean {
     const f = this.form();
-    const fundId = this.settlesEntryId() || !this.funds.canRead() ? undefined : f.fundId;
-    const missing = [...missingFields({ ...f, fundId, type }), ...(post && fundId !== undefined ? pocketMissing(this.funds.all(), { ...f, type }, this.permissions.has(FinancePermissions.Funds.AllowNegative)) : [])].filter((m) => (post ? m.field !== 'categoryId' || !this.settlesEntryId() : m.field === 'date' || (type === 'FundTransfer' && (m.field === 'fundId' || m.field === 'toFundId'))));
+    const fundId = !this.funds.canRead() ? undefined : f.fundId;
+    const missing = [...missingFields({ ...f, fundId, type }), ...(post && fundId !== undefined ? pocketMissing(this.funds.all(), { ...f, type }, this.permissions.has(FinancePermissions.Funds.AllowNegative)) : [])].filter((m) => post || m.field === 'date' || (type === 'FundTransfer' && (m.field === 'fundId' || m.field === 'toFundId')));
     let what: string | null = null;
     let field: MissingField['field'] | undefined = missing[0]?.field;
     if (missing.length) what = `ينقصه قبل ${post ? 'الترحيل' : 'الحفظ'}: ${missing.map((m) => m.label).join('، ')}.`;
@@ -276,7 +245,7 @@ export class TransactionCreateDrawer {
   private newDocument(): DocumentPress {
     return new DocumentPress({
       create: async () => (await firstValueFrom(this.create())).id,
-      save: async (id) => firstValueFrom(this.api.update(id, await this.edited(id))),
+      save: async (id) => firstValueFrom(this.api.update(id, this.edited())),
       upload: (id, file) => firstValueFrom(this.api.uploadAttachment(id, file)),
       removeFile: (id) => firstValueFrom(this.api.removeAttachment(id)),
       submit: (id, consent) => firstValueFrom(this.api.submit(id, consent)),
@@ -286,42 +255,39 @@ export class TransactionCreateDrawer {
 
   private create() {
     const f = this.form();
-    const settlesEntryId = this.settlesEntryId();
     const written = { date: f.date, amount: f.amount ?? 0, reference: f.reference.trim() || null, notes: f.notes.trim() || null };
     if (this.kind() === 'FundTransfer') return this.api.createFundTransfer({ ...written, accountId: f.accountId, fundId: f.fundId ?? '', toFundId: f.toFundId ?? '' });
-    const common = { ...written, paymentMethod: (f.paymentMethod as PaymentMethod | null) ?? null, fundId: settlesEntryId ? null : f.fundId };
+    const common = { ...written, paymentMethod: (f.paymentMethod as PaymentMethod | null) ?? null, fundId: f.fundId };
     if (this.type() === 'Transfer') return this.api.createTransfer({ ...common, fromAccountId: f.fromAccountId, toAccountId: f.toAccountId });
-    const line = { ...common, accountId: f.accountId, categoryId: settlesEntryId ? null : f.categoryId, settlesEntryId };
-    const supplierId = settlesEntryId ? null : f.supplierId;
-    const text = settlesEntryId ? null : f.partyText.trim() || null;
+    const line = { ...common, accountId: f.accountId, categoryId: f.categoryId };
+    const text = f.partyText.trim() || null;
     return this.type() === 'Income'
-      ? this.api.createIncome({ ...line, sourceSupplierId: supplierId, sourceText: text })
-      : this.api.createExpense({ ...line, payeeSupplierId: supplierId, payeeFamilyId: settlesEntryId ? null : f.familyId, payeeText: text });
+      ? this.api.createIncome({ ...line, sourceSupplierId: f.supplierId, sourceText: text })
+      : this.api.createExpense({ ...line, payeeSupplierId: f.supplierId, payeeFamilyId: f.familyId, payeeText: text });
   }
 
-  /** The draft as the form has it now. A settlement keeps the category and the party the API gave it. */
-  private async edited(id: string): Promise<UpdateTransactionRequest> {
+  /** The draft as the form has it now. */
+  private edited(): UpdateTransactionRequest {
     const f = this.form();
     const income = this.type() === 'Income';
     const expense = this.type() === 'Expense';
     const text = f.partyText.trim() || null;
-    const forced = this.settlesEntryId() ? await firstValueFrom(this.api.get(id)) : null;
     return {
       date: f.date,
       amount: f.amount ?? 0,
       accountId: f.accountId,
-      categoryId: forced ? forced.categoryId : f.categoryId,
+      categoryId: f.categoryId,
       paymentMethod: (f.paymentMethod as PaymentMethod | null) ?? null,
-      sourceSupplierId: forced ? forced.sourceSupplierId : income ? f.supplierId : null,
-      sourceText: forced ? forced.sourceText : income ? text : null,
-      payeeSupplierId: forced ? forced.payeeSupplierId : expense ? f.supplierId : null,
-      payeeFamilyId: forced ? forced.payeeFamilyId : expense ? f.familyId : null,
-      payeeText: forced ? forced.payeeText : expense ? text : null,
+      sourceSupplierId: income ? f.supplierId : null,
+      sourceText: income ? text : null,
+      payeeSupplierId: expense ? f.supplierId : null,
+      payeeFamilyId: expense ? f.familyId : null,
+      payeeText: expense ? text : null,
       reference: f.reference.trim() || null,
       notes: f.notes.trim() || null,
       fromAccountId: f.fromAccountId,
       toAccountId: f.toAccountId,
-      fundId: forced ? null : f.fundId,
+      fundId: f.fundId,
       toFundId: f.toFundId,
     };
   }

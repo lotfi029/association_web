@@ -64,7 +64,7 @@
     } @else if (tab() === 'docs') {
       <section id="tabpanel-fund-docs" role="tabpanel" aria-labelledby="tab-fund-docs" data-testid="fund-documents">
         <div class="frd-tools">
-          <ams-field class="frd-tools__search" aria-label="بحث في مستندات الصندوق" placeholder="ابحث برقم المستند أو البيان أو المرجع" [value]="searchText()" (valueChange)="onSearch($any($event))" />
+          <ams-field class="frd-tools__search" aria-label="بحث في مستندات الصندوق" placeholder="ابحث برقم المستند أو البيان أو المرجع" [value]="searchText()" (valueChange)="onSearch($event)" />
           <ams-phone-filters>
             <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setDate(from, $event)" (toChange)="setDate(to, $event)" />
           </ams-phone-filters>
@@ -145,8 +145,8 @@
         </dl>
         @if (canManage()) {
           <div class="formgrid" data-testid="fund-form">
-            <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
-            <ams-field class="formgrid__full" label="ملاحظات" kind="textarea" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+            <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $event)" />
+            <ams-field class="formgrid__full" label="ملاحظات" kind="textarea" [value]="form().notes" (valueChange)="setField('notes', $event)" />
           </div>
           <ams-button variant="primary" size="sm" [disabled]="busy() || !dirty()" data-testid="fund-save" (click)="save()">حفظ</ams-button>
           <ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'form' }" />
@@ -179,9 +179,9 @@
               hint="لكل وحدة صندوق نشط واحد. تُحفظ فورًا."
               kind="select"
               [options]="modules"
-              [value]="module()"
+              [value]="module() || null"
               [disabled]="busy()"
-              (valueChange)="setModule($any($event))"
+              (valueChange)="setModule($event)"
             />
           </div>
         } @else {

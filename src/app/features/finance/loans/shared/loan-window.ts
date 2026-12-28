@@ -96,8 +96,8 @@ export function loanMenu(d: LoanDetail, has: Has): readonly (MenuItem & { readon
 }
 
 export function mayReverseWriteOff(d: LoanDetail, has: Has): boolean {
-  const { Loans, Entries } = FinancePermissions;
-  return d.loan.status === 'WrittenOff' && has(Loans.Manage) && (has(Entries.Create) || has(Entries.Free));
+  const { Loans } = FinancePermissions;
+  return d.loan.status === 'WrittenOff' && has(Loans.Manage) && has(Loans.WriteOff);
 }
 
 export interface CoverageRow {

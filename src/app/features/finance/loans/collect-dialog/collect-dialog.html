@@ -57,7 +57,7 @@
               kind="date"
               hint="يوم استلام المبلغ فعلًا. لا تاريخ مستقبلي ولا داخل شهر مقفل"
               [value]="date()"
-              (valueChange)="onDate($any($event))"
+              (valueChange)="onDate($event)"
             />
             @if (dateMessage(); as m) {
               <p class="inline-error" data-testid="collect-date-message">{{ m }}</p>
@@ -68,8 +68,8 @@
             kind="select"
             hint="الخزينة أو البنك الذي دخله المبلغ"
             [options]="accountOptions()"
-            [value]="accountId() ?? ''"
-            (valueChange)="accountId.set($any($event))"
+            [value]="accountId()"
+            (valueChange)="accountId.set($event)"
           />
           @if (accountEmpty()) {
             <app-loan-setup-hint [line]="hints().byKey.account" />
@@ -79,8 +79,8 @@
             kind="select"
             [optional]="true"
             [options]="methodOptions"
-            [value]="method() ?? ''"
-            (valueChange)="method.set($any($event))"
+            [value]="method()"
+            (valueChange)="method.set($event)"
           />
           <ams-field
             label="ملاحظات"

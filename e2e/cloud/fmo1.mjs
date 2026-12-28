@@ -10,7 +10,7 @@
 //   3  FmoFamilies (families only): no card and no call
 //   4  PtyReader (sponsorships only): the API sends null amounts; the family page is not theirs, so its address asks for nothing
 //   Every step: no call to a party-accounts route, no failed call, no GUID, no Latin text, no foreign date, nothing past the screen; axe.
-// PtyReader is created by pty.mjs: run that once before. The other two are made here.
+// PtyReader is created by frd.mjs: run that once before. The other two are made here.
 //
 //   AMS_TEST_PASSWORD=… [AMS_API_DIR=…] [AMS_CHROMIUM_PATH=…] node e2e/cloud/fmo1.mjs
 import { mkdirSync } from 'node:fs';

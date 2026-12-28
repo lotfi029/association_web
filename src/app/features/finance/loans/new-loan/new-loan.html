@@ -57,8 +57,8 @@
             <div class="formgrid" data-testid="new-loan-new-borrower">
               <ams-field label="الاسم" hint="الاسم رباعي كما في البطاقة" [(value)]="newName" />
               <ams-field label="تليفون" hint="للتواصل والواتساب من هاتف الموظف" [optional]="true" [(value)]="newPhone" />
-              <ams-field label="المركز" kind="select" hint="من قائمة الإعدادات" [options]="centerOptions()" [value]="newCenter() ?? ''" (valueChange)="setCenter($any($event))" />
-              <ams-field label="القرية" kind="select" hint="تظهر قرى المركز المختار فقط" [options]="villageOptions()" [value]="newVillage() ?? ''" (valueChange)="newVillage.set($any($event))" />
+              <ams-field label="المركز" kind="select" hint="من قائمة الإعدادات" [options]="centerOptions()" [value]="newCenter()" (valueChange)="setCenter($event)" />
+              <ams-field label="القرية" kind="select" hint="تظهر قرى المركز المختار فقط" [options]="villageOptions()" [value]="newVillage()" (valueChange)="newVillage.set($event)" />
               @if (placeEmpty()) {
                 <app-loan-setup-hint [line]="hints().byKey.place" />
               }
@@ -70,8 +70,8 @@
       <section data-testid="new-loan-terms-form" aria-label="التمويل">
         <h3 class="ln-h">التمويل</h3>
         <div class="formgrid">
-          <ams-field label="نوع التمويل" kind="select" hint="القيمة والخصم وعدد الأقساط تُنسخ من النوع ولا تتغير بعد ذلك" [options]="productOptions()" [value]="productId() ?? ''" (valueChange)="productId.set($any($event))" />
-          <ams-field label="اسم المشروع" kind="select" hint="النشاط الذي يموّله القرض" [options]="projectOptions()" [value]="projectId() ?? ''" (valueChange)="projectId.set($any($event))" />
+          <ams-field label="نوع التمويل" kind="select" hint="القيمة والخصم وعدد الأقساط تُنسخ من النوع ولا تتغير بعد ذلك" [options]="productOptions()" [value]="productId()" (valueChange)="productId.set($event)" />
+          <ams-field label="اسم المشروع" kind="select" hint="النشاط الذي يموّله القرض" [options]="projectOptions()" [value]="projectId()" (valueChange)="projectId.set($event)" />
           @if (productEmpty()) {
             <app-loan-setup-hint [line]="hints().byKey.product" />
           }
@@ -106,7 +106,7 @@
               label="ما تم تحصيله حتى الآن"
               hint="إجمالي ما دفعه المستفيد قبل النظام — صفر أو أكثر وأقل من صافي المستحق"
               [value]="collectedText()"
-              (valueChange)="collectedText.set($any($event) ?? '')"
+              (valueChange)="collectedText.set($event)"
             />
             <ams-field label="حتى تاريخ" kind="date" hint="لا يسبق تاريخ التنفيذ ولا يتجاوز اليوم — التحصيلات بعده تُسجل في النظام" [(value)]="asOfDate" />
           </div>
@@ -151,7 +151,7 @@
         <section data-testid="new-loan-payout" aria-label="الصرف">
           <h3 class="ln-h">الصرف</h3>
           <div class="formgrid">
-            <ams-field label="الحساب" kind="select" hint="يُصرف القرض من مال صندوق القرض الحسن في هذا الحساب" [options]="accountOptions()" [value]="payoutAccount() ?? ''" (valueChange)="payoutAccount.set($any($event))" />
+            <ams-field label="الحساب" kind="select" hint="يُصرف القرض من مال صندوق القرض الحسن في هذا الحساب" [options]="accountOptions()" [value]="payoutAccount()" (valueChange)="payoutAccount.set($event)" />
             <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
             @if (accountEmpty()) {
               <app-loan-setup-hint [line]="hints().byKey.account" />

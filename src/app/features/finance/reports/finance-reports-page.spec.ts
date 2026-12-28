@@ -264,6 +264,15 @@ describe('FinanceReportsPage', () => {
     });
   });
 
+  it("the loan fund's report is not asked for when that fund is not the person's", async () => {
+    const mine = { has: (p: string) => p !== 'Finance.Funds.AllFunds', hasAny: () => true, employeeId: () => null };
+    TestBed.overrideProvider(PermissionService, { useValue: mine });
+    const { el, settle } = await open('r=loan-fund');
+    await settle();
+    expect(calls.some((c) => c.url.endsWith('/fund-summary'))).toBe(false);
+    expect(el.textContent).toContain('صندوق القرض الحسن خارج صناديقك.');
+  });
+
   describe('retyping a date slowly', () => {
     afterEach(() => vi.useRealTimers());
     const slowly = async (from: string) => {

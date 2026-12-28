@@ -102,7 +102,9 @@ async function documents() {
 
   const [now, last] = [await fromDocuments(THIS), await fromDocuments(LAST)];
   for (const [name, r, sums] of [['this month', after.now, now], ['last month', after.last, last]]) {
-    const wrong = r.funds.filter((f) => cents(f.income) !== (sums[f.fundId]?.income ?? 0) || cents(f.expense) !== (sums[f.fundId]?.expense ?? 0));
+    // A fund's figures hold its pockets' (ticket 226), and each pocket is a row of its own too.
+    const of = (f, key) => r.funds.filter((x) => x.fundId === f.fundId || x.parentFundId === f.fundId).reduce((n, x) => n + (sums[x.fundId]?.[key] ?? 0), 0);
+    const wrong = r.funds.filter((f) => cents(f.income) !== of(f, 'income') || cents(f.expense) !== of(f, 'expense'));
     const missing = Object.keys(sums).filter((id) => !r.funds.some((f) => f.fundId === id));
     proof.check(`${name}: every fund's income and expense are its documents'`, !wrong.length && !missing.length, [...wrong.map((f) => f.fundNameAr), ...missing].join(', ') || `${r.funds.length} funds`);
   }
@@ -115,7 +117,9 @@ const isSummary = (r) => new URL(r.url()).pathname === '/api/finance/reports/sum
 /** Does `act`, and gives the answer the page then got. */
 async function answerOf(page, act) {
   const [response] = await Promise.all([page.waitForResponse(isSummary, { timeout: 30000 }), act()]);
-  const body = await response.json();
+  const answer = await response.json();
+  // The page keeps the pockets out until «عرض الجيوب» is on.
+  const body = { ...answer, funds: answer.funds.filter((f) => !f.parentFundId) };
   await page.locator(VIEW).waitFor({ timeout: 20000 });
   await settled(page);
   return body;

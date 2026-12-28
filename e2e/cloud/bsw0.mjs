@@ -55,7 +55,6 @@ const PAGES = [
   // INV3-W: the stock entries list is gone (V3); the V3 documents list «المستندات» carries the date range.
   ['documents', '/inventory/documents'],
   ['transactions', '/finance/transactions?tab=register'],
-  ['entries', '/finance/transactions?tab=entries'],
   ['report «الأرصدة»', '/reports?m=finance&r=balances'],
   ['report «الإيرادات والمصروفات»', '/reports?m=finance&r=ie'],
 ];

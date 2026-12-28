@@ -60,11 +60,6 @@ export const TRANSACTION_WAY_OUT: Readonly<Record<string, string>> = {
   'Finance.AmountRequired': 'أدخل مبلغ المسودة (أكبر من صفر) ثم احفظها قبل الترحيل.',
   'Finance.CategoryRequired': 'اختر البند في المسودة ثم احفظها قبل الترحيل.',
   'Finance.KitchenOnlyOnKitchenFund': 'المطبخ والموسم لحركات صندوق المطبخ فقط — أزل المطبخ والموسم أو اختر صندوق المطبخ.',
-  // R2W6: a settling income / expense (`settlesEntryId`).
-  'Entry.OverSettled':
-    'المبلغ أكبر من المتبقي على المستحق (بعد السدادات التي تنتظر الترحيل) — أدخل مبلغًا أقل.',
-  'Entry.SettlementInvalid':
-    'لا يمكن ربط هذا المستند بالمستحق — يجب أن يكون المستحق مُرحّلًا ومن الصندوق نفسه.',
   'Finance.SeasonNotOfKitchen':
     'الموسم المختار لا يتبع هذا المطبخ — اختر موسمًا من مواسم المطبخ نفسه أو أزل الموسم.',
   // R2W-FU4 (R2-FIX-2 F-3): reversing a collection of a written-off loan.
@@ -73,15 +68,6 @@ export const TRANSACTION_WAY_OUT: Readonly<Record<string, string>> = {
   'Loan.HasPendingCollections':
     'على القرض تحصيلات لم تُرحَّل — رحّلها أو ألغِها أولًا ثم اعكس الصرف.',
 };
-
-/** The codes that send the user back to the Draft's edit form (the way out is fixing a field). */
-export const TRANSACTION_EDIT_CODES: ReadonlySet<string> = new Set([
-  'Finance.AccountRequired',
-  'Finance.AmountRequired',
-  'Finance.CategoryRequired',
-  'Finance.KitchenOnlyOnKitchenFund',
-  'Finance.SeasonNotOfKitchen',
-]);
 
 /** A failed transaction call's Arabic message: the way-out text for the codes above (with the account `balance` for
  * `Finance.InsufficientBalance` when the caller knows it), else `financeErrorMessage`. */

@@ -25,7 +25,6 @@ export const FINANCE_SETTING_KEYS = {
   // no longer returns it).
   LoansDaysToExecution: 'Finance.Loans.DaysToExecution',
   LoansLateGraceDays: 'Finance.Loans.LateGraceDays',
-  EntriesOpeningBalancesUntil: 'Finance.Entries.OpeningBalancesUntil',
   // SPM (plan §2, §4.5): the shown-month switch day, 1-28, default 20.
   SponsorshipsMonthSwitchDay: 'Finance.Sponsorships.MonthSwitchDay',
 } as const;

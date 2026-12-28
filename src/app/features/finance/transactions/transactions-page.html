@@ -108,18 +108,18 @@
 <ams-dialog [(open)]="filtersOpen" title="تصفية الحركات" size="md" [showSave]="false" [closeLabel]="'عرض الحركات (' + totalCount() + ')'" testId="register-filters-window">
   @if (filtersOpen()) {
     <div class="tx-filters" data-testid="register-filters">
-      <ams-field label="المصدر" kind="select" data-testid="source-filter" [options]="sourceOptions" [value]="filters().source" (valueChange)="setFilter('source', $any($event))" />
+      <ams-field label="المصدر" kind="select" data-testid="source-filter" [options]="sourceOptions" [value]="filters().source || null" (valueChange)="setFilter('source', $event)" />
       @if (fundScope.fundIdParam() !== null) {
         <p class="note tx-filters__wide" data-testid="fund-from-header">الصندوق: {{ fundScope.selectedFund()?.nameAr ?? '—' }}، كما هو مختار أعلى الصفحة.</p>
       } @else if (fundScope.funds().length > 1) {
-        <ams-field label="الصندوق" kind="select" data-testid="fund-filter" [options]="fundOptions()" [value]="filters().fundId" (valueChange)="setFund($any($event))" />
+        <ams-field label="الصندوق" kind="select" data-testid="fund-filter" [options]="fundOptions()" [value]="filters().fundId || null" (valueChange)="setFund($event)" />
       }
       <app-account-picker label="الحساب" data-testid="account-filter" [selectedLabel]="accountName()" [value]="filters().accountId || null" (valueChange)="setFilter('accountId', $event)" />
-      <ams-field label="البند" kind="select" data-testid="category-filter" [options]="categoryOptions()" [value]="filters().categoryId" (valueChange)="setFilter('categoryId', $any($event))" />
-      <ams-field label="النوع" kind="select" data-testid="type-filter" [options]="typeOptions" [value]="filters().type" (valueChange)="setFilter('type', $any($event))" />
-      <ams-field label="الحالة" kind="select" data-testid="status-filter" [options]="statusOptions" [value]="filters().status" (valueChange)="setFilter('status', $any($event))" />
+      <ams-field label="البند" kind="select" data-testid="category-filter" [options]="categoryOptions()" [value]="filters().categoryId || null" (valueChange)="setFilter('categoryId', $event)" />
+      <ams-field label="النوع" kind="select" data-testid="type-filter" [options]="typeOptions" [value]="filters().type || null" (valueChange)="setFilter('type', $event)" />
+      <ams-field label="الحالة" kind="select" data-testid="status-filter" [options]="statusOptions" [value]="filters().status || null" (valueChange)="setFilter('status', $event)" />
       <ams-date-range class="tx-filters__wide" data-testid="date-filter" fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="filters().from" [to]="filters().to" (fromChange)="setFilter('from', $event)" (toChange)="setFilter('to', $event)" />
-      <app-party-picker class="tx-filters__wide" [type]="filters().partyType" [partyId]="filters().partyId" (changed)="setParty($event)" />
+      <app-party-picker class="tx-filters__wide" [type]="filters().partyType" [partyId]="filters().partyId" [partyName]="partyName()" (changed)="setParty($event)" />
     </div>
   }
   <span amsDialogFooter>
@@ -130,7 +130,7 @@
 </ams-dialog>
 
 <app-change-fund-dialog [ask]="moving()" (closed)="moving.set(null)" (changed)="onFundChanged()" />
-<app-transaction-create-drawer [type]="newType()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (changed)="onChanged()" />
+<app-transaction-create-drawer [type]="newType()" (closed)="closeNew()" (changed)="onChanged()" />
 <app-transaction-drawer
   [transactionId]="drawer.id()"
   [print]="printFor() !== null && printFor() === drawer.id()"

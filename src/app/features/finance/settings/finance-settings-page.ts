@@ -17,7 +17,7 @@ import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
-type EditorKind = 'bool' | 'number' | 'money' | 'date' | 'extensions' | 'account' | 'text';
+type EditorKind = 'bool' | 'number' | 'money' | 'extensions' | 'account' | 'text';
 
 interface SettingText {
   readonly label: string;
@@ -81,13 +81,6 @@ const SETTING_TEXT: Record<string, SettingText> = {
     description: 'فئات العملة في جرد الخزينة، مفصولة بفاصلة (مثل 200,100,50). تُرتَّب من الأكبر للأصغر.',
     editor: 'text',
     order: 6,
-  },
-  [FINANCE_SETTING_KEYS.EntriesOpeningBalancesUntil]: {
-    label: 'آخر تاريخ لأرصدة البداية',
-    group: 'التسويات البسيطة',
-    description: 'التسويات البسيطة من قالب «أرصدة البداية» تُقبل بتاريخ حتى هذا اليوم فقط. «مقفلة» ترفض كل أرصدة البداية.',
-    editor: 'date',
-    order: 10,
   },
 };
 

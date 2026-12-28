@@ -23,7 +23,7 @@ import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
-import { NOT_IN_SCOPE, problemCode, safeValue } from '../../shared/finance-errors';
+import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
 import { BorrowerEdit } from '../borrower/borrower-edit';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { loanErrorMessage } from '../shared/loan-errors';
@@ -86,7 +86,6 @@ export class LoanDrawer {
 
   private readonly has = (p: string): boolean => this.permissions.has(p);
   protected readonly canViewTransactions = computed(() => this.has(FinancePermissions.Transactions.View));
-  protected readonly canViewEntries = computed(() => this.has(FinancePermissions.Entries.View));
 
   protected readonly detail = safeHttpResource<LoanDetail>(() => {
     const id = this.loanId();
@@ -180,8 +179,6 @@ export class LoanDrawer {
   protected readonly error = signal<string | null>(null);
   /** The loan fund was short for the payout (association_docs#157). */
   protected readonly fundAsk = new FundAsk();
-  /** The refusal is about an old write-off that waits in «التسويات البسيطة»: the way there. */
-  protected readonly toEntries = signal(false);
 
   private readonly asked = signal<LoanActionKind | null>(null);
   /** The action asked in the window, while the loan still takes it. */
@@ -289,7 +286,6 @@ export class LoanDrawer {
     } catch (error: unknown) {
       if (again && this.fundAsk.met(error, again)) return false;
       this.say(loanErrorMessage(error, this.errorDisplay));
-      this.toEntries.set(problemCode(error) === 'Loan.WriteOffDraftWaiting');
       return false;
     } finally {
       this.reload();
@@ -300,7 +296,6 @@ export class LoanDrawer {
   private say(message: string | null): void {
     this.fundAsk.clear();
     this.error.set(message);
-    this.toEntries.set(false);
   }
 
   // ─── leaving an action, or the window ───────────────────────────────────────────────────────

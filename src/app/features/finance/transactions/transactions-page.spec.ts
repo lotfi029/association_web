@@ -10,6 +10,7 @@ import { plainText } from '@util/date';
 import { TransactionsPage } from './transactions-page';
 
 const LIST = '/api/finance/transactions';
+const FAMILIES = '/api/finance/lookups/beneficiaries';
 const VIEWS_KEY = 'ams.views.E1.ftx.register';
 
 const row = (id: string, more: Partial<Record<keyof TransactionSummary, unknown>> = {}) =>
@@ -25,13 +26,17 @@ describe('TransactionsPage', () => {
   let rows: readonly TransactionSummary[];
   let funds: readonly ReturnType<typeof fund>[];
   let denied: readonly string[];
+  /** Every permission of the caller; null: all but `denied`. */
+  let reads: readonly string[] | null;
   let fails: boolean;
+  const family = { id: 'B1', number: 'F1', fullNameAr: 'أسرة أولى' };
 
   beforeEach(() => {
     calls = [];
     rows = [row('1', { source: 'Kitchen' }), row('2', { source: 'Manual' })];
     funds = [fund('F1', 'صندوق')];
     denied = [];
+    reads = null;
     fails = false;
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     const handle = (req: HttpRequest<unknown>): Observable<HttpResponse<unknown>> => {
@@ -40,9 +45,10 @@ describe('TransactionsPage', () => {
       if (req.url === '/api/finance/accounts') return of(new HttpResponse({ body: [{ id: 'A1', number: '1', nameAr: 'الخزينة', fundId: 'F1', fundNameAr: 'صندوق' }] }));
       if (req.url === LIST && fails) return throwError(() => new HttpErrorResponse({ status: 500, url: LIST }));
       if (req.url === LIST) return of(new HttpResponse({ body: { items: rows, totalCount: 60, page: 1, pageSize: 20 } }));
+      if (req.url === FAMILIES) return of(new HttpResponse({ body: req.params.has('ids') ? [family] : [family, { id: 'B2', number: 'F2', fullNameAr: 'أسرة أخرى' }] }));
       return NEVER;
     };
-    const has = (p: string) => !denied.includes(p);
+    const has = (p: string) => (reads ? reads.includes(p) : !denied.includes(p));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'finance/transactions', component: TransactionsPage }]),
@@ -137,8 +143,8 @@ describe('TransactionsPage', () => {
     });
 
     it('«مسح التصفية» clears it with the party, from the address too, on a later page as well', async () => {
-      const { press } = await open('&source=Kitchen&partyType=Association&page=2');
-      expect([asked().get('source'), asked().get('partyType')]).toEqual(['Kitchen', 'Association']);
+      const { press } = await open('&source=Kitchen&partyType=Family&partyId=B1&page=2');
+      expect([asked().get('source'), asked().get('partyType')]).toEqual(['Kitchen', 'Family']);
       await press('تصفية');
       await press('مسح التصفية');
       expect([asked().has('source'), asked().has('partyType')]).toEqual([false, false]);
@@ -197,6 +203,32 @@ describe('TransactionsPage', () => {
   });
 
   describe('the filters', () => {
+    it('a family: searched in the Finance lookup, then named in its chip', async () => {
+      const { el, press, settle, chips } = await open();
+      await press('تصفية');
+      const kind = el.querySelector<HTMLSelectElement>('[data-testid="party-filter-type"] select')!;
+      expect([...kind.options].map((o) => o.textContent!.trim())).toEqual(['الكل', 'كفيل', 'أسرة', 'مورد']);
+      kind.value = 'Family';
+      kind.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+      expect(address()).toEqual({ tab: 'register' });
+      el.querySelector<HTMLInputElement>('[data-testid="party-filter-party"] input')!.dispatchEvent(new Event('focus'));
+      await settle();
+      [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent!.includes('أسرة أولى'))!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      await settle();
+      expect(address()).toEqual({ tab: 'register', partyType: 'Family', partyId: 'B1' });
+      expect([asked().get('partyType'), asked().get('partyId')]).toEqual(['Family', 'B1']);
+      expect(chips()).toEqual(['الطرف: أسرة أولى']);
+    });
+
+    it('a sponsor from an address, for who may not look sponsors up: named as the rows name them, and not offered', async () => {
+      reads = ['Finance.Transactions.View'];
+      rows = [row('1', { party: { type: 'Sponsor', id: 'S1', nameAr: 'كفيل أول' } })];
+      const { chips } = await open('&partyType=Sponsor&partyId=S1');
+      expect(asked().get('partyType')).toBe('Sponsor');
+      expect(chips()).toEqual(['الطرف: كفيل أول']);
+    });
+
     it('come back from the address by name, and a chip takes off its own', async () => {
       const { el, settle, chips } = await open('&type=Income&accountId=A1&from=2026-12-01&fundId=F1');
       expect(askedAll()).toEqual({ type: 'Income', accountId: 'A1', from: '2026-12-01', fundId: 'F1', page: '1', size: '20' });

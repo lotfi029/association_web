@@ -37,7 +37,7 @@ export const ROLES = {
   // R2W0 (Finance rev. 2): the API's `scripts/kproof/users.json` LoansOfficer (Loans.View/Manage/Collect).
   LoansOfficer: 'kproof.loansofficer@local',
   // PTY P6: the dedicated sponsorship-only reader (no role, one grant Beneficiaries.Sponsorships.View) - created by
-  // e2e/cloud/pty.mjs and the API's pty proof, never a shared role user.
+  // e2e/cloud/frd.mjs, never a shared role user.
   PtyReader: 'kproof.ptyreader@local',
   // SFW: the kitchen-store reader (no role, one grant Kitchen.Store.View) - created by e2e/cloud/sfw.mjs.
   SfwStoreReader: 'kproof.sfwstore@local',

@@ -1,6 +1,6 @@
 // «قبض», «صرف» and «تحويل» in one step, with the file (ticket 150): live web proof, through the real /login, on desktop and
 // phone at once.
-//   Data: KPROOF-DD {tag} through the API (UTF-8 from node; nothing deleted): for each width its own accounts and one open bill.
+//   Data: KPROOF-DD {tag} through the API (UTF-8 from node; nothing deleted): for each width its own accounts.
 //   Shared: a sponsor, a supplier and a family.
 //   1  the starting values: no account and no fund in «قبض» and «صرف»; an account carries every fund's money, so picking one picks no fund
 //   2  each window posts in one press with its file: one document, one posting, the balance moved once. The document then
@@ -12,8 +12,7 @@
 //   6  more than the account has: the draft stays, the window says why, and closing it then asks nothing
 //   7  closing asks when something was typed; what is missing is named before anything is sent
 //   8  the document is found by its sponsor and by its family, on their pages and by the register's party filter
-//   9  settles mode, from «المستحقات المفتوحة» and from its address
-//  10  every place with a create button opens the windows: «الرئيسية», the finance home, the register, a simple entry's «نعم»
+//  10  every place with a create button opens the windows: «الرئيسية», the finance home, the register
 //  11  on a phone the main button is on the screen and nothing covers it, at the top of the form, at its end, and on a screen
 //      as short as a keyboard leaves it
 //  12  the clerk without «ترحيل»: «حفظ كمسودة» is the one main button (desktop)
@@ -152,12 +151,7 @@ async function makeData() {
       const nameAr = `KPROOF ${word} ${name === 'phone' ? 'هاتف' : 'مكتب'} ${TAG}`;
       return { name: nameAr, id: await fin.createAccount(admin, { nameAr, fundId, opening }) };
     };
-    const bill = (await must('Admin', 'POST', '/api/finance/entries', {
-      template: 'Bill', date: today(), amount: 400, fundId: general, fromPlace: null, toPlace: null, fromCategoryId: null, toCategoryId: fin.categoryId('GENERAL-EXP'),
-      partySupplierId: null, partyText: `KPROOF مورد ${TAG}`, relatedTransactionId: null, sourceEntryId: null, description: `KPROOF فاتورة ${name} ${TAG}`, reason: null, reference: null,
-    })).id;
-    await must('Admin', 'POST', `/api/finance/entries/${bill}/submit`, undefined);
-    widths[name] = { cash: await at('خزينة', general, 9000), poor: await at('خزينة شبه فارغة', general, 10), kitchen: await at('خزينة مطبخ', kitchen, 0), bill };
+    widths[name] = { cash: await at('خزينة', general, 9000), poor: await at('خزينة شبه فارغة', general, 10), kitchen: await at('خزينة مطبخ', kitchen, 0) };
   }
   return { parties, widths, funds: { general: fundName(general), kitchen: fundName(kitchen) } };
 }
@@ -457,38 +451,6 @@ async function askFirst(s, name, allowed) {
   await clean(s, label, allowed);
 }
 
-/** 9. */
-async function settling(s, name, d, allowed) {
-  const { page } = s;
-  const label = `${name} settles mode`;
-  const entry = await must('Admin', 'GET', `/api/finance/entries/${d.bill}`);
-  await visit(page, `${REGISTER}&new=1&kind=Expense&settles=${d.bill}`);
-  await tid(page, 'settles-banner').waitFor({ timeout: 15000 });
-  await settled(page);
-  await tid(page, 'dialog-cancel').locator('button').click();
-  await proof.until(`${label}: opens from its address, and closes with no question`, async () => (await tid(page, 'drawer-window').count()) === 0);
-
-  await visit(page, '/finance/transactions?tab=open');
-  await settled(page);
-  await tid(page, 'open-weowe').locator(`[data-entry="${entry.number}"]`).locator('[data-testid="open-pay"]').click();
-  const banner = tid(page, 'settles-banner');
-  await banner.waitFor({ timeout: 15000 });
-  await settled(page);
-  const shown = [flat(await banner.innerText()), await group(page, 'المبلغ').locator('input').inputValue(), await group(page, 'البند').count(), await tid(page, 'tx-party').count()];
-  proof.check(`${label}: the entry, its open amount, and neither a category nor a party to choose`, shown[0].includes(entry.number) && Number(shown[1]) === 400 && shown[2] === 0 && shown[3] === 0, shown.join(' | '));
-  const notes = `KPROOF سداد ${name} ${TAG}`;
-  await account(page, d.cash.name);
-  await type(page, 'المبلغ', 150);
-  await type(page, 'البيان', notes);
-  await main(page).click();
-  await tid(page, 'tx-path').waitFor({ timeout: 15000 });
-  await settled(page);
-  const doc = await once(label, notes);
-  const [paid, left] = [await must('Admin', 'GET', `${T}/${doc.id}`), await must('Admin', 'GET', `/api/finance/entries/${d.bill}`)];
-  proof.check(`${label}: it settles the entry, with its party, and 250 is left`, paid.settlesEntryId === d.bill && paid.payeeText === entry.partyName && left.openAmount === 250, `${paid.payeeText} ${left.openAmount}`);
-  await clean(s, label, allowed);
-}
-
 /** 10. */
 async function everyDoor(s, name, allowed) {
   const { page } = s;
@@ -507,11 +469,6 @@ async function everyDoor(s, name, allowed) {
     'the register': async (kind) => {
       await visit(page, REGISTER);
       await tid(page, 'register-actions').getByRole('button', { name: LABELS[kind], exact: true }).click();
-    },
-    'a simple entry, «نعم»': async (kind) => {
-      await visit(page, '/finance/transactions?tab=entries&new=1');
-      await tid(page, 'moved-yes').click();
-      await tid(page, `moved-${kind.toLowerCase()}`).click();
     },
   };
   for (const [door, open] of Object.entries(doors)) {
@@ -553,7 +510,6 @@ async function walk(s, name, all) {
     await doubleClick(s, name, d);
     await refusedPosting(s, name, d, allowed);
     await askFirst(s, name, allowed);
-    await settling(s, name, d, allowed);
     await everyDoor(s, name, allowed);
   } catch (e) {
     proof.fail(`${name} threw: ${e.stack ?? e}`);

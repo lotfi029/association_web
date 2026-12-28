@@ -31,7 +31,7 @@
 
 .sechead {
   margin: var(--s4) 0 var(--s2);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 
@@ -50,19 +50,8 @@
   display: none;
 }
 
-// R2W6: the settles-mode banner («يسدد: …»).
-.settles-banner {
-  display: grid;
-  gap: var(--s1);
-  padding: var(--s3);
-  margin-block-end: var(--s3);
-  border-radius: var(--r-input);
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-bd);
-}
-
-// PTY P6: the transaction drawer's «أطراف الحركة» (party lines) - a small table that scrolls inside the drawer, never the page.
-.party-lines {
+// The families an order pays: a small table that scrolls inside the drawer, never the page.
+.tx-families {
   overflow-x: auto;
   max-width: 100%;
 
@@ -91,11 +80,6 @@
     text-align: end;
     white-space: nowrap;
   }
-}
-
-.party-lines__for {
-  display: block;
-  color: var(--text-3);
 }
 
 // A new document: its fund, shown and never asked, and the one choice of who the party is.

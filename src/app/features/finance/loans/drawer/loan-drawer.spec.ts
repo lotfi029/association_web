@@ -244,17 +244,6 @@ describe('LoanDrawer', () => {
     expect(words(byId('loan-writeoffs'))).toContain('منى');
   });
 
-  it('an old write-off that waits: the refusal leads to «التسويات البسيطة», and what was typed stays', async () => {
-    answers[`POST ${LOAN}/write-off`] = () => throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Loan.WriteOffDraftWaiting', status: 409, detail: 'نص الخادم عن الإعفاء القديم.' } }));
-    await open();
-    await choose('writeoff');
-    await write('وفاة');
-    await press('loan-writeoff-save');
-    expect(words(byId('loan-action-error'))).toBe('نص الخادم عن الإعفاء القديم. افتح «التسويات البسيطة»');
-    expect(byId('loan-to-entries')?.getAttribute('href')).toBe('/finance/transactions?tab=entries');
-    expect(byId('drawer-window')!.querySelector('textarea')!.value).toBe('وفاة');
-  });
-
   it('only the write-off that stands is reversed, with a reason, by who may', async () => {
     status = 'WrittenOff';
     writeOffs = [off('w2'), off('w1', true)];
@@ -267,7 +256,7 @@ describe('LoanDrawer', () => {
     expect([posts(), sent]).toEqual([[`POST ${LOAN}/write-offs/w2/reverse`], [{ reason: 'أخطأنا' }]]);
 
     fixture.destroy();
-    held = (p) => p !== P.Entries.Create && p !== P.Entries.Free;
+    held = (p) => p !== P.Loans.WriteOff;
     await open();
     expect(byId('loan-writeoffs')).not.toBeNull();
     expect(byId('loan-writeoff-reverse')).toBeNull();

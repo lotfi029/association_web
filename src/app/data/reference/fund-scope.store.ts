@@ -62,6 +62,11 @@ export class FundScopeStore {
   readonly fundIdParam = computed(() => (this.ready() ? this._selectedFundId() : null));
   readonly selectedFund = computed(() => this.funds().find((f) => f.id === this._selectedFundId()) ?? null);
 
+  /** The person's funds are known, and none is of this kind: a read of that fund would be refused. */
+  lacks(kind: string): boolean {
+    return this.canRead() && this.loaded() && !this.hasAll() && !this.all().some((f) => f.kind === kind);
+  }
+
   /** Idempotent, safe from a `computed`/`effect`; a failed load stays unloaded so the next call retries. */
   ensureLoaded(): void {
     if (this._funds() !== null || this.inFlight || !this.canRead()) return;

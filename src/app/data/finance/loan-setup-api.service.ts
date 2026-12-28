@@ -1,10 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
-  LoanAccountLookupItem,
   LoanCenterItem,
   LoanProductItem,
-  LoanProductLookupItem,
   LoanProjectItem,
   LoanSettings,
   LoanVillageItem,
@@ -83,22 +81,5 @@ export class LoanSetupApiService {
   }
   updateSettings(settings: LoanSettings) {
     return this.http.put<void>(`${this.base}/settings`, settings);
-  }
-
-  /** The accounts a loan is paid from or collected into: every active one. */
-  accountLookup() {
-    return this.http.get<readonly LoanAccountLookupItem[]>(`${this.base}/lookups/accounts`);
-  }
-  centerLookup() {
-    return this.http.get<readonly LoanCenterItem[]>(`${this.base}/lookups/centers`);
-  }
-  villageLookup(centerId: string | null) {
-    return this.http.get<readonly LoanVillageItem[]>(`${this.base}/lookups/villages`, { params: queryParams({ centerId }) });
-  }
-  projectLookup() {
-    return this.http.get<readonly LoanProjectItem[]>(`${this.base}/lookups/projects`);
-  }
-  productLookup() {
-    return this.http.get<readonly LoanProductLookupItem[]>(`${this.base}/lookups/products`);
   }
 }

@@ -61,7 +61,7 @@ import { safeHttpResource } from '@util/safe-resource';
       border-top: 2px solid var(--text-3);
     }
     .sub-h {
-      font-size: 14px;
+      font-size: var(--fs-body);
       margin: var(--s3) 0 var(--s2);
     }
     .donors {

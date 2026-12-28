@@ -1,3 +1,7 @@
+// RETIRED (association_docs#224, #225): this proof drove the party accounts (their tab, windows, moves and statement), which were removed with their routes. The family and sponsor pages are proved by fmo1.mjs, the pockets by pockets.mjs; frd.mjs makes PtyReader.
+// Kept as history; it exits without running.
+console.log('pty.mjs is retired (association_docs#159) - the pages it drove were removed.');
+process.exit(0);
 // PTY P6 (party accounts) live web proof, through the real /login, on the API of association_api's branch.
 //   Data: KPROOF-PTY-W {tag} through the API as Admin (UTF-8 from node; nothing deleted).
 //   Money reader (Admin, desktop 1440):

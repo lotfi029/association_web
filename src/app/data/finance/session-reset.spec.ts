@@ -5,7 +5,6 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { SessionResets } from '@core/auth/session-resets';
-import { CategoryKindStore } from './category-kind.store';
 import { LoanReadinessStore } from './loan-readiness.store';
 import { LoanSetupStore } from './loan-setup.store';
 
@@ -65,33 +64,26 @@ describe('session reset (WEB-5, LW-3)', () => {
     expect(store.state()).toBe('loading');
   });
 
-  it('LoanSetupStore and CategoryKindStore: reset empties them and drops a load in flight', async () => {
-    setUp(['Finance.Loans.View', 'Finance.Categories.View']);
+  it('LoanSetupStore: reset empties it and drops a load in flight', async () => {
+    setUp(['Finance.Loans.View']);
     const setup = TestBed.inject(LoanSetupStore);
-    const kinds = TestBed.inject(CategoryKindStore);
     void setup.ensureLoaded();
-    kinds.ensureLoaded();
     const centers = http.expectOne((r) => r.url === '/api/finance/loans/setup/centers' || r.url.includes('centers'));
     const villages = http.expectOne((r) => r.url.includes('villages'));
     const projects = http.expectOne((r) => r.url.includes('projects'));
-    const categories = http.expectOne((r) => r.url === '/api/finance/categories');
 
     setup.reset();
-    kinds.reset();
     centers.flush([{ id: 'c1', nameAr: 'مركز', isActive: true }]);
     villages.flush([]);
     projects.flush([]);
-    categories.flush([{ id: 'k1', kind: 'LoanPayout' }]);
     await settle();
     expect(setup.loaded()).toBe(false);
     expect(setup.centers()).toEqual([]);
-    expect(kinds.kindOf('k1')).toBeNull();
   });
 
   it('SessionResets.resetAll (what ReferenceStore.invalidateAll calls) resets every created store', () => {
     setUp([]);
     const setup = TestBed.inject(LoanSetupStore);
-    TestBed.inject(CategoryKindStore);
     setup.loaded.set(true);
     TestBed.inject(SessionResets).resetAll();
     expect(setup.loaded()).toBe(false);

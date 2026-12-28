@@ -2,7 +2,7 @@ import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
 import { openOnNewParam } from '@core/router/new-param';
 import { Component, DestroyRef, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { map, of } from 'rxjs';
+import { map } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { AmsSavedViews, type SavedView, viewFilters } from '@ui/saved-views/saved-views';
 import { signedMoney, rowSign } from '../shared/effect';
@@ -15,7 +15,7 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import type { CategoryLookupItem } from '@data/finance/models/finance-lookup.model';
 import type { TransactionPage, TransactionSummary } from '@data/finance/models/transaction.model';
-import { PartyAccountsApiService } from '@data/finance/party-accounts-api.service';
+import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
@@ -118,7 +118,7 @@ interface ChosenFilter {
 export class TransactionsPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly financeNames = inject(FinanceNamesStore);
-  private readonly parties = inject(PartyAccountsApiService);
+  private readonly lookups = inject(FinanceLookupsApiService);
   private readonly reference = inject(ReferenceStore);
   protected readonly fundScope = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
@@ -151,20 +151,16 @@ export class TransactionsPage {
   constructor() {
     useResolvedNames(computed(() => { const id = this.supplierId(); return id ? [id] : []; }), 'supplier');
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer|FundTransfer` opens that document's create drawer.
-    // R2W6: `&settles=<entryId>` (from «المستحقات المفتوحة») opens it in settles mode — an expense pays a WeOwe entry,
-    // an income collects an OwedToUs one.
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
     const kind = query.get('kind');
-    const settles = query.get('settles');
     openOnNewParam(
       () => this.canCreate(),
       () => true,
       () => {
         const type = kind === 'Expense' || kind === 'Transfer' || kind === 'FundTransfer' ? kind : 'Income';
-        this.settlesEntryId.set(settles && (type === 'Income' || type === 'Expense') ? settles : null);
-        this.openNew(type, true);
+        this.openNew(type);
       },
-      ['kind', 'settles'],
+      ['kind'],
     );
     this.fundScope.ensureLoaded();
     this.show(readFilters((key) => query.get(key)));
@@ -240,17 +236,18 @@ export class TransactionsPage {
     const id = this.filters().accountId;
     return id ? (this.financeNames.accounts().get(id)?.nameAr ?? null) : null;
   });
-  private readonly party = safeRxResource({
-    params: () => {
-      const { partyType: type, partyId: id } = this.filters();
-      return type && type !== 'Supplier' && id ? { type, id } : undefined;
-    },
-    stream: ({ params }) => (params ? this.parties.byParty(params.type, params.id).pipe(map((d) => d.nameAr)) : of(null)),
+  private readonly family = safeRxResource({
+    params: () => (this.filters().partyType === 'Family' ? (this.filters().partyId ?? undefined) : undefined),
+    stream: ({ params }) => this.lookups.beneficiaries({ ids: [params] }).pipe(map((rows) => rows[0]?.fullNameAr ?? null)),
   });
-  private readonly supplierId = computed(() => (this.filters().partyType === 'Supplier' ? this.filters().partyId : null));
-  private readonly partyName = computed(() => {
-    const supplier = this.supplierId();
-    return supplier ? this.reference.suppliers().get(supplier)?.nameAr : safeValue(this.party);
+  /** A sponsor is a supplier too. */
+  private readonly supplierId = computed(() => (this.filters().partyType === 'Family' ? null : this.filters().partyId));
+  /** The chosen party's name; for who may not look a sponsor up, as the rows on screen have it. */
+  protected readonly partyName = computed<string | null>(() => {
+    const id = this.filters().partyId;
+    if (!id) return null;
+    const known = this.supplierId() ? this.reference.suppliers().get(id)?.nameAr : safeValue(this.family);
+    return known ?? this.rows().find((r) => r.party?.id === id)?.party?.nameAr ?? null;
   });
 
   /** Nothing on a ready list: its button says what is on. The search is in its own box. */
@@ -269,7 +266,7 @@ export class TransactionsPage {
     add('status', 'الحالة', f.status, () => enumLabel('transactionStatus', f.status));
     add('from', 'من تاريخ', f.from, () => formatDateOnly(f.from));
     add('to', 'إلى تاريخ', f.to, () => formatDateOnly(f.to));
-    add('party', 'الطرف', f.partyType ?? '', () => (f.partyId ? this.partyName() : enumLabel('partyType', f.partyType)));
+    add('party', 'الطرف', f.partyType ?? '', () => this.partyName());
     add('needsAction', 'المطلوب', f.needsAction ? 'true' : '', () => 'تحتاج إجراء');
     add('needsReview', 'المراجعة', f.needsReview ? 'true' : '', () => 'تحتاج مراجعة');
     return out;
@@ -401,16 +398,13 @@ export class TransactionsPage {
 
   // ─── new document ────────────────────────────────────────────────────────────────────────
   protected readonly newType = signal<EditableTransactionType | null>(null);
-  protected readonly settlesEntryId = signal<string | null>(null);
 
   protected closeNew(): void {
     this.newType.set(null);
-    this.settlesEntryId.set(null);
   }
 
-  protected openNew(type: EditableTransactionType, settles = false): void {
+  protected openNew(type: EditableTransactionType): void {
     if (!this.canCreate()) return;
-    if (!settles) this.settlesEntryId.set(null);
     this.drawer.close();
     this.newType.set(type);
   }

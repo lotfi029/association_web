@@ -7,7 +7,7 @@
           <ams-pill [variant]="b.isActive ? 'success' : 'archived'">{{ b.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
           @if (canManage()) {
             <!-- Never disabled while its call runs (the call checks): the focus stays on it. -->
-            <ams-button size="sm" [variant]="b.isActive ? 'danger' : 'secondary'" data-testid="borrower-toggle" (click)="toggleActive()">{{ b.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
+            <ams-button [variant]="b.isActive ? 'danger' : 'secondary'" data-testid="borrower-toggle" (click)="toggleActive()">{{ b.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
           }
         </div>
 
@@ -59,8 +59,8 @@
       @if (confirmingDiscard()) {
         <div class="borrower__discard" role="alert" data-testid="borrower-discard">
           <span>تجاهل التغييرات؟</span>
-          <ams-button variant="danger" size="sm" (click)="closed.emit()">تجاهل</ams-button>
-          <ams-button variant="secondary" size="sm" (click)="confirmingDiscard.set(false)">متابعة التعديل</ams-button>
+          <ams-button variant="danger" (click)="closed.emit()">تجاهل</ams-button>
+          <ams-button variant="secondary" (click)="confirmingDiscard.set(false)">متابعة التعديل</ams-button>
         </div>
       }
       @if (error(); as e) {

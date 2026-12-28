@@ -290,7 +290,7 @@ async function collect(s, size, d, refused) {
 
   // From the list first: the same suggestion.
   await visit(page, `/finance/loans?center=${d.world.center}`);
-  await page.locator(`[data-testid="worklist"] tr[data-loan="${before.loan.number}"] [data-next="collect"] button`).click();
+  await page.locator(`[data-testid="worklist"] [data-row-id]:has([data-loan="${before.loan.number}"]) [data-next="collect"] button`).click();
   await tid(page, 'collect-preview').waitFor({ timeout: 15000 });
   proof.check(`${label}: the list suggests the late amount`, Number(await amountField(page).inputValue()) === late, await amountField(page).inputValue());
   await settled(page);

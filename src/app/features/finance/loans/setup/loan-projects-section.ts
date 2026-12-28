@@ -9,11 +9,10 @@ import { LoanSetupApiService } from '@data/finance/loan-setup-api.service';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import type { LoanProjectItem } from '@data/finance/models/loan-setup.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
-import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -22,7 +21,7 @@ import { ToastBus } from '@util/toast-bus';
 import { loanErrorMessage } from '../shared/loan-errors';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'name', label: 'المشروع', stackRole: 'main' },
+  { key: 'name', label: 'المشروع', stackRole: 'main', width: 320 },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
 ];
 const ACTIONS: TableColumn = { key: 'actions', label: 'إجراءات', stackRole: 'action' };
@@ -33,54 +32,55 @@ const ACTIONS: TableColumn = { key: 'actions', label: 'إجراءات', stackRol
  */
 @Component({
   selector: 'app-loan-projects-section',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPill, AmsQuickCreate, AmsTable],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsField, AmsLeaveConfirm, AmsListFrame, AmsPageFrame, AmsPill, AmsQuickCreate, AmsTable],
   styleUrls: ['../../shared/finance.scss', './setup-section.scss'],
   template: `
-    <ams-card [flush]="true" heading="المشروعات" subheading="النشاط الذي يموّله القرض." data-setup="projects">
+    <ams-page-frame>
+    <ams-list-frame
+      heading="المشروعات"
+      testId="projects"
+      searchLabel="بحث"
+      searchPlaceholder="ابحث باسم المشروع"
+      [search]="search()"
+      [loading]="!store.loaded() && !failed()"
+      [failed]="failed() && !all().length"
+      [rowCount]="rows().length"
+      errorMessage="تعذّر تحميل المشروعات."
+      [emptyTitle]="all().length ? 'لا نتائج للبحث.' : 'لا مشروعات بعد.'"
+      (searchTyped)="search.set($event)"
+      (retried)="load()"
+      data-setup="projects"
+    >
+      <span listSummary>النشاط الذي يموّله القرض.</span>
       @if (canSetup()) {
-        <div amsCardActions class="create">
-          <ams-button variant="primary" data-testid="project-new" (click)="openForm(null)">مشروع جديد</ams-button>
-        </div>
+        <ams-button listCreate variant="primary" data-testid="project-new" (click)="openForm(null)">مشروع جديد</ams-button>
       }
       @if (error(); as e) {
-        <p class="inline-error list-error" role="alert" data-testid="setup-error">{{ e }}</p>
+        <p listChosen class="inline-error list-error" role="alert" data-testid="setup-error">{{ e }}</p>
       }
-      @if (store.loaded() || all().length) {
-        <div class="find">
-          <ams-field label="بحث" placeholder="ابحث باسم المشروع" [value]="search()" (valueChange)="search.set($event ?? '')" />
-        </div>
-        @if (rows().length) {
-          <div class="rows">
-            <ams-table
-              label="المشروعات"
-              [stack]="true"
-              [customizable]="false"
-              [columns]="columns()"
-              [rows]="rows()"
-              [rowId]="rowId"
-              [cellText]="cellText"
-              [interactiveRows]="canSetup()"
-              (rowClicked)="openForm($event)"
-            >
-              <ng-template amsCellTemplate="name" let-row><strong>{{ row.nameAr }}</strong></ng-template>
-              <ng-template amsCellTemplate="status" let-row>
-                <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ cellText(row, 'status') }}</ams-pill>
-              </ng-template>
-              <ng-template amsCellTemplate="actions" let-row>
-                <ams-button variant="ghost" size="sm" (click)="openForm(row)">تعديل</ams-button>
-                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggle(row)">{{ row.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
-              </ng-template>
-            </ams-table>
-          </div>
-        } @else {
-          <ams-empty [message]="all().length ? 'لا نتائج للبحث.' : 'لا مشروعات بعد.'" />
-        }
-      } @else if (failed()) {
-        <ams-load-error message="تعذّر تحميل المشروعات." (retried)="load()" />
-      } @else {
-        <ams-loading />
-      }
-    </ams-card>
+      <ams-table
+        label="المشروعات"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [columns]="columns()"
+        [rows]="rows()"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        [interactiveRows]="canSetup()"
+        (rowClicked)="openForm($event)"
+      >
+        <ng-template amsCellTemplate="name" let-row><strong class="ams-row__name one-line" [title]="row.nameAr">{{ row.nameAr }}</strong></ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ cellText(row, 'status') }}</ams-pill>
+        </ng-template>
+        <ng-template amsCellTemplate="actions" let-row>
+          <ams-button variant="ghost" size="sm" (click)="openForm(row)">تعديل</ams-button>
+          <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggle(row)">{{ row.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
+        </ng-template>
+      </ams-table>
+    </ams-list-frame>
+    </ams-page-frame>
 
     <ams-quick-create
       [title]="editing() ? 'تعديل المشروع' : 'مشروع جديد'"

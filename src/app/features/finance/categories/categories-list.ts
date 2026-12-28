@@ -12,10 +12,13 @@ import { enumLabel, enumOptions } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
@@ -24,8 +27,8 @@ import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
-  { key: 'name', label: 'البند' },
-  { key: 'parent', label: 'البند الأب' },
+  { key: 'name', label: 'البند', width: 240 },
+  { key: 'parent', label: 'البند الأب', width: 160 },
   { key: 'appliesTo', label: 'ينطبق على' },
   { key: 'status', label: 'الحالة' },
 ];
@@ -35,16 +38,16 @@ const NEW_CATEGORY = { code: '', nameAr: '', direction: 'Expense' as CategoryDir
 
 /**
  * W8 (prototype v3.5 `vFCat`) — «بنود الإيرادات والمصروفات»: `GET /categories?direction&appliesTo&includeInactive=true`
- * (`Finance.Categories.View`), one card per direction, «بند جديد» (`…Manage`: code, name, direction — fixed at create —,
+ * (`Finance.Categories.View`), one card per direction, one under the other, «بند جديد» (`…Manage`: code, name, direction — fixed at create —,
  * applies-to, optional parent of the same direction) and a drawer (`?open=`) built from the list row (the
  * API has no `GET /categories/{id}`) with edit (name, applies-to, parent) and status (never for a
  * system category).
  */
 @Component({
   selector: 'app-categories-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsDrawer, AmsEmpty, AmsField, AmsLeaveConfirm, AmsPill, AmsTable, AmsCellTemplateDirective],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsDialog, AmsDrawer, AmsEmpty, AmsField, AmsLeaveConfirm, AmsListFrame, AmsPageFrame, AmsPill, AmsTable, AmsCellTemplateDirective],
   templateUrl: './categories-list.html',
-  styleUrls: ['../shared/finance.scss', './categories-list.scss'],
+  styleUrl: '../shared/finance.scss',
 })
 export class CategoriesListPage implements AsksBeforeLeaving {
   private readonly api = inject(FinanceCategoriesApiService);
@@ -63,6 +66,8 @@ export class CategoriesListPage implements AsksBeforeLeaving {
   protected readonly directionFilterOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...enumOptions('categoryDirection')];
   protected readonly appliesToFilterOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...enumOptions('categoryAppliesTo')];
 
+  /** The «تصفية» side window. */
+  protected readonly filtersOpen = signal(false);
   protected readonly directionFilter = signal('');
   protected readonly appliesToFilter = signal('');
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Categories.Manage));
@@ -89,6 +94,8 @@ export class CategoriesListPage implements AsksBeforeLeaving {
       rows: rows.filter((r) => r.direction === direction),
     }));
   });
+
+  protected readonly rowCount = computed(() => this.groups().reduce((n, g) => n + g.rows.length, 0));
 
   protected readonly rowId = (row: FinanceCategorySummary) => row.id;
   protected readonly cellText = (row: FinanceCategorySummary, key: string): string => {

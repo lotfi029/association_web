@@ -1,5 +1,5 @@
 import { Router } from '@angular/router';
-import type { DrawerChip } from '@ui/drawer/drawer';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { recordPageLink } from '@core/nav/record-pages';
@@ -13,7 +13,7 @@ import type { AccountDetail } from '@data/finance/models/account.model';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AMS_DRAWER_PAGE, AmsDrawer, type DrawerChip, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
@@ -48,7 +48,7 @@ interface EditForm {
  */
 @Component({
   selector: 'app-account-drawer',
-  imports: [AccountMovements, AmsButton, AmsDrawer, AmsField, AmsPill, FinanceEmployeePicker],
+  imports: [AccountMovements, AmsButton, AmsDrawer, AmsField, AmsPill, FinanceEmployeePicker, NgTemplateOutlet],
   templateUrl: './account-drawer.html',
   styleUrl: '../shared/finance.scss',
 })
@@ -59,6 +59,7 @@ export class AccountDrawer {
   protected readonly permissions = inject(PermissionService);
   /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
   protected readonly pageLink = computed(() => recordPageLink('account', this.accountId(), (p) => this.permissions.has(p)));
+  protected readonly onPage = inject(AMS_DRAWER_PAGE, { optional: true }) !== null;
   protected readonly canSeeMoves = computed(() => this.permissions.has(FinancePermissions.Reports.View));
   protected readonly tabs = computed<readonly DrawerTab[]>(() => (this.canSeeMoves() ? [MOVES, INFO] : [INFO]));
   protected readonly money = money;

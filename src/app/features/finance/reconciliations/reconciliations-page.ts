@@ -10,9 +10,10 @@ import { drawerParam } from '@core/router/drawer-param';
 import type { ReconciliationKind, ReconciliationPage, ReconciliationSummary } from '@data/finance/models/reconciliation.model';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { ActivatedRoute } from '@angular/router';
@@ -37,7 +38,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'actual', label: 'الفعلي / الكشف', numeric: true },
   { key: 'difference', label: 'الفرق', numeric: true },
   { key: 'status', label: 'الحالة' },
-  { key: 'next', label: 'الخطوة التالية' },
+  { key: 'next', label: 'الخطوة التالية', stackRole: 'action' },
 ];
 
 /** The wire fields the account pickers read (`AccountSummary` of `GET /accounts`, or `AccountLookupItem`). */
@@ -59,7 +60,7 @@ interface AccountOptionRow {
  */
 @Component({
   selector: 'app-reconciliations-page',
-  imports: [AmsSavedViews, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPager, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
+  imports: [AmsSavedViews, AmsButton, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
   templateUrl: './reconciliations-page.html',
   styleUrls: ['../shared/finance.scss', './reconciliations.scss'],
 })
@@ -79,7 +80,9 @@ export class ReconciliationsPage {
    * `DERIVED_MAX`) and filters them here. */
   protected readonly resultFilter = signal<'' | 'WithDifference' | 'Matched'>('');
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
-  protected readonly paging = new PagingQuery(() => [this.accountFilter(), this.statusFilter(), this.resultFilter()], { firstPage: 1, total: (): number => this.totalCount() });
+  protected readonly paging = new PagingQuery(() => [this.accountFilter(), this.statusFilter(), this.resultFilter()], { firstPage: 1, total: (): number => this.totalCount(), fit: true });
+  /** The «تصفية» side window. */
+  protected readonly filtersOpen = signal(false);
 
   constructor() {
     // «جرد خزينة» / «مطابقة بنك» on the finance home: `?new=1&account=<id>` opens the window for that account, a cash count
@@ -116,7 +119,7 @@ export class ReconciliationsPage {
 
   // ─── list ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly list = safeHttpResource<ReconciliationPage>(() => {
-    if (this.resultFilter()) return undefined;
+    if (this.resultFilter() || !this.paging.sizeReady()) return undefined;
     const params: Record<string, string | number> = { page: this.paging.page(), size: this.paging.pageSize() };
     if (this.accountFilter()) params['accountId'] = this.accountFilter();
     if (this.statusFilter()) params['status'] = this.statusFilter();
@@ -130,7 +133,7 @@ export class ReconciliationsPage {
   });
   private readonly derivedRows = computed(() => safeValue(this.approved)?.items ?? []);
   protected readonly listError = computed(() => {
-    const error = this.list.error();
+    const error = (this.resultFilter() ? this.approved : this.list).error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
   private readonly derivedPage = computed(() => {
@@ -141,8 +144,11 @@ export class ReconciliationsPage {
   protected readonly totalCount = computed(() => (this.resultFilter() ? this.derivedPage().total : (safeValue(this.list)?.totalCount ?? 0)));
   protected readonly listLoading = computed(() => {
     const source = this.resultFilter() ? this.approved : this.list;
-    return source.isLoading() && !source.hasValue();
+    return !this.paging.sizeReady() || (source.isLoading() && !source.hasValue());
   });
+  protected retry(): void {
+    (this.resultFilter() ? this.approved : this.list).reload();
+  }
 
   // ─── saved views (FRD ReconC) ───────────────────────────────────────────────────────────────
   protected readonly views: readonly SavedView[] = [

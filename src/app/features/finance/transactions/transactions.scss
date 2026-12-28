@@ -19,20 +19,10 @@
   }
 }
 
-.linkbtn {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .sechead {
   margin: var(--s4) 0 var(--s2);
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .attach {
@@ -72,7 +62,7 @@
   th {
     background: var(--th-bg);
     color: var(--th-fg);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .num {
@@ -102,7 +92,7 @@
 
 .tx-fund__label {
   font-size: var(--fs-label);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
 }
 
@@ -134,7 +124,7 @@
   h3 {
     margin: 0;
     font-size: var(--fs-label);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .hint {

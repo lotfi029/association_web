@@ -20,8 +20,8 @@
             <p class="muted">للمستفيد أكثر من قرض نشط — اختر القرض:</p>
             <ul class="picker">
               @for (l of borrowerLoans(); track l.id) {
-                <li>
-                  <button type="button" class="picker__item" (click)="loanId.set(l.id)"><span dir="ltr">{{ l.number }}</span> · {{ l.productNameAr }}</button>
+                <li class="picker__item">
+                  <ams-opener (click)="loanId.set(l.id)"><span dir="ltr">{{ l.number }}</span> · {{ l.productNameAr }}</ams-opener>
                 </li>
               }
             </ul>

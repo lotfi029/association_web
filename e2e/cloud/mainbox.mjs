@@ -87,7 +87,7 @@ async function walk(s, size, w, spn) {
   await page.screenshot({ path: join(OUT, `mainbox-window-${size}.png`) });
   await clean(s, label);
   await visit(page, '/finance/accounts');
-  await page.locator('[data-testid="accounts-table"] input, .frd-tools__search input').first().fill(w.tag);
+  await tid(page, 'accounts-search').fill(w.tag);
   await tid(page, 'account-main').first().waitFor({ timeout: 15000 });
   await settled(page);
   const marked = await page.locator('[data-testid="accounts-table"] tr, [data-testid="accounts-table"] [data-row-id]').evaluateAll((rows) => rows.filter((r) => r.querySelector('[data-testid="account-main"]')).map((r) => r.textContent));

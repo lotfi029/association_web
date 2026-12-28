@@ -71,12 +71,12 @@ export type ProductDrawerMode = { readonly kind: 'new' } | { readonly kind: 'edi
       <ams-drawer sizeKey="loan-product" [open]="mode() !== null" [title]="title()" (closed)="closed.emit()">
         <ng-container [ngTemplateOutlet]="form" />
         <ng-container [ngTemplateOutlet]="notesField" />
-        <div class="form-actions">
+        <div amsDrawerFoot class="tx-foot">
           <ams-button variant="primary" [disabled]="busy() || !valid()" (click)="save()">حفظ النوع</ams-button>
           @if (locked()) {
             <ams-button variant="secondary" data-testid="product-copy" (click)="copy()">نسخ كنوع جديد</ams-button>
           }
-          <ams-button variant="ghost" (click)="closed.emit()">إلغاء</ams-button>
+          <ams-button variant="secondary" (click)="closed.emit()">إلغاء</ams-button>
         </div>
       </ams-drawer>
     }

@@ -11,9 +11,10 @@ import { FINANCE_SETTING_KEYS, FINANCE_SETTING_NO_DATE, FinanceSettingItem } fro
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -107,7 +108,7 @@ const EXTENSIONS: readonly { readonly value: string; readonly label: string }[] 
  */
 @Component({
   selector: 'app-finance-settings-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsLeaveConfirm, RouterLink],
+  imports: [AmsButton, AmsCard, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPageFrame, RouterLink],
   templateUrl: './finance-settings-page.html',
   styleUrls: ['../shared/finance.scss', './finance-settings-page.scss'],
 })

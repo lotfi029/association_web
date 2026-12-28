@@ -28,16 +28,6 @@ first-rules src/app/features/kitchen/store
 first-rules src/app/features/kitchen/supply
 first-rules src/app/features/kitchen-store
 
-# Finance
-first-rules src/app/features/finance/accounts
-first-rules src/app/features/finance/categories
-first-rules src/app/features/finance/funds
-first-rules src/app/features/finance/loans
-first-rules src/app/features/finance/reconciliations
-first-rules src/app/features/finance/settings
-first-rules src/app/features/finance/shared
-first-rules src/app/features/finance/transactions
-
 # Inventory and suppliers. _j.scss is the inventory's own smaller sizes: it goes when those pages move.
 nothing src/app/features/inventory/dashboard
 nothing src/app/features/inventory/documents

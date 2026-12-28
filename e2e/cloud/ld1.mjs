@@ -182,7 +182,7 @@ try {
   lo = await login(browser, 'LoansOfficer');
   await visit(lo.page, '/finance/loans?tab=dashboard');
   await settle(lo.page);
-  proof.check('officer, FundAccess granted, signed in again: «المطلوب الآن» opens (its rows, no message)', (await count(lo.page, 'no-loan-access')) === 0 && (await count(lo.page, 'worklist')) + (await count(lo.page, 'now-empty')) === 1, '');
+  proof.check('officer, FundAccess granted, signed in again: «المطلوب الآن» opens (its rows, no message)', (await count(lo.page, 'no-loan-access')) === 0 && (await count(lo.page, 'worklist')) + (await count(lo.page, 'now-none')) === 1, '');
   await proof.step(lo, 'FundAccess → workspace');
 
   // ─── 4. «قرض جديد»: 12,000 registered and paid out in one press ──────────────────────────────────────────────────

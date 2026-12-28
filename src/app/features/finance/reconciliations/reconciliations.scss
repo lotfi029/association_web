@@ -2,12 +2,6 @@
 
 // W11: the reconciliation page and drawer. Grids are `minmax(0, 1fr)`; the tables sit in `.table-wrap` (their own
 // horizontal scroll) — no page scroll at 390px.
-.pagehead__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-
 // «جرد خزينة» / «مطابقة بنك»: one column, from what is typed to the difference.
 .check {
   display: grid;
@@ -23,27 +17,11 @@
     margin: 0;
   }
 
-  .linkbtn {
-    justify-self: start;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent-fg);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
-  }
-
   &__line {
     margin: 0;
     color: var(--text-strong);
     overflow-wrap: anywhere;
   }
-}
-
-.check__foot-line {
-  flex-basis: 100%;
-  margin: 0;
 }
 
 .lock {
@@ -123,7 +101,7 @@
     display: flex;
     align-items: center;
     gap: var(--s3);
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
     padding: var(--s1) var(--s3);
 
     input {
@@ -187,8 +165,8 @@
     }
 
     &__value {
-      font-size: var(--fs-desc);
-      font-weight: 600;
+      font-size: var(--fs-body);
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
@@ -202,7 +180,7 @@
 .sechead {
   margin: var(--s4) 0 var(--s2);
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .banner {
@@ -229,7 +207,7 @@
 .count-input {
   width: 96px;
   max-width: 100%;
-  height: 32px;
+  height: var(--ctl-h);
   padding: 0 var(--s2);
   border: 1px solid var(--border-2);
   border-radius: var(--r-input);
@@ -238,15 +216,18 @@
   font: inherit;
   text-align: end;
 
-  // A finger's height, and 16px so the phone does not zoom in on each box.
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
+
+  // 16px, so the phone does not zoom in on each box.
   @include bp.bp-phone {
     width: 128px;
-    height: 44px;
-    font-size: var(--fs-search);
+    font-size: var(--fs-field-phone);
   }
 }
 
 .lines tfoot td {
-  font-weight: 600;
+  font-weight: 700;
   border-bottom: 0;
 }

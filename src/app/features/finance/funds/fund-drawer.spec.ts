@@ -107,14 +107,15 @@ describe('FundDrawer', () => {
       await settle();
     };
     const tabNames = () => [...el.querySelectorAll('[role="tab"]')].map(text);
-    const settings = () => click(el.querySelector<HTMLElement>('#tab-fund-settings'));
+    const tab = (name: string) => click([...el.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => text(t) === name) ?? null);
+    const settings = () => tab('الإعدادات');
     const type = async (scope: string, value: string) => {
       const input = el.querySelector<HTMLInputElement>(`${scope} input`)!;
       input.value = value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       await settle();
     };
-    return { host: fixture.componentInstance, el, settle, by, text, button, click, tabNames, settings, type };
+    return { host: fixture.componentInstance, el, settle, by, text, button, click, tabNames, tab, settings, type };
   };
   const asked = (end: string) => calls.filter((c) => c.method === 'GET' && c.url.endsWith(end));
   const writes = () => calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.url, c.body]);
@@ -319,7 +320,7 @@ describe('FundDrawer', () => {
   const buttonNamed = (el: HTMLElement, name: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name) ?? null;
 
   it('closing asks about a typed name or notes, and only then', async () => {
-    const { host, el, by, click, settle, settings, type } = await open(WindowHost);
+    const { host, el, by, click, settle, settings, tab, type } = await open(WindowHost);
     await settings();
     const close = () => click(by('drawer-close'));
     expect(by('drawer-page-link')).not.toBeNull();
@@ -341,7 +342,7 @@ describe('FundDrawer', () => {
     notes.value = 'ملاحظة أخرى';
     notes.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
-    await click(el.querySelector<HTMLElement>('#tab-fund-docs'));
+    await tab('المستندات');
     await close();
     expect(host.closes).toBe(1);
     await click(buttonNamed(el, 'تجاهل التغييرات'));
@@ -384,14 +385,14 @@ describe('FundDrawer', () => {
 
   it('a list asked for before the save was done is not taken for the new one', async () => {
     onAccess = () => of(new HttpResponse({ body: ['a', 'b'].map(person) }));
-    const { el, by, text, click, settle, settings } = await open(WindowHost);
+    const { by, text, click, settle, settings, tab } = await open(WindowHost);
     await settings();
     const saved = new Subject<HttpResponse<unknown>>();
     const old = new Subject<HttpResponse<unknown>>();
     onWrite = () => saved;
     await click(by('fund-access')!.querySelector('tbody button'));
     // Away and back while the save runs.
-    await click(el.querySelector<HTMLElement>('#tab-fund-docs'));
+    await tab('المستندات');
     onAccess = () => old;
     await settings();
     onAccess = () => of(new HttpResponse({ body: [person('b')] }));
@@ -421,9 +422,9 @@ describe('FundDrawer', () => {
     const w = await open(WindowHost);
     expect(w.tabNames()).toEqual(['الجيوب', 'المستندات', 'الإعدادات']);
     expect(w.text(w.el)).toContain('160.00');
-    const rows = [...w.el.querySelectorAll<HTMLElement>('[data-testid="fund-pocket-open"]')];
+    const rows = [...w.el.querySelectorAll<HTMLElement>('[data-testid="fund-pockets"] li')];
     expect(rows.map(w.text)).toEqual(['برنامج أ 60.00 ج.م.', 'برنامج ب مغلق 0.00 ج.م.']);
-    await w.click(rows[0]);
+    await w.click(rows[0].querySelector('button'));
     expect(calls.some((c) => c.url === `${API}/p1`)).toBe(true);
   });
 

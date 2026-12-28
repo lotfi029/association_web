@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { BorrowersApiService } from '@data/finance/borrowers-api.service';
 import type { BorrowerItem } from '@data/finance/models/loan-setup.model';
 import { AmsField } from '@ui/field/field';
+import { AmsOpener } from '@ui/opener/opener';
 import { latestSearch } from '@util/latest-search';
 import { isNationalId } from '@util/national-id';
 
@@ -16,16 +17,14 @@ const SHORTEST = 2;
  */
 @Component({
   selector: 'app-borrower-picker',
-  imports: [AmsField],
+  imports: [AmsField, AmsOpener],
   template: `
     <ams-field label="الرقم القومي أو الاسم أو التليفون" hint="ابدأ الكتابة واختر من القائمة — تظهر القرية بجانب الاسم لتجنب تشابه الأسماء" [value]="query()" (valueChange)="onQuery($event)" />
     @if (search.found().length) {
       <ul class="picker">
         @for (b of search.found(); track b.id) {
-          <li>
-            <button type="button" class="picker__item" (click)="pick(b)">
-              <b>{{ b.fullName }}</b> — {{ b.villageNameAr }} · <span dir="ltr">{{ b.nationalId }}</span>
-            </button>
+          <li class="picker__item">
+            <ams-opener (click)="pick(b)">{{ b.fullName }} — {{ b.villageNameAr }} · <span dir="ltr">{{ b.nationalId }}</span></ams-opener>
           </li>
         }
       </ul>

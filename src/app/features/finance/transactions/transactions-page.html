@@ -1,3 +1,4 @@
+<ams-page-frame>
 <ams-list-frame
   heading="الحركات"
   testId="register"
@@ -6,7 +7,7 @@
   [search]="searchText()"
   [hasFilters]="true"
   [filtersChosen]="chosen().length"
-  [loading]="register.isLoading()"
+  [loading]="register.isLoading() || !paging.sizeReady()"
   [failed]="listError() !== null"
   [rowCount]="rows().length"
   [errorMessage]="listError() ?? ''"
@@ -15,6 +16,7 @@
   (searchTyped)="onSearch($event)"
   (filtersOpened)="filtersOpen.set(true)"
   (retried)="register.reload()"
+  (fitRows)="paging.fitTo($event)"
 >
   @if (canCreate()) {
     <div listCreate class="tx-create" data-testid="register-actions">
@@ -41,7 +43,8 @@
   <ams-paged-table
     data-testid="transactions-table"
     label="الحركات"
-    [stack]="phone()"
+    [asList]="true"
+    [stack]="true"
     [customizable]="!phone()"
     [columns]="columns"
     [rows]="rows()"
@@ -52,39 +55,43 @@
     [page]="paging.page()"
     [pageSize]="paging.pageSize()"
     [totalCount]="totalCount()"
+    [fitSize]="paging.fitSize()"
+    [fitting]="paging.fitting()"
     (pageChanged)="paging.changed($event)"
     (rowClicked)="openRow($event.id)"
   >
     <div amsTableBulkActions>
-      <ams-button variant="secondary" size="sm" data-testid="tx-bulk-fund" (click)="changeFund()">تغيير الصندوق</ams-button>
+      <ams-button variant="secondary" data-testid="tx-bulk-fund" (click)="changeFund()">تغيير الصندوق</ams-button>
     </div>
     <ng-template amsCellTemplate="title" let-row>
-      <div class="tx-cell">
-        <span class="frd-title">
-          <b>{{ title(row) }}</b>
+      <div>
+        <b class="ams-row__name" [title]="title(row)">{{ title(row) }}</b>
+        <span class="ams-row__sub one-line" [title]="subTitle(row)">
+          <span><span dir="ltr">{{ row.number }}</span> · {{ formatDate(row.date) }}</span>
+          @if (row.loanId || row.payrollPostingId) {
+            <span class="tx-more"><app-transaction-links [doc]="row" /></span>
+          }
           @if (row.party?.nameAr && row.party.nameAr !== title(row)) {
-            <span class="sub" data-testid="tx-row-party">لحساب {{ row.party.nameAr }}</span>
+            <span class="tx-more" data-testid="tx-row-party">لحساب {{ row.party.nameAr }}</span>
           }
-          <span class="sub"><span dir="ltr">{{ row.number }}</span> · {{ formatDate(row.date) }}</span>
           @if (row.notes?.trim(); as notes) {
-            <span class="sub sub--one" [title]="notes">{{ notes }}</span>
-          }
-        </span>
-        <span class="cellpills">
-          @if (row.isSystemGenerated) {
-            <ams-pill variant="info">آلي</ams-pill>
-          }
-          <app-transaction-links [doc]="row" />
-          @if (row.needsReview) {
-            <ams-pill variant="warning">مراجعة</ams-pill>
+            <span class="tx-more">{{ notes }}</span>
           }
         </span>
       </div>
     </ng-template>
+    <ng-template amsCellTemplate="source" let-row>
+      <span class="row-marks">
+        {{ cellText(row, 'source') }}
+        @if (row.isSystemGenerated) {
+          <ams-pill variant="info">آلي</ams-pill>
+        }
+      </span>
+    </ng-template>
     <ng-template amsCellTemplate="place" let-row>
-      <div class="tx-cell">
-        <span>{{ fundCell(row, toFundName(row)) }}</span>
-        <span class="sub">{{ accountCell(row) }}</span>
+      <div>
+        <span class="ams-cell" [title]="fundCell(row, toFundName(row))">{{ fundCell(row, toFundName(row)) }}</span>
+        <span class="ams-row__sub" [title]="accountCell(row)">{{ accountCell(row) }}</span>
       </div>
     </ng-template>
     <ng-template amsCellTemplate="amount" let-row>
@@ -95,7 +102,12 @@
       }
     </ng-template>
     <ng-template amsCellTemplate="status" let-row>
-      <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
+      <span class="row-marks">
+        <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
+        @if (row.needsReview) {
+          <ams-pill variant="warning">مراجعة</ams-pill>
+        }
+      </span>
     </ng-template>
     <ng-template amsCellTemplate="next" let-row>
       @if (nextStep(row); as step) {
@@ -104,6 +116,7 @@
     </ng-template>
   </ams-paged-table>
 </ams-list-frame>
+</ams-page-frame>
 
 <ams-dialog [(open)]="filtersOpen" title="تصفية الحركات" size="md" [showSave]="false" [closeLabel]="'عرض الحركات (' + totalCount() + ')'" testId="register-filters-window">
   @if (filtersOpen()) {

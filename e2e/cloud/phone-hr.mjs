@@ -9,16 +9,13 @@ mkdirSync(DIR, { recursive: true });
 const browser = await launch();
 try {
   const { page } = await login(browser, 'Admin', { viewport: { width: W, height: 844 } });
-  const sel = (await openOverrides(page)).getByLabel('الموظف', { exact: true });
-  const values = await sel.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
-  if (values.length) await sel.selectOption(values[1] ?? values[0]);
-  await page.waitForTimeout(1500);
+  await openOverrides(page);
   await page.screenshot({ path: `${DIR}/${W}-permissions.png`, fullPage: true });
   await visit(page, '/departments');
   await page.screenshot({ path: `${DIR}/${W}-departments.png`, fullPage: true });
   await visit(page, '/roles');
   await page.screenshot({ path: `${DIR}/${W}-roles.png`, fullPage: true });
-  const first = page.locator('a[href^="/roles/"]').first();
+  const first = page.locator('[data-row-id]').first();
   if (await first.count()) {
     await first.click();
     await page.waitForTimeout(1500);

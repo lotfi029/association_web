@@ -1,0 +1,219 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.rec {
+  display: grid;
+  gap: var(--s6);
+  min-width: 0;
+
+  &[hidden] {
+    display: none;
+  }
+
+  section {
+    display: grid;
+    gap: var(--s3);
+    min-width: 0;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  h3 {
+    margin: 0;
+    font-size: var(--fs-search);
+    font-weight: 700;
+    color: var(--heading);
+  }
+}
+
+// One fact to a line: its name, its value, and at the far side what changes it.
+.rec-facts {
+  margin: 0;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s3);
+    min-height: 44px;
+    padding-block: var(--s1);
+    border-top: 1px solid var(--border);
+  }
+
+  dt {
+    color: var(--text-2);
+  }
+
+  dd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    margin: 0;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+}
+
+.rec-link {
+  flex: none;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--accent-h);
+  }
+
+  @include bp.bp-phone {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.rec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.rec-foot {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--s2);
+
+  &__error {
+    flex: 1 1 100%;
+  }
+
+  @include bp.bp-phone {
+    display: grid;
+  }
+}
+
+.rec-roles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-input);
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    padding: var(--s3) var(--s4);
+
+    & + li {
+      border-top: 1px solid var(--border);
+    }
+  }
+
+  div {
+    display: grid;
+    gap: var(--s1);
+    min-width: 0;
+  }
+
+  strong {
+    color: var(--heading);
+  }
+
+  span {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+}
+
+.rec-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--danger-bg);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.rec-why {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-input);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+
+  &--warn {
+    border-color: var(--warning-bd);
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
+}
+
+.rec-generated {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warning-bd);
+  background: var(--warning-bg);
+  border-radius: var(--r-input);
+
+  p {
+    margin: 0;
+  }
+
+  code {
+    display: inline-block;
+    margin-top: var(--s1);
+    font-size: var(--fs-desc);
+    font-weight: 700;
+    user-select: all;
+  }
+}
+
+.rec-missing {
+  margin: 0;
+  padding: var(--s6);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.rec-note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.rec-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}

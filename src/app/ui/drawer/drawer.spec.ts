@@ -355,3 +355,35 @@ describe('AmsDrawer: a window that fills the phone', () => {
     expect(sizes).not.toBeNull();
   });
 });
+
+@Component({
+  imports: [AmsDrawer],
+  template: `<ams-drawer sizeKey="spec-step" [open]="true" title="تعديل" meta="منى السيد" [steppedIn]="step()" (back)="said.push('back')" (closed)="said.push('closed')"><p>نص</p></ams-drawer>`,
+})
+class StepHost {
+  readonly step = signal(true);
+  readonly said: string[] = [];
+}
+
+describe('AmsDrawer, a step inside the record', () => {
+  it('«رجوع» leads the header; it, Escape and the backdrop go back one step, «إغلاق» closes', () => {
+    const fixture = TestBed.createComponent(StepHost);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[data-testid="drawer-head"] button')?.getAttribute('aria-label')).toBe('رجوع');
+    el.querySelector<HTMLElement>('[data-testid="drawer-back"]')!.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    el.querySelector<HTMLElement>('.ams-scrim')!.click();
+    el.querySelector<HTMLElement>('[data-testid="drawer-close"]')!.click();
+    expect(fixture.componentInstance.said).toEqual(['back', 'back', 'back', 'closed']);
+  });
+
+  it('without a step there is no «رجوع», and Escape closes', () => {
+    const fixture = TestBed.createComponent(StepHost);
+    fixture.componentInstance.step.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="drawer-back"]')).toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(fixture.componentInstance.said).toEqual(['closed']);
+  });
+});

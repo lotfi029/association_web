@@ -102,8 +102,23 @@ async function walk(s, role, view, name) {
 async function hrPicksRole(s, name) {
   const { page: pg } = s;
   await visit(pg, '/employees');
-  await pg.locator('[data-testid="employees-table"] a[data-testid^="employee-open-"]').first().click();
-  await pg.locator('[data-testid="emp-assign-role"]').click();
+  // HR may not act on a person who holds permissions HR lacks: the first person whose file offers the button.
+  const names = pg.locator('[data-testid="employees-table"] a[data-testid^="employee-open-"]');
+  await names.first().waitFor();
+  const ids = await names.evaluateAll((els) => els.map((e) => new URL(e.href).searchParams.get('open')));
+  const assign = pg.locator('[data-testid="emp-assign-role"]');
+  let passed = 0;
+  for (const id of ids) {
+    await visit(pg, `/employees?open=${id}`);
+    await pg.getByRole('tab', { name: 'الدخول والأدوار' }).click();
+    await settled(pg);
+    if (await assign.isVisible()) break;
+    const why = await pg.locator('[data-testid="employee-why"]').innerText();
+    proof.check(`${name}: a file with no button says why`, why.includes('لا تملكها') || why.includes('هذا ملفك'), why);
+    passed += 1;
+  }
+  log(`${name}: ${passed} people HR may not act on came first`);
+  await assign.click();
   const window = pg.getByRole('dialog', { name: 'إسناد دور' });
   await window.waitFor();
   const select = window.getByLabel('الدور', { exact: true });

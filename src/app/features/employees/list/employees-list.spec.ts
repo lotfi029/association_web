@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { EmployeeCreateForm } from '../create/employee-create-form';
 import type { DepartmentSummary, EmployeeListItem } from '../models/employee.model';
+import { EmployeeRecord } from '../record/employee-record';
 import { EmployeesListPage } from './employees-list';
 
 @Component({ selector: 'app-employee-create-form', template: 'النموذج' })
@@ -19,8 +20,12 @@ class FormStub {
   readonly submitting = (): boolean => false;
 }
 
-@Component({ template: 'ملف الموظف' })
-class ProfileStub {}
+@Component({ selector: 'app-employee-record', template: '', host: { '[attr.data-id]': 'employeeId()' } })
+class RecordStub {
+  readonly employeeId = input<string | null>(null);
+  readonly closed = output<void>();
+  readonly changed = output<void>();
+}
 
 const person = (n: number, over: Partial<EmployeeListItem> = {}): EmployeeListItem => ({
   id: `e${n}`,
@@ -43,14 +48,11 @@ async function open(held: readonly string[], { url = '/employees', rows = ROWS, 
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
-      provideRouter([
-        { path: 'employees', component: EmployeesListPage },
-        { path: 'employees/:id', component: ProfileStub },
-      ]),
+      provideRouter([{ path: 'employees', component: EmployeesListPage }]),
       { provide: PermissionService, useValue: { has: (p: string) => held.includes(p) } },
     ],
   });
-  TestBed.overrideComponent(EmployeesListPage, { remove: { imports: [EmployeeCreateForm] }, add: { imports: [FormStub] } });
+  TestBed.overrideComponent(EmployeesListPage, { remove: { imports: [EmployeeCreateForm, EmployeeRecord] }, add: { imports: [FormStub, RecordStub] } });
   const harness = await RouterTestingHarness.create(url);
   const http = TestBed.inject(HttpTestingController);
   const el = harness.routeNativeElement!.parentElement!;
@@ -204,14 +206,21 @@ describe('EmployeesListPage', () => {
     expect(el.querySelectorAll('tbody tr')).toHaveLength(2);
   });
 
-  it("opens the person's page from the row, and from an older `?open=` link", async () => {
-    const { el, settle } = await open(HR);
+  it('opens the person at the side from the row, the name and an older `?open=` link, and keeps the filters', async () => {
+    const { el, settle, press } = await open(HR);
+    press('موقوفون');
+    await settle();
     el.querySelector<HTMLElement>('tbody tr')!.click();
     await settle();
-    expect(TestBed.inject(Router).url).toBe('/employees/e1');
+    expect(TestBed.inject(Router).url).toBe('/employees?open=e1');
+    expect(el.querySelector('app-employee-record')?.getAttribute('data-id')).toBe('e1');
+    expect(figure(el, 'موقوفون').getAttribute('aria-pressed')).toBe('true');
+    el.querySelector<HTMLElement>('[data-testid="employee-open-EMP_0002"]')!.click();
+    await settle();
+    expect(TestBed.inject(Router).url).toBe('/employees?open=e2');
     TestBed.resetTestingModule();
-    await open(HR, { url: '/employees?open=e2' }).catch(() => undefined);
-    expect(TestBed.inject(Router).url).toBe('/employees/e2');
+    const linked = await open(HR, { url: '/employees?open=e2' });
+    expect(linked.el.querySelector('app-employee-record')?.getAttribute('data-id')).toBe('e2');
   });
 
   it('opens «إضافة موظف» once with `?new=1` and leaves the address; nothing without the permission', async () => {

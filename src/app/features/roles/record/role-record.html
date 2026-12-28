@@ -1,0 +1,56 @@
+<ams-drawer
+  #window
+  sizeKey="role"
+  [open]="!!roleId()"
+  [title]="title()"
+  [chips]="chips()"
+  [meta]="meta()"
+  [fullOnPhone]="true"
+  [pageLink]="role() ? '/roles/' + roleId() : null"
+  (closed)="closed.emit()"
+>
+  @if (role(); as r) {
+    <div class="role-record" data-testid="role-record">
+      <app-role-facts [role]="r" [memberCount]="members.value()?.length ?? null" />
+
+      <section>
+        <h3>ما يستطيعه</h3>
+        @if (r.effectivePermissions.length === 0) {
+          <p class="quiet">بلا صلاحيات.</p>
+        } @else if (shares(); as list) {
+          <ul class="shares" data-testid="role-shares">
+            @for (s of list; track s.label) {
+              <li>
+                <span>{{ s.label }}</span>
+                <span>{{ s.held }} من {{ s.total }}</span>
+                <span class="shares__bar" aria-hidden="true"><i [style.inline-size.%]="(s.held / s.total) * 100"></i></span>
+              </li>
+            }
+          </ul>
+        } @else if (catalog.error()) {
+          <ams-load-error [compact]="true" message="تعذّر تحميل الصلاحيات." (retried)="catalog.reload()" />
+        } @else {
+          <ams-loading [compact]="true" />
+        }
+      </section>
+
+      <section>
+        <h3>الأعضاء</h3>
+        <app-role-members [members]="members.value()" [failed]="!!members.error()" (retried)="members.reload()" />
+      </section>
+    </div>
+  } @else if (missing()) {
+    <p class="missing" role="status" data-testid="role-missing">هذا الدور غير موجود.</p>
+  } @else if (record.error()) {
+    <ams-load-error message="تعذّر تحميل بيانات الدور." (retried)="record.reload()" />
+  } @else {
+    <ams-loading />
+  }
+
+  <!-- An `@if` of its own: only a block with one root reaches the window's foot. -->
+  @if (role()) {
+    <div amsDrawerFoot class="foot">
+      <ams-button variant="primary" (click)="window.openAsPage()" data-testid="role-open-page">{{ pageLabel() }}</ams-button>
+    </div>
+  }
+</ams-drawer>

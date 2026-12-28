@@ -46,14 +46,14 @@
     [rows]="items()"
     [rowId]="rowId"
     [cellText]="cellText"
-    (rowClicked)="open($event)"
+    (rowClicked)="opened.open($event.id)"
   >
     <ng-template amsCellTemplate="who" let-row>
       <div class="who">
         <span class="who__avatar" aria-hidden="true">{{ initials(row.fullNameAr) }}</span>
         <div class="who__text">
           <!-- The row takes the keyboard (Enter opens it); the link is for the mouse: a new tab, a copied address. -->
-          <a tabindex="-1" [routerLink]="['/employees', row.id]" [attr.data-testid]="'employee-open-' + row.employeeNumber">{{ row.fullNameAr }}</a>
+          <a tabindex="-1" [routerLink]="[]" [queryParams]="{ open: row.id }" queryParamsHandling="merge" [replaceUrl]="true" [attr.data-testid]="'employee-open-' + row.employeeNumber">{{ row.fullNameAr }}</a>
           <bdi dir="ltr">{{ row.employeeNumber }}</bdi>
         </div>
       </div>
@@ -74,6 +74,8 @@
     <ams-field label="الدخول للنظام" kind="select" [optional]="true" emptyLabel="الكل" [options]="groups[1].options" [value]="draft().access" (valueChange)="setDraft('access', $event)" />
   </div>
 </ams-dialog>
+
+<app-employee-record [employeeId]="opened.id()" (closed)="opened.close()" (changed)="reload()" />
 
 <!-- FW: «موظف جديد» is the one create form, compact until «المزيد من التفاصيل». -->
 <ams-quick-create

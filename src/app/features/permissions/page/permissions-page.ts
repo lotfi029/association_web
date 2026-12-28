@@ -151,8 +151,11 @@ export class PermissionsPage {
   // ─── selected employee ────────────────────────────────────────────────────────────────────
   protected readonly selectedEmployeeId = signal<string | null>(null);
 
-  /** D3 (design v2): the employee profile's «الصلاحيات الخاصة» tab opens this screen on its employee (D-4). */
+  /** D3 (design v2): the employee's «الصلاحيات الخاصة» tab opens this screen on its employee (D-4), who can't be changed
+   * there: the window or page around it is that person's. */
   readonly employee = input<string | null>(null);
+  /** association_docs#174: the reader may not act on this employee, so the matrix only shows. The caller says why. */
+  readonly readOnly = input(false);
   private readonly preselect = effect(() => {
     const id = this.employee();
     if (id) untracked(() => this.selectEmployee(id));
@@ -235,6 +238,7 @@ export class PermissionsPage {
     const server = this.serverByPermission();
     const pending = this.pendingStates();
     const selfGuard = this.isSelf();
+    const readOnly = this.readOnly();
     const bypass = this.canBypassGrantLack();
 
     // Implication badges are informational only — derived purely from THIS session's pending
@@ -285,11 +289,13 @@ export class PermissionsPage {
       result.set(entry.permission, {
         state,
         dirty,
-        locked: selfGuard,
-        grantLocked: !selfGuard && lacksPermission,
+        locked: selfGuard || readOnly,
+        grantLocked: !selfGuard && !readOnly && lacksPermission,
         lockedReason: selfGuard
           ? 'لا يمكنك تعديل تجاوزات صلاحياتك الخاصة.'
-          : lacksPermission
+          : readOnly
+            ? 'هذا الموظف يملك صلاحيات لا تملكها.'
+            : lacksPermission
             ? 'لا تملك هذه الصلاحية بنفسك — يمكنك منعها، لكن لا يمكنك منحها دون صلاحية إسناد الصلاحيات.'
             : undefined,
         note,
@@ -389,7 +395,7 @@ export class PermissionsPage {
   protected readonly quickReason = signal('');
   protected readonly quickExpiry = signal('');
 
-  protected readonly canUseQuickActions = computed(() => this.pendingStates().size === 0 && !this.isSelf());
+  protected readonly canUseQuickActions = computed(() => this.pendingStates().size === 0 && !this.isSelf() && !this.readOnly());
 
   protected async quickApply(permission: string, action: 'grant' | 'deny' | 'reset'): Promise<void> {
     const employeeId = this.selectedEmployeeId();

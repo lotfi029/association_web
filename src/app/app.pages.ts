@@ -36,7 +36,7 @@ const BEN_SETTINGS_SEARCH: HubRouteData['sideSearch'] = {
 const DOCUMENTS_LIST: Loader = () =>
   import('@features/inventory/documents/list/documents-list').then((m) => m.DocumentsListPage);
 
-/** «الصلاحيات الخاصة» of «ملف الموظف»: the per-employee overrides screen, a section there and not a tab. */
+/** «الصلاحيات الخاصة» of an employee: the per-employee overrides screen, a tab of their window and of their page. */
 const EMPLOYEE_OVERRIDES: Loader = () =>
   import('@features/permissions/page/permissions-page').then((m) => m.PermissionsPage);
 
@@ -308,12 +308,12 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
 /** The pages whose forms, confirmations and reasons open in the side window, never centred: BRD, then the kitchen
- * (association_docs#88), then the finance pages, then «الموظفون» («الأقسام» stays centred, the owner's word). */
+ * (association_docs#88), then the finance pages, then «الموظفون» and «الأدوار والصلاحيات» («الأقسام» stays centred, the owner's word). */
 const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
   ...['bens', 'bneeds', 'spn', 'bset'],
   ...['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup'],
   ...['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset'],
-  ...['emps'],
+  ...['emps', 'roles'],
 ]);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`). */
@@ -344,7 +344,9 @@ function hubRouteAt(page: IaPage, path: string): Route {
       ? { sideEntries: REPORT_ENTRIES, sideParam: 'r', sideLinks: REPORT_LINKS }
       : page.id === 'bset'
         ? { sideSearch: BEN_SETTINGS_SEARCH }
-        : {};
+        : page.id === 'emps'
+          ? { overrides: EMPLOYEE_OVERRIDES }
+          : {};
   const data: HubRouteData & { context?: string } = {
     pageId: page.id,
     loaders,
@@ -441,12 +443,19 @@ export function detailRoutes(): Route[] {
   return [
     {
       matcher: idMatcher('employees'),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard('HR.Employees.View')],
       loadComponent: () =>
         import('@features/employees/profile/employee-profile-page').then(
           (m) => m.EmployeeProfilePage,
         ),
       data: { overrides: EMPLOYEE_OVERRIDES },
+    },
+    {
+      matcher: idMatcher('roles'),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard('Identity.Roles.View')],
+      loadComponent: () => import('@features/roles/page/role-page').then((m) => m.RolePage),
     },
     // RD2 (redesign v2, P10): the household's page is /beneficiaries/<guid>[/<tab>]; an old /families/<guid> link lands
     // there (the query - `section`, `returnUrl` - is kept).

@@ -1,26 +1,32 @@
-/** `RoleSummary` (`Hr.Contracts/Roles/RoleContracts.cs:5`). */
-export interface RoleSummary {
+/** What the list, the window and the page say of a role alike. `area` and `matchesDefault` are null for a role the
+ * association added; `matchesDefault` is false once a default role's permissions were changed. */
+interface RoleIdentity {
   readonly id: string;
   readonly name: string;
   readonly nameAr: string | null;
   readonly description: string | null;
   readonly isSystemRole: boolean;
+  readonly area: string | null;
+  readonly isDefault: boolean;
+  readonly matchesDefault: boolean | null;
 }
 
-/** `RoleDetail` (`RoleContracts.cs:7-13`) — `Permissions` is the role's complete, current set;
- * `SetRolePermissionsCommand` is a **full replace** (send the complete desired set every save,
- * never only the deltas). */
-export interface RoleDetail {
-  readonly id: string;
-  readonly name: string;
-  readonly nameAr: string | null;
-  readonly description: string | null;
-  readonly isSystemRole: boolean;
+/** `RoleSummary` (`Hr.Contracts/Roles/RoleContracts.cs`). `permissionCount` counts the implied permissions too. */
+export interface RoleSummary extends RoleIdentity {
+  readonly memberCount: number;
+  readonly permissionCount: number;
+}
+
+/** `RoleDetail` (`RoleContracts.cs`) — `permissions` is what the role was given; `SetRolePermissionsCommand` is a **full
+ * replace** (send the complete desired set every save, never only the deltas). `effectivePermissions` adds the ones those
+ * imply: what the role can do. */
+export interface RoleDetail extends RoleIdentity {
   readonly permissions: readonly string[];
+  readonly effectivePermissions: readonly string[];
 }
 
-/** `RoleMember` (`RoleContracts.cs:17-25`) — employment status spelled out as a string (the
- * domain enum is internal, this contract is public). */
+/** `RoleMember` (`RoleContracts.cs`) — employment status spelled out as a string (the domain enum is internal, this
+ * contract is public). `mayOpen`: the reader may open the person's file. */
 export interface RoleMember {
   readonly employeeId: string;
   readonly employeeNumber: string;
@@ -28,6 +34,8 @@ export interface RoleMember {
   readonly lastNameAr: string;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
+  readonly departmentNameAr: string;
+  readonly mayOpen: boolean;
 }
 
 /** `PermissionCatalogEntry` (`Hr.Contracts/Permissions/PermissionContracts.cs:5-13`) — the

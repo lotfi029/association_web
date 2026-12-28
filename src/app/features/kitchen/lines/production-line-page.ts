@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { number } from '@core/format/format';
 import { AmsDate } from '@ui/date/date';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { lineAddress } from './line-address';
@@ -16,24 +17,26 @@ import { LineStore } from './window/line-store';
 /** A production line as a page (`/kitchen/lines/<id>?at=<tab>`): its window's own body (`line-window.ts`) under a page's top. */
 @Component({
   selector: 'app-kitchen-production-line-page',
-  imports: [AmsDate, AmsPill, AmsRecordTop, LineBody, LineMain, LineMore, LineOnTop],
+  imports: [AmsDate, AmsPageFrame, AmsPill, AmsRecordTop, LineBody, LineMain, LineMore, LineOnTop],
   providers: [LineStore],
   template: `
-    <ams-record-top [heading]="store.line() ? store.name() : ''" backLabel="بنود الإنتاج" backLink="/kitchen/production" [backQuery]="{ tab: 'lines' }" data-testid="line-page">
-      @if (store.line(); as l) {
-        <ams-pill recordStatus [variant]="store.pill().variant">{{ store.pill().label }}</ams-pill>
-      }
-      @if (store.line(); as l) {
-        <span recordMeta><span dir="ltr">{{ l.number }}</span> · {{ number(l.plannedServings) }} حصة · <ams-date [value]="l.plannedDate" />@if (store.card()?.frozen) { · مجمّد }</span>
-      }
-      @if (store.main()) {
-        <app-kitchen-line-main recordMain />
-      }
-      @if (store.menu().length) {
-        <app-kitchen-line-more recordActions [onTop]="top" />
-      }
-    </ams-record-top>
-    <app-kitchen-line-body />
+    <ams-page-frame>
+      <ams-record-top frameTitle [heading]="store.line() ? store.name() : ''" backLabel="بنود الإنتاج" backLink="/kitchen/production" [backQuery]="{ tab: 'lines' }" data-testid="line-page">
+        @if (store.line(); as l) {
+          <ams-pill recordStatus [variant]="store.pill().variant">{{ store.pill().label }}</ams-pill>
+        }
+        @if (store.line(); as l) {
+          <span recordMeta><span dir="ltr">{{ l.number }}</span> · {{ number(l.plannedServings) }} حصة · <ams-date [value]="l.plannedDate" />@if (store.card()?.frozen) { · مجمّد }</span>
+        }
+        @if (store.main()) {
+          <app-kitchen-line-main recordMain />
+        }
+        @if (store.menu().length) {
+          <app-kitchen-line-more recordActions [onTop]="top" />
+        }
+      </ams-record-top>
+      <app-kitchen-line-body />
+    </ams-page-frame>
     <app-kitchen-line-on-top #top (deleted)="leave()" />
   `,
   styleUrl: './kitchen-page.scss',

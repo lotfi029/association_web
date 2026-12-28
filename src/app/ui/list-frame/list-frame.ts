@@ -37,7 +37,7 @@ export interface ReadyList<TKey extends string = string> {
       </div>
       <div class="ams-list__actions">
         <ng-content select="[listActions]" />
-        <div class="ams-list__create"><ng-content select="[listCreate]" /></div>
+        <div class="ams-list__create ams-main"><ng-content select="[listCreate]" /></div>
       </div>
     </header>
 
@@ -90,7 +90,7 @@ export interface ReadyList<TKey extends string = string> {
       <div class="ams-list__cards" [attr.aria-busy]="loading()"><ng-container [ngTemplateOutlet]="rows" /></div>
     } @else {
       <ams-card class="ams-list__card" [flush]="true">
-        <div class="ams-list__rows" amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="fitRows.emit($event)" [attr.aria-busy]="loading()">
+        <div class="ams-list__rows ams-frame-scroll" amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="fitRows.emit($event)" [attr.aria-busy]="loading()">
           @switch (state()) {
             @case ('loading') {
               <ams-loading />
@@ -156,7 +156,7 @@ export class AmsListFrame<TKey extends string = string> {
   readonly emptyHint = input('');
   /** Something narrows the empty list: it offers «عرض الكل», and the page clears its search and filters on `allShown`. */
   readonly canShowAll = input(false);
-  /** For `amsFitRows`: one row's height, and what stays under the rows. */
+  /** For `amsFitRows`: one row's height, and what is not rows. On a page frame that is the column titles and the pager. */
   readonly rowHeight = input(76);
   readonly reserve = input(130);
 

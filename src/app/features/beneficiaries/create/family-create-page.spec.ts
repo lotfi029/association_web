@@ -165,13 +165,14 @@ describe('FamilyCreatePage: leaving and saving', () => {
     expect(url()).toBe('/beneficiaries');
   });
 
-  it('says a refusal beside the main button, which takes the focus, also when saved from the end while asked', async () => {
+  it('says a refusal beside the main button, which takes the focus, also after the question was answered', async () => {
     store.setPerson(-1, { ...store.head(), fullNameAr: 'سعاد محمد', nationalId: '29001011234567' });
     store.setFamily({ ...store.family(), caseTypeIds: ['t'] });
     choosePlace(store, { governorateId: 'g', governorateAr: 'المنيا', centerId: 'c', centerAr: 'ملوي', villageId: null, villageAr: null });
     fixture.detectChanges();
     await press(at('new-family-cancel'));
-    (at('new-family-save-end')!.querySelector('button') as HTMLElement).click();
+    await press(at('new-family-stay'));
+    at('new-family-save')!.querySelector('button')!.click();
     TestBed.inject(HttpTestingController)
       .expectOne((r) => r.method === 'POST' && r.url === '/api/families')
       .flush({ title: 'Something.Else', detail: 'رسالة الخادم' }, { status: 409, statusText: 'Conflict' });

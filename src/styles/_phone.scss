@@ -166,8 +166,8 @@
   }
 
   /* A record's page: its main button is fixed above the module bar (`ams-record-top`), so the page's end clears both,
-     with the two lines a disabled button's reason may take. */
-  :root .app-shell__content:has(.ams-top__main:not(:empty)) {
+     with the two lines a disabled button's reason may take. A page frame keeps that room itself. */
+  :root .app-shell__content:not(:has(.ams-frame)):has(.ams-top__main:not(:empty)) {
     padding-bottom: 168px;
   }
 

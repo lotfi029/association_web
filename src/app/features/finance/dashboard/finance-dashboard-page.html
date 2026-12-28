@@ -1,9 +1,10 @@
-<header class="home-head">
+<ams-page-frame [sectionRows]="mostRows">
+<header class="home-head" frameTitle>
   <h1>الحسابات</h1>
   <p>{{ today }}</p>
 </header>
 
-<section class="band" aria-label="المال الآن" data-testid="home-band">
+<section class="band" frameFigures aria-label="المال الآن" data-testid="home-band">
   @if (dashboardError(); as msg) {
     <div class="band__say" role="alert" data-testid="home-money-failed">
       <span>{{ msg }}</span>
@@ -66,6 +67,8 @@
   }
 </section>
 
+<!-- Beside each other where the window is wide enough. -->
+<div class="home">
 @if (below().length) {
   <section class="below" aria-label="صناديق تحت الصفر" data-testid="home-below">
     @for (f of below(); track f.fundId) {
@@ -112,7 +115,7 @@
                 <p class="calm" data-testid="home-docs-none"><ams-icon name="circleCheck" [size]="22" aria-hidden="true" /> كل المستندات مُرحّلة.</p>
               }
               @default {
-                <ams-attention-list [items]="docRows()" (acted)="actDoc($event.item.id, $event.action)" />
+                <ams-attention-list frameRows [items]="docRows()" (acted)="actDoc($event.item.id, $event.action)" />
               }
             }
           </ams-card>
@@ -142,7 +145,7 @@
                 <p class="calm" data-testid="home-late-none"><ams-icon name="circleCheck" [size]="22" aria-hidden="true" /> لا أحد متأخر.</p>
               }
               @default {
-                <ams-attention-list [items]="lateRows()" (acted)="actLate($event.item.id, $event.action)" />
+                <ams-attention-list frameRows [items]="lateRows()" (acted)="actLate($event.item.id, $event.action)" />
               }
             }
           </ams-card>
@@ -151,6 +154,8 @@
     }
   </section>
 }
+</div>
+</ams-page-frame>
 
 <app-transaction-create-drawer [type]="newType()" (closed)="newType.set(null)" (changed)="refresh()" />
 <app-transaction-drawer

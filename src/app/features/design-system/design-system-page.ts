@@ -22,7 +22,9 @@ import { AmsModuleHome } from '@ui/module-home/module-home';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 import { AmsMeter } from '@ui/meter/meter';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPageHeader } from '@ui/page-header/page-header';
+import { AmsPager } from '@ui/pager/pager';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
 import { AmsStepper, StepperStep } from '@ui/stepper/stepper';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
@@ -72,7 +74,9 @@ interface PagedTableDemoRow {
     AmsSettingsCard,
     AmsMetric,
     AmsMeter,
+    AmsPageFrame,
     AmsPageHeader,
+    AmsPager,
     AmsStatCard,
     AmsStepper,
     AmsTabs,
@@ -146,6 +150,27 @@ interface PagedTableDemoRow {
             <ams-card heading="تحتاج شراء"><p class="ds__note">أرز مصري</p></ams-card>
             <ams-card heading="تكفي هذا الشهر"><ams-empty message="لا شيء هنا الآن." /></ams-card>
           </ams-list-frame>
+        </section>
+
+        <section class="panel panel--wide" data-testid="ds-frame-panel">
+          <h2>إطار الصفحة</h2>
+          <p class="ds__note">الصفحة بطول النافذة ولا تتحرك: العنوان والزر الأساسي والأرقام والتبويبات والترقيم ثابتة، والمحتوى وحده يتحرك.</p>
+          <div class="ds__frame" data-testid="ds-frame">
+            <ams-page-frame>
+              <h1 frameTitle class="ds__frame-title">الأصناف</h1>
+              <ams-button frameActions variant="secondary">تصدير</ams-button>
+              <ams-button frameMain variant="primary">صنف جديد</ams-button>
+              <div frameFigures class="ds__kpis">
+                <ams-stat-card label="أصناف ناقصة" value="3" caption="تحتاج شراء" />
+                <ams-stat-card label="قيمة المخزون" value="184,320" unit="ج.م" caption="بمتوسط التكلفة" />
+              </div>
+              <ams-tabs frameTabs label="مثال على الإطار" idPrefix="ds-frame-" [tabs]="tabsDemo" [(active)]="frameTab" />
+              @for (n of frameCards; track n) {
+                <ams-card [heading]="'مخزن ' + n"><p class="ds__note">بقوليات وحبوب</p></ams-card>
+              }
+              <ams-pager framePager [page]="1" [pageSize]="20" [totalCount]="250" [showSize]="false" label="ترقيم مثال الإطار" />
+            </ams-page-frame>
+          </div>
         </section>
 
         <section class="panel panel--wide" data-testid="ds-record">
@@ -473,6 +498,8 @@ export class DesignSystemPage {
     { id: 'archive', label: 'الأرشيف' },
   ];
   protected readonly tabDemo = signal('review');
+  protected readonly frameTab = signal('review');
+  protected readonly frameCards = [1, 2, 3, 4, 5, 6];
   protected readonly attentionDemo: readonly AttentionItem[] = [
     {
       id: 'a1',

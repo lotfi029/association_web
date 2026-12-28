@@ -1,3 +1,4 @@
+<ams-page-frame>
 <ams-list-frame
   [heading]="T.households"
   testId="families"
@@ -14,7 +15,7 @@
   [emptyTitle]="empty().title"
   [emptyHint]="empty().hint"
   [rowHeight]="narrow() ? 116 : 76"
-  [reserve]="phone() ? 168 : narrow() ? 96 : 130"
+  [reserve]="phone() ? 109 : narrow() ? 65 : 101"
   (searchTyped)="typed($event)"
   (filtersOpened)="filtersOpen.set(true)"
   (listPicked)="pickReady($event)"
@@ -107,6 +108,7 @@
     label="صفحات الأسر"
   />
 </ams-list-frame>
+</ams-page-frame>
 
 <app-family-quick-view [familyId]="drawer.id()" [row]="openRow()" (closed)="drawer.close()" />
 

@@ -29,7 +29,7 @@ import { AmsIcon } from '@ui/icon/icon';
         <div class="ams-top__meta"><ng-content select="[recordMeta]" /></div>
       </div>
       <div class="ams-top__actions">
-        <div class="ams-top__main"><ng-content select="[recordMain]" /></div>
+        <div class="ams-top__main ams-main"><ng-content select="[recordMain]" /></div>
         <ng-content select="[recordActions]" />
       </div>
     </header>

@@ -1,9 +1,11 @@
+import { Component, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { HubPage } from './hub-page';
 
 /** The tabs of a page as a person holding `held` (`null`: everything) reads them, each with its count. */
@@ -68,5 +70,56 @@ describe('hub page: the module\'s settings, off its menu', () => {
     expect(await linkOn('fset', ['Finance.Categories.View'])).toBeNull();
     TestBed.resetTestingModule();
     expect(await linkOn('kprod', ['Kitchen.Production.View', 'Kitchen.Meals.View'])).toBeNull();
+  });
+});
+
+@Component({ imports: [AmsPageFrame], template: '<ams-page-frame><button frameMain id="new">جديد</button><p id="rows">الصفوف</p></ams-page-frame>' })
+class OnFrame {}
+@Component({ template: '<p id="rows">الصفوف</p>' })
+class NotMoved {}
+
+describe('hub page: a screen on a page frame', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  async function open(pageId: string, screens: Readonly<Record<string, Type<unknown>>>) {
+    const loaders = Object.fromEntries(Object.entries(screens).map(([tab, screen]) => [tab, () => Promise.resolve(screen)]));
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'page', component: HubPage, data: { pageId, loaders } }]),
+        { provide: PermissionService, useValue: { has: () => true, hasAny: () => true } },
+        { provide: NavBadgeService, useValue: { count: () => null } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create('/page');
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) {
+        await new Promise((r) => setTimeout(r));
+        harness.detectChanges();
+      }
+    };
+    await settle();
+    const el = harness.routeNativeElement!.parentElement!;
+    /** The page's parts in reading order, each marked when it is inside the frame. */
+    const parts = () => [...el.querySelectorAll('h1, [role="tablist"], [data-testid="module-settings-link"], #new, #rows')].map((e) => `${e.id || e.getAttribute('data-testid') || e.getAttribute('role') || e.tagName}${e.closest('ams-page-frame') ? ' in the frame' : ''}`);
+    return { el, harness, settle, parts };
+  }
+
+  it('shows the page\'s title and tabs once, in the frame, with the screen\'s button on the title\'s row', async () => {
+    const { el, parts } = await open('kprod', { lines: OnFrame });
+    expect(parts()).toEqual(['H1 in the frame', 'new in the frame', 'tablist in the frame', 'rows in the frame']);
+    expect(el.querySelector('#rows')!.closest('[role="tabpanel"]')!.id).toBe(el.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('aria-controls'));
+    expect(el.querySelectorAll('[role="tabpanel"]').length).toBe(1);
+  });
+
+  it('leaves them where they were for a screen that has not moved, also after one that has', async () => {
+    const { harness, settle, parts } = await open('kprod', { lines: OnFrame, meals: NotMoved });
+    await harness.navigateByUrl('/page?tab=meals');
+    await settle();
+    expect(parts()).toEqual(['H1', 'tablist', 'rows']);
+  });
+
+  it('a page with no title of its own gives the frame its link to the settings', async () => {
+    const { parts } = await open('fov', { overview: OnFrame });
+    expect(parts()).toEqual(['module-settings-link in the frame', 'new in the frame', 'rows in the frame']);
   });
 });

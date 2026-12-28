@@ -1,5 +1,5 @@
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, Injector, runInInjectionContext, signal, Type, untracked, viewChildren } from '@angular/core';
+import { Component, computed, effect, forwardRef, inject, Injector, runInInjectionContext, signal, TemplateRef, Type, untracked, viewChild, viewChildren } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, type Observable } from 'rxjs';
@@ -9,6 +9,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { IA_GROUPS, IA_PAGES, IaPage, pageAllowed, pageLink, REPORT_CATEGORY_ICON, resolveTab, tabAllowed } from '@core/nav/ia';
 import { AmsIcon } from '@ui/icon/icon';
+import { AMS_PAGE_AROUND, type PageAround } from '@ui/page-frame/page-frame';
 import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
@@ -136,33 +137,42 @@ export interface HubRouteData {
       } @else {
       <div class="hub" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null">
         @if (multi()) {
-          <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''">
-            <ng-container [ngTemplateOutlet]="settingsLink" />
-            @if (actions().length) {
-              <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" />
+          <!-- A screen on a page frame shows these two in the frame's top (\`AMS_PAGE_AROUND\`). -->
+          <ng-template #hubTitle>
+            <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''">
+              <ng-container [ngTemplateOutlet]="settingsLink" />
+              @if (actions().length) {
+                <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" />
+              }
+            </ams-page-header>
+          </ng-template>
+          <ng-template #hubTabs>
+            <ams-tabs label="تبويبات الصفحة" [tabs]="tabItems()" [active]="stripId()" [panels]="true" (activeChange)="select($event)" />
+            <!-- BRD: the sub-screens of the tab on screen (IaTab.under); on one of them, the way back to its tab. -->
+            @if (subLinks().length) {
+              <nav class="hub__subs" aria-label="صفحات تابعة" data-testid="hub-subs">
+                @if (activeTab()?.under) {
+                  <a class="hub__sub hub__sub--back" [routerLink]="p.path" [queryParams]="backQuery()" data-testid="hub-sub-back">{{ parentLabel() }}</a>
+                }
+                @for (s of subLinks(); track s.id) {
+                  <a class="hub__sub" [class.is-on]="s.on" [attr.aria-current]="s.on ? 'page' : null" [routerLink]="p.path" [queryParams]="s.query" [attr.data-testid]="'hub-sub-' + s.id">{{ s.label }}</a>
+                }
+              </nav>
             }
-          </ams-page-header>
-          <ams-tabs label="تبويبات الصفحة" [tabs]="tabItems()" [active]="stripId()" [panels]="true" (activeChange)="select($event)" />
-          <!-- BRD: the sub-screens of the tab on screen (IaTab.under); on one of them, the way back to its tab. -->
-          @if (subLinks().length) {
-            <nav class="hub__subs" aria-label="صفحات تابعة" data-testid="hub-subs">
-              @if (activeTab()?.under) {
-                <a class="hub__sub hub__sub--back" [routerLink]="p.path" [queryParams]="backQuery()" data-testid="hub-sub-back">{{ parentLabel() }}</a>
-              }
-              @for (s of subLinks(); track s.id) {
-                <a class="hub__sub" [class.is-on]="s.on" [attr.aria-current]="s.on ? 'page' : null" [routerLink]="p.path" [queryParams]="s.query" [attr.data-testid]="'hub-sub-' + s.id">{{ s.label }}</a>
-              }
-            </nav>
+          </ng-template>
+          @if (!framed()) {
+            <ng-container [ngTemplateOutlet]="hubTitle" />
+            <ng-container [ngTemplateOutlet]="hubTabs" />
           }
-        } @else {
+        } @else if (!framed()) {
           <ng-container [ngTemplateOutlet]="settingsLink" />
         }
         @if (component(); as c) {
           <div
             class="hub__panel"
             [class.hub__panel--tabbed]="multi()"
-            [attr.role]="multi() ? 'tabpanel' : null"
-            [attr.id]="multi() ? 'tabpanel-' + stripId() : null"
+            [attr.role]="multi() && !framed() ? 'tabpanel' : null"
+            [attr.id]="framed() ? null : panelId()"
           >
             <ng-container *ngComponentOutlet="c" />
           </div>
@@ -173,8 +183,9 @@ export interface HubRouteData {
   `,
   styleUrl: './hub-page.scss',
   host: { style: 'display: contents' },
+  providers: [{ provide: AMS_PAGE_AROUND, useExisting: forwardRef(() => HubPage) }],
 })
-export class HubPage implements AsksBeforeLeaving {
+export class HubPage implements AsksBeforeLeaving, PageAround {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
@@ -198,6 +209,14 @@ export class HubPage implements AsksBeforeLeaving {
   private readonly opensRecord = toSignal(this.route.queryParamMap.pipe(map((q) => q.has('open') || q.has('new'))), {
     initialValue: this.route.snapshot.queryParamMap.has('open') || this.route.snapshot.queryParamMap.has('new'),
   });
+
+  // association_docs#252: the parts a screen on a page frame shows in the frame's top, in place of this page.
+  readonly framed = signal(false);
+  readonly title = viewChild<TemplateRef<unknown>>('hubTitle');
+  readonly tabs = viewChild<TemplateRef<unknown>>('hubTabs');
+  private readonly settingsLink = viewChild<TemplateRef<unknown>>('settingsLink');
+  readonly aside = computed(() => (this.multi() || !this.moduleSettings() ? undefined : this.settingsLink()));
+  readonly panelId = computed(() => (this.multi() ? `tabpanel-${this.stripId()}` : null));
 
   private readonly has = (p: string) => this.permissions.has(p);
 

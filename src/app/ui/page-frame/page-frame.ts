@@ -1,0 +1,182 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, InjectionToken, Injector, input, signal, type Signal, type TemplateRef, viewChild, type WritableSignal } from '@angular/core';
+import { mediaSignal, NARROW_QUERY } from '@util/media';
+
+/** The least height the content may have. With less, the figures move into it; with still less, the whole frame scrolls as one. */
+const LEAST = 160;
+/** What must be there beyond it to go back, so a window right at the limit does not go to and fro. */
+const TO_RETURN = 24;
+/** The main button's place in every part that has one; up to 900px wide it is fixed above the bottom bar. */
+const MAIN = '.ams-main';
+/** The part inside the content that scrolls, when it is not the content itself (a list's rows, a record's open tab). */
+const SCROLLS = '.ams-frame-scroll';
+
+/** What the page around a framed screen has to show in the frame's top: a hub draws its title and tabs, the screen the rest. */
+export interface PageAround {
+  readonly title: Signal<TemplateRef<unknown> | undefined>;
+  /** What stands at the end of the title's row, beside the screen's own title. */
+  readonly aside: Signal<TemplateRef<unknown> | undefined>;
+  readonly tabs: Signal<TemplateRef<unknown> | undefined>;
+  /** The id of the panel its tabs open. */
+  readonly panelId: Signal<string | null>;
+  /** The screen has a frame: the frame shows these parts, so the page around does not. */
+  readonly framed: WritableSignal<boolean>;
+}
+export const AMS_PAGE_AROUND = new InjectionToken<PageAround>('AMS_PAGE_AROUND');
+
+export interface FrameLayout {
+  /** The figures move with the content. */
+  readonly figuresMove: boolean;
+  /** The frame scrolls as one. */
+  readonly tight: boolean;
+}
+/** How a frame lies with `room` px for the content and the figures, where the figures take `figures` of it; `was` = how it lies now. */
+export function frameLayout(room: number, figures: number, narrow: boolean, was: FrameLayout): FrameLayout {
+  const figuresMove = narrow || room - figures < LEAST + (was.figuresMove ? TO_RETURN : 0);
+  return { figuresMove, tight: room - (figuresMove ? 0 : figures) < LEAST + (was.tight ? TO_RETURN : 0) };
+}
+
+/**
+ * association_docs#252: the one owner of the window's height. A page inside it is exactly as tall and as wide as the window and
+ * never scrolls: a fixed top, one area for the content, a fixed bottom. The layout is in `styles/_frame.scss`, where the app
+ * shell also takes the window's height as soon as the page on screen has a frame; a page without one scrolls as a whole.
+ *
+ * Slots: `[frameTitle]` the title, `[frameActions]` other buttons and `[frameMain]` the main one at the end of its row,
+ * `[frameFigures]`, `[frameTabs]`, `[frameFind]` the search and filters, the default slot the content, `[framePager]`. A part
+ * that has its own title row (`ams-record-top`) goes in `[frameTitle]`; `ams-list-frame`, which has all of these, is the content.
+ *
+ * - The content scrolls, or the one part inside it with the class `ams-frame-scroll`. Never both.
+ * - A home gives `sectionRows`, the most rows a section shows, and marks each section's list with `frameRows`. When they do not
+ *   fit it shows fewer, down to one, and only then does the content scroll.
+ * - Up to 900px wide the figures move with the content, and the main button is fixed above the bottom bar.
+ * - An open keyboard shortens the content, and the field in use is brought into sight.
+ * - Text so large that no content is left in sight: the frame scrolls as one, and everything can be reached.
+ */
+@Component({
+  selector: 'ams-page-frame',
+  imports: [NgTemplateOutlet],
+  template: `
+    <ng-template #figures><div class="ams-frame__figures"><ng-content select="[frameFigures]" /></div></ng-template>
+
+    <div class="ams-frame__top">
+      <div class="ams-frame__title">
+        @if (around?.title(); as title) {
+          <div class="ams-frame__around"><ng-container [ngTemplateOutlet]="title" /></div>
+        }
+        <div class="ams-frame__own" [class.sr-only]="around?.title()"><ng-content select="[frameTitle]" /></div>
+        @if (around?.aside(); as aside) {
+          <ng-container [ngTemplateOutlet]="aside" />
+        }
+        <div class="ams-frame__actions"><ng-content select="[frameActions]" /></div>
+        <div class="ams-frame__main ams-main"><ng-content select="[frameMain]" /></div>
+      </div>
+      @if (!figuresMove()) {
+        <ng-container [ngTemplateOutlet]="figures" />
+      }
+      @if (around?.tabs(); as tabs) {
+        <div><ng-container [ngTemplateOutlet]="tabs" /></div>
+      }
+      <ng-content select="[frameTabs]" />
+      <ng-content select="[frameFind]" />
+    </div>
+    <div #body class="ams-frame__body" [attr.role]="around?.panelId() ? 'tabpanel' : null" [attr.id]="around?.panelId() ?? null">
+      <div #content class="ams-frame__content">
+        @if (figuresMove()) {
+          <ng-container [ngTemplateOutlet]="figures" />
+        }
+        <ng-content />
+      </div>
+    </div>
+    <div class="ams-frame__foot"><ng-content select="[framePager]" /></div>
+  `,
+  host: { class: 'ams-frame', '[class.ams-frame--tight]': 'tight()', '[class.ams-frame--named]': '!!around?.title()', '[style.--frame-under.px]': 'under()' },
+})
+export class AmsPageFrame {
+  /** A home: the most rows each `frameRows` list shows. */
+  readonly sectionRows = input<number | null>(null);
+
+  protected readonly around = inject(AMS_PAGE_AROUND, { optional: true });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+  private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
+  private readonly narrow = mediaSignal(NARROW_QUERY);
+
+  private readonly short = signal(false);
+  protected readonly figuresMove = computed(() => this.narrow() || this.short());
+  protected readonly tight = signal(false);
+  /** The height at the frame's end that the fixed main button or the keyboard covers. */
+  protected readonly under = signal(0);
+
+  constructor() {
+    this.around?.framed.set(true);
+    const destroyed = inject(DestroyRef);
+    destroyed.onDestroy(() => this.around?.framed.set(false));
+    afterNextRender(() => {
+      let next = 0;
+      const again = (): void => {
+        cancelAnimationFrame(next);
+        next = requestAnimationFrame(() => this.measure(observer));
+      };
+      const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(again);
+      for (const e of [this.host, ...this.host.children, this.content().nativeElement]) observer?.observe(e);
+      window.visualViewport?.addEventListener('resize', again);
+      window.visualViewport?.addEventListener('scroll', again);
+      destroyed.onDestroy(() => {
+        cancelAnimationFrame(next);
+        observer?.disconnect();
+        window.visualViewport?.removeEventListener('resize', again);
+        window.visualViewport?.removeEventListener('scroll', again);
+      });
+      this.measure(observer);
+    });
+  }
+
+  private measure(observer: ResizeObserver | null): void {
+    const { host } = this;
+    const box = host.getBoundingClientRect();
+    if (!box.height) return;
+
+    const main = [...host.querySelectorAll<HTMLElement>(MAIN)].find((e) => getComputedStyle(e).position === 'fixed');
+    if (main) observer?.observe(main); // its height changes with a refusal or a question
+    const keyboard = coveredByKeyboard(box.bottom);
+    const opened = keyboard > 0 && keyboard !== this.under();
+    const under = Math.max(0, Math.round(box.bottom - (main?.getBoundingClientRect().top ?? box.bottom)), keyboard);
+    this.under.set(under);
+
+    // What stays is everything from the first part to the last one but the part that scrolls, whichever way they lie now.
+    const parts = [...host.children].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+    const scrolls = host.querySelector<HTMLElement>(SCROLLS) ?? this.body().nativeElement;
+    const figures = host.querySelector<HTMLElement>('.ams-frame__figures')?.offsetHeight ?? 0;
+    const fixed = parts[parts.length - 1].bottom - parts[0].top - scrolls.offsetHeight - (this.figuresMove() ? 0 : figures);
+    const layout = frameLayout(box.height - under - fixed, figures, this.narrow(), { figuresMove: this.figuresMove(), tight: this.tight() });
+    this.short.set(layout.figuresMove);
+    this.tight.set(layout.tight);
+
+    this.fitSections(scrolls);
+    if (opened) afterNextRender({ write: () => this.showField() }, { injector: this.injector });
+  }
+
+  /** Fewer rows in each section until the content fits, down to one. Where the content moves anyway, all of them. */
+  private fitSections(area: HTMLElement): void {
+    const most = this.sectionRows();
+    if (most === null) return;
+    const moves = this.narrow() || this.tight();
+    let rows = most;
+    this.host.dataset['rows'] = String(rows);
+    while (!moves && rows > 1 && area.scrollHeight > area.clientHeight + 1) this.host.dataset['rows'] = String(--rows);
+  }
+
+  /** The keyboard has opened: the field in use, brought above it. */
+  private showField(): void {
+    const field = document.activeElement;
+    if (field && field !== this.host && this.host.contains(field)) field.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+/** How much of what ends at `bottom` a phone's keyboard covers. A page zoomed in with two fingers is not a keyboard. */
+function coveredByKeyboard(bottom: number): number {
+  const seen = window.visualViewport;
+  if (!seen || Math.abs(seen.scale - 1) > 0.01) return 0;
+  return Math.max(0, Math.round(Math.min(bottom, window.innerHeight) - seen.offsetTop - seen.height));
+}

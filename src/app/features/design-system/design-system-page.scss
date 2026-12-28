@@ -184,6 +184,13 @@
 .ds__grid > .panel {
   contain: layout;
 
+  // The frame's button is fixed up to 900px: its box ends where the button does.
+  @include bp.bp-narrow {
+    &[data-testid='ds-frame-panel'] {
+      padding-bottom: var(--modbar-h);
+    }
+  }
+
   // The room the app's own bottom bar takes under that button.
   @include bp.bp-phone {
     &[data-testid='ds-home'] {
@@ -195,6 +202,22 @@
       padding-bottom: 144px;
     }
   }
+}
+
+// A box of a fixed height stands for the window.
+.ds__frame {
+  display: flex;
+  flex-direction: column;
+  height: 560px;
+  padding: var(--s4) var(--s4) 0;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-card);
+  background: var(--bg);
+}
+
+.ds__frame-title {
+  font-size: var(--fs-page);
+  line-height: 1.4;
 }
 
 .ds__narrow {

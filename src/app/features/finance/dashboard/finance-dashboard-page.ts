@@ -20,6 +20,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsIcon, type IconName } from '@ui/icon/icon';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { countAr, daysAgo, formatDateOnly, longDateCairo, todayCairo } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
@@ -40,7 +41,7 @@ import type { EditableTransactionType } from '../transactions/transaction-form';
 import { accountCell, rowTitle } from '../transactions/transaction-labels';
 import { docStep, fundsBelowZero, lateLoans, missingOf, moneyNow, oldestCheck } from './home-view';
 
-/** Each list shows this many rows; its link opens the rest. */
+/** Each list shows this many rows, fewer in a small window (`ams-page-frame`); its link opens the rest. */
 const ROWS = 5;
 const WAITING = viewToFilters(WAITING_VIEW);
 
@@ -81,7 +82,7 @@ type ListState = 'loading' | 'failed' | 'none' | 'rows';
 @Component({
   selector: 'app-finance-dashboard-page',
   imports: [
-    AmsAttentionList, AmsButton, AmsCard, AmsIcon, AmsLoadError, AmsLoading, CollectDialog, FundDrawer, LoanDrawer, ReconciliationDrawer, RouterLink,
+    AmsAttentionList, AmsButton, AmsCard, AmsIcon, AmsLoadError, AmsLoading, AmsPageFrame, CollectDialog, FundDrawer, LoanDrawer, ReconciliationDrawer, RouterLink,
     TransactionCreateDrawer, TransactionDrawer,
   ],
   templateUrl: './finance-dashboard-page.html',
@@ -102,6 +103,7 @@ export class FinanceDashboardPage {
   protected readonly today = longDateCairo(true);
   protected readonly readinessError = LOAN_READINESS_ERROR;
   protected readonly drawer = drawerParam();
+  protected readonly mostRows = ROWS;
 
   private readonly has = (p: string): boolean => this.permissions.has(p);
   private tabOpen(pageId: string, tabId: string): boolean {

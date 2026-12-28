@@ -18,6 +18,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -30,7 +31,7 @@ import { kitchenPill } from '../shared/kitchen-pill';
 import { HandOutCreate, type HandOutSaved } from './hand-out-create';
 import { handOutStep } from './hand-out-step';
 import { type HandOutRefusal, HandOutWindow } from './hand-out-window';
-import { mealsText, recipientText } from './recipient-text';
+import { mealsInRow, mealsText, recipientText } from './recipient-text';
 
 type ListKey = 'open' | 'delivered' | 'all';
 const LISTS: readonly { readonly key: ListKey; readonly label: string; readonly empty: string; readonly holds: (d: MealDistributionSummary) => boolean }[] = [
@@ -59,8 +60,9 @@ const MODES: readonly FieldOption[] = ['Beneficiaries', 'Sponsor', 'Bulk'].map((
  */
 @Component({
   selector: 'app-kitchen-meal-distributions-list',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPager, AmsPill, AmsTable, HandOutCreate, HandOutWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsTable, HandOutCreate, HandOutWindow],
   template: `
+    <ams-page-frame>
     <ams-list-frame
       heading="الصرف"
       testId="kmd"
@@ -79,18 +81,19 @@ const MODES: readonly FieldOption[] = ['Beneficiaries', 'Sponsor', 'Bulk'].map((
       (filtersOpened)="filtersOpen.set(true)"
       (listPicked)="list.set($event)"
       (retried)="handOuts.reload()"
+      (fitRows)="paging.fitTo($event)"
     >
       @if (canCreate()) {
         <ams-button listCreate variant="primary" (click)="create().start()" data-testid="kmd-new">صرف وجبات</ams-button>
       }
-      <ams-table label="الصرف" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-table label="الصرف" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
         <ng-template amsCellTemplate="who" let-row>
-          <div class="cell">
-            <strong>{{ who(row) }}</strong>
-            <span><bdi dir="ltr">{{ row.number }}</bdi> · {{ enumLabel('mealDistributionMode', row.mode) }}</span>
-          </div>
+          @let name = who(row);
+          <strong class="ams-row__name" [title]="name">{{ name }}</strong>
+          <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi> · {{ enumLabel('mealDistributionMode', row.mode) }}</span>
         </ng-template>
-        <ng-template amsCellTemplate="servings" let-row><bdi dir="ltr">{{ cellText(row, 'servings') }}</bdi></ng-template>
+        <ng-template amsCellTemplate="meals" let-row><span class="ams-cell" [title]="cellText(row, 'meals')">{{ mealsInRow(row.lines) }}</span></ng-template>
+        <ng-template amsCellTemplate="servings" let-row><bdi class="ams-cell--whole" dir="ltr">{{ cellText(row, 'servings') }}</bdi></ng-template>
         <ng-template amsCellTemplate="status" let-row>
           <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
         </ng-template>
@@ -105,8 +108,9 @@ const MODES: readonly FieldOption[] = ['Beneficiaries', 'Sponsor', 'Bulk'].map((
           }
         </ng-template>
       </ams-table>
-      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" (pageChanged)="paging.changed($event)" />
+      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
     </ams-list-frame>
+    </ams-page-frame>
 
     <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="kmd-filters">
       <ams-field label="النوع" kind="select" [optional]="true" emptyLabel="كل الأنواع" [options]="modes" [value]="mode()" (valueChange)="mode.set($event ?? '')" />
@@ -128,6 +132,7 @@ export class MealDistributionsList {
   protected readonly columns = COLUMNS;
   protected readonly modes = MODES;
   protected readonly enumLabel = enumLabel;
+  protected readonly mealsInRow = mealsInRow;
   protected readonly canCreate = computed(() => this.permissions.has(KitchenPermissions.MealDistributions.Create));
   private readonly canConfirm = computed(() => this.permissions.has(KitchenPermissions.MealDistributions.Confirm));
 
@@ -149,7 +154,7 @@ export class MealDistributionsList {
     this.all().filter((d) => this.picked().holds(d) && matchesSearch(this.search(), d.number, d.recipientNote, d.receiverName, this.who(d))),
   );
   protected readonly empty = computed(() => (this.search() || this.mode() ? 'لا يوجد صرف بهذا البحث.' : this.picked().empty));
-  protected readonly paging = new PagingQuery(() => [this.list(), this.mode(), this.search()], { total: () => this.shown().length });
+  protected readonly paging = new PagingQuery(() => [this.list(), this.mode(), this.search()], { total: () => this.shown().length, fit: true });
   protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
 
   constructor() {

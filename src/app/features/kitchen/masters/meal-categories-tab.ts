@@ -3,17 +3,19 @@ import { Component, Injector, afterNextRender, computed, inject, signal, viewChi
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
 import type { MealCategoryItem } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
-import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
+import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -41,59 +43,59 @@ const STATES: readonly FieldOption[] = [
  */
 @Component({
   selector: 'app-kitchen-meal-categories-tab',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPill, AmsQuickCreate, AmsTable, KitchenDeleteDialog],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsField, AmsLeaveConfirm, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsQuickCreate, AmsTable, KitchenDeleteDialog],
   styleUrl: '../settings/section-list.scss',
   template: `
-    <ams-card [flush]="true" heading="تصنيفات الوجبات" subheading="تُجمع بها الوجبات في القوائم والتقارير. غير النشط يبقى على وجباته ولا يُختار لوجبة جديدة.">
+    <ams-page-frame>
+    <ams-list-frame
+      heading="تصنيفات الوجبات"
+      testId="kcat"
+      searchLabel="بحث"
+      searchPlaceholder="ابحث باسم التصنيف"
+      [search]="search()"
+      [loading]="res.isLoading()"
+      [failed]="!!res.error()"
+      [rowCount]="page().rows.length"
+      errorMessage="تعذّر تحميل التصنيفات."
+      [emptyTitle]="all().length ? 'لا نتائج للبحث.' : 'لا توجد تصنيفات بعد.'"
+      (searchTyped)="search.set($event)"
+      (retried)="res.reload()"
+      (fitRows)="paging.fitTo($event)"
+    >
+      <span listSummary>تُجمع بها الوجبات في القوائم والتقارير. غير النشط يبقى على وجباته ولا يُختار لوجبة جديدة.</span>
+      <ams-field listActions kind="select" aria-label="الحالة" [optional]="true" emptyLabel="كل الحالات" [options]="states" [value]="state()" (valueChange)="state.set($event ?? '')" data-testid="kcat-state" />
       @if (canEdit()) {
-        <div amsCardActions class="create">
-          <ams-button variant="primary" data-testid="kcat-new" (click)="openForm(null)">تصنيف جديد</ams-button>
-        </div>
+        <ams-button listCreate variant="primary" data-testid="kcat-new" (click)="openForm(null)">تصنيف جديد</ams-button>
       }
-      @if (res.hasValue()) {
-        <div class="find">
-          <ams-field label="بحث" placeholder="ابحث باسم التصنيف" [value]="search()" (valueChange)="search.set($event ?? '')" />
-          <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="الكل" [options]="states" [value]="state()" (valueChange)="state.set($event ?? '')" />
-        </div>
-        @if (rows().length) {
-          <div class="rows">
-            <ams-table
-              label="تصنيفات الوجبات"
-              [stack]="true"
-              [customizable]="false"
-              [columns]="columns()"
-              [rows]="rows()"
-              [rowId]="rowId"
-              [cellText]="cellText"
-              [interactiveRows]="canEdit()"
-              (rowClicked)="openForm($event)"
-            >
-              <ng-template amsCellTemplate="name" let-row><strong>{{ row.nameAr }}</strong></ng-template>
-              <ng-template amsCellTemplate="status" let-row>
-                <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ cellText(row, 'status') }}</ams-pill>
-              </ng-template>
-              <ng-template amsCellTemplate="actions" let-row>
-                <span class="actions">
-                  @if (canEdit()) {
-                    <ams-button variant="ghost" size="sm" (click)="openForm(row)">تعديل</ams-button>
-                    <ams-button variant="ghost" size="sm" [disabled]="busyId() === row.id" (click)="toggle(row)">{{ row.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
-                  }
-                  @if (canDelete()) {
-                    <ams-button variant="ghost" size="sm" (click)="askDelete(row)">حذف</ams-button>
-                  }
-                </span>
-              </ng-template>
-            </ams-table>
-          </div>
-        } @else {
-          <ams-empty [message]="all().length ? 'لا نتائج للبحث.' : 'لا توجد تصنيفات بعد.'" />
-        }
-      } @else if (res.error()) {
-        <ams-load-error message="تعذّر تحميل التصنيفات." (retried)="res.reload()" />
-      } @else {
-        <ams-loading />
-      }
-    </ams-card>
+      <ams-table
+        label="تصنيفات الوجبات"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [columns]="columns()"
+        [rows]="page().rows"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        [interactiveRows]="canEdit()"
+        (rowClicked)="openForm($event)"
+      >
+        <ng-template amsCellTemplate="name" let-row><strong class="ams-row__name" [title]="row.nameAr">{{ row.nameAr }}</strong></ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ cellText(row, 'status') }}</ams-pill>
+        </ng-template>
+        <ng-template amsCellTemplate="actions" let-row>
+          @if (canEdit()) {
+            <ams-button variant="ghost" size="sm" (click)="openForm(row)">تعديل</ams-button>
+            <ams-button variant="ghost" size="sm" [disabled]="busyId() === row.id" (click)="toggle(row)">{{ row.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
+          }
+          @if (canDelete()) {
+            <ams-button variant="ghost" size="sm" (click)="askDelete(row)">حذف</ams-button>
+          }
+        </ng-template>
+      </ams-table>
+      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
+    </ams-list-frame>
+    </ams-page-frame>
 
     <ams-quick-create
       [title]="editing() ? 'تعديل التصنيف' : 'تصنيف جديد'"
@@ -141,7 +143,9 @@ export class MealCategoriesTab implements AsksBeforeLeaving {
   protected readonly all = computed<readonly MealCategoryItem[]>(() =>
     [...(this.res.value() ?? [])].sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.nameAr.localeCompare(b.nameAr, 'ar')),
   );
-  protected readonly rows = computed(() => this.all().filter((c) => activeMatch(this.state() || 'all', c.isActive) && matchesSearch(this.search().trim(), c.nameAr)));
+  private readonly rows = computed(() => this.all().filter((c) => activeMatch(this.state() || 'all', c.isActive) && matchesSearch(this.search().trim(), c.nameAr)));
+  protected readonly paging = new PagingQuery(() => [this.search(), this.state()], { total: () => this.rows().length, fit: true });
+  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
 
   protected readonly rowId = (c: MealCategoryItem): string => c.id;
   protected readonly cellText = (c: MealCategoryItem, key: string): string => {

@@ -19,15 +19,15 @@ import { injectMayStartOrder } from '@data/kitchen/purchase-order-start';
 import { kitchenOrderStores } from '@data/kitchen/purchase-order-stores';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { arabicIncludes } from '@util/arabic-normalize';
-import { countAr } from '@util/date';
+import { countAr, formatDateOnly } from '@util/date';
 import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { NewKitchenOrder, type NewOrderResult } from './drawers/new-kitchen-order';
@@ -51,6 +51,15 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'action', label: 'الخطوة التالية', stackRole: 'action' },
 ];
 
+/** The orders of who may read none, by the material requests that carry them. */
+const REQUEST_COLUMNS: readonly TableColumn[] = [
+  { key: 'number', label: 'أمر الشراء', stackRole: 'main' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+  { key: 'request', label: 'طلب المواد' },
+  { key: 'line', label: 'بند الإنتاج' },
+  { key: 'date', label: 'التسليم المطلوب' },
+];
+
 /**
  * association_docs#97 «أوامر الشراء» in the kitchen: the orders of «مخازن المطبخ» in three ready lists, each row with its
  * next button - «بدء التنفيذ» works from the row, «استلام» opens the order's window on the rows to receive. The inventory
@@ -63,9 +72,9 @@ const COLUMNS: readonly TableColumn[] = [
     AmsButton,
     AmsCard,
     AmsCellTemplateDirective,
-    AmsDate,
     AmsEmpty,
     AmsListFrame,
+    AmsPageFrame,
     AmsPager,
     AmsPill,
     AmsTable,
@@ -107,7 +116,7 @@ export class KitchenOrdersPage {
       .filter((o) => LISTS[this.list()].has(o) && arabicIncludes(`${this.supplier(o)} ${o.number}`, this.search()))
       .sort((a, b) => b.number.localeCompare(a.number)),
   );
-  protected readonly paging = new PagingQuery(() => [this.list(), this.search()], { total: () => this.found().length });
+  protected readonly paging = new PagingQuery(() => [this.list(), this.search()], { total: () => this.found().length, fit: true });
   protected readonly page = computed(() => clientPage(this.found(), this.paging.page(), this.paging.pageSize()));
   protected readonly emptyTitle = computed(() => (this.search().trim() ? 'لا نتائج لهذا البحث.' : LISTS[this.list()].none));
 
@@ -199,6 +208,9 @@ export class KitchenOrdersPage {
   /** The line card needs `Kitchen.Production.View`; without it the line number is plain text. */
   protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly requests = safeHttpResource<readonly MaterialRequestSummary[]>(() => (this.viaRequests() ? '/api/kitchen/material-requests' : undefined));
+  protected readonly requestColumns = REQUEST_COLUMNS;
+  protected readonly requestId = (r: MaterialRequestSummary) => r.id;
+  protected readonly requestText = (r: MaterialRequestSummary, key: string): string => (key === 'date' ? formatDateOnly(r.requestedDeliveryDate) : '');
   protected readonly requestRows = computed(() =>
     (this.requests.value() ?? [])
       .filter((r) => r.purchaseOrderId !== null)

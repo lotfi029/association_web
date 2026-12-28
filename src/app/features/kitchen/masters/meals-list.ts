@@ -18,6 +18,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
@@ -61,8 +62,9 @@ const COST_READS = 4;
  */
 @Component({
   selector: 'app-kitchen-meals-list',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPager, AmsPill, AmsQuickCreate, AmsTable, MealFields, MealWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsQuickCreate, AmsTable, MealFields, MealWindow],
   template: `
+    <ams-page-frame>
     <ams-list-frame
       heading="الوجبات والوصفات"
       testId="kmeal"
@@ -81,16 +83,15 @@ const COST_READS = 4;
       (filtersOpened)="filtersOpen.set(true)"
       (listPicked)="list.set($event)"
       (retried)="meals.reload()"
+      (fitRows)="paging.fitTo($event)"
     >
       @if (canCreate()) {
         <ams-button listCreate variant="primary" (click)="startCreate()" data-testid="kmeal-new">وجبة جديدة</ams-button>
       }
-      <ams-table label="الوجبات" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-table label="الوجبات" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
         <ng-template amsCellTemplate="name" let-row>
-          <div class="cell">
-            <strong>{{ row.nameAr }}</strong>
-            <span><bdi dir="ltr">{{ row.code }}</bdi></span>
-          </div>
+          <strong class="ams-row__name" [title]="row.nameAr">{{ row.nameAr }}</strong>
+          <span class="ams-row__sub"><bdi dir="ltr">{{ row.code }}</bdi></span>
         </ng-template>
         <ng-template amsCellTemplate="version" let-row>
           @if (row.currentVersionCode; as code) {
@@ -100,19 +101,18 @@ const COST_READS = 4;
           }
         </ng-template>
         <ng-template amsCellTemplate="cost" let-row>
-          <div class="cell">
-            <bdi>{{ cellText(row, 'cost') }}</bdi>
-            @if (costOf(row)?.unpricedCount; as n) {
-              <span>بلا سعر: {{ number(n) }}</span>
-            }
-          </div>
+          <span class="ams-cell"><bdi>{{ cellText(row, 'cost') }}</bdi></span>
+          @if (costOf(row)?.unpricedCount; as n) {
+            <span class="ams-row__sub">بلا سعر: {{ number(n) }}</span>
+          }
         </ng-template>
         <ng-template amsCellTemplate="status" let-row>
           <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ cellText(row, 'status') }}</ams-pill>
         </ng-template>
       </ams-table>
-      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" (pageChanged)="paging.changed($event)" />
+      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
     </ams-list-frame>
+    </ams-page-frame>
 
     <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="kmeal-filters">
       <div class="filters">
@@ -184,7 +184,7 @@ export class MealsList {
   private readonly picked = computed(() => LISTS.find((l) => l.key === this.list()) ?? LISTS[0]);
   private readonly shown = computed(() => this.filtered().filter((m) => this.picked().holds(m) && matchesSearch(this.search(), m.nameAr, m.code, m.categoryNameAr)));
   protected readonly empty = computed(() => (this.search() || this.category() || this.recipe() ? 'لا توجد وجبة بهذا البحث.' : this.picked().empty));
-  protected readonly paging = new PagingQuery(() => [this.list(), this.category(), this.recipe(), this.search()], { total: () => this.shown().length });
+  protected readonly paging = new PagingQuery(() => [this.list(), this.category(), this.recipe(), this.search()], { total: () => this.shown().length, fit: true });
   protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
 
   // ─── the cost of a serving ───────────────────────────────────────────────────────────────────────────────────────────
@@ -210,7 +210,8 @@ export class MealsList {
       )
       .subscribe((v) => this.costs.update((all) => new Map(all).set(v.version.id, v)));
     effect(() => {
-      if (!this.canSeeCost()) return;
+      // Not before the window is measured: the costs of rows that will not show would be read too.
+      if (!this.canSeeCost() || !this.paging.sizeReady()) return;
       for (const { currentVersionId: id } of this.page().rows) {
         if (!id || this.asked.has(id)) continue;
         this.asked.add(id);

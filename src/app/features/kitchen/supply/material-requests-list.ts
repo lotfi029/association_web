@@ -19,24 +19,33 @@ import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { docStatusPill } from '@ui/status-flow/status-flow';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
-import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
+import { countBy, matchesSearch, statusLists } from '../shared/kitchen-list-shell';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'الرقم' },
+  { key: 'number', label: 'الرقم', stackRole: 'main' },
   { key: 'line', label: 'البند' },
   { key: 'source', label: 'من المخزن' },
   { key: 'neededBy', label: 'مطلوب بحلول' },
   { key: 'transfer', label: 'التحويل' },
   { key: 'po', label: 'أمر الشراء' },
-  { key: 'status', label: 'الحالة' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+
+type RequestItem = MaterialRequestSummary['lines'][number];
+const ITEM_COLUMNS: readonly TableColumn[] = [
+  { key: 'item', label: 'الصنف', stackRole: 'main' },
+  { key: 'transferQty', label: 'بالتحويل', numeric: true },
+  { key: 'receivedQty', label: 'استُلم', numeric: true },
+  { key: 'purchaseQty', label: 'بالشراء', numeric: true },
+  { key: 'purchaseReceivedQty', label: 'استُلم من الشراء', numeric: true },
 ];
 
 const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', 'Rejected', 'Cancelled', 'Closed'];
@@ -49,62 +58,60 @@ const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', '
  */
 @Component({
   selector: 'app-kitchen-material-requests-list',
-  imports: [KitchenListShell, 
+  imports: [
     RouterLink,
     AmsButton,
     AmsDialog,
-    AmsEmpty,
+    AmsListFrame,
     AmsPagedTable,
     AmsPill,
     AmsReasonDialog,
+    AmsTable,
     AmsCellTemplateDirective,
     KitchenDeleteDialog,
   ],
   template: `
-    <div class="pagehead">
-      <div>
-        <h1>طلبات المواد</h1>
-        <p>طلب المطبخ لمواد بند إنتاج: يُنشئ تحويلًا من المخزن (يصل بعد استلامه في المطبخ) وأمر شراء لما ينقص.</p>
-      </div>
-    </div>
-
-    <app-kitchen-list-shell
+    <ams-list-frame
+      heading="طلبات المواد"
       testId="kmr"
+      searchLabel="بحث"
       searchPlaceholder="ابحث برقم الطلب أو البند أو التحويل أو أمر الشراء"
-      [(search)]="search"
-      [chips]="chips()"
-      [(chip)]="chip"
-      [total]="filtered().length"
-      unit="طلب"
+      [search]="search()"
+      [lists]="lists()"
+      [loading]="requests.isLoading()"
+      [failed]="!!requests.error()"
+      [rowCount]="page().rows.length"
+      errorMessage="تعذّر تحميل طلبات المواد."
+      [emptyTitle]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد طلبات مواد.'"
+      (searchTyped)="search.set($event.trim())"
+      (listPicked)="chip.set($event)"
+      (retried)="requests.reload()"
+      (fitRows)="paging.fitTo($event)"
     >
-      @if (requests.isLoading() && !requests.hasValue()) {
-        <div class="loading">جارٍ التحميل…</div>
-      } @else if (requests.error()) {
-        <p class="inline-error" role="alert">تعذّر تحميل طلبات المواد. <ams-button size="sm" (click)="requests.reload()">إعادة المحاولة</ams-button></p>
-      } @else if (filtered().length === 0) {
-        <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد طلبات مواد.'" />
-      } @else {
-        <ams-paged-table
-          label="طلبات المواد"
-          [stack]="true"
-          [customizable]="false"
-          [columns]="columns"
-          [rows]="page().rows"
-          [rowId]="rowId"
-          [cellText]="cellText"
-          [page]="paging.page()"
-          [pageSize]="paging.pageSize()"
-          [totalCount]="page().totalCount"
-          (pageChanged)="paging.changed($event)"
-          (rowClicked)="drawer.open($event.id)"
-        >
-          <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
-          <ng-template amsCellTemplate="status" let-row>
-            <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
-          </ng-template>
-        </ams-paged-table>
-      }
-    </app-kitchen-list-shell>
+      <span listSummary>طلب المطبخ لمواد بند إنتاج: يُنشئ تحويلًا من المخزن (يصل بعد استلامه في المطبخ) وأمر شراء لما ينقص.</span>
+      <ams-paged-table
+        label="طلبات المواد"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [columns]="columns"
+        [rows]="page().rows"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="page().totalCount"
+        [fitSize]="paging.fitSize()"
+        [fitting]="paging.fitting()"
+        (pageChanged)="paging.changed($event)"
+        (rowClicked)="drawer.open($event.id)"
+      >
+        <ng-template amsCellTemplate="number" let-row><strong class="ams-cell--whole"><bdi dir="ltr">{{ row.number }}</bdi></strong></ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+    </ams-list-frame>
 
     <ams-dialog [open]="selected() !== null" [title]="selected() ? 'طلب المواد ' + selected()!.number : ''" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
       @if (selected(); as r) {
@@ -148,35 +155,14 @@ const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', '
         </dl>
 
         <h3 class="section-h">المواد</h3>
-        <table class="lines">
-          <thead>
-            <tr>
-              <th>الصنف</th>
-              <th class="num">بالتحويل</th>
-              <th class="num">استُلم</th>
-              <th class="num">بالشراء</th>
-              <th class="num">استُلم من الشراء</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (l of r.lines; track l.itemId) {
-              <tr>
-                <td>{{ l.itemNameAr ?? '—' }}</td>
-                <td class="num">{{ number(l.transferQty) }}</td>
-                <td class="num">{{ number(l.receivedQty) }}</td>
-                <td class="num">{{ number(l.purchaseQty) }}</td>
-                <td class="num">{{ number(l.purchaseReceivedQty) }}</td>
-              </tr>
-              @if (l.purchaseNotOrderedQty > 0) {
-                <tr class="not-ordered" data-testid="kmr-not-ordered">
-                  <td colspan="5" class="note">
-                    {{ notOrderedText(l.purchaseNotOrderedReason) }} — {{ number(l.purchaseNotOrderedQty) }} لم تُضف لأمر الشراء، اطلبها مرة أخرى.
-                  </td>
-                </tr>
-              }
+        <ams-table label="المواد" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="itemColumns" [rows]="r.lines" [rowId]="itemId" [cellText]="itemText">
+          <ng-template amsCellTemplate="item" let-l>
+            {{ l.itemNameAr ?? '—' }}
+            @if (l.purchaseNotOrderedQty > 0) {
+              <p class="note" data-testid="kmr-not-ordered">{{ notOrderedText(l.purchaseNotOrderedReason) }} — {{ number(l.purchaseNotOrderedQty) }} لم تُضف لأمر الشراء، اطلبها مرة أخرى.</p>
             }
-          </tbody>
-        </table>
+          </ng-template>
+        </ams-table>
 
         @if (cancelBlock(r); as why) {
           <p class="note">{{ why }}</p>
@@ -184,12 +170,15 @@ const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', '
         @if (error(); as e) {
           <p class="inline-error" role="alert">{{ e }}</p>
         }
-        <div class="actions">
+      }
+      <!-- Both are dangerous: they leave the main button's place empty and stand by «إغلاق». -->
+      @if (selected(); as r) {
+        <div amsDialogFooter class="danger">
           @if (canCancel(r)) {
             <ams-button variant="danger" [disabled]="busy()" (click)="cancelOpen.set(true)" data-testid="kmr-cancel">إلغاء الطلب</ams-button>
           }
           @if (canDelete) {
-            <ams-button variant="ghost" (click)="deleteDialog().start()">حذف</ams-button>
+            <ams-button variant="danger" (click)="deleteDialog().start()">حذف</ams-button>
           }
         </div>
       }
@@ -236,11 +225,12 @@ export class MaterialRequestsList {
   protected readonly filtered = computed(() =>
     this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, r.transferDocumentNumber, r.purchaseOrderNumber)),
   );
-  protected readonly chips = computed(() =>
-    statusChips(STATUS_ORDER, ENUM_LABELS.kitchenMaterialRequestStatus, this.requests.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
+  protected readonly lists = computed(() =>
+    statusLists(STATUS_ORDER, ENUM_LABELS.kitchenMaterialRequestStatus, this.requests.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
   );
   protected readonly paging = new PagingQuery(() => [this.chip(), this.search()], {
     total: () => this.filtered().length,
+    fit: true,
   });
   protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => {
@@ -279,6 +269,23 @@ export class MaterialRequestsList {
         return row.purchaseOrderNumber ? `${row.purchaseOrderNumber} — ${this.poStatus(row.purchaseOrderStatus)}` : '—';
       case 'status':
         return this.pill(row.status).label;
+      default:
+        return '';
+    }
+  };
+
+  protected readonly itemColumns = ITEM_COLUMNS;
+  protected readonly itemId = (l: RequestItem): string => l.itemId;
+  protected readonly itemText = (l: RequestItem, key: string): string => {
+    switch (key) {
+      case 'transferQty':
+        return number(l.transferQty);
+      case 'receivedQty':
+        return number(l.receivedQty);
+      case 'purchaseQty':
+        return number(l.purchaseQty);
+      case 'purchaseReceivedQty':
+        return number(l.purchaseReceivedQty);
       default:
         return '';
     }

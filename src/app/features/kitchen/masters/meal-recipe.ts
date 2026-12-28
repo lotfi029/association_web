@@ -89,9 +89,9 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
               }
               <div class="row__end">
                 @if (!r.removed) {
-                  <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggleRow(r.item)">{{ openRow() === r.item.id ? 'إخفاء الوحدة والملاحظة' : 'الوحدة والملاحظة' }}</ams-button>
+                  <ams-button variant="ghost" [disabled]="busy()" (click)="toggleRow(r.item)">{{ openRow() === r.item.id ? 'إخفاء الوحدة والملاحظة' : 'الوحدة والملاحظة' }}</ams-button>
                 }
-                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="patchRow(r.item, { removed: !r.removed })">{{ r.removed ? 'تراجع' : 'إزالة' }}</ams-button>
+                <ams-button variant="ghost" [disabled]="busy()" (click)="patchRow(r.item, { removed: !r.removed })">{{ r.removed ? 'تراجع' : 'إزالة' }}</ams-button>
               </div>
             </div>
           }
@@ -121,7 +121,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
           </div>
         </div>
       } @else if (rows().length) {
-        <table class="lines ams-cards-phone" data-testid="recipe-rows">
+        <table class="lines ams-cards-phone" [class.marked]="marked()" data-testid="recipe-rows">
           <thead>
             <tr>
               <th scope="col">الصنف</th>
@@ -138,7 +138,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
               <tr>
                 <th scope="row">
                   <div class="cell">
-                    <strong>{{ name(r.item) }}@if (r.item.isTemplate) { <ams-pill variant="neutral">قالب</ams-pill> }</strong>
+                    <strong>{{ name(r.item) }}@if (r.item.isTemplate) { <span class="mark"><ams-pill variant="neutral">قالب</ams-pill></span> }</strong>
                     @if (r.item.notes) {
                       <span>{{ r.item.notes }}</span>
                     }
@@ -242,6 +242,8 @@ export class MealRecipe {
       return { item, ...typed, changed, unit: this.unitName(item, typed.uomId) };
     }),
   );
+  /** One of the items is a template. */
+  protected readonly marked = computed(() => this.rows().some((r) => r.item.isTemplate));
   /** Something typed is not saved. */
   readonly dirty = computed(() => this.editable() && (this.headChanged() || this.adding() !== null || this.addQty() !== null || this.rows().some((r) => r.changed)));
 

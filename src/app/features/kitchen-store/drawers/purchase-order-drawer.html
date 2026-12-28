@@ -117,7 +117,7 @@
           <dd>{{ docStatusPill(d.status).label }}</dd>
         </dl>
         @if (d.status === 'Draft' && canManage()) {
-          <ams-button class="no-print" variant="secondary" size="sm" (click)="startEditHeader()"
+          <ams-button class="no-print" variant="secondary" (click)="startEditHeader()"
             >تعديل المورد والملاحظات</ams-button
           >
         }
@@ -140,81 +140,27 @@
           <div class="chips no-print">
             <span class="hint">مفضّلون لأصناف هذا الأمر:</span>
             @for (p of preferred(); track p.supplierId) {
-              <button type="button" class="chip" (click)="headerSupplierId.set(p.supplierId)">
-                ★ {{ supplierLabel(p.supplierId) ?? '…' }}
-              </button>
+              <ams-button (click)="headerSupplierId.set(p.supplierId)">★ {{ supplierLabel(p.supplierId) ?? '…' }}</ams-button>
             }
           </div>
         }
         <div class="doc-actions no-print">
-          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="saveHeader()"
+          <ams-button variant="primary" [disabled]="busy()" (click)="saveHeader()"
             >حفظ</ams-button
           >
-          <ams-button variant="ghost" size="sm" (click)="editingHeader.set(false)"
+          <ams-button variant="ghost" (click)="editingHeader.set(false)"
             >إلغاء</ams-button
           >
         </div>
       }
 
       <h3 class="sechead">الأصناف</h3>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
-        <table class="lines">
-          <thead>
-            <tr>
-              <th>الصنف</th>
-              <th>الوحدة</th>
-              <th class="num">المطلوب</th>
-              <th class="num">المستلم</th>
-              <th class="num">المتبقي</th>
-              @if (hasEstimates()) {
-                <th class="num">تكلفة تقديرية</th>
-              }
-              @if (d.status === 'Draft' && canManage()) {
-                <th class="no-print"></th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (line of d.lines; track line.id) {
-              <tr>
-                <td>
-                  {{
-                    line.productNameAr ?? referenceStore.items().get(line.productId)?.nameAr ?? '—'
-                  }}
-                </td>
-                <td>{{ lineUnit(line) }}</td>
-                <td class="num">{{ number(line.quantity) }}</td>
-                <td class="num">{{ number(line.receivedQuantity) }}</td>
-                <td class="num">{{ number(remaining(line)) }}</td>
-                @if (hasEstimates()) {
-                  <td class="num">
-                    {{
-                      line.estimatedUnitCost === null || line.estimatedUnitCost === undefined
-                        ? ''
-                        : money(line.estimatedUnitCost)
-                    }}
-                  </td>
-                }
-                @if (d.status === 'Draft' && canManage()) {
-                  <td class="no-print">
-                    <ams-button
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="busy()"
-                      (click)="removeLine(line)"
-                      >حذف</ams-button
-                    >
-                  </td>
-                }
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="empty">لا أصناف بعد.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      <ams-table label="الأصناف" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="lineColumns()" [rows]="d.lines" [rowId]="lineId" [cellText]="lineText">
+        <p amsTableEmpty class="empty">لا أصناف بعد.</p>
+        <ng-template amsCellTemplate="action" let-line>
+          <ams-button class="no-print" variant="ghost" size="sm" [disabled]="busy()" (click)="removeLine(line)">حذف</ams-button>
+        </ng-template>
+      </ams-table>
     </ams-print-page>
 
     @if (d.status === 'Draft' && canManage()) {
@@ -251,7 +197,7 @@
             (valueChange)="lineQty.set($event)"
           />
         </div>
-        <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="addLine()"
+        <ams-button variant="secondary" [disabled]="busy()" (click)="addLine()"
           >+ إضافة صنف</ams-button
         >
       </div>

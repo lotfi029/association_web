@@ -230,7 +230,7 @@
 }
 
 // A record's window as a page: only the frame scrolls.
-.ams-frame .ams-drawer--page > .ams-drawer__body.ams-drawer__body {
+.ams-frame .ams-drawer--page.ams-drawer--page > .ams-drawer__body.ams-drawer__body {
   overflow: visible;
 }
 

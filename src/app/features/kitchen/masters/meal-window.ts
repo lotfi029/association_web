@@ -46,8 +46,15 @@ type Place = 'main' | 'recipe' | 'data';
       <ams-pill [variant]="m.isActive ? 'success' : 'archived'">{{ m.isActive ? 'نشطة' : 'موقوفة' }}</ams-pill>
     </ng-template>
     <ng-template #meta let-m><bdi dir="ltr">{{ m.code }}</bdi>{{ m.categoryNameAr ? ' · ' + m.categoryNameAr : '' }}</ng-template>
+    <!-- One main button at a time: the data being edited and the question about freezing take its place. -->
     <ng-template #mainAction let-m>
-      @if (canUpdate()) {
+      @if (form(); as f) {
+        <ams-button variant="primary" [disabled]="working()" (click)="saveData(m, f)" data-testid="kmeal-save">حفظ البيانات</ams-button>
+        <ams-button [disabled]="working()" (click)="cancelData()">إلغاء</ams-button>
+      } @else if (freezing() && active(); as v) {
+        <ams-button variant="primary" [disabled]="working()" (click)="freeze(v)" data-testid="kversion-freeze-confirm">تأكيد التجميد</ams-button>
+        <ams-button [disabled]="working()" (click)="freezing.set(false)">رجوع</ams-button>
+      } @else if (canUpdate()) {
         @if (active(); as v) {
           @if (v.isFrozen) {
             <ams-button variant="primary" [disabled]="working()" (click)="copy(m, v, 'main')" data-testid="kversion-copy">نسخة جديدة</ams-button>
@@ -67,11 +74,14 @@ type Place = 'main' | 'recipe' | 'data';
       }
     </ng-template>
     <ng-template #otherActions let-m>
-      @if (canChangeStatus()) {
-        <ams-button variant="ghost" [disabled]="working()" (click)="toggleActive(m)" data-testid="kmeal-active">{{ m.isActive ? 'إيقاف الوجبة' : 'تفعيل الوجبة' }}</ams-button>
-      }
-      @if (canDelete) {
-        <ams-button variant="ghost" [disabled]="working()" (click)="mealDelete.start()" data-testid="kmeal-delete">حذف الوجبة</ams-button>
+      <!-- While a step is in hand, its «إلغاء» or «رجوع» is the last button. -->
+      @if (!form() && !freezing()) {
+        @if (canChangeStatus()) {
+          <ams-button variant="ghost" [disabled]="working()" (click)="toggleActive(m)" data-testid="kmeal-active">{{ m.isActive ? 'إيقاف الوجبة' : 'تفعيل الوجبة' }}</ams-button>
+        }
+        @if (canDelete) {
+          <span class="last"><ams-button variant="danger" [disabled]="working()" (click)="mealDelete.start()" data-testid="kmeal-delete">حذف الوجبة</ams-button></span>
+        }
       }
     </ng-template>
 
@@ -99,7 +109,7 @@ type Place = 'main' | 'recipe' | 'data';
           <span><ng-container [ngTemplateOutlet]="meta" [ngTemplateOutletContext]="{ $implicit: m }" /></span>
         </div>
       }
-      <div class="record" data-testid="kmeal-window">
+      <div class="record" [class.record--page]="inPage()" data-testid="kmeal-window">
         @if (m(); as m) {
           @if (!m.isActive) {
             <p class="note">الوجبة الموقوفة لا تُخطط ولا تُطلب؛ دفعاتها الموجودة تُصرف أو تُهدر كالمعتاد.</p>
@@ -135,19 +145,15 @@ type Place = 'main' | 'recipe' | 'data';
                 <div class="note note--accent" role="group" aria-label="تجميد النسخة" data-testid="recipe-freeze">
                   <strong>لا تتغير بعد التجميد.</strong>
                   أي تعديل لاحق يكون بنسخة جديدة منها.
-                  <div class="actions">
-                    <ams-button variant="primary" [disabled]="working()" (click)="freeze(v)">تأكيد التجميد</ams-button>
-                    <ams-button [disabled]="working()" (click)="freezing.set(false)">رجوع</ams-button>
-                  </div>
                 </div>
               } @else {
                 <div class="actions">
                   @if (canUpdate() && !v.isFrozen) {
-                    <ams-button size="sm" [disabled]="working()" (click)="copy(m, v, 'recipe')" data-testid="kversion-copy">نسخة جديدة</ams-button>
-                    <ams-button size="sm" [disabled]="working() || !v.ingredientCount" (click)="askFreeze()" data-testid="kversion-freeze">تجميد</ams-button>
+                    <ams-button [disabled]="working()" (click)="copy(m, v, 'recipe')" data-testid="kversion-copy">نسخة جديدة</ams-button>
+                    <ams-button [disabled]="working() || !v.ingredientCount" (click)="askFreeze()" data-testid="kversion-freeze">تجميد</ams-button>
                   }
                   @if (canDelete) {
-                    <ams-button size="sm" variant="ghost" [disabled]="working()" (click)="versionDelete.start()" data-testid="kversion-delete">حذف النسخة</ams-button>
+                    <ams-button variant="danger" [disabled]="working()" (click)="versionDelete.start()" data-testid="kversion-delete">حذف النسخة</ams-button>
                   }
                 </div>
               }
@@ -163,16 +169,12 @@ type Place = 'main' | 'recipe' | 'data';
             <div class="section-head">
               <h2 class="section-h">بيانات الوجبة</h2>
               @if (canUpdate() && !form()) {
-                <ams-button size="sm" (click)="form.set(formOf(m))" data-testid="kmeal-edit">تعديل البيانات</ams-button>
+                <ams-button (click)="form.set(formOf(m))" data-testid="kmeal-edit">تعديل البيانات</ams-button>
               }
             </div>
             @if (form(); as f) {
               <app-meal-fields part="main" [form]="f" (formChange)="form.set($event)" />
               <app-meal-fields part="more" [form]="f" (formChange)="form.set($event)" [categories]="categoryOptions()" />
-              <div class="actions">
-                <ams-button variant="primary" [disabled]="working()" (click)="saveData(m, f)" data-testid="kmeal-save">حفظ البيانات</ams-button>
-                <ams-button [disabled]="working()" (click)="cancelData()">إلغاء</ams-button>
-              </div>
               @if (refusalAt('data'); as e) {
                 <p class="refusal" role="alert">{{ e }}</p>
               }
@@ -365,9 +367,9 @@ export class MealWindow {
   }
 
   protected async freeze(v: RecipeVersionSummary): Promise<void> {
-    if (!this.savedFirst('recipe')) return;
+    if (!this.savedFirst('main')) return;
     const here = this.calls.watch();
-    await this.run('recipe', this.api.freezeVersion(v.id), 'جُمّدت النسخة.');
+    await this.run('main', this.api.freezeVersion(v.id), 'جُمّدت النسخة.');
     if (here()) this.freezing.set(false);
   }
 

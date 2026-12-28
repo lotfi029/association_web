@@ -8,12 +8,12 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { drawerParam } from '@core/router/drawer-param';
 import type { DeletionLogEntry, DeletionLogItem } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { formatDateOnly } from '@util/date';
@@ -39,48 +39,51 @@ const MONTH_MS = 30 * 24 * 3600 * 1000;
  */
 @Component({
   selector: 'app-kitchen-deletion-log-page',
-  imports: [AmsCard, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsEmpty, AmsField, AmsLoadError, AmsLoading, AmsPagedTable],
+  imports: [AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsListFrame, AmsLoading, AmsPageFrame, AmsPagedTable],
   styleUrl: '../settings/section-list.scss',
   template: `
-    <ams-card [flush]="true" heading="سجل الحذف" [subheading]="summary()">
-      @if (log.hasValue()) {
-        <div class="find">
-          <ams-field label="بحث" placeholder="ابحث برقم السجل أو السبب" [value]="search()" (valueChange)="search.set($event ?? '')" />
-          <ams-field label="نوع السجل" kind="select" [optional]="true" emptyLabel="كل الأنواع" [options]="kinds()" [value]="kind()" (valueChange)="kind.set($event ?? '')" />
-        </div>
-        @if (rows().length) {
-          <div class="rows">
-            <ams-paged-table
-              label="سجل الحذف"
-              [stack]="true"
-              [customizable]="false"
-              [columns]="columns"
-              [rows]="page().rows"
-              [rowId]="rowId"
-              [cellText]="cellText"
-              [page]="paging.page()"
-              [pageSize]="paging.pageSize()"
-              [totalCount]="page().totalCount"
-              (pageChanged)="paging.changed($event)"
-              (rowClicked)="drawer.open($event.id)"
-            >
-              <ng-template amsCellTemplate="entity" let-row>
-                <div class="record">
-                  <strong>{{ cellText(row, 'entity') }}</strong>
-                  <span><bdi dir="ltr">{{ row.number ?? '—' }}</bdi></span>
-                </div>
-              </ng-template>
-            </ams-paged-table>
-          </div>
-        } @else {
-          <ams-empty [message]="all().length ? 'لا نتائج للبحث.' : 'لا عمليات حذف مسجّلة.'" />
-        }
-      } @else if (log.error()) {
-        <ams-load-error [message]="errorText(log.error())" hint="" (retried)="log.reload()" />
-      } @else {
-        <ams-loading />
-      }
-    </ams-card>
+    <ams-page-frame>
+    <ams-list-frame
+      heading="سجل الحذف"
+      testId="klog"
+      searchLabel="بحث"
+      searchPlaceholder="ابحث برقم السجل أو السبب"
+      [search]="search()"
+      [loading]="log.isLoading()"
+      [failed]="!!log.error()"
+      [rowCount]="page().rows.length"
+      [errorMessage]="errorText(log.error())"
+      [emptyTitle]="all().length ? 'لا نتائج للبحث.' : 'لا عمليات حذف مسجّلة.'"
+      (searchTyped)="search.set($event)"
+      (retried)="log.reload()"
+      (fitRows)="paging.fitTo($event)"
+    >
+      <span listSummary>{{ summary() || '—' }}</span>
+      <ams-field listActions kind="select" aria-label="نوع السجل" [optional]="true" emptyLabel="كل الأنواع" [options]="kinds()" [value]="kind()" (valueChange)="kind.set($event ?? '')" data-testid="klog-kind" />
+      <ams-paged-table
+        label="سجل الحذف"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [columns]="columns"
+        [rows]="page().rows"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="page().totalCount"
+        [fitSize]="paging.fitSize()"
+        [fitting]="paging.fitting()"
+        (pageChanged)="paging.changed($event)"
+        (rowClicked)="drawer.open($event.id)"
+      >
+        <ng-template amsCellTemplate="entity" let-row>
+          <strong class="ams-row__name">{{ cellText(row, 'entity') }}</strong>
+          <span class="ams-row__sub"><bdi dir="ltr">{{ row.number ?? '—' }}</bdi></span>
+        </ng-template>
+      </ams-paged-table>
+    </ams-list-frame>
+    </ams-page-frame>
 
     <ams-dialog [open]="drawer.id() !== null" [title]="drawerTitle()" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
       @if (entry.error()) {
@@ -152,7 +155,7 @@ export class DeletionLogPage {
   protected readonly rows = computed(() =>
     this.all().filter((r) => (!this.kind() || r.entity === this.kind()) && matchesSearch(this.search().trim(), r.number, r.reason)),
   );
-  protected readonly paging = new PagingQuery(() => [this.kind(), this.search()], { total: () => this.rows().length });
+  protected readonly paging = new PagingQuery(() => [this.kind(), this.search()], { total: () => this.rows().length, fit: true });
   protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
 
   protected readonly entry = safeHttpResource<DeletionLogEntry>(() => {

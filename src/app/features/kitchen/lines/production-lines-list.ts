@@ -14,6 +14,7 @@ import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
 import { AmsOpener } from '@ui/opener/opener';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -68,11 +69,13 @@ const COLUMNS: readonly TableColumn[] = [
     AmsDialog,
     AmsField,
     AmsListFrame,
+    AmsPageFrame,
     AmsPager,
     AmsPill,
     AmsTable,
   ],
   template: `
+    <ams-page-frame>
     <ams-list-frame
       heading="بنود الإنتاج"
       testId="lines"
@@ -83,7 +86,7 @@ const COLUMNS: readonly TableColumn[] = [
       [hasFilters]="true"
       [filtersChosen]="filtersChosen()"
       [lists]="lists()"
-      [loading]="lines.isLoading()"
+      [loading]="!paging.sizeReady() || lines.isLoading()"
       [failed]="!!lines.error()"
       [rowCount]="rows().length"
       errorMessage="تعذّر تحميل بنود الإنتاج."
@@ -92,6 +95,7 @@ const COLUMNS: readonly TableColumn[] = [
       (filtersOpened)="filtersOpen.set(true)"
       (listPicked)="pick($event)"
       (retried)="lines.reload()"
+      (fitRows)="paging.fitTo($event)"
     >
       @if (facts.failed()) {
         <span listSummary role="alert">
@@ -102,25 +106,22 @@ const COLUMNS: readonly TableColumn[] = [
       @if (canCreate()) {
         <ams-button listCreate variant="primary" (click)="newLine().start()" data-testid="lines-new">بند إنتاج جديد</ams-button>
       }
-      <ams-table label="بنود الإنتاج" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="openRecord($event.id)">
+      <ams-table label="بنود الإنتاج" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="openRecord($event.id)">
         <ng-template amsCellTemplate="name" let-row>
-          <div class="cell">
-            <strong>{{ row.displayNameAr ?? row.mealNameAr ?? '—' }}</strong>
-            <span>
-              <bdi dir="ltr">{{ row.number }}</bdi>
-              @if (row.nameAr && row.mealNameAr) {
-                · {{ row.mealNameAr }}
-              }
-            </span>
-          </div>
+          @let name = row.displayNameAr ?? row.mealNameAr ?? '—';
+          <strong class="ams-row__name" [title]="name">{{ name }}</strong>
+          <span class="ams-row__sub">
+            <bdi dir="ltr">{{ row.number }}</bdi>
+            @if (row.nameAr && row.mealNameAr) {
+              · {{ row.mealNameAr }}
+            }
+          </span>
         </ng-template>
         <ng-template amsCellTemplate="servings" let-row>
-          <div class="cell">
-            <b>{{ number(row.plannedServings) }}</b>
-            @if (row.producedServings > 0) {
-              <span>أُنتج {{ number(row.producedServings) }}</span>
-            }
-          </div>
+          <span class="ams-cell"><b>{{ number(row.plannedServings) }}</b></span>
+          @if (row.producedServings > 0) {
+            <span class="ams-row__sub">أُنتج {{ number(row.producedServings) }}</span>
+          }
         </ng-template>
         <ng-template amsCellTemplate="status" let-row>
           <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
@@ -135,8 +136,9 @@ const COLUMNS: readonly TableColumn[] = [
           }
         </ng-template>
       </ams-table>
-      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="total()" (pageChanged)="paging.changed($event)" />
+      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="total()" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
     </ams-list-frame>
+    </ams-page-frame>
 
     <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="lines-filters">
       <div class="fields">
@@ -161,9 +163,6 @@ const COLUMNS: readonly TableColumn[] = [
   `,
   styleUrl: './kitchen-page.scss',
   styles: `
-    .cell { display: grid; gap: var(--s1); min-width: 0; overflow-wrap: anywhere; }
-    .cell strong { color: var(--text); }
-    .cell span { color: var(--text-3); font-size: var(--fs-sm); }
     .fields { display: grid; gap: var(--s3); }
   `,
 })
@@ -242,8 +241,10 @@ export class ProductionLinesList {
   protected readonly paging = new PagingQuery(() => [this.datedFilters(), this.list()], {
     firstPage: 0,
     total: () => this.total(),
+    fit: true,
   });
   protected readonly lines = safeHttpResource<readonly ProductionLineSummary[]>(() => {
+    if (!this.paging.sizeReady()) return undefined; // read once, with as many rows as the window holds
     const { key, statuses } = this.picked();
     return {
       url: '/api/kitchen/production-lines',

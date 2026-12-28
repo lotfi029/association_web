@@ -8,6 +8,19 @@
   gap: var(--s4);
 }
 
+// A recipe with an item marked «قالب» keeps the mark's room after every name, so all its rows are as high.
+.marked strong {
+  position: relative;
+  justify-self: start;
+  padding-inline-end: calc(var(--s8) + var(--s2));
+}
+
+.mark {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+}
+
 .filters {
   display: grid;
   gap: var(--s3);

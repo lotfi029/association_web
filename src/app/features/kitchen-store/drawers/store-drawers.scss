@@ -39,18 +39,20 @@
 
   th {
     color: var(--text-2);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .num {
     text-align: end;
     font-variant-numeric: tabular-nums;
   }
+}
 
-  .empty {
-    text-align: center;
-    color: var(--text-3);
-  }
+.empty {
+  margin: 0;
+  padding: var(--s3);
+  text-align: center;
+  color: var(--text-3);
 }
 
 .line-form {
@@ -115,7 +117,7 @@
 
   a {
     color: inherit;
-    font-weight: 600;
+    font-weight: 500;
   }
 }
 
@@ -125,15 +127,6 @@
   align-items: center;
   gap: var(--s2);
   margin: 0 0 var(--s3);
-}
-
-.chip {
-  padding: var(--s1) var(--s2);
-  border: 1px solid var(--border-2);
-  border-radius: 999px;
-  background: var(--surface);
-  font-size: var(--fs-label);
-  cursor: pointer;
 }
 
 .receive {

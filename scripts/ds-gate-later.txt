@@ -18,15 +18,6 @@ first-rules src/app/features/beneficiaries/settings
 nothing src/app/features/sponsors
 
 # The kitchen
-first-rules src/app/features/kitchen/deletion
-first-rules src/app/features/kitchen/home
-first-rules src/app/features/kitchen/masters
-first-rules src/app/features/kitchen/meals-out
-first-rules src/app/features/kitchen/settings
-first-rules src/app/features/kitchen/shared
-first-rules src/app/features/kitchen/store
-first-rules src/app/features/kitchen/supply
-first-rules src/app/features/kitchen-store
 
 # Inventory and suppliers. _j.scss is the inventory's own smaller sizes: it goes when those pages move.
 nothing src/app/features/inventory/dashboard

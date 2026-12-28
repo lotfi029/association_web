@@ -1,4 +1,5 @@
 @if (canRead()) {
+  <ams-page-frame>
   <ams-list-frame
     heading="أوامر الشراء"
     testId="kitchen-orders"
@@ -14,25 +15,26 @@
     (searchTyped)="search.set($event)"
     (listPicked)="pick($event)"
     (retried)="orders.reload()"
+    (fitRows)="paging.fitTo($event)"
   >
     @if (stores().length > 0) {
       <ams-button listCreate variant="primary" data-testid="kitchen-order-create" (click)="creating.set(true)">أمر شراء جديد</ams-button>
     }
 
-    <ams-table label="أوامر الشراء" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-table label="أوامر الشراء" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="supplier" let-row>
-        <strong class="cell">{{ supplier(row) }}</strong>
-        <span class="cell sub" dir="ltr">{{ row.number }}</span>
+        <strong class="ams-row__name" [title]="supplier(row)">{{ supplier(row) }}</strong>
+        <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
       </ng-template>
       <ng-template amsCellTemplate="items" let-row>
-        <span class="cell">{{ cellText(row, 'items') }}</span>
+        <span class="ams-cell">{{ cellText(row, 'items') }}</span>
         @if (row.receivedQuantity > 0) {
-          <span class="cell sub">{{ received(row) }}</span>
+          <span class="ams-row__sub">{{ received(row) }}</span>
         }
       </ng-template>
       <ng-template amsCellTemplate="store" let-row>
-        <span class="cell">{{ cellText(row, 'store') }}</span>
-        <span class="cell sub">{{ source(row) }}</span>
+        <span class="ams-cell" [title]="cellText(row, 'store')">{{ cellText(row, 'store') }}</span>
+        <span class="ams-row__sub">{{ source(row) }}</span>
       </ng-template>
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
@@ -52,9 +54,12 @@
       [page]="paging.page()"
       [pageSize]="paging.pageSize()"
       [totalCount]="page().totalCount"
+      [fitSize]="paging.fitSize()"
+      [fitting]="paging.fitting()"
       (pageChanged)="paging.changed($event)"
     />
   </ams-list-frame>
+  </ams-page-frame>
 
   <app-new-kitchen-order (unsure)="orders.reload()" [open]="creating()" [stores]="stores()" (closed)="creating.set(false)" (created)="onCreated($event)" />
   <app-purchase-order-drawer
@@ -66,53 +71,48 @@
     (closed)="drawer.close()"
     (changed)="onChanged()"
   />
+} @else if (viaRequests()) {
+  <ams-page-frame>
+  <ams-list-frame
+    heading="أوامر الشراء"
+    testId="po-requests"
+    [loading]="requests.isLoading()"
+    [failed]="!!requests.error()"
+    [rowCount]="requestRows().length"
+    errorMessage="تعذّر تحميل طلبات المواد."
+    emptyTitle="لا أوامر شراء لطلبات هذا المطبخ"
+    (retried)="requests.reload()"
+    data-testid="po-kitchen-via-requests"
+  >
+    <span listSummary>أوامر شراء المطبخ (من طلبات المواد)</span>
+    <ams-table label="أوامر شراء المطبخ" [asList]="true" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="requestColumns" [rows]="requestRows()" [rowId]="requestId" [cellText]="requestText">
+      <ng-template amsCellTemplate="number" let-r><bdi dir="ltr">{{ r.purchaseOrderNumber }}</bdi></ng-template>
+      <ng-template amsCellTemplate="status" let-r>
+        @let pill = docStatusPill(r.purchaseOrderStatus ?? '');
+        <ams-pill [variant]="pill.variant">{{ pill.label }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="request" let-r>
+        <a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a>
+      </ng-template>
+      <ng-template amsCellTemplate="line" let-r>
+        @if (r.lineId && canOpenLine()) {
+          <a [routerLink]="['/kitchen/lines', r.lineId]" dir="ltr">{{ r.lineNumber }}</a>
+        } @else if (r.lineId) {
+          <span dir="ltr">{{ r.lineNumber }}</span>
+        } @else {
+          —
+        }
+      </ng-template>
+    </ams-table>
+  </ams-list-frame>
+  </ams-page-frame>
 } @else {
-  <div class="pagehead"><div><h1>أوامر الشراء</h1></div></div>
-  @if (viaRequests()) {
-    <ams-card heading="أوامر شراء المطبخ (من طلبات المواد)" data-testid="po-kitchen-via-requests">
-      @if (requests.error()) {
-        <p class="deferred" role="alert">تعذّر تحميل طلبات المواد.</p>
-      } @else if (requests.isLoading()) {
-        <p class="deferred">جارٍ التحميل…</p>
-      } @else if (requestRows().length === 0) {
-        <ams-empty message="لا أوامر شراء لطلبات هذا المطبخ" />
-      } @else {
-        <div class="scroll" tabindex="0" role="region" aria-label="أوامر شراء المطبخ">
-          <table class="po-req">
-            <thead>
-              <tr><th>أمر الشراء</th><th>الحالة</th><th>طلب المواد</th><th>بند الإنتاج</th><th>التسليم المطلوب</th></tr>
-            </thead>
-            <tbody>
-              @for (r of requestRows(); track r.id) {
-                <tr>
-                  <td dir="ltr">{{ r.purchaseOrderNumber }}</td>
-                  <td>
-                    @let pill = docStatusPill(r.purchaseOrderStatus ?? '');
-                    <ams-pill [variant]="pill.variant">{{ pill.label }}</ams-pill>
-                  </td>
-                  <td><a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a></td>
-                  <td>
-                    @if (r.lineId && canOpenLine()) {
-                      <a [routerLink]="['/kitchen/lines', r.lineId]" dir="ltr">{{ r.lineNumber }}</a>
-                    } @else if (r.lineId) {
-                      <span dir="ltr">{{ r.lineNumber }}</span>
-                    } @else {
-                      —
-                    }
-                  </td>
-                  <td><ams-date [value]="r.requestedDeliveryDate" /></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    </ams-card>
-  } @else {
+  <ams-page-frame>
+    <h1 frameTitle>أوامر الشراء</h1>
     <ams-card>
       <ams-empty message="عرض أوامر الشراء يحتاج صلاحية أوامر الشراء في المخزون" data-testid="po-kitchen-no-access">
         <p class="deferred">رقم أمر الشراء وحالته يظهران مع كل طلب في «طلبات المواد»، وفي ملف بند الإنتاج.</p>
       </ams-empty>
     </ams-card>
-  }
+  </ams-page-frame>
 }

@@ -2,12 +2,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, linkedSignal, output, signal, Type, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { formatDateOnly } from '@core/date/date';
+import { ExceptionWrites } from '@data/hr/exception-writes';
 import { ToastBus } from '@util/toast-bus';
+import { AmsAttentionList, type AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer, type DrawerChip, type DrawerTab } from '@ui/drawer/drawer';
@@ -24,6 +26,8 @@ import {
 } from '../models/employee.model';
 import { roleLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
+import { employeeNeeds } from '../employee-needs';
+import { EmployeeUnlock } from '../employee-unlock';
 import { EmployeeRoleRemoval } from './employee-role-removal';
 import { givableRoles } from './givable-roles';
 import { EmployeeGrantStep } from './steps/employee-grant-step';
@@ -38,6 +42,13 @@ import { EmployeeStep } from './steps/employee-step';
  * import another). */
 export interface EmployeeRecordRouteData {
   readonly overrides: () => Promise<Type<unknown>>;
+}
+
+/** Of `ExpiringOverride` in features/permissions, what this window needs. */
+interface EndingException {
+  readonly employeeId: string;
+  readonly permission: string;
+  readonly expiresAt: string;
 }
 
 /** The edits that take the place of the file in its window. */
@@ -67,7 +78,8 @@ const ACCOUNT_ACTIONS = [
  * `/employees/:id` - one body, so the two never differ. Three tabs: «الملف», «الدخول والأدوار», and «الصلاحيات الخاصة» for who
  * may manage exceptions. A button shows only when the reader may use it: the permission, not their own file, and
  * `mayManage` from the API (a person who holds what the reader lacks); in the last two cases a line says why. A person
- * outside the reader's scope is the API's 404 and reads «غير موجود أو خارج نطاقك».
+ * outside the reader's scope is the API's 404 and reads «غير موجود أو خارج نطاقك». Above the tabs stands what the person
+ * needs now (`employeeNeeds`, as in their row of the list, association_docs#182).
  *
  * The file, the numbers and the status are edited, and sign-in and a role are given, one step deeper in the same window
  * (association_docs#175): «رجوع», Escape and saving come back to the file, «إغلاق» leaves the person. On the page, where
@@ -76,6 +88,7 @@ const ACCOUNT_ACTIONS = [
 @Component({
   selector: 'app-employee-record',
   imports: [
+    AmsAttentionList,
     AmsButton,
     AmsConfirmDialog,
     AmsDrawer,
@@ -93,6 +106,7 @@ const ACCOUNT_ACTIONS = [
     NgTemplateOutlet,
     RouterLink,
   ],
+  providers: [EmployeeUnlock],
   templateUrl: './employee-record.html',
   styleUrl: './employee-record.scss',
 })
@@ -111,6 +125,8 @@ export class EmployeeRecord {
   readonly inPage = input(false);
   /** The tab to open first; an unknown one, or one the reader may not see, is «الملف». */
   readonly startTab = input<string | null>(null);
+  /** The step to open as soon as the reader may take it. */
+  readonly startStep = input<'role' | null>(null);
   readonly closed = output<void>();
   /** The person changed, so the list under the window is read again. */
   readonly changed = output<void>();
@@ -159,6 +175,7 @@ export class EmployeeRecord {
   });
   protected readonly tab = computed(() => this.tabs().find((t) => t.id === this.picked())?.id ?? 'file');
   protected pickTab(id: string): void {
+    this.wantedStep.set(null);
     this.picked.set(id);
   }
   protected readonly pageLink = computed(() => {
@@ -217,8 +234,14 @@ export class EmployeeRecord {
         this.error.set(null);
         this.changedInStep = false;
         this.confirmRevoke.set(false);
+        this.unlocking.refusal.set(null);
       });
     });
+    // After the one above, which leaves the step of the last person.
+    effect(() => {
+      if (this.wantedStep() === 'role' && this.canPickRoles()) untracked(() => this.openStep('role'));
+    });
+    inject(ExceptionWrites).onEach(() => this.ending.reload());
     effect(() => {
       const id = this.employeeId();
       if (this.tab() !== 'exceptions') {
@@ -234,6 +257,11 @@ export class EmployeeRecord {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   protected readonly step = signal<Step | null>(null);
+  /** The step this person was opened for, until it opens or the reader goes elsewhere. */
+  private readonly wantedStep = linkedSignal<string | null, 'role' | null>({
+    source: () => this.employeeId(),
+    computation: () => untracked(() => this.startStep()),
+  });
   protected readonly editing = viewChild(EmployeeStep);
   protected readonly stepTitle = computed(() => (this.step() ? (this.editing()?.title() ?? STEP_TITLES[this.step()!]) : ''));
   /** In the record's own window, in place of the file. */
@@ -245,6 +273,7 @@ export class EmployeeRecord {
   protected openStep(step: Step): void {
     // One of the two «تغيير» links; a browser that does not focus a pressed button leaves the first one.
     this.opener = this.host.querySelector<HTMLElement>('button:focus');
+    this.wantedStep.set(null);
     this.step.set(step);
   }
 
@@ -283,6 +312,8 @@ export class EmployeeRecord {
   }
 
   protected stepSaved(message: string): void {
+    // The step may have been opened from another tab, by the need at the top.
+    if (this.step() === 'role') this.pickTab('access');
     this.leaveStep();
     this.toast.show(message, 'success');
     this.removal()?.problem.set(null);
@@ -294,8 +325,62 @@ export class EmployeeRecord {
     if (!this.editing()?.busy()) this.closed.emit();
   }
 
-  protected readonly busy = signal(false);
+  private readonly revoking = signal(false);
+  protected readonly unlocking = inject(EmployeeUnlock);
+  protected readonly busy = computed(() => this.revoking() || !!this.unlocking.busyFor());
   protected readonly error = signal<string | null>(null);
+  /** Where «فك القفل» was pressed: a refusal shows there. */
+  private readonly unlockedFrom = signal<'need' | 'card'>('card');
+  private readonly unlockRefusal = computed(() => this.unlocking.refusalFor(this.employeeId() ?? ''));
+  protected readonly cardProblem = computed(() => {
+    if (this.confirmRevoke()) return null;
+    return this.error() ?? (this.unlockedFrom() === 'card' ? this.unlockRefusal() : null);
+  });
+
+  // ---- what the person needs now, above the tabs ----
+  /** The exceptions that end within the notice period, the nearest first; only for who may manage them. */
+  private readonly ending = safeHttpResource<readonly EndingException[]>(() =>
+    this.mayExceptions() && this.person() ? '/api/permissions/expiring' : undefined,
+  );
+  private readonly endingHere = computed(() => this.ending.value()?.find((x) => x.employeeId === this.employeeId()));
+  private readonly permissionNames = safeHttpResource<readonly { readonly permission: string; readonly labelAr: string }[]>(() =>
+    this.endingHere() ? '/api/permissions/catalog' : undefined,
+  );
+  private readonly allNeeds = computed(() => {
+    const d = this.person();
+    if (!d) return [];
+    const held = this.assignedRoles.value();
+    const ends = this.endingHere();
+    const facts = {
+      ...d,
+      holdsRole: held ? held.length > 0 : null,
+      exceptionEndsAt: ends?.expiresAt ?? null,
+      exceptionLabel: this.permissionNames.value()?.find((c) => c.permission === ends?.permission)?.labelAr,
+    };
+    return employeeNeeds(facts, this.permissions);
+  });
+  protected readonly needs = computed<readonly AttentionItem[]>(() =>
+    this.allNeeds()
+      // Its own tab lists it.
+      .filter((n) => n.kind !== 'exception' || this.tab() !== 'exceptions')
+      .map((n) => ({
+        id: n.kind,
+        title: n.text,
+        meta: '',
+        actions: n.action ? [{ id: n.kind, label: n.action, variant: 'secondary' }] : [],
+        busy: n.kind === 'locked' && this.busy(),
+        problem: n.kind === 'locked' && this.unlockedFrom() === 'need' ? this.unlockRefusal() : null,
+      })),
+  );
+
+  protected act(kind: string): void {
+    if (kind === 'locked') void this.unlock('need');
+    else if (kind === 'noRole') this.openStep('role');
+    else if (kind === 'exception') {
+      this.pickTab('exceptions');
+      this.focusTab();
+    }
+  }
 
   // ---- reads ----
   /** A text, so that reading the person again does not start the roles over. */
@@ -328,36 +413,43 @@ export class EmployeeRecord {
   /** Opens and leaves «إلغاء الدخول»; no refusal goes from the question to the card, or back. */
   protected askRevoke(open: boolean): void {
     this.error.set(null);
+    this.unlocking.refusal.set(null);
     this.confirmRevoke.set(open);
   }
 
-  protected revoke(): void {
-    void this.run(this.api.revokeAccess(this.detail().id), 'أُلغي الدخول.');
-  }
-
-  protected unlock(): void {
-    void this.run(this.api.unlock(this.detail().id), 'فُك قفل الحساب.');
-  }
-
-  /** One call on the sign-in. A refusal shows where it was asked: in the question, or by the button. */
-  private async run(call: Observable<unknown>, done: string): Promise<void> {
+  /** A refusal shows in the question. */
+  protected async revoke(): Promise<void> {
     if (this.busy()) return;
     const id = this.employeeId();
-    this.busy.set(true);
+    this.revoking.set(true);
     this.error.set(null);
     try {
-      await firstValueFrom(call);
+      await firstValueFrom(this.api.revokeAccess(this.detail().id));
     } catch (e: unknown) {
       if (this.employeeId() === id) this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.');
       return;
     } finally {
-      this.busy.set(false);
+      this.revoking.set(false);
     }
-    this.toast.show(done, 'success');
+    this.toast.show('أُلغي الدخول.', 'success');
     this.reread();
     if (this.employeeId() !== id) return;
     this.confirmRevoke.set(false);
-    // The pressed button goes away, so the open tab has the focus.
+    this.focusTab();
+  }
+
+  protected async unlock(from: 'need' | 'card'): Promise<void> {
+    if (this.busy()) return;
+    const id = this.detail().id;
+    this.error.set(null);
+    this.unlockedFrom.set(from);
+    if (!(await this.unlocking.unlock(id, 'فُك قفل الحساب.'))) return;
+    this.reread();
+    if (this.employeeId() === id) this.focusTab();
+  }
+
+  /** The pressed button goes away, so the open tab has the focus. */
+  private focusTab(): void {
     afterNextRender(() => this.host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(), { injector: this.injector });
   }
 
@@ -383,11 +475,9 @@ export class EmployeeRecord {
   }
 
   // ---- the card of the sign-in ----
-  protected readonly locked = computed(() => {
-    const d = this.person();
-    return !!d?.hasSystemAccess && !!d.lockoutEnd && new Date(d.lockoutEnd).getTime() > Date.now();
-  });
-  protected readonly canUnlock = computed(() => this.locked() && this.mayAccount(HrPermissions.Employees.Unlock));
+  private readonly lock = computed(() => this.allNeeds().find((n) => n.kind === 'locked'));
+  protected readonly locked = computed(() => !!this.lock());
+  protected readonly canUnlock = computed(() => !!this.lock()?.action);
   protected readonly signIn = computed<{ readonly title: string; readonly pill: string; readonly tone: PillVariant }>(() => {
     if (this.locked()) return { title: 'مقفل مؤقتًا', pill: 'مقفل', tone: 'danger' };
     return this.person()?.hasSystemAccess ? { title: 'مفعّل', pill: 'لديه دخول', tone: 'success' } : { title: 'بلا دخول', pill: 'بلا دخول', tone: 'neutral' };

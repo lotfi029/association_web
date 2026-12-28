@@ -4,7 +4,7 @@
   <ams-attention-list class="soon" [boxed]="true" [items]="notice()" (acted)="listing.set(true)" data-testid="exceptions-soon" />
 }
 
-<ams-drawer sizeKey="exceptions-soon" [open]="listing()" title="استثناءات تنتهي قريبًا" meta="بعد آخر يوم يعود الموظف إلى صلاحيات أدواره." [tallOnPhone]="true" (closed)="listing.set(false)">
+<ams-drawer sizeKey="exceptions-soon" [open]="listing()" title="استثناءات تنتهي قريبًا" [meta]="about()" [tallOnPhone]="true" (closed)="listing.set(false)">
   @if (catalog.error()) {
     <ams-load-error [compact]="true" message="تعذّر تحميل أسماء الصلاحيات." (retried)="catalog.reload()" />
   }

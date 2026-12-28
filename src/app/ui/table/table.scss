@@ -382,6 +382,11 @@ tbody tr:last-child td {
   gap: var(--s2);
   border-top: 1px solid var(--border);
   padding-top: var(--s2);
+
+  // A row with nothing to do has no footer.
+  &:empty {
+    display: none;
+  }
 }
 
 /* PHONE: a compact card - less padding, and a long value wraps (never an ellipsis that hides it). */

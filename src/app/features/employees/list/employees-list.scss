@@ -27,6 +27,38 @@
   gap: var(--s4);
 }
 
+// What the person needs now, and its button beside it; under it and across the card on a phone.
+.need {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding-block: var(--s1);
+
+  strong {
+    color: var(--text-2);
+    font-weight: 500;
+  }
+
+  .need__act {
+    color: var(--warning);
+  }
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--danger);
+    font-size: var(--fs-sm);
+  }
+
+  @include bp.bp-phone {
+    display: grid;
+    gap: var(--s2);
+    width: 100%;
+    padding-block: 0;
+  }
+}
+
 .who {
   display: flex;
   align-items: center;

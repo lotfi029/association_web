@@ -63,6 +63,8 @@ export interface ExpiringOverride {
   readonly permission: string;
   readonly isGranted: boolean;
   readonly expiresAt: string;
+  readonly employeeNameAr: string;
+  readonly reason: string | null;
 }
 
 /** The three values `grant`/`deny`/`batch` accept for a batch item's `state` — deliberately a

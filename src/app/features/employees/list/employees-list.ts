@@ -1,6 +1,7 @@
-import { Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { NgComponentOutlet } from '@angular/common';
+import { Component, computed, inject, linkedSignal, signal, Type, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { debounceTime } from 'rxjs';
 import { PagingQuery } from '@core/paging/paging-query';
 import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
@@ -31,6 +32,12 @@ import {
   EmployeeListPage,
   EmploymentStatus,
 } from '../models/employee.model';
+
+/** Route data of this page: the lazy notice of the exceptions that end soon (app-root supplies it - a feature may not import
+ * another). */
+export interface EmployeesListRouteData {
+  readonly expiring: () => Promise<Type<unknown>>;
+}
 
 /** The two filters of «تصفية»; empty = no filter. `access` is the wire's `hasSystemAccess`. */
 interface Filters {
@@ -84,6 +91,7 @@ const STATUS_TONES: Record<EmploymentStatus, PillVariant> = { Active: 'success',
     AmsTable,
     EmployeeCreateForm,
     EmployeeRecord,
+    NgComponentOutlet,
   ],
   templateUrl: './employees-list.html',
   styleUrl: './employees-list.scss',
@@ -177,7 +185,13 @@ export class EmployeesListPage {
     Object.fromEntries(Object.entries(this.filters()).flatMap(([key, value]) => (value ? [[key, [value as string]]] : []))),
   );
 
+  /** The notice of the exceptions that end soon: brought, and so read, only for who may manage them. */
+  protected readonly expiring = signal<Type<unknown> | null>(null);
+
   constructor() {
+    const { expiring } = inject(ActivatedRoute).snapshot.data as Partial<EmployeesListRouteData>;
+    if (this.permissions.has(HrPermissions.Employees.AssignPermissions)) void expiring?.().then((c) => this.expiring.set(c));
+
     toObservable(this.searchText)
       .pipe(debounceTime(300), takeUntilDestroyed())
       .subscribe((text) => this.search.set(text.trim()));
@@ -198,18 +212,24 @@ export class EmployeesListPage {
     for (const count of [this.everyone, ...this.tiles.map((t) => t.count)]) count.reload();
   }
 
-  /** The person just added, whose window opens at «الدخول والأدوار» to go on with the sign-in. */
-  protected readonly added = signal<string | null>(null);
+  /** The person whose window opens past «الملف»: just added, at «الدخول والأدوار» to go on with the sign-in, or picked in the
+   * notice, at «الصلاحيات الخاصة». */
+  protected readonly startAt = signal<{ readonly id: string; readonly tab: 'access' | 'exceptions' } | null>(null);
 
   protected onEmployeeCreated(id: string): void {
     this.showCreateForm.set(false);
     this.reload();
-    this.added.set(id);
+    this.startAt.set({ id, tab: 'access' });
     this.opened.open(id);
   }
 
+  protected readonly openExceptions = (id: string): void => {
+    this.startAt.set({ id, tab: 'exceptions' });
+    this.opened.open(id);
+  };
+
   protected closePerson(): void {
-    this.added.set(null);
+    this.startAt.set(null);
     this.opened.close();
   }
 

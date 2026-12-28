@@ -32,6 +32,9 @@
       <ams-stat-card [label]="f.label" [value]="f.value" [caption]="f.caption" [pressed]="f.on" (picked)="pickFigure(f)" />
     }
   </section>
+  @if (expiring(); as notice) {
+    <ng-container listFigures [ngComponentOutlet]="notice" [ngComponentOutletInputs]="{ openedPerson: opened.id(), openPerson: openExceptions }" />
+  }
 
   @if (filtersChosen() > 0) {
     <ams-facet-chips listChosen class="chosen" [groups]="groups" [selected]="chips()" (selectedChange)="onChips($event)" />
@@ -75,7 +78,7 @@
   </div>
 </ams-dialog>
 
-<app-employee-record [employeeId]="opened.id()" [startTab]="opened.id() === added() ? 'access' : null" (closed)="closePerson()" (changed)="reload()" />
+<app-employee-record [employeeId]="opened.id()" [startTab]="opened.id() === startAt()?.id ? startAt()!.tab : null" (closed)="closePerson()" (changed)="reload()" />
 
 <!-- «موظف جديد» is the one create form, compact until «المزيد من التفاصيل». -->
 <ams-quick-create

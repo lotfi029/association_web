@@ -1,0 +1,43 @@
+.soon {
+  margin-bottom: var(--s4);
+}
+
+// The whole row is the button's.
+.soon-row {
+  position: relative;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+.soon-row__open {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--heading);
+  font: inherit;
+  font-size: var(--fs-desc);
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.soon-row__end {
+  color: var(--warning);
+}

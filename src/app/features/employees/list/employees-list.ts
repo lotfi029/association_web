@@ -198,9 +198,19 @@ export class EmployeesListPage {
     for (const count of [this.everyone, ...this.tiles.map((t) => t.count)]) count.reload();
   }
 
-  protected onEmployeeCreated(): void {
+  /** The person just added, whose window opens at «الدخول والأدوار» to go on with the sign-in. */
+  protected readonly added = signal<string | null>(null);
+
+  protected onEmployeeCreated(id: string): void {
     this.showCreateForm.set(false);
     this.reload();
+    this.added.set(id);
+    this.opened.open(id);
+  }
+
+  protected closePerson(): void {
+    this.added.set(null);
+    this.opened.close();
   }
 
   protected openFilters(): void {

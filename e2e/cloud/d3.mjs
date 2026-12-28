@@ -1,6 +1,6 @@
 // D3 live proof — HR after HR-REDESIGN (design B, docs: the «Redesign HR and Identity» plan), through the real /login;
 // KPROOF data made through the UI (the browser sends UTF-8) or the API (Node fetch, UTF-8).
-//   1. Employees — «موظف جديد» opens the «إضافة موظف» window (no job title, no contract type); a row opens the employee at the side.
+//   1. Employees — «موظف جديد» opens its window (no job title, no contract type); a row opens the employee at the side.
 //   2. The employee's page — name, number, facts; «تعديل البيانات» edits the address in a window (= the API); Admin's
 //      «الصلاحيات الخاصة» opens on this employee. More in empwin.mjs.
 //   3. Removed pages — /leaves, /lookups and the old settings sections land on Home; no leave call is made.
@@ -51,25 +51,29 @@ try {
   await creator.page.getByRole('button', { name: 'موظف جديد' }).click();
   const d = creator.page.locator('[role="dialog"]:has(.qc)');
   await d.waitFor();
-  proof.check(`${creator.role}: «موظف جديد» opens the «إضافة موظف» window`, (await d.innerText()).includes('إضافة موظف'));
+  proof.check(`${creator.role}: «موظف جديد» opens its window`, (await d.locator('h2').first().innerText()).trim() === 'موظف جديد');
   proof.check(`${creator.role}: the window has no job title and no contract type`, (await d.getByLabel('المسمى الوظيفي').count()) === 0 && (await d.getByLabel('نوع العقد').count()) === 0);
   const first = `KPROOF-D3`;
   const last = `موظف ${tag}`;
   // a well-formed Egyptian national id (century 2, a real date, governorate 01) — `EgyptianNationalId.TryParse`
   const t = String(Date.now());
   const nationalId = `290${String(1 + (Number(t.slice(-4)) % 12)).padStart(2, '0')}${String(1 + (Number(t.slice(-6, -4)) % 28)).padStart(2, '0')}01${t.slice(-5)}`;
-  await d.getByLabel('الاسم الأول بالعربية').fill(first);
-  await d.getByLabel('اسم العائلة بالعربية').fill(last);
+  await d.getByLabel('الاسم الأول').fill(first);
+  await d.getByLabel('اسم العائلة').fill(last);
   await d.getByLabel('الرقم القومي').fill(nationalId);
   await d.getByLabel('تاريخ التعيين').fill(lib.today());
   const dept = d.getByLabel('القسم');
   await dept.locator('option').nth(1).waitFor({ state: 'attached' });
   await dept.selectOption(await dept.locator('option').nth(1).getAttribute('value'));
-  const [created] = await Promise.all([resp(creator.page, 'POST', '/api/employees'), d.getByRole('button', { name: 'إنشاء الموظف' }).click()]);
+  const [created] = await Promise.all([resp(creator.page, 'POST', '/api/employees'), d.getByRole('button', { name: 'حفظ الموظف' }).click()]);
   const empId = (await created.json()).id;
   proof.check(`${creator.role}: the employee is created in the window`, created.status() === 201 && !!empId, `${created.status()}`);
   await creator.page.waitForTimeout(800);
   proof.check(`${creator.role}: the window closes after the save`, (await creator.page.locator('.qc').count()) === 0);
+  const openTab = creator.page.locator('app-employee-record [role="tab"][aria-selected="true"]');
+  await openTab.waitFor({ timeout: 10000 });
+  proof.check(`${creator.role}: the new person opens at «الدخول والأدوار»`,
+    new URL(creator.page.url()).searchParams.get('open') === empId && (await openTab.innerText()).trim() === 'الدخول والأدوار');
   numbers.employee = (await lib.api('GET', `/api/employees/${empId}`, admin)).employeeNumber;
   await proof.step(creator, 'employees › created');
 

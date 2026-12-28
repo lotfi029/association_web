@@ -75,19 +75,22 @@
   </div>
 </ams-dialog>
 
-<app-employee-record [employeeId]="opened.id()" (closed)="opened.close()" (changed)="reload()" />
+<app-employee-record [employeeId]="opened.id()" [startTab]="opened.id() === added() ? 'access' : null" (closed)="closePerson()" (changed)="reload()" />
 
-<!-- FW: «موظف جديد» is the one create form, compact until «المزيد من التفاصيل». -->
+<!-- «موظف جديد» is the one create form, compact until «المزيد من التفاصيل». -->
 <ams-quick-create
   [(open)]="showCreateForm"
   [(detailed)]="createDetailed"
-  title="إضافة موظف"
-  saveLabel="إنشاء الموظف"
+  title="موظف جديد"
+  subtitle="الرقم الوظيفي يُعطى تلقائيًا بعد الحفظ"
+  saveLabel="حفظ الموظف"
+  formKey="employee"
   [busy]="empForm()?.submitting() ?? false"
+  [dirty]="empForm()?.dirty() ?? false"
   testId="employee-create"
   (saved)="empForm()?.submit()"
 >
   @if (showCreateForm()) {
-    <app-employee-create-form [embedded]="true" [compact]="!createDetailed()" (created)="onEmployeeCreated()" (cancelled)="showCreateForm.set(false)" />
+    <app-employee-create-form [compact]="!createDetailed()" (created)="onEmployeeCreated($event)" />
   }
 </ams-quick-create>

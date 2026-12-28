@@ -1,4 +1,5 @@
-<div class="pagehead">
+<ams-page-frame [sectionRows]="whole() ? null : mostRows">
+<div frameTitle class="pagehead">
   <div>
     <h1 id="home-greeting">مرحبًا، {{ name() }}</h1>
     <p><span data-testid="home-date">{{ today }}</span>@if (waiting(); as line) { · <span data-testid="home-waiting">{{ line }}</span>}</p>
@@ -6,17 +7,17 @@
 </div>
 
 @if (createTypes().length) {
-  <app-home-create [types]="createTypes()"><app-home-drafts /></app-home-create>
+  <app-home-create [types]="createTypes()" [ownSheet]="false"><app-home-drafts /></app-home-create>
 } @else {
   <app-home-drafts />
 }
 
 <div class="home-cards" data-testid="home-cards">
   @for (m of modules(); track m.group.id) {
-    <app-home-module-card [group]="m.group" [work]="m.work" [attr.data-home-card]="m.group.id" />
+    <app-home-module-card [group]="m.group" [work]="m.work" [rows]="shownRows()" [attr.data-home-card]="m.group.id" />
   }
   @if (!phone()) {
-    <app-home-activity />
+    <app-home-activity [rows]="shownRows()" (allAsked)="whole.set(true)" />
   }
 </div>
 
@@ -26,10 +27,16 @@
     <div class="home-pages">
       @for (p of pages(); track p.id) {
         <a class="home-pages__item" [routerLink]="p.link.path" [queryParams]="p.link.query" [attr.data-home-page-id]="p.id">
-          <span class="home-pages__icon"><ams-icon [name]="p.icon" [size]="18" /></span>
+          <ams-icon [name]="p.icon" [size]="18" />
           {{ p.label }}
         </a>
       }
     </div>
   </section>
+}
+</ams-page-frame>
+
+<!-- A window over the page, so not in the part that scrolls. -->
+@if (phone() && create(); as c) {
+  <ng-container [ngTemplateOutlet]="c.sheet()" />
 }

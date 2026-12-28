@@ -249,7 +249,7 @@ async function othersStayOut(browser, role, other) {
   const s = await login(browser, role);
   await visit(s.page, '/home');
   await s.page.locator(id('home-drafts')).waitFor({ timeout: 15000 });
-  await s.page.click(id('home-drafts-more'));
+  await s.page.click(`${id('home-drafts-more')} button`);
   const shown = await ids(s.page);
   const found = theirs.filter((d) => shown.includes(d.id));
   proof.check(`${role}: none of ${other}'s drafts on Home`, shown.length > 0 && found.length === 0, found.map((d) => d.number).join(' ') || `${shown.length} shown, ${theirs.length} left out`);
@@ -271,7 +271,7 @@ async function walk(browser, role, viewport, name) {
 
   /** The rest stand behind «عرض الباقي», which is there only when there is a rest. */
   const openRest = async () => {
-    if (want.length > 3) await page.click(id('home-drafts-more'));
+    if (want.length > 3) await page.click(`${id('home-drafts-more')} button`);
   };
   if (want.length <= 3) proof.check(`${who}: no rest to open`, (await page.locator(id('home-drafts-more')).count()) === 0);
   await openRest();

@@ -41,9 +41,13 @@
     display: contents;
   }
 
-  .drafts__rest,
-  .drafts__failed {
+  .drafts__rest {
     flex-basis: 100%;
+  }
+
+  // In the room of the entries that would be there.
+  .drafts__failed {
+    flex: 1 1 320px;
   }
 }
 
@@ -51,7 +55,7 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  min-height: 44px;
+  min-height: var(--ctl-h-touch);
   padding: var(--s1) var(--s4);
   border: 1px dashed var(--accent);
   border-radius: var(--r-modal);
@@ -87,18 +91,6 @@
   }
 }
 
-.drafts__more {
-  min-height: 44px;
-  padding: 0 var(--s2);
-  border: 0;
-  background: transparent;
-  color: var(--accent-fg);
-  font: inherit;
-  font-size: var(--fs-body);
-  font-weight: 500;
-  text-decoration: underline;
-}
-
 // Full-width rows, one under the other.
 @include bp.bp-phone {
   // Below the create box, not in it.
@@ -125,7 +117,7 @@
 
     .drafts__rest,
     .drafts__failed {
-      flex-basis: auto;
+      flex: none;
     }
   }
 

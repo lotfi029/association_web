@@ -219,7 +219,7 @@ async function changeLog(s, name, phone) {
   await change.waitFor({ state: 'detached' });
 
   // Two days long before the app: nothing can match.
-  await page.locator(`${id('audit-filters')} button`).click();
+  await page.locator(id('filters-open')).click();
   const win = page.locator(id('audit-filter-window'));
   await win.getByRole('dialog').waitFor();
   await look(s, `${name} the filters`, phone, id('audit-filter-window'));

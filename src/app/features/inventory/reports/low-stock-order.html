@@ -7,7 +7,7 @@
     @for (o of results(); track o.store.id; let at = $index) {
       <section class="order__store">
         @if (o.id) {
-          <button type="button" class="linkbtn order__open" (click)="openOrder(o)">أمر شراء {{ o.store.nameAr }}</button>
+          <ams-opener (click)="openOrder(o)">أمر شراء {{ o.store.nameAr }}</ams-opener>
           <p class="order__facts">{{ o.addedText }}</p>
         } @else {
           <h3>{{ o.store.nameAr }}</h3>
@@ -90,7 +90,7 @@
   </div>
   @if (busy()) {
   } @else if (orders().length > 0) {
-    <div amsDrawerFoot class="order__foot order__foot--end">
+    <div amsDrawerFoot class="order__buttons">
       @if (unfinished()) {
         <ams-button variant="primary" [disabled]="!canRetry()" (click)="retry()">إعادة المحاولة</ams-button>
       }
@@ -99,7 +99,10 @@
   } @else if (groups() && !loadError()) {
     <div amsDrawerFoot class="order__foot">
       <p role="status" data-testid="order-says">{{ says() }}</p>
-      <ams-button variant="primary" [disabled]="!canConfirm()" (click)="create()">{{ orderCount() > 1 ? 'إنشاء أوامر الشراء' : 'إنشاء أمر الشراء' }}</ams-button>
+      <div class="order__buttons">
+        <ams-button variant="primary" [disabled]="!canConfirm()" (click)="create()">{{ orderCount() > 1 ? 'إنشاء أوامر الشراء' : 'إنشاء أمر الشراء' }}</ams-button>
+        <ams-button (click)="close()">إلغاء</ams-button>
+      </div>
     </div>
   }
 </ams-drawer>

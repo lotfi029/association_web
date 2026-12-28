@@ -74,7 +74,7 @@ async function desk(browser, role) {
   const want = expectedCreate((await tokenClaims(page)).permissions);
   await visit(page, '/home');
   proof.check(`${role}: the large buttons are its usual types`, eq(await ids(page, id('home-create-usual')), want.usual), want.usual.join(' '));
-  await page.click(id('home-create-all'));
+  await page.click(`${id('home-create-all')} button`);
   proof.check(`${role}: the full list is every type it may create`, eq(await ids(page, id('home-create-groups')), want.types.map((t) => t.id)), `${want.types.length} types`);
   if (shots) await page.screenshot({ path: `${shots}/${role}-all.png` });
   await proof.axe(s, 'the full list');
@@ -95,7 +95,7 @@ async function desk(browser, role) {
   for (const t of want.types) {
     try {
       await visit(page, '/home');
-      await page.click(id('home-create-all'));
+      await page.click(`${id('home-create-all')} button`);
       await page.locator(`${id('home-create-groups')} [data-create-id="${t.id}"]`).click();
       const win = page.getByRole('dialog').last();
       await win.waitFor({ timeout: 12000 });
@@ -122,7 +122,7 @@ async function phone(browser, role) {
   const want = expectedCreate((await tokenClaims(page)).permissions);
   await visit(page, '/home');
   proof.check(`${role} (phone): the buttons are its usual types`, eq(await ids(page, id('home-create-usual')), want.usual), want.usual.join(' '));
-  await page.click(id('home-create-all'));
+  await page.click(`${id('home-create-all')} button`);
   const sheet = page.getByRole('dialog');
   await sheet.waitFor();
   await page.waitForTimeout(400);
@@ -168,7 +168,7 @@ async function pins(browser, role) {
   const count = page.locator(id('home-create-count'));
   const others = want.types.map((t) => t.id).filter((t) => !want.usual.includes(t));
   await visit(page, '/home');
-  await page.click(id('home-create-all'));
+  await page.click(`${id('home-create-all')} button`);
   proof.check(`${role}: the line counts the buttons on screen`, (await count.innerText()).includes(`${want.usual.length} من 6`), await count.innerText());
 
   const [gone, ...kept] = want.usual;
@@ -186,7 +186,7 @@ async function pins(browser, role) {
     await proof.axe(s, 'the full list with the refusal');
   }
   if (shots) await page.screenshot({ path: `${shots}/${role}-pins.png` });
-  await page.click(id('home-create-all'));
+  await page.click(`${id('home-create-all')} button`);
   proof.check(`${role}: the buttons are the pins`, eq(await ids(page, usual), now), now.join(' '));
 
   const other = await login(browser, role);
@@ -204,7 +204,7 @@ async function lostPin(browser, role) {
   const s = await login(browser, role);
   await visit(s.page, '/home');
   proof.check(`${role}: a pinned type it may not create is not shown, and stays saved`, eq(await ids(s.page, id('home-create-usual')), [mine]) && eq(await savedPins(role), ['loan', mine]), mine);
-  await s.page.click(id('home-create-all'));
+  await s.page.click(`${id('home-create-all')} button`);
   proof.check(`${role}: nor is it counted`, (await s.page.locator(id('home-create-count')).innerText()).includes('1 من 6'), '');
   await proof.step(s, 'a lost pin');
   await s.context.close();
@@ -223,7 +223,7 @@ async function pinsOnPhone(browser, role) {
   const { page } = s;
   const want = expectedCreate((await tokenClaims(page)).permissions);
   await visit(page, '/home');
-  await page.tap(id('home-create-all'));
+  await page.tap(`${id('home-create-all')} button`);
   const sheet = page.getByRole('dialog');
   await sheet.waitFor();
   await page.waitForTimeout(400);

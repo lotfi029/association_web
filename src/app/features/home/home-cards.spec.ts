@@ -2,11 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { waitingTotal, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { HomePage } from './home-page';
 
 const text = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
@@ -194,6 +196,36 @@ describe('HomePage: the module cards', () => {
       expect(text(work('bensup')[0])).toContain('2 احتياجات');
       http.expectNone('/api/spn/dashboard');
       http.expectNone('/api/families/facets');
+    });
+  });
+
+  describe('in a window with room for one row of each card', () => {
+    const oneRow = async (): Promise<void> => {
+      (fixture.debugElement.query(By.directive(AmsPageFrame)).componentInstance as AmsPageFrame).shownRows.set(1);
+      await settle();
+    };
+
+    it('«الكل» counts the kind that is hidden', async () => {
+      await show(['Inventory.StockEntries.View', 'Inventory.PurchaseOrders.View'], { trDoc: 2, openPo: 5 });
+      expect(card('inv').querySelector('[data-testid="home-card-all"]')).toBeNull();
+      await oneRow();
+      expect(text(card('inv').querySelector('[data-testid="home-card-all"]'))).toBe('الكل (1) في المخزون');
+    });
+
+    it('«عرض الكل» of the activity shows every row, and gives the list the focus', async () => {
+      await show(['HR.Employees.View']);
+      const all = () => el().querySelector<HTMLButtonElement>('[data-testid="home-activity-all"] button');
+      const done = { actorNameAr: 'سارة', textAr: 'سجّل إيراد', link: '/finance/transactions?open=t1' };
+      http.expectOne((r) => r.url === '/api/activity').flush([1, 2, 3].map((d) => ({ ...done, atUtc: `2026-12-2${d}T09:00:00Z` })));
+      await settle();
+      expect(all()).toBeNull();
+      await oneRow();
+      document.body.append(el());
+      all()!.click();
+      expect(document.activeElement).toBe(el().querySelector('[data-testid="home-activity"] ul'));
+      await settle();
+      expect(all()).toBeNull();
+      el().remove();
     });
   });
 

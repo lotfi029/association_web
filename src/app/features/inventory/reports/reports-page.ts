@@ -90,7 +90,7 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
       (exportXlsx)="exportXlsx($event)"
     >
       @if (ordering.offered()) {
-        <ams-button reportActions size="sm" popup="dialog" [disabled]="status() !== 'ready'" (click)="ordering.open.set(true)" data-testid="report-order">
+        <ams-button reportActions popup="dialog" [disabled]="status() !== 'ready'" (click)="ordering.open.set(true)" data-testid="report-order">
           <ams-icon name="package" [size]="16" />أمر شراء
         </ams-button>
       }

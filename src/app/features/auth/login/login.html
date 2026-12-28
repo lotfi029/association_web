@@ -27,7 +27,7 @@
 
   <div class="login__help">
     <span>{{ t('auth.forgotPassword') }}</span>
-    <ams-button variant="ghost" size="sm" [expanded]="helpOpen()" (click)="helpOpen.set(!helpOpen())">{{ t('auth.forgotPasswordAction') }}</ams-button>
+    <ams-button variant="ghost" [expanded]="helpOpen()" (click)="helpOpen.set(!helpOpen())">{{ t('auth.forgotPasswordAction') }}</ams-button>
     @if (helpOpen()) {
       <p class="login__answer" role="status">
         <strong>{{ t('auth.forgotPasswordAnswer') }}</strong>&ngsp;<span>{{ t('auth.forgotPasswordNext') }}</span>

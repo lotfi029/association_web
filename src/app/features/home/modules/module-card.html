@@ -7,7 +7,7 @@
 
   <div class="body">
     @if (shown().top.length) {
-      <ul class="work">
+      <ul class="work" frameRows>
         @for (w of shown().top; track w.key) {
           <li>
             <a class="work__row" [routerLink]="link(w).path" [queryParams]="link(w).query" [attr.data-work]="w.key">

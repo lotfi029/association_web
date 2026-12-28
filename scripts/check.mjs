@@ -27,6 +27,8 @@ await runChecks({
     { name: 'lint', run: ng('lint') },
     { name: 'unit tests', run: ng('test', '--watch=false') },
     { name: 'build', run: ng('build', '--configuration', 'production') },
+    // Needs Playwright and its Chromium: npm ci --prefix e2e/cloud, or AMS_CHROMIUM_PATH (e2e/cloud/rules.mjs).
+    { name: 'design rules in a browser', run: ['node', 'e2e/cloud/rules.mjs'], needs: 'build' },
   ],
   ciOnly: ['the production image'],
 });

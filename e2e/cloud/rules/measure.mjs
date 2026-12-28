@@ -3,6 +3,7 @@
 // to 900px wide. A fault is made by `l.fault(rule, element, 'what is wrong')`.
 // The numbers stand here and, for the letters, in `ink.mjs`.
 import { look } from './look.mjs';
+import { figures, rows, titles } from './rows.mjs';
 
 /** 38 for a button and a field; 32 too inside a row or a pager; 44 up to 900px. A tab 44, a menu item 40. An icon alone: square. */
 export function heights(l, w) {
@@ -28,9 +29,12 @@ export function row(l) {
     for (let i = 0; i < 6 && up; i++, up = up.parentElement) if (up.contains(b.frame)) return true;
     return false;
   };
+  // What scrolls lies under what stays: a row that is out of sight is not beside the pager.
+  const areas = new Map(all.map((c) => { let up = c.el.parentElement; while (up && !(/auto|scroll/.test(l.css(up).overflowY) && up.scrollHeight > up.clientHeight + 1)) up = up.parentElement; return [c, up]; }));
   all.forEach((a, i) => {
     for (let j = i + 1; j < all.length && all[j].r.top < a.r.bottom; j++) {
       const b = all[j];
+      if (areas.get(a) !== areas.get(b)) continue;
       const both = Math.min(a.r.bottom, b.r.bottom) - b.r.top;
       const gap = near(a, b);
       if (gap < 0 || gap > 24 || both < Math.min(a.r.height, b.r.height) / 2 || !together(a, b)) continue;
@@ -70,17 +74,9 @@ export function cut(l) {
 /** Cards beside each other are equally wide and start on one line, at most 1px apart. */
 export function cards(l) {
   const out = [];
-  const groups = new Map();
-  for (const el of l.root.querySelectorAll('*')) {
-    if (!(el.offsetHeight >= 56 && el.offsetWidth >= 120) || el.closest('table, svg, [role="dialog"] header')) continue;
-    if (parseFloat(l.css(el).borderTopLeftRadius) < 8 || !(l.bordered(el) || l.css(el).boxShadow !== 'none') || !l.visible(el)) continue;
-    // The strip of cards it stands in: its wrappers hold nothing but it.
-    let up = el;
-    while (up.parentElement && up.parentElement !== l.root && !/grid|flex/.test(l.css(up.parentElement).display)) up = up.parentElement;
-    if (up.parentElement) groups.set(up.parentElement, [...(groups.get(up.parentElement) ?? []), { el, slot: up, r: l.box(el) }]);
-  }
   const sort = (c) => `${c.el.localName}.${c.el.classList[0] ?? ''}`;
-  for (const list of groups.values()) {
+  for (const strip of l.strips.values()) {
+    const list = strip.filter((c) => c.el.offsetWidth >= 120);
     for (let i = 1; i < list.length; i++) {
       const [a, b] = [list[i - 1], list[i]];
       if (a.slot === b.slot || a.el.contains(b.el) || sort(a) !== sort(b)) continue;
@@ -227,7 +223,7 @@ export function letters(l, w) {
 }
 
 /** Every rule that is measured, in the order of the report. A new one is added here and broken once in `self-test.mjs`. */
-export const RULES = { heights, row, field, cut, cards, touch, main, window: window_ };
+export const RULES = { heights, row, rows, titles, field, cut, cards, figures, touch, main, window: window_ };
 /** `letters` needs a picture too, and `scrolling` has a file of its own (`scrolling.mjs`). */
 export const RULE_NAMES = ['letters', ...Object.keys(RULES), 'scrolling'];
 

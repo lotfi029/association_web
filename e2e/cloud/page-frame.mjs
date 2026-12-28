@@ -123,7 +123,7 @@ const answersOf = (full) => (path, q) => {
 
 /** The pages on the frame. */
 const PAGES = [
-  { name: 'the list «الأسر»', kind: 'list', path: '/beneficiaries' },
+  { name: 'the list «الأسر»', kind: 'list', path: '/beneficiaries', ready: '#main :is(.ams-rows tbody tr, .ams-row-cards > li)' },
   { name: 'the home «الحسابات»', kind: 'home', path: '/finance' },
   { name: 'the record of a production line', path: `/kitchen/lines/${LINE}`, ready: '[role="tabpanel"]:not([hidden])' },
   { name: 'its tab «المواد»', path: `/kitchen/lines/${LINE}?at=materials`, ready: '[data-testid="line-materials"]' },

@@ -1,5 +1,7 @@
 // Design v2 KPI card: radius 16, padding 16/24, label 13/500, value Inter 28/700.
 .ams-metric {
+  container-type: inline-size;
+  height: 100%; // as high as the figures beside it
   background: var(--surface);
   border: 1px solid var(--border-card);
   border-radius: var(--r-card);
@@ -13,7 +15,8 @@
   }
 
   &__value {
-    font-size: var(--fs-kpi);
+    font-size: clamp(var(--fs-card), 12cqi, var(--fs-kpi)); // a long amount shrinks with its box, then breaks at a space
+    overflow-wrap: break-word;
     font-weight: 700;
     letter-spacing: -0.025em;
     line-height: 1.2;

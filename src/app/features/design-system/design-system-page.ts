@@ -12,6 +12,7 @@ import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-pi
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsIcon, ICON_PATHS, IconName } from '@ui/icon/icon';
+import { DsFrames } from './ds-frames';
 import { DsParts } from './ds-parts';
 import { DsRules } from './ds-rules';
 import { DsTokens } from './ds-tokens';
@@ -56,6 +57,7 @@ interface PagedTableDemoRow {
 @Component({
   selector: 'app-design-system-page',
   imports: [AmsOrderCell, AmsCardHeader, AmsConnectionsGrid, AmsStockLevels, AmsConversionPair, 
+    DsFrames,
     DsParts,
     DsRules,
     DsTokens,
@@ -255,6 +257,7 @@ interface PagedTableDemoRow {
           <ams-load-error message="تعذّر تحميل الأرقام." [compact]="true" />
         </section>
 
+        <app-ds-frames />
         <app-ds-parts />
         <app-ds-windows />
 

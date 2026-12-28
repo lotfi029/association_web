@@ -75,6 +75,8 @@ describe('hub page: the module\'s settings, off its menu', () => {
 
 @Component({ imports: [AmsPageFrame], template: '<ams-page-frame><button frameMain id="new">جديد</button><p id="rows">الصفوف</p></ams-page-frame>' })
 class OnFrame {}
+@Component({ imports: [AmsPageFrame], template: '<ams-page-frame><p id="rows">الصفوف</p></ams-page-frame>' })
+class OnFrameNoButton {}
 @Component({ template: '<p id="rows">الصفوف</p>' })
 class NotMoved {}
 
@@ -116,6 +118,31 @@ describe('hub page: a screen on a page frame', () => {
     await harness.navigateByUrl('/page?tab=meals');
     await settle();
     expect(parts()).toEqual(['H1', 'tablist', 'rows']);
+  });
+
+  it('a side list goes into the frame with the title, and opens no panel of tabs', async () => {
+    const { el, harness, settle, parts } = await open('settings', { 'password-policy': OnFrame, modules: NotMoved });
+    await harness.navigateByUrl('/page?s=password-policy');
+    await settle();
+    expect(parts()).toEqual(['H1 in the frame', 'new in the frame', 'rows in the frame']);
+    expect(el.querySelectorAll('app-hub-side').length).toBe(1);
+    expect(el.querySelector('app-hub-side')!.closest('.ams-frame__side')).not.toBeNull();
+    expect(el.querySelector('[role="tabpanel"]')).toBeNull();
+    await harness.navigateByUrl('/page?s=modules');
+    await settle();
+    expect(parts()).toEqual(['H1', 'rows']);
+    expect(el.querySelectorAll('app-hub-side').length).toBe(1);
+  });
+
+  it('the menu of what the page creates is its main button only where the screen has none', async () => {
+    const { el, harness, settle } = await open('kmeals', { waste: OnFrame, batches: OnFrameNoButton });
+    const menu = () => [...el.querySelectorAll('ams-menu-button')].map((m) => [!!m.closest('.ams-main'), !!m.querySelector('.ams-menu-button__btn--secondary')]);
+    await harness.navigateByUrl('/page?tab=waste');
+    await settle();
+    expect(menu()).toEqual([[false, true]]);
+    await harness.navigateByUrl('/page?tab=batches');
+    await settle();
+    expect(menu()).toEqual([[true, false]]);
   });
 
   it('a page with no title of its own gives the frame its link to the settings', async () => {

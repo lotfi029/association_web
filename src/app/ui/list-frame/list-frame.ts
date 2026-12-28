@@ -1,11 +1,21 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, forwardRef, inject, input, output, signal, type TemplateRef, viewChild } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsFitRows } from '@ui/fit-rows/fit-rows';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AMS_PAGE_FRAME, givesFrame } from '@ui/page-frame/page-frame';
+import { AMS_LIST_ROWS, type ListRows, type ListTable } from '@ui/table/list-rows';
 import { inputValue } from '@util/dom';
+import { mediaSignal, NARROW_QUERY, PHONE_QUERY } from '@util/media';
+
+/** The rows of `styles/_list.scss`: a row, a card with the space under it, and the column titles. */
+const ROW = 76;
+const ROW_CARD = 116;
+const TITLES = 44;
+/** The height of `ams-pager` under them. */
+const PAGER = { wide: 57, narrow: 65, phone: 109 };
 
 /** One ready list: a button with its count (`null` = not known yet, shown as «—»). */
 export interface ReadyList<TKey extends string = string> {
@@ -25,20 +35,28 @@ export interface ReadyList<TKey extends string = string> {
  * `[listPager]` the pager, or what else stays under the rows.
  * A page whose rows are in groups sets `ownCards`: it brings a card for each group, and the frame only spaces them. While it has
  * no rows to show (loading, failed, empty) the frame still says so in its one card.
+ *
+ * On a page frame (`ams-page-frame` around it) only the rows scroll, or the cards. To show the rows that fit, a page binds
+ * `(fitRows)="paging.fitTo($event)"` to a `PagingQuery` made with `fit: true`, and gives its pager `fitSize` and `fitting`.
  */
 @Component({
   selector: 'ams-list-frame',
   imports: [AmsButton, AmsCard, AmsFitRows, AmsIcon, AmsLoadError, AmsLoading, NgTemplateOutlet],
   template: `
+    <ng-template #ends>
+      <div class="ams-list__actions">
+        <ng-content select="[listActions]" />
+        <div class="ams-list__create ams-main"><ng-content select="[listCreate]" /></div>
+      </div>
+    </ng-template>
     <header class="ams-list__head">
       <div>
         <h1>{{ heading() }}</h1>
         <div class="ams-list__summary"><ng-content select="[listSummary]" /></div>
       </div>
-      <div class="ams-list__actions">
-        <ng-content select="[listActions]" />
-        <div class="ams-list__create ams-main"><ng-content select="[listCreate]" /></div>
-      </div>
+      @if (!underTitle()) {
+        <ng-container [ngTemplateOutlet]="ends" />
+      }
     </header>
 
     <ng-content select="[listFigures]" />
@@ -87,13 +105,13 @@ export interface ReadyList<TKey extends string = string> {
     <ng-template #pager><ng-content select="[listPager]" /></ng-template>
 
     @if (ownCards() && state() === 'rows') {
-      <div class="ams-list__cards" [attr.aria-busy]="loading()"><ng-container [ngTemplateOutlet]="rows" /></div>
+      <div class="ams-list__cards ams-frame-scroll ams-frame-scroll--open" [attr.aria-busy]="loading()"><ng-container [ngTemplateOutlet]="rows" /></div>
     } @else {
       <ams-card class="ams-list__card" [flush]="true">
-        <div class="ams-list__rows ams-frame-scroll" amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="fitRows.emit($event)" [attr.aria-busy]="loading()">
+        <div class="ams-list__rows ams-frame-scroll" amsFitRows [rowHeight]="oneRow()" [reserve]="notRows()" (fitRows)="onFit($event)" [attr.aria-busy]="loading()">
           @switch (state()) {
             @case ('loading') {
-              <ams-loading />
+              <ams-loading [rows]="fitted()" [rowHeight]="oneRow()" [head]="titles()" />
             }
             @case ('failed') {
               <ams-load-error [message]="errorMessage()" (retried)="retried.emit()" [attr.data-testid]="testId() + '-error'" />
@@ -116,6 +134,9 @@ export interface ReadyList<TKey extends string = string> {
         </div>
         @if (!ownCards()) {
           <ng-container [ngTemplateOutlet]="pager" />
+          @if (state() === 'rows' && tablePager(); as own) {
+            <ng-container [ngTemplateOutlet]="own" />
+          }
         }
       </ams-card>
     }
@@ -125,8 +146,9 @@ export interface ReadyList<TKey extends string = string> {
   `,
   styleUrl: './list-frame.scss',
   host: { style: 'display: block' },
+  providers: [{ provide: AMS_LIST_ROWS, useExisting: forwardRef(() => AmsListFrame) }],
 })
-export class AmsListFrame<TKey extends string = string> {
+export class AmsListFrame<TKey extends string = string> implements ListRows {
   readonly heading = input.required<string>();
   /** The prefix of the test ids: `<testId>-search`, `-error`, `-none`. */
   readonly testId = input.required<string>();
@@ -156,9 +178,10 @@ export class AmsListFrame<TKey extends string = string> {
   readonly emptyHint = input('');
   /** Something narrows the empty list: it offers «عرض الكل», and the page clears its search and filters on `allShown`. */
   readonly canShowAll = input(false);
-  /** For `amsFitRows`: one row's height, and what is not rows. On a page frame that is the column titles and the pager. */
-  readonly rowHeight = input(76);
-  readonly reserve = input(130);
+  /** For `amsFitRows`: one row's height, and what is not rows. On a page frame both are known (the rows of `styles/_list.scss` or of
+   * an `ams-table` that is the list, the column titles and the pager), so a page there gives neither. */
+  readonly rowHeight = input<number | null>(null);
+  readonly reserve = input<number | null>(null);
 
   readonly searchTyped = output<string>();
   readonly filtersOpened = output<void>();
@@ -168,6 +191,37 @@ export class AmsListFrame<TKey extends string = string> {
   readonly fitRows = output<number>();
 
   protected readonly inputValue = inputValue;
+
+  // ─── the rows ────────────────────────────────────────────────────────────────────────────────────────────────────
+  readonly table = signal<ListTable | null>(null);
+  readonly pager = signal<TemplateRef<unknown> | null>(null);
+  protected readonly tablePager = this.pager.asReadonly();
+  private readonly listTable = computed(() => (this.table()?.asList() ? this.table() : null));
+  private readonly narrow = mediaSignal(NARROW_QUERY);
+  private readonly phone = mediaSignal(PHONE_QUERY);
+  protected readonly oneRow = computed(() => this.rowHeight() ?? this.listTable()?.rowHeight() ?? (this.frame && this.narrow() ? ROW_CARD : ROW));
+  protected readonly titles = computed(() => this.listTable()?.head() ?? (this.frame && this.narrow() ? 0 : TITLES));
+  protected readonly notRows = computed(() => {
+    const given = this.reserve();
+    if (given !== null || !this.frame) return given ?? 130;
+    return this.titles() + (this.phone() ? PAGER.phone : this.narrow() ? PAGER.narrow : PAGER.wide);
+  });
+  /** The rows that fit: as many bars stand in their place while they load. */
+  protected readonly fitted = signal(5);
+  protected onFit(rows: number): void {
+    this.fitted.set(rows);
+    this.fitRows.emit(rows);
+  }
+
+  // ─── the page frame ──────────────────────────────────────────────────────────────────────────────────────────────
+  private readonly frame = inject(AMS_PAGE_FRAME, { optional: true });
+  /** The page around shows the title, so the list's buttons stand in its row. */
+  protected readonly underTitle = computed(() => !!this.frame?.named());
+  private readonly ends = viewChild<TemplateRef<unknown>>('ends');
+
+  constructor() {
+    givesFrame(this.frame?.ends, () => this.ends(), () => this.underTitle());
+  }
 
   /** A reload keeps the rows on screen; only a list with nothing to show says it is loading. */
   protected readonly state = computed(() => {

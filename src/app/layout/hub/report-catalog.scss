@@ -26,6 +26,10 @@
   border-radius: var(--r-input);
   color: var(--text-3);
 
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
+
   &:focus-within {
     border-color: var(--accent);
     box-shadow: 0 0 0 1px var(--accent);

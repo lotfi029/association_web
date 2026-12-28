@@ -1,3 +1,5 @@
+@use 'breakpoints' as bp;
+
 // DS: the rows of a list (`ams-list-frame`) - two calm lines per record, the last thing to do in the warning colour. A table
 // on a wide screen (`.ams-rows`), one card per record on a narrow one (`.ams-row-cards`). Global, because the rows are the
 // page's own markup.
@@ -123,6 +125,81 @@
       flex: none;
     }
   }
+}
+
+// ─── an `ams-table` that is the list (`asList`): one height for every row, whatever is in it ─────────────────────────────────
+.ams-table-list {
+  // Collapsed borders would scroll away from under the titles that stay.
+  .ams-tablewrap > table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  // Twice, so a page's closer rows (`_j.scss`) do not change it: the count of rows that fit knows this height.
+  &.ams-table-list .ams-tablewrap tbody td {
+    height: 56px;
+    line-height: 1.4;
+  }
+
+  // One line each. A cut text still wraps for the browser, so its column can be narrower than the text.
+  :is(.ams-cell, .ams-row__name, .ams-row__sub, .ams-row__now) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .ams-cell--whole {
+    display: inline;
+    white-space: nowrap;
+  }
+
+  // The buttons of all rows start at one line.
+  .ams-table__acts,
+  .cell-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--s2);
+  }
+
+}
+
+// The cards of one list are as high as the highest of them.
+.ams-table-list,
+.ams-report-shell {
+  .ams-table-cards.ams-table-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+  }
+}
+
+// ─── figures and cards beside each other: equal boxes that start on one line ────────────────────────────────────────────────
+// Figures (`ams-stat-card`, `ams-metric`, the boxes of `ams-kpi-row`): on one line while each keeps 170px; two in a row on a phone.
+.ams-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: var(--s4);
+
+  @include bp.bp-phone {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2);
+
+    > :only-child {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+// Cards: as many as the width has room for.
+.ams-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--s4);
+  align-items: start;
 }
 
 // The cards are frames themselves: the list's own card steps aside.

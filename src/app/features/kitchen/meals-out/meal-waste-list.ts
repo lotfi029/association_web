@@ -15,6 +15,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { enumLabel } from '@util/enum-labels';
@@ -43,8 +44,9 @@ const SOURCES: readonly FieldOption[] = Object.entries(WASTE_SOURCE_LABELS).map(
  */
 @Component({
   selector: 'app-kitchen-meal-waste-list',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPager, AmsTable, MealWasteCreate, MealWasteWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsTable, MealWasteCreate, MealWasteWindow],
   template: `
+    <ams-page-frame>
     <ams-list-frame
       heading="الهدر"
       testId="kmx"
@@ -61,28 +63,26 @@ const SOURCES: readonly FieldOption[] = Object.entries(WASTE_SOURCE_LABELS).map(
       (searchTyped)="search.set($event.trim())"
       (filtersOpened)="filtersOpen.set(true)"
       (retried)="waste.reload()"
+      (fitRows)="paging.fitTo($event)"
     >
-      @if (waste.hasValue()) {
-        <span listSummary>{{ number(servings()) }} حصة مهدرة في {{ number(shown().length) }} سجل</span>
-      }
+      <span listSummary>{{ waste.hasValue() ? number(servings()) + ' حصة مهدرة في ' + number(shown().length) + ' سجل' : '—' }}</span>
       @if (canCreate()) {
         <ams-button listCreate variant="primary" (click)="create().start()" data-testid="kmx-new">هدر جديد</ams-button>
       }
-      <ams-table label="الهدر" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-table label="الهدر" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
         <ng-template amsCellTemplate="meal" let-row>
-          <div class="cell">
-            @if (batchOf(row)?.mealNameAr; as meal) {
-              <strong>{{ meal }}</strong>
-              <span><bdi dir="ltr">{{ row.number }}</bdi> · <bdi dir="ltr">{{ row.batchNumber ?? '—' }}</bdi></span>
-            } @else {
-              <strong><bdi dir="ltr">{{ row.batchNumber ?? '—' }}</bdi></strong>
-              <span><bdi dir="ltr">{{ row.number }}</bdi></span>
-            }
-          </div>
+          @if (batchOf(row)?.mealNameAr; as meal) {
+            <strong class="ams-row__name" [title]="meal">{{ meal }}</strong>
+            <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi> · <bdi dir="ltr">{{ row.batchNumber ?? '—' }}</bdi></span>
+          } @else {
+            <strong class="ams-row__name"><bdi dir="ltr">{{ row.batchNumber ?? '—' }}</bdi></strong>
+            <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
+          }
         </ng-template>
       </ams-table>
-      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" (pageChanged)="paging.changed($event)" />
+      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
     </ams-list-frame>
+    </ams-page-frame>
 
     <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="kmx-filters">
       <div class="fields">
@@ -138,7 +138,7 @@ export class MealWasteList {
     ),
   );
   protected readonly servings = computed(() => this.shown().reduce((n, w) => n + w.quantity, 0));
-  protected readonly paging = new PagingQuery(() => [this.search(), this.reason(), this.source()], { total: () => this.shown().length });
+  protected readonly paging = new PagingQuery(() => [this.search(), this.reason(), this.source()], { total: () => this.shown().length, fit: true });
   protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => this.all().find((w) => w.id === this.drawer.id()) ?? null);
   protected readonly selectedBatch = computed(() => {

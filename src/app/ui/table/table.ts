@@ -10,16 +10,20 @@ import {
   TemplateRef,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   model,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
 import { FocusReturn } from '@ui/overlay/focus-return';
+import { mediaSignal } from '@util/media';
+import { AMS_LIST_ROWS, type ListTable } from './list-rows';
 
 export interface TableColumn {
   readonly key: string;
@@ -91,6 +95,13 @@ export class AmsCellTemplateDirective<T> {
 /** See the class doc comment above (S3) for how this number was derived. */
 export const CARD_BREAKPOINT_PX = 1080;
 
+/** `asList`: a row of the table, its column titles, and about one card. */
+const LIST_ROW = 56;
+const LIST_HEAD = 42;
+const LIST_CARD = 180;
+/** `asList`: a text of up to this many letters is never cut; a longer one gives way with «…» when the table is short of room. */
+const KEPT_WHOLE = 24;
+
 @Component({
   selector: 'ams-table',
   imports: [NgTemplateOutlet, AmsButton, AmsIcon],
@@ -98,7 +109,7 @@ export const CARD_BREAKPOINT_PX = 1080;
   styleUrl: './table.scss',
   host: { style: 'display: block' },
 })
-export class AmsTable<T> implements AfterContentInit {
+export class AmsTable<T> implements AfterContentInit, ListTable {
   readonly columns = input.required<readonly TableColumn[]>();
   readonly rows = input.required<readonly T[]>();
   readonly rowId = input.required<(row: T) => string>();
@@ -120,6 +131,13 @@ export class AmsTable<T> implements AfterContentInit {
   /** RD2 (U1): the stacked mode - a table down to `bp-phone` (columns with `hideAt` drop out on the way), then a card per
    * row laid out by `stackRole`. Off (the default) keeps the 1080px card switch every other table uses. */
   readonly stack = input(false);
+  /**
+   * The table is the list of its page (association_docs#254): every row has one height with its content in the middle, a long text is cut
+   * with «…», and on a page frame its rows scroll under fixed titles. For one table of a page: a record that holds several leaves it off,
+   * and its content scrolls. A cell of two lines uses `ams-row__name` and `ams-row__sub` (`styles/_list.scss`); the column of the
+   * row's buttons is the last one, with `stackRole: 'action'`.
+   */
+  readonly asList = input(false);
   /** The sort in use, shown on its title (↑ / ↓); the other `sortable` titles show ↕. Cards have no titles, so no sorting. */
   readonly sort = input<TableSort | null>(null);
   /** A sortable title was pressed: its column's key. */
@@ -163,7 +181,17 @@ export class AmsTable<T> implements AfterContentInit {
   // RD2 (U1): the stacked mode's card switch is `bp-phone` (560px, `styles/_breakpoints.scss`).
   private readonly phoneQuery = window.matchMedia('screen and (max-width: 560px)');
   protected readonly isPhone = signal(this.phoneQuery.matches);
-  protected readonly cardMode = computed(() => (this.stack() ? this.isPhone() : this.isNarrow()));
+  /** association_docs#254: a table never scrolls to the side. This is the width it needs, while it has less: it is cards then, whatever the
+   * width of the window (a side window, two tables beside each other). On paper it is a table again. */
+  private readonly needs = signal<number | null>(null);
+  private readonly onPaper = mediaSignal('print');
+  protected readonly cardMode = computed(() => (this.stack() ? this.isPhone() : this.isNarrow()) || (this.needs() !== null && !this.onPaper()));
+
+  private readonly list = inject(AMS_LIST_ROWS, { optional: true });
+  /** On a page frame the rows scroll here; in a list (`ams-list-frame`) that one scrolls them. */
+  protected readonly scrolls = computed(() => this.asList() && !this.list);
+  readonly rowHeight = computed(() => (this.cardMode() ? LIST_CARD : LIST_ROW));
+  readonly head = computed(() => (this.cardMode() ? 0 : LIST_HEAD));
   /** The stacked card's fields, in their role groups. */
   protected readonly stackMain = computed(() => this.effectiveColumns().filter((c) => c.stackRole === 'main'));
   protected readonly stackEnd = computed(() => this.effectiveColumns().filter((c) => c.stackRole === 'end'));
@@ -191,6 +219,43 @@ export class AmsTable<T> implements AfterContentInit {
       this.cardMode();
       this.focusReturn.claim(host);
     });
+
+    this.list?.table.set(this);
+    inject(DestroyRef).onDestroy(() => this.list?.table.update((t) => (t === this ? null : t)));
+    // Other columns need another width.
+    effect(() => {
+      this.effectiveColumns();
+      this.needs.set(null);
+    });
+    afterRenderEffect(() => {
+      this.rows();
+      this.effectiveColumns();
+      this.cardMode();
+      untracked(() => this.fitWidth(host));
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => this.fitWidth(host));
+      observer.observe(host);
+      inject(DestroyRef).onDestroy(() => observer.disconnect());
+    }
+  }
+
+  /** Cards as soon as the table is wider than its room, and a table again once the room is as wide as it was. */
+  private fitWidth(host: HTMLElement): void {
+    const room = host.clientWidth;
+    if (!room || this.onPaper()) return;
+    const needs = this.needs();
+    if (needs !== null) {
+      if (room >= needs) this.needs.set(null);
+      return;
+    }
+    const table = host.querySelector<HTMLElement>('.ams-tablewrap > table');
+    if (table && table.offsetWidth > room + 1) this.needs.set(table.offsetWidth);
+  }
+
+  /** A cell's text is short enough to stay whole (`asList`). */
+  protected keptWhole(col: TableColumn, text: string): boolean {
+    return !!col.numeric || text.length <= KEPT_WHOLE;
   }
 
   /** A press on a control inside the row (a button, a link, a field) is that control's own, never the row's. */

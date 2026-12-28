@@ -69,7 +69,12 @@
   align-items: flex-start;
   gap: var(--s1);
   width: 100%;
-  min-height: var(--ctl-h);
+  min-height: var(--ctl-h-menu);
+
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
+
   justify-content: center;
   padding: var(--s1) var(--s3);
   border: 0;
@@ -116,9 +121,77 @@
   }
 
   .hside__item {
-    min-height: var(--ctl-h-touch);
     padding: 0 var(--s4);
-    font-size: var(--fs-desc);
+  }
+}
+
+// ─── on a page frame: whole, or behind one button. It never scrolls beside the content. ──────────────────────────────────
+.hside--framed {
+  position: static;
+  width: 300px;
+
+  &.hside--short {
+    width: 216px;
+  }
+
+  .hside__list {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+.hside-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 100%;
+  height: var(--ctl-h);
+  padding: 0 var(--s4);
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  strong {
+    min-width: 0;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  @include bp.bp-narrow {
+    width: 100%;
+    height: var(--ctl-h-touch);
+
+    strong {
+      flex: 1;
+      text-align: start;
+    }
+  }
+}
+
+.hside--open {
+  position: absolute;
+  inset-block-start: calc(100% + var(--s1));
+  inset-inline-start: 0;
+  z-index: var(--z-pop);
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  max-height: 60dvh;
+  box-shadow: var(--shadow-pop);
+
+  .hside__list {
+    overflow-y: auto;
+  }
+
+  @include bp.bp-narrow {
+    width: 100%;
   }
 }
 
@@ -137,7 +210,7 @@
     display: flex;
   }
 
-  .hside:not(.hside--short) {
+  .hside:not(.hside--short, .hside--framed) {
     display: none;
   }
 }

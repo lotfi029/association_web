@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { AmsLoadError } from './load-state';
+import { AmsLoadError, AmsLoading } from './load-state';
 
 @Component({
   imports: [AmsLoadError],
@@ -13,6 +13,22 @@ import { AmsLoadError } from './load-state';
 class Host {
   readonly retries = signal(0);
 }
+
+describe('AmsLoading', () => {
+  it('stands in the room of the rows that will come: the words over them, or in place of the first', () => {
+    const fixture = TestBed.createComponent(AmsLoading);
+    const heights = (rows: number | null, head: number) => {
+      fixture.componentRef.setInput('rows', rows);
+      fixture.componentRef.setInput('rowHeight', 56);
+      fixture.componentRef.setInput('head', head);
+      fixture.detectChanges();
+      return [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('p, li')].map((e) => e.style.height);
+    };
+    expect(heights(3, 42)).toEqual(['42px', '56px', '56px', '56px']);
+    expect(heights(3, 0)).toEqual(['56px', '56px', '56px']);
+    expect(heights(null, 0)).toEqual(['', '', '', '']);
+  });
+});
 
 describe('AmsLoadError', () => {
   function setup() {

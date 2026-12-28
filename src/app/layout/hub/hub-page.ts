@@ -13,6 +13,7 @@ import { AMS_PAGE_AROUND, type PageAround } from '@ui/page-frame/page-frame';
 import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
+import { mediaSignal, NARROW_QUERY } from '@util/media';
 import { HubSide, HubSideGroup, HubSideItem } from './hub-side';
 import type { CatalogCard, CatalogSection } from './report-catalog';
 
@@ -86,6 +87,7 @@ export interface HubRouteData {
     @if (page(); as p) {
       @if (p.layout === 'catalog' && sideKey()) {
         <!-- UIA-R: a report, full width. The one h1 is the page's (read by a screen reader; the breadcrumb shows it). -->
+        <!-- On a page frame the report's own top is the frame's. -->
         <div class="hub hub--report" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null">
           <h1 class="sr-only">{{ p.title ?? p.label }}</h1>
           <div class="hub__panel hub__panel--report">
@@ -103,7 +105,11 @@ export interface HubRouteData {
           [attr.data-catalog-ready]="sideReady() && catalogComponent() ? '' : null"
           [attr.data-side-ready]="sideReady() && catalogComponent() ? '' : null"
         >
-          <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
+          <!-- The catalog is on a page frame, which shows the title. -->
+          <ng-template #hubTitle><ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" /></ng-template>
+          @if (!framed()) {
+            <ng-container [ngTemplateOutlet]="hubTitle" />
+          }
           <div class="hub__panel hub__panel--catalog">
             <!-- Its own chunk (the hub page is in the initial bundle), loaded like the report screens. -->
             @if (catalogComponent(); as c) {
@@ -113,9 +119,12 @@ export interface HubRouteData {
         </div>
       } @else if (p.layout === 'side') {
         <div class="hub hub--side" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null" [attr.data-side-ready]="sideReady() ? '' : null">
-          <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
-          <div class="hub__split" [class.hub__split--short]="!sideSearchable">
+          <!-- A screen on a page frame shows these two in the frame: the title in its top, the list beside its content. -->
+          <ng-template #hubTitle><ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" /></ng-template>
+          <ng-template #hubSide let-folded>
             <app-hub-side
+              [folds]="framed()"
+              [folded]="framed() && folded"
               [groups]="sideGroups()"
               [active]="sideActive()"
               [label]="p.label"
@@ -127,6 +136,14 @@ export interface HubRouteData {
               (searchFocused)="loadKeywords()"
               (picked)="pick($event)"
             />
+          </ng-template>
+          @if (!framed()) {
+            <ng-container [ngTemplateOutlet]="hubTitle" />
+          }
+          <div [class.hub__split]="!framed()" [class.hub__split--short]="!framed() && !sideSearchable">
+            @if (!framed()) {
+              <ng-container [ngTemplateOutlet]="hubSide" [ngTemplateOutletContext]="{ $implicit: false }" />
+            }
             <div class="hub__panel hub__panel--side">
               @if (component(); as c) {
                 <ng-container *ngComponentOutlet="c" />
@@ -141,10 +158,14 @@ export interface HubRouteData {
           <ng-template #hubTitle>
             <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''">
               <ng-container [ngTemplateOutlet]="settingsLink" />
-              @if (actions().length) {
-                <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" />
+              @if (actions().length && !framed()) {
+                <ng-container [ngTemplateOutlet]="hubMenu" [ngTemplateOutletContext]="{ $implicit: true }" />
               }
             </ams-page-header>
+          </ng-template>
+          <!-- On a frame it is the main button, or a quiet one beside the main button of the screen itself. -->
+          <ng-template #hubMenu let-main>
+            <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" [variant]="main ? 'primary' : 'secondary'" [up]="framed() && main && narrow()" />
           </ng-template>
           <ng-template #hubTabs>
             <ams-tabs label="تبويبات الصفحة" [tabs]="tabItems()" [active]="stripId()" [panels]="true" (activeChange)="select($event)" />
@@ -215,8 +236,13 @@ export class HubPage implements AsksBeforeLeaving, PageAround {
   readonly title = viewChild<TemplateRef<unknown>>('hubTitle');
   readonly tabs = viewChild<TemplateRef<unknown>>('hubTabs');
   private readonly settingsLink = viewChild<TemplateRef<unknown>>('settingsLink');
+  private readonly hubMenu = viewChild<TemplateRef<{ $implicit: boolean }>>('hubMenu');
+  readonly menu = computed(() => (this.actions().length ? this.hubMenu() : undefined));
+  readonly side = viewChild<TemplateRef<{ $implicit: boolean }>>('hubSide');
   readonly aside = computed(() => (this.multi() || !this.moduleSettings() ? undefined : this.settingsLink()));
-  readonly panelId = computed(() => (this.multi() ? `tabpanel-${this.stripId()}` : null));
+  /** Only the strip of tabs opens a panel: a side list and the catalog have none. */
+  readonly panelId = computed(() => (this.multi() && !this.page()?.layout ? `tabpanel-${this.stripId()}` : null));
+  protected readonly narrow = mediaSignal(NARROW_QUERY);
 
   private readonly has = (p: string) => this.permissions.has(p);
 

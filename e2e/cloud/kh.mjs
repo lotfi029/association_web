@@ -99,6 +99,10 @@ async function walk(browser, role, device) {
   const sent = await read(page, '/api/kitchen/decisions');
   proof.check(`${who}: the rows are the API's, in its order`, same(await rowKeys(page), sent.items.map((d) => d.key)), `${sent.items.length} of ${sent.total}`);
   proof.check(`${who}: the badge is the API's total`, digits(await page.locator(id('home-tasks-count')).innerText()) === sent.total);
+  // A home shows the tasks that fit (association_docs#254): «عرض الكل» shows them all, and only then is what it says of how many true.
+  const all = page.locator(id('home-tasks-all')).locator('button');
+  if (await all.count()) await all.click();
+  proof.check(`${who}: «عرض الكل» shows every row`, await page.locator('[data-attention-id]').evaluateAll((rows) => rows.every((r) => r.checkVisibility())));
   proof.check(`${who}: it says when there are more`, ((await page.locator(id('home-more')).count()) === 1) === (sent.total > sent.items.length && sent.items.length > 0));
   if (!sent.total) proof.check(`${who}: with nothing waiting it says so`, (await page.locator(id('home-tasks-none')).innerText()).includes('لا شيء ينتظر قرارك الآن'));
 

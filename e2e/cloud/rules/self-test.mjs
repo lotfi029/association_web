@@ -26,17 +26,21 @@ const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><st
   .name { margin-bottom: 4px } .hint { display: block; margin-top: 4px }
   .window { position: fixed; inset: 40px auto 40px 40px; width: 480px; background: #fff; display: flex; flex-direction: column } .window h2 { margin: 0; flex: none }
   .foot { flex: none; padding: 12px 16px; display: flex; gap: 8px } .form { flex: 1; min-height: 0; overflow: hidden auto } .long { height: 1500px } .red { color: var(--danger) }
+  .figure { flex: 1 1 0; min-width: 0; height: 90px; border: 1px solid #ccc; border-radius: 16px } .figure b { display: block; font-size: 28px; line-height: 40px }
+  table { border-collapse: separate; border-spacing: 0; width: 100% } tbody td { height: 1600px; padding: 0 } thead th { position: sticky; top: 0; height: 42px; background: #eee }
   @media (max-width: 900px) { button, input, td button, .pager button { height: 44px } .icon { width: 44px } app-sidebar { display: none } .bar { display: block; position: fixed; inset: auto 0 0 0; height: 56px }
     main { padding-bottom: 124px } header .main { position: fixed; inset: auto 16px 64px 16px } }
-  @media (max-width: 560px) { .line, .cards { flex-direction: column } main { padding: 16px 16px 124px } .cards > section { flex: none } .window { width: 310px } }
+  @media (max-width: 560px) { .line, .cards:not(.figures) { flex-direction: column } .figures { gap: 8px } main { padding: 16px 16px 124px } .cards > section { flex: none } .window { width: 310px } }
 </style><body><app-root hidden><i></i></app-root><app-sidebar><nav class="sb__scroll"><a class="item" href="#">الأصناف</a><a href="#">المخازن</a></nav></app-sidebar>
 <main><header><h1>الأصناف</h1><div class="line"><button class="other">تصدير</button><button class="main">صنف جديد</button></div></header>
   <div role="tablist"><button role="tab" class="tab">الآن</button><button role="tab">السجل</button></div>
   <div class="content"><label class="name" for="q">اسم الصنف</label><div class="line"><span><input id="q" aria-describedby="q-hint"><span class="hint" id="q-hint">كما في الفاتورة</span></span><button class="beside">بحث</button><button class="icon" aria-label="طباعة"><svg width="18" height="18"></svg></button></div>
   <label class="check"><input type="checkbox" style="height:18px;width:18px"> النشط فقط</label>
   <div class="cards"><section class="box"><h2>الرصيد</h2></section><section class="box second"><h2>الحركة</h2></section></div>
-  <table><tbody><tr><td>أرز مصري</td><td><button class="row">صرف</button> <button>تعديل</button></td></tr></tbody></table>
-  <div class="inner"><div class="rest"></div><p class="last">آخر صف</p></div></div>
+  <div class="cards figures"><div class="figure"><b>27</b>صنفًا</div><div class="figure other-figure"><b>—</b>مخزنًا</div><div class="figure"><b>3</b>تحت الحد</div></div>
+  <div class="inner"><div class="rest"></div></div>
+  <table><thead><tr><th>الصنف</th><th>الإجراء</th></tr></thead><tbody><tr><td>أرز مصري</td><td><button class="row">صرف</button> <button>تعديل</button></td></tr>
+  <tr class="second-row"><td class="before">زيت</td><td><button class="second-button">تعديل</button></td></tr></tbody></table><p class="last">آخر صف</p></div>
   <ams-pager><nav class="pager"><button>التالي</button></nav></ams-pager>
 </main><nav class="bar"></nav></body></html>`;
 
@@ -57,6 +61,15 @@ const BROKEN = [
   ['row', 'two heights in one row', { css: '.row { height: 38px }' }],
   ['field', 'a name 10px above its field', { css: '.name { margin-bottom: 10px }' }],
   ['field', 'a hint 12px under its field', { css: '.hint { margin-top: 12px }' }],
+  ['rows', 'a row taller than the others', { css: '.second-row td { height: 1630px }' }, DESKTOP, /high in a list/],
+  ['rows', 'a button of a row over its middle', { css: '.second-row td { vertical-align: top }' }, DESKTOP, /the middle of its row/],
+  ['rows', 'buttons of rows that start at two lines', { css: '.second-row td { text-align: end }' }, DESKTOP, /from the line/],
+  ['rows', 'a button of a row in another column', { move: ['.second-button', '.before'] }, DESKTOP, /not in its last column/],
+  ['titles', 'column titles that scroll away', { css: 'thead th { position: static }' }],
+  ['titles', 'column titles that scroll away on a phone', { css: 'thead th { position: static }' }, PHONE],
+  ['figures', 'a figure higher than the one beside it', { css: '.figures { align-items: flex-start } .other-figure { height: 110px }' }],
+  ['figures', 'a figure wider than the others', { css: '.other-figure { flex-grow: 1.2 }' }],
+  ['figures', 'four figures in one row of a phone', { css: '.figure b { font-size: 20px }', html: ['<div class="figure"><b>27', '<div class="figure"><b>9</b>أقسام</div><div class="figure"><b>27'] }, PHONE, /4 figures/],
   ['cut', 'a cut word on a button', { css: '.beside { width: 40px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis }', html: ['>بحث<', '>بحث في كل الأصناف<'] }],
   ['cut', 'a word wider than its button', { css: '.beside { width: 40px }', html: ['>بحث<', '>بحث في كل الأصناف<'] }],
   ['cut', 'a cut tab', { css: '.tab { width: 30px; padding: 0; overflow: hidden }', html: ['>الآن<', '>المطلوب الآن<'] }],

@@ -31,9 +31,10 @@
   }
 }
 
+// `!important`: many a page says `display: block` on its own element, and the frame would grow past the window inside it.
 .app-shell__content :has(.ams-frame) {
   flex: 1;
-  display: flex;
+  display: flex !important;
   flex-direction: column;
   min-height: 0;
   gap: 0; // a page's closed windows beside the frame would each take one
@@ -77,6 +78,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2) var(--s4);
+  min-height: var(--ctl-h); // a button that comes with the data moves nothing under it
+
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
 }
 
 .ams-frame__own,
@@ -93,6 +99,36 @@
 
 .ams-frame :is(.ams-frame__own, .ams-frame__actions, .ams-frame__main, .ams-frame__figures):empty {
   display: none;
+}
+
+// A list of the page's sections stands beside the content, whole. Without the room for all of it, it is one button above it.
+.ams-frame__side {
+  flex: none;
+  margin-bottom: var(--s4);
+}
+
+.ams-frame--sided {
+  display: grid;
+  grid-template: 'top top' auto 'side body' minmax(0, 1fr) 'side foot' auto / auto minmax(0, 1fr);
+  column-gap: var(--s5);
+
+  > .ams-frame__top {
+    grid-area: top;
+  }
+
+  > .ams-frame__side {
+    grid-area: side;
+    align-self: start;
+    margin: 0;
+  }
+
+  > .ams-frame__body {
+    grid-area: body;
+  }
+
+  > .ams-frame__foot {
+    grid-area: foot;
+  }
 }
 
 .ams-frame__body {
@@ -122,6 +158,80 @@
   .ams-frame .ams-main:not(:empty) {
     @include main-action.bar;
   }
+
+  // The page's menu in that place: as wide as the bar.
+  .ams-frame .ams-frame__menu.ams-main .ams-menu-button__btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+// ─── the parts inside it ───────────────────────────────────────────────────────────────────────────────────────────────
+// A table never scrolls to the side (it becomes cards), so what scrolls is the frame's own area, and the titles stick to that.
+.ams-frame .ams-tablewrap.ams-tablewrap {
+  overflow: visible;
+}
+
+// A report's table has only the button of its columns over it.
+.ams-frame ams-table-group .ams-table-shell__toolbar.ams-table-shell__toolbar {
+  padding-block: var(--s1);
+}
+
+.ams-frame .rshell__metrics .ams-metric.ams-metric {
+  padding-block: var(--s2);
+}
+
+@include bp.bp-narrow {
+  // The one button of a list is in the bar under the page: its empty place in the title's row takes no gap.
+  .ams-frame__title > .ams-list__actions.ams-list__actions {
+    display: contents;
+  }
+
+  // The pager stays on one line, so the rows that fit are the rows in sight. The first and the last page are among its numbers.
+  .ams-frame .ams-pager .ams-pager__edge.ams-pager__edge {
+    display: none;
+  }
+
+  .ams-frame .ams-pager .ams-pager__size > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+// A report's pager on a phone: three short lines, not five.
+@include bp.bp-phone {
+  .ams-frame .ams-pager .ams-pager__rows.ams-pager__rows {
+    flex-wrap: nowrap;
+    gap: var(--s2);
+
+    > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    > input {
+      flex: 1;
+      width: 0;
+      min-width: 0;
+      padding-inline: var(--s2);
+      text-overflow: ellipsis;
+    }
+  }
+
+  .ams-frame .ams-pager.ams-pager:has(.ams-pager__rows) {
+    padding-inline: 0;
+  }
+}
+
+// A record's window as a page: only the frame scrolls.
+.ams-frame .ams-drawer--page > .ams-drawer__body.ams-drawer__body {
+  overflow: visible;
 }
 
 // ─── a part inside the content scrolls instead (`ams-frame-scroll`): a list's rows, a record's open tab ───────────────────
@@ -157,6 +267,13 @@
 
   .ams-frame__body .ams-frame-scroll--open {
     @include open-area;
+
+    align-content: start;
+
+    // Something stays under it: it ends there, not at the window's edge.
+    &:not(:last-child) {
+      --page-end: initial;
+    }
   }
 
   // The column titles stay. Collapsed borders would scroll away from under them.
@@ -195,6 +312,10 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.ams-frame--named .ams-list__head.ams-list__head:not(:has(.ams-list__summary > *)) {
+  margin: 0;
 }
 
 // ─── a long choice list in a form has no scrolling area of its own inside the form's ────────────────────────────────────────

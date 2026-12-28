@@ -76,6 +76,7 @@ const QUICK: readonly QuickButton[] = [
   imports: [AmsActionTiles, AmsButton, AmsLoadError, AmsModuleHome, AmsStatCard, KitchenLineWindow],
   template: `
     <ams-module-home
+      #view
       heading="المطبخ"
       [subheading]="day()"
       tasksHeading="بانتظار قرارك"
@@ -92,7 +93,8 @@ const QUICK: readonly QuickButton[] = [
       @if (quick().length) {
         <ams-action-tiles homeQuick label="إضافة سريعة" [tiles]="quick()" (picked)="add($event)" />
       }
-      @if (shown().length && unsent() > 0) {
+      <!-- True only of a list that shows all it has. -->
+      @if (shown().length && unsent() > 0 && view.allShown()) {
         <span homeNotes data-testid="home-more">المعروض أهم {{ number(shown().length) }} من {{ number(waiting()) }}. يظهر الباقي بعد إنجاز المعروض.</span>
       }
       @if (hidden() > 0) {

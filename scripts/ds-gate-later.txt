@@ -22,7 +22,6 @@ first-rules src/app/features/kitchen/deletion
 first-rules src/app/features/kitchen/home
 first-rules src/app/features/kitchen/masters
 first-rules src/app/features/kitchen/meals-out
-first-rules src/app/features/kitchen/reports
 first-rules src/app/features/kitchen/settings
 first-rules src/app/features/kitchen/shared
 first-rules src/app/features/kitchen/store
@@ -35,20 +34,11 @@ first-rules src/app/features/finance/categories
 first-rules src/app/features/finance/funds
 first-rules src/app/features/finance/loans
 first-rules src/app/features/finance/reconciliations
-first-rules src/app/features/finance/reports
 first-rules src/app/features/finance/settings
 first-rules src/app/features/finance/shared
 first-rules src/app/features/finance/transactions
 
-# «الرئيسية», the settings and sign-in
-first-rules src/app/features/auth
-first-rules src/app/features/home
-first-rules src/app/features/identity
-first-rules src/app/features/organization
-first-rules src/app/features/settings
-
 # Inventory and suppliers. _j.scss is the inventory's own smaller sizes: it goes when those pages move.
-first-rules src/app/features/inventory/reports
 nothing src/app/features/inventory/dashboard
 nothing src/app/features/inventory/documents
 nothing src/app/features/inventory/items

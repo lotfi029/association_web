@@ -16,6 +16,7 @@ import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.se
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLoadError } from '@ui/load-state/load-state';
 import { mediaSignal, PHONE_QUERY } from '@util/media';
@@ -53,7 +54,7 @@ const paged = <T>(r: HttpResponse<readonly T[]>): PagedRows<T> => ({ items: r.bo
  */
 @Component({
   selector: 'app-home-drafts',
-  imports: [NgTemplateOutlet, RouterLink, AmsIcon, AmsLoadError],
+  imports: [NgTemplateOutlet, RouterLink, AmsButton, AmsIcon, AmsLoadError],
   templateUrl: './home-drafts.html',
   styleUrl: './home-drafts.scss',
   // Leaves no gap where it stands while there is nothing to show.

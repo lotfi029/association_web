@@ -1,5 +1,4 @@
 [
-  "home",
   "emps.list",
   "org.departments",
   "roles.roles",
@@ -75,12 +74,6 @@
   "fset.projects",
   "fset.centers",
   "fset.settings",
-  "settings.letterhead",
-  "settings.audit",
-  "settings.modules",
-  "sign-in",
-  "change-password",
-  "not-authorized",
   "employee",
   "role",
   "family",

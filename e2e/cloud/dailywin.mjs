@@ -458,7 +458,7 @@ async function everyDoor(s, name, allowed) {
   const doors = {
     '«الرئيسية»': async (kind) => {
       await visit(page, '/home');
-      await tid(page, 'home-create-all').click();
+      await tid(page, 'home-create-all').locator('button').click();
       await tid(page, 'home-create-search').filter({ visible: true }).last().fill(LABELS[kind]);
       await page.locator(`[data-create-id="${created[kind]}"]`).filter({ visible: true }).last().click();
     },

@@ -1,35 +1,11 @@
-@use '../../../../styles/breakpoints' as bp;
-
 :host {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s4);
-}
-
-.al-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
-
-  p {
-    margin: 0;
-    color: var(--text-2);
-  }
-}
-
-.al-head__actions {
-  display: flex;
-  gap: var(--s2);
-}
-
-.al-record,
-.al-module {
   display: block;
 }
 
-.al-module,
+.al-chosen {
+  margin-bottom: var(--s3);
+}
+
 .al-note {
   color: var(--text-2);
   font-size: var(--fs-sm);
@@ -39,32 +15,6 @@
 .al-filters {
   display: grid;
   gap: var(--s4);
-}
-
-// The windows' ✕, the date field's calendar and its shortcuts are smaller than a finger on a phone.
-@include bp.bp-phone {
-  :host ::ng-deep .ams-drawer__close {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  // The text starts after the wider calendar button.
-  .al-filters ::ng-deep .ams-range input.ams-field {
-    padding-inline-start: calc(var(--s5) * 2);
-  }
-
-  .al-filters ::ng-deep .ams-range button {
-    min-height: 44px;
-  }
-
-  .al-filters ::ng-deep .ams-range .ams-date__btn.ams-date__btn {
-    inset-inline-start: 0;
-    min-width: 44px;
-  }
-
-  .al-filters ::ng-deep .ams-range .ams-date__nav {
-    min-width: 44px;
-  }
 }
 
 .al-meta {
@@ -102,7 +52,10 @@
     overflow-wrap: anywhere;
   }
 
+  // They stay at the window's edge while the changes scroll.
   thead th {
+    position: sticky;
+    top: calc(-1 * var(--s5));
     background: var(--th-bg);
     color: var(--th-fg);
     font-size: var(--fs-sm);

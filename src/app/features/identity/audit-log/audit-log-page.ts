@@ -8,13 +8,12 @@ import { auditRows } from '@util/audit-fields';
 import { auditActionText, auditEntityLabel, auditModuleLabel } from '@util/audit-labels';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 
@@ -47,7 +46,7 @@ const NO_FILTERS: AuditFilters = { actorId: '', entityName: '', from: '', to: ''
  */
 @Component({
   selector: 'app-audit-log-page',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsEmpty, AmsField, AmsLoadError, AmsLoading, AmsPagedTable],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable],
   providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }],
   templateUrl: './audit-log-page.html',
   styleUrl: './audit-log-page.scss',
@@ -71,6 +70,7 @@ export class AuditLogPage {
   protected readonly paging = new PagingQuery(() => this.filters(), {
     firstPage: 0,
     total: (): number => this.page.value()?.total ?? 0,
+    fit: true,
   });
 
   protected readonly canPickActor = computed(() => this.permissions.has(HrPermissions.Employees.View));
@@ -99,6 +99,7 @@ export class AuditLogPage {
 
   protected readonly page = safeRxResource({
     params: () => {
+      if (!this.paging.sizeReady()) return undefined;
       const f = this.filters();
       return {
         actorId: f.actorId || null,
@@ -121,7 +122,7 @@ export class AuditLogPage {
   protected readonly totalCount = computed(() => this.shown()?.total ?? 0);
 
   protected readonly columns: readonly TableColumn[] = [
-    { key: 'entity', label: 'السجل', stackRole: 'main' },
+    { key: 'entity', label: 'السجل', stackRole: 'main', width: 200 }, // else a long employee's name cuts it
     { key: 'action', label: 'الإجراء' },
     { key: 'actor', label: 'بواسطة' },
     { key: 'at', label: 'الوقت' },

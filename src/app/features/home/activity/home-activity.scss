@@ -12,6 +12,10 @@ ams-card {
   padding: var(--s1) var(--s4);
   list-style: none;
 
+  &:focus-visible {
+    outline: none; // it takes the focus for the keyboard's sake; its links show it
+  }
+
   li {
     display: flex;
     flex-direction: column;

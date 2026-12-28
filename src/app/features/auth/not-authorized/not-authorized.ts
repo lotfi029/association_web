@@ -12,9 +12,10 @@ import { AmsEmpty } from '@ui/empty/empty';
   `,
   styles: `
     .page {
-      min-height: 100dvh;
+      height: 100dvh;
       display: grid;
-      place-items: center;
+      place-items: safe center;
+      overflow: hidden auto;
     }
   `,
 })

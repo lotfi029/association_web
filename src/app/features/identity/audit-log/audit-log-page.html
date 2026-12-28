@@ -1,49 +1,47 @@
-<div class="al-head">
-  <p>من غيّر أي سجل ومتى. للاطلاع فقط.</p>
-  <div class="al-head__actions">
-    @if (filterCount() > 0) {
-      <ams-button variant="ghost" (click)="clearFilters()" data-testid="audit-filters-clear">مسح التصفية</ams-button>
-    }
-    <ams-button (click)="openFilters()" data-testid="audit-filters">
-      تصفية
-      @if (filterCount() > 0) {
-        <span dir="ltr">{{ filterCount() }}</span>
-      }
-    </ams-button>
-  </div>
-</div>
-
-<ams-card [flush]="true">
-  @if (page.error()) {
-    <ams-load-error message="تعذّر تحميل سجل التغييرات." (retried)="page.reload()" />
-  } @else if (!shown()) {
-    <ams-loading />
-  } @else {
-    <ams-paged-table
-      data-testid="audit-table"
-      label="سجل التغييرات"
-      [columns]="columns"
-      [rows]="rows()"
-      [rowId]="rowId"
-      [cellText]="cellText"
-      [stack]="true"
-      [customizable]="false"
-      [page]="paging.page()"
-      [pageSize]="paging.pageSize()"
-      [totalCount]="totalCount()"
-      (pageChanged)="paging.changed($event)"
-      (rowClicked)="selected.set($event)"
-    >
-      <ng-template amsCellTemplate="entity" let-row>
-        <strong class="al-record">{{ cellText(row, 'entity') }}</strong>
-        <span class="al-module">{{ cellText(row, 'module') }}</span>
-      </ng-template>
-      <div amsTableEmpty>
-        <ams-empty [message]="filterCount() > 0 ? 'لا تغييرات بهذه الشروط.' : 'لا تغييرات بعد.'" />
-      </div>
-    </ams-paged-table>
+<ams-page-frame>
+<ams-list-frame
+  heading="سجل التغييرات"
+  testId="audit"
+  [hasFilters]="true"
+  [filtersChosen]="filterCount()"
+  [loading]="!shown() && !page.error()"
+  [failed]="!!page.error()"
+  [rowCount]="rows().length"
+  errorMessage="تعذّر تحميل سجل التغييرات."
+  [emptyTitle]="filterCount() > 0 ? 'لا تغييرات بهذه الشروط.' : 'لا تغييرات بعد.'"
+  (filtersOpened)="openFilters()"
+  (retried)="page.reload()"
+  (fitRows)="paging.fitTo($event)"
+>
+  <span listSummary>من غيّر أي سجل ومتى. للاطلاع فقط.</span>
+  @if (filterCount() > 0) {
+    <div listChosen class="al-chosen"><ams-button variant="ghost" (click)="clearFilters()" data-testid="audit-filters-clear">مسح التصفية</ams-button></div>
   }
-</ams-card>
+  <ams-paged-table
+    data-testid="audit-table"
+    label="سجل التغييرات"
+    [asList]="true"
+    [columns]="columns"
+    [rows]="rows()"
+    [rowId]="rowId"
+    [cellText]="cellText"
+    [stack]="true"
+    [customizable]="false"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [totalCount]="totalCount()"
+    [fitSize]="paging.fitSize()"
+    [fitting]="paging.fitting()"
+    (pageChanged)="paging.changed($event)"
+    (rowClicked)="selected.set($event)"
+  >
+    <ng-template amsCellTemplate="entity" let-row>
+      <strong class="ams-row__name">{{ cellText(row, 'entity') }}</strong>
+      <span class="ams-row__sub">{{ cellText(row, 'module') }}</span>
+    </ng-template>
+  </ams-paged-table>
+</ams-list-frame>
+</ams-page-frame>
 
 <ams-dialog [(open)]="filtersOpen" title="تصفية السجل" saveLabel="عرض التغييرات" testId="audit-filter-window" (saved)="applyFilters()">
   <div class="al-filters">

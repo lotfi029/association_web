@@ -270,6 +270,15 @@ describe('«أمر شراء» from the low-stock report', () => {
       expect(button('إنشاء أمر الشراء')!.disabled).toBe(false);
     });
 
+    it('its buttons end with «إلغاء», which closes it with nothing sent', async () => {
+      const { press, dialog } = await open();
+      await press('أمر شراء');
+      expect([...dialog()!.querySelectorAll('.ams-drawer__foot button')].map((b) => b.textContent!.trim())).toEqual(['إنشاء أمر الشراء', 'إلغاء']);
+      await press('إلغاء');
+      expect(dialog()).toBeNull();
+      expect(posted()).toEqual([]);
+    });
+
     it('with nothing ticked the confirm button is off; one tick over the list takes all of them', async () => {
       const { press, dialog, settle, button, said } = await open();
       await press('أمر شراء');

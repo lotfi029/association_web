@@ -17,6 +17,7 @@ import { enumOptions } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
 import { PRESET_LABELS } from '@ui/field/date-range';
 import type { FieldOption } from '@ui/field/field';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
 import type { ReportCellVm, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
@@ -73,8 +74,9 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
  */
 @Component({
   selector: 'app-finance-reports-page',
-  imports: [AmsButton, AmsReportShell, AmsSegmented],
+  imports: [AmsButton, AmsPageFrame, AmsReportShell, AmsSegmented],
   template: `
+    <ams-page-frame>
     <ams-report-shell
       [vm]="vm()"
       [query]="query"
@@ -96,9 +98,10 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
         <ams-segmented reportPeriod label="الفترة" [options]="periods()" [value]="period()" (valueChange)="pickPeriod($event)" data-testid="report-preset" />
       }
       @if (hasPockets()) {
-        <ams-button reportPeriod class="pockets-toggle" variant="secondary" size="sm" [attr.aria-pressed]="pockets()" data-testid="report-pockets" (click)="pockets.set(!pockets())">{{ pockets() ? 'إخفاء الجيوب' : 'عرض الجيوب' }}</ams-button>
+        <ams-button reportPeriod class="pockets-toggle" variant="secondary" [attr.aria-pressed]="pockets()" data-testid="report-pockets" (click)="pockets.set(!pockets())">{{ pockets() ? 'إخفاء الجيوب' : 'عرض الجيوب' }}</ams-button>
       }
     </ams-report-shell>
+    </ams-page-frame>
   `,
   styles: '.pockets-toggle { align-self: flex-start; }',
 })

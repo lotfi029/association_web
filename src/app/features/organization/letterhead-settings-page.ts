@@ -9,6 +9,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 import { draftOver } from '@util/draft-over';
 import { SignInTextCard } from './sign-in-text-card';
@@ -42,7 +43,7 @@ const FIELDS: readonly DetailField[] = [
  */
 @Component({
   selector: 'app-letterhead-settings-page',
-  imports: [AmsCard, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsSettingsCard, SignInTextCard],
+  imports: [AmsCard, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPageFrame, AmsSettingsCard, SignInTextCard],
   templateUrl: './letterhead-settings-page.html',
   styleUrl: './letterhead-settings-page.scss',
 })

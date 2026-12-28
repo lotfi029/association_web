@@ -17,6 +17,8 @@ class ExceptionsStub {
   readonly employee = input<string | null>(null);
   readonly personName = input('');
   readonly readOnly = input(false);
+  readonly signsIn = input(true);
+  readonly showAll = input<(() => void) | null>(null);
 }
 
 /** The list, as far as the window is concerned: the open person is in the address. */

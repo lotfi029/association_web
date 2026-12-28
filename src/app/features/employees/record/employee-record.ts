@@ -39,6 +39,8 @@ import { EmployeeStep } from './steps/employee-step';
  * import another). */
 export interface EmployeeRecordRouteData {
   readonly overrides: () => Promise<Type<unknown>>;
+  /** «كل ما يستطيع فعله», which opens from that tab. */
+  readonly everything: () => Promise<Type<unknown>>;
 }
 
 /** The edits that take the place of the file in its window; the others still open a window of their own. */
@@ -48,6 +50,7 @@ const STEP_TITLES = {
   status: 'تغيير الحالة',
   grant: 'منح الدخول',
   role: 'إسناد دور',
+  all: 'كل ما يستطيع فعله',
 } as const;
 type Step = keyof typeof STEP_TITLES;
 type EditDialog = 'reset' | null;
@@ -102,7 +105,7 @@ export class EmployeeRecord {
   private readonly api = inject(EmployeeApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly loadOverrides = (inject(ActivatedRoute).snapshot.data as Partial<EmployeeRecordRouteData>).overrides;
+  private readonly screens = inject(ActivatedRoute).snapshot.data as Partial<EmployeeRecordRouteData>;
   protected readonly permissions = inject(PermissionService);
   protected readonly HrPermissions = HrPermissions;
   protected readonly IdentityPermissions = IdentityPermissions;
@@ -229,7 +232,7 @@ export class EmployeeRecord {
         return;
       }
       this.exceptionsFor.set(id);
-      if (!untracked(this.overrides)) void this.loadOverrides?.().then((c) => this.overrides.set(c));
+      if (!untracked(this.overrides)) void this.screens.overrides?.().then((c) => this.overrides.set(c));
     });
   }
 
@@ -273,6 +276,16 @@ export class EmployeeRecord {
       { injector: this.injector },
     );
   }
+
+  /** «كل ما يستطيع فعله»: a step that only reads. The tab «الصلاحيات الخاصة», which shows to the same readers, opens it. */
+  protected readonly everything = signal<Type<unknown> | null>(null);
+  protected readonly openAll = (): void => {
+    this.openStep('all');
+    if (!this.everything()) void this.screens.everything?.().then((c) => this.everything.set(c));
+    // The link is out of sight now. An edit takes the focus to its first field; here it goes to the way back (on the page
+    // the window of the step takes it).
+    afterNextRender(() => this.host.querySelector<HTMLElement>('[data-testid="drawer-back"]')?.focus(), { injector: this.injector });
+  };
 
   protected stepChanged(): void {
     this.changedInStep = true;

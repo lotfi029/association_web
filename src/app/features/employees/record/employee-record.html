@@ -176,7 +176,7 @@
       @if (exceptionsFor(); as id) {
         <section class="overrides-card" [hidden]="tab() !== 'exceptions'" data-testid="employee-exceptions">
           @if (overrides(); as screen) {
-            <ng-container *ngComponentOutlet="screen; inputs: { employee: id, personName: name(), readOnly: above() }" />
+            <ng-container *ngComponentOutlet="screen; inputs: { employee: id, personName: name(), readOnly: above(), signsIn: d.hasSystemAccess, showAll: openAll }" />
           } @else {
             <p class="rec-note">جارٍ التحميل…</p>
           }
@@ -238,6 +238,13 @@
       @case ('role') {
         <app-employee-role-step [person]="d" [all]="allRoles" [held]="assignedRoles.value() ?? []" (saved)="stepSaved($event)" />
       }
+      @case ('all') {
+        @if (everything(); as screen) {
+          <ng-container *ngComponentOutlet="screen; inputs: { employee: d.id, signsIn: d.hasSystemAccess }" />
+        } @else {
+          <p class="rec-note">جارٍ التحميل…</p>
+        }
+      }
     }
   }
 </ng-template>
@@ -252,6 +259,8 @@
       <ams-button [variant]="edit.danger() ? 'danger' : 'primary'" [disabled]="edit.busy()" (click)="edit.save()" data-testid="emp-step-save">{{ edit.saveLabel() }}</ams-button>
       <ams-button variant="secondary" [disabled]="edit.busy()" (click)="leaveStep()" data-testid="emp-step-back">{{ edit.leaveLabel() ?? (inPage() ? 'إلغاء' : 'رجوع') }}</ams-button>
     }
+  } @else if (step() === 'all') {
+    <ams-button variant="secondary" (click)="leaveStep()" data-testid="emp-all-back">{{ inPage() ? 'إغلاق' : 'رجوع' }}</ams-button>
   }
 </ng-template>
 

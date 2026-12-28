@@ -119,6 +119,31 @@ async function walk(s, role, view, people) {
     await pg.keyboard.press('Escape');
     await fresh.waitFor({ state: 'detached' });
     check('Escape leaves it and the person stays open', (await window.count()) === 1);
+
+    // «كل ما يستطيع فعله» of a person who can do much: exactly what the API says works, each with its source (association_docs#181)
+    const works = (await must(role, 'GET', `/api/employees/${people.above.id}/permissions/map`)).permissions.filter((p) => p.isGranted).length;
+    await visit(pg, `/employees?open=${people.above.id}`);
+    await tab(window, 'الصلاحيات الخاصة');
+    await window.locator('[data-testid="exceptions-all"]').click();
+    const all = pg.getByRole('dialog', { name: 'كل ما يستطيع فعله' });
+    const rows = all.locator('[data-testid="everything-module"] li');
+    await rows.first().waitFor();
+    await settled(pg);
+    const from = await rows.locator('span').allInnerTexts();
+    check('«كل ما يستطيع فعله» lists what the API says works, each with its source', from.length === works && from.every((t) => /دور «|استثناء|تأتي مع «/.test(t)), `${from.length} of ${works}`);
+    const code = (await all.innerText()).replace(/KPROOF|RV/g, '').match(/[A-Za-z]{2,}/);
+    check('«كل ما يستطيع فعله» has no Latin word', !code, code?.[0]);
+    const spill = await all.locator('.ams-drawer__body').evaluate((e) => e.scrollWidth - e.clientWidth);
+    check('«كل ما يستطيع فعله» fits its window', spill <= 1, `${spill}px`);
+    await pg.screenshot({ path: picture(`${role}-${view}-everything`) });
+    await proof.axe(s, `everything a person can do, ${view}`);
+    await all.locator('[data-testid="everything-search"] input').fill('عرض');
+    check('its search narrows the list', (await rows.count()) > 0 && (await rows.count()) < works, `${await rows.count()}`);
+    await pg.keyboard.press('Escape');
+    await all.waitFor({ state: 'detached' });
+    check('Escape comes back to the tab', (await words(window, '[role="tab"][aria-selected="true"]'))[0] === 'الصلاحيات الخاصة');
+    await visit(pg, `/employees?open=${plain.id}`);
+    await tab(window, 'الصلاحيات الخاصة');
   } else await tab(window, 'الدخول والأدوار');
   const open = (await words(window, '[role="tab"][aria-selected="true"]'))[0];
 

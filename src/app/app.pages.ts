@@ -40,6 +40,10 @@ const DOCUMENTS_LIST: Loader = () =>
 const EMPLOYEE_OVERRIDES: Loader = () =>
   import('@features/permissions/exceptions/employee-exceptions').then((m) => m.EmployeeExceptions);
 
+/** «كل ما يستطيع فعله» of an employee, which opens from that tab. */
+const EMPLOYEE_EVERYTHING: Loader = () =>
+  import('@features/permissions/everything/employee-everything').then((m) => m.EmployeeEverything);
+
 /** The notice of the exceptions that end soon, above «الموظفون». */
 const EXPIRING_EXCEPTIONS: Loader = () =>
   import('@features/permissions/exceptions/expiring-exceptions').then((m) => m.ExpiringExceptions);
@@ -347,7 +351,7 @@ function hubRouteAt(page: IaPage, path: string): Route {
       : page.id === 'bset'
         ? { sideSearch: BEN_SETTINGS_SEARCH }
         : page.id === 'emps'
-          ? { overrides: EMPLOYEE_OVERRIDES, expiring: EXPIRING_EXCEPTIONS }
+          ? { overrides: EMPLOYEE_OVERRIDES, everything: EMPLOYEE_EVERYTHING, expiring: EXPIRING_EXCEPTIONS }
           : {};
   const data: HubRouteData & { context?: string } = {
     pageId: page.id,
@@ -451,7 +455,7 @@ export function detailRoutes(): Route[] {
         import('@features/employees/profile/employee-profile-page').then(
           (m) => m.EmployeeProfilePage,
         ),
-      data: { overrides: EMPLOYEE_OVERRIDES },
+      data: { overrides: EMPLOYEE_OVERRIDES, everything: EMPLOYEE_EVERYTHING },
     },
     {
       matcher: idMatcher('roles'),

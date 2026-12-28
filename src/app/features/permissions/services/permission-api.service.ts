@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { tap } from 'rxjs';
+import { ExceptionWrites } from '@data/hr/exception-writes';
 import type {
   EmployeePickerEntry,
   ExpiringOverride,
@@ -20,10 +21,8 @@ import type {
 export class PermissionApiService {
   private readonly http = inject(HttpClient);
 
-  private readonly writes = signal(0);
-  /** Goes up with every exception saved or cancelled here, so that a list of exceptions elsewhere on the page reads again. */
-  readonly exceptionWrites = this.writes.asReadonly();
-  private readonly wrote = tap<void>(() => this.writes.update((n) => n + 1));
+  private readonly writes = inject(ExceptionWrites);
+  private readonly wrote = tap<void>(() => this.writes.made());
 
   catalog() {
     return this.http.get<readonly PermissionCatalogEntry[]>('/api/permissions/catalog');

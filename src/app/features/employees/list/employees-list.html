@@ -33,7 +33,7 @@
     }
   </section>
   @if (expiring(); as notice) {
-    <ng-container listFigures [ngComponentOutlet]="notice" [ngComponentOutletInputs]="{ openedPerson: opened.id(), openPerson: openExceptions }" />
+    <ng-container listFigures [ngComponentOutlet]="notice" [ngComponentOutletInputs]="{ openedPerson: opened.id(), openPerson: openExceptions, noticeDays: noticeDays() }" />
   }
 
   @if (filtersChosen() > 0) {
@@ -62,10 +62,23 @@
       </div>
     </ng-template>
     <ng-template amsCellTemplate="access" let-row>
-      <ams-pill [variant]="row.hasSystemAccess ? 'success' : 'neutral'">{{ cellText(row, 'access') }}</ams-pill>
+      <ams-pill [variant]="accessTone(row)">{{ cellText(row, 'access') }}</ams-pill>
     </ng-template>
     <ng-template amsCellTemplate="status" let-row>
       <ams-pill [variant]="statusTone(row)">{{ cellText(row, 'status') }}</ams-pill>
+    </ng-template>
+    <ng-template amsCellTemplate="need" let-row>
+      @if (needOf(row); as need) {
+        <div class="need" [attr.data-need]="need.kind">
+          <strong [class.need__act]="need.action">{{ need.short }}</strong>
+          @if (need.action) {
+            <ams-button size="sm" [busy]="unlocking.busyFor() === row.id" [aria-label]="need.action + ': ' + row.fullNameAr" (click)="act(row, need)">{{ need.action }}</ams-button>
+          }
+          @if (need.kind === 'locked' && unlocking.refusalFor(row.id); as refusal) {
+            <p role="alert">{{ refusal }}</p>
+          }
+        </div>
+      }
     </ng-template>
   </ams-table>
   <ams-pager listPager label="صفحات الموظفين" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="totalCount()" (pageChanged)="paging.changed($event)" />
@@ -78,7 +91,7 @@
   </div>
 </ams-dialog>
 
-<app-employee-record [employeeId]="opened.id()" [startTab]="opened.id() === startAt()?.id ? startAt()!.tab : null" (closed)="closePerson()" (changed)="reload()" />
+<app-employee-record [employeeId]="opened.id()" [startTab]="start()?.tab ?? null" [startStep]="start()?.step ?? null" (closed)="closePerson()" (changed)="reload()" />
 
 <!-- «موظف جديد» is the one create form, compact until «المزيد من التفاصيل». -->
 <ams-quick-create

@@ -48,6 +48,9 @@
   (activeTabIdChange)="pickTab($event)"
   (closed)="closeWindow()"
 >
+  @if (needs().length && !inStep()) {
+    <ams-attention-list amsDrawerLead [boxed]="true" [items]="needs()" (acted)="act($event.item.id)" data-testid="employee-needs" />
+  }
   @if (d) {
     @if (inStep()) {
       <ng-container [ngTemplateOutlet]="stepBody" />
@@ -103,7 +106,7 @@
               }
             </div>
 
-            @if (!confirmRevoke() && error(); as msg) {
+            @if (cardProblem(); as msg) {
               <p class="rec-error" role="alert">{{ msg }}</p>
             }
 
@@ -118,7 +121,7 @@
                 }
               } @else {
                 @if (canUnlock()) {
-                  <ams-button variant="primary" [disabled]="busy()" (click)="unlock()" data-testid="emp-unlock">فك القفل</ams-button>
+                  <ams-button variant="primary" [disabled]="busy()" (click)="unlock('card')" data-testid="emp-unlock">فك القفل</ams-button>
                 }
                 @if (mayAccount(HrPermissions.Employees.ResetPassword)) {
                   <ams-button variant="secondary" [disabled]="busy()" (click)="openStep('reset')" data-opens="reset" data-testid="emp-reset-password">إعادة تعيين كلمة المرور</ams-button>

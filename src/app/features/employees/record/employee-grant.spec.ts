@@ -801,7 +801,8 @@ describe('a person who has sign-in', () => {
     const offered = async (setup: Setup): Promise<string[]> => {
       const { buttons } = await signedIn({ ...setup, over: { ...setup.over, lockoutEnd: LOCKED } });
       TestBed.resetTestingModule();
-      return buttons().filter((b) => [unlock, reset, off].includes(b));
+      // «فك القفل» is by the sign-in and on the need at the top of the window.
+      return [...new Set(buttons().filter((b) => [unlock, reset, off].includes(b)))];
     };
     expect(await offered({})).toEqual([unlock, reset, off]);
     expect(await offered({ held: but('Unlock') })).toEqual([reset, off]);

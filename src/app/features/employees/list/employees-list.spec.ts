@@ -1,11 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, type TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
+import { ToastBus } from '@util/toast-bus';
 import { EmployeeCreateForm } from '../create/employee-create-form';
 import type { DepartmentSummary, EmployeeListItem } from '../models/employee.model';
 import { EmployeeRecord } from '../record/employee-record';
@@ -18,10 +19,11 @@ class FormStub {
   readonly submitting = (): boolean => false;
 }
 
-@Component({ selector: 'app-employee-record', template: '', host: { '[attr.data-id]': 'employeeId()' } })
+@Component({ selector: 'app-employee-record', template: '', host: { '[attr.data-id]': 'employeeId()', '[attr.data-tab]': 'startTab()', '[attr.data-step]': 'startStep()' } })
 class RecordStub {
   readonly employeeId = input<string | null>(null);
   readonly startTab = input<string | null>(null);
+  readonly startStep = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
 }
@@ -34,6 +36,10 @@ const person = (n: number, over: Partial<EmployeeListItem> = {}): EmployeeListIt
   employmentStatus: 'Active',
   hasSystemAccess: true,
   roleNamesAr: ['موظف'],
+  lockoutEnd: null,
+  mustChangePassword: false,
+  exceptionEndsAt: null,
+  mayManage: true,
   ...over,
 });
 const dept = (id: string, nameAr: string, employeeCount: number | null): DepartmentSummary => ({ id, code: id, nameAr, managerId: null, managerName: null, isActive: true, employeeCount });
@@ -48,7 +54,7 @@ async function open(held: readonly string[], { url = '/employees', rows = ROWS, 
       provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter([{ path: 'employees', component: EmployeesListPage }]),
-      { provide: PermissionService, useValue: { has: (p: string) => held.includes(p) } },
+      { provide: PermissionService, useValue: { employeeId: signal('me'), has: (p: string) => held.includes(p) } },
     ],
   });
   TestBed.overrideComponent(EmployeesListPage, { remove: { imports: [EmployeeCreateForm, EmployeeRecord] }, add: { imports: [FormStub, RecordStub] } });
@@ -100,9 +106,9 @@ describe('EmployeesListPage', () => {
 
   it('shows each person with the department, the roles, the sign-in and the status', async () => {
     const { el, lists, text } = await open(HR);
-    expect(heads(el)).toEqual(['الموظف', 'القسم', 'الأدوار', 'الدخول', 'الحالة']);
-    expect(cells(el, 1).slice(1)).toEqual(['الموارد البشرية', 'موظف، الموارد البشرية', 'لديه دخول', 'نشط']);
-    expect(cells(el, 2).slice(1)).toEqual(['الموارد البشرية', '—', 'بلا دخول', 'موقوف']);
+    expect(heads(el)).toEqual(['الموظف', 'القسم', 'الأدوار', 'الدخول', 'الحالة', 'المطلوب الآن']);
+    expect(cells(el, 1).slice(1)).toEqual(['الموارد البشرية', 'موظف، الموارد البشرية', 'لديه دخول', 'نشط', '']);
+    expect(cells(el, 2).slice(1)).toEqual(['الموارد البشرية', '—', 'بلا دخول', 'موقوف', '']);
     expect(cells(el, 1)[0]).toContain('EMP_0001');
     expect(text()).toContain('12 موظفًا');
     expect(lists).toHaveLength(1);
@@ -110,7 +116,7 @@ describe('EmployeesListPage', () => {
 
   it('has no roles column, no create button and no department of others for a department manager', async () => {
     const { el, text } = await open(['HR.Employees.View'], { rows: [person(1, { roleNamesAr: null })], departments: [dept('d1', 'الفريق', 1), dept('d2', 'قسم آخر', null)] });
-    expect(heads(el)).toEqual(['الموظف', 'القسم', 'الدخول', 'الحالة']);
+    expect(heads(el)).toEqual(['الموظف', 'القسم', 'الدخول', 'الحالة', 'المطلوب الآن']);
     expect(text()).not.toContain('موظف جديد');
     expect(listed(el)).toEqual(['كل الأقسام 12', 'الفريق 1']);
   });
@@ -231,5 +237,121 @@ describe('EmployeesListPage', () => {
     const without = await open(['HR.Employees.View'], { url: '/employees?new=1' });
     expect(without.el.querySelector('[role="dialog"]')).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/employees');
+  });
+
+  describe('«المطلوب الآن»', () => {
+    const MAY = [...HR, 'HR.Employees.Unlock', 'HR.Employees.AssignPermissions'];
+    const LOCKED = { lockoutEnd: '2999-01-01T00:00:00Z' };
+    const NO_ROLE = { roleNamesAr: [] };
+    /** Already 31/12 in Cairo. */
+    const ENDING = { exceptionEndsAt: '2026-12-30T22:30:00Z' };
+    const TEMPORARY = { mustChangePassword: true };
+    const plain = (t: string | null | undefined): string => (t ?? '').replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+    /** The cell of the row: what it says, and its button. */
+    const need = (el: HTMLElement, row = 1) => {
+      const cell = el.querySelector(`tbody tr:nth-child(${row}) td:last-child`)!;
+      const button = cell.querySelector('button');
+      return { says: plain(cell.querySelector('strong')?.textContent), button: button && plain(button.textContent), refused: plain(cell.querySelector('[role="alert"]')?.textContent) };
+    };
+    const sees = async (over: Partial<EmployeeListItem>, held: readonly string[] = MAY): Promise<{ says: string; button: string | null }> => {
+      const { says, button } = need((await open(held, { rows: [person(1, over)] })).el);
+      TestBed.resetTestingModule();
+      return { says, button };
+    };
+
+    it('says each need alone, with its button', async () => {
+      expect(await sees(LOCKED)).toEqual({ says: 'الحساب مقفل', button: 'فك القفل' });
+      expect(await sees(NO_ROLE)).toEqual({ says: 'دخول بلا دور', button: 'إسناد دور' });
+      expect(await sees(ENDING)).toEqual({ says: 'استثناء ينتهي 31/12', button: 'عرض' });
+      expect(await sees(TEMPORARY)).toEqual({ says: 'كلمة مرور مؤقتة', button: null });
+      expect(await sees({})).toEqual({ says: '', button: null });
+    });
+
+    it('of several says only the first in the order', async () => {
+      expect(await sees({ ...LOCKED, ...NO_ROLE, ...ENDING, ...TEMPORARY })).toEqual({ says: 'الحساب مقفل', button: 'فك القفل' });
+      expect(await sees({ ...NO_ROLE, ...ENDING, ...TEMPORARY })).toEqual({ says: 'دخول بلا دور', button: 'إسناد دور' });
+      expect(await sees({ ...ENDING, ...TEMPORARY })).toEqual({ says: 'استثناء ينتهي 31/12', button: 'عرض' });
+    });
+
+    it('asks nothing of who cannot sign in but the exception, nothing once the half hour is over, and guesses no role', async () => {
+      expect(await sees({ hasSystemAccess: false, ...LOCKED, ...NO_ROLE, ...TEMPORARY })).toEqual({ says: '', button: null });
+      expect(await sees({ hasSystemAccess: false, ...ENDING })).toEqual({ says: 'استثناء ينتهي 31/12', button: 'عرض' });
+      expect(await sees({ lockoutEnd: '2020-01-01T00:00:00Z' })).toEqual({ says: '', button: null });
+      expect(await sees({ roleNamesAr: null })).toEqual({ says: '', button: null });
+    });
+
+    it('stays without its button for who may not act on it, or on this person', async () => {
+      const but = (gone: string): string[] => MAY.filter((p) => p !== gone);
+      expect(await sees(LOCKED, but('HR.Employees.Unlock'))).toEqual({ says: 'الحساب مقفل', button: null });
+      expect(await sees(NO_ROLE, but('HR.Employees.AssignRoles'))).toEqual({ says: 'دخول بلا دور', button: null });
+      expect(await sees(NO_ROLE, but('Identity.Roles.View'))).toEqual({ says: 'دخول بلا دور', button: null });
+      expect(await sees({ ...LOCKED, mayManage: false })).toEqual({ says: 'الحساب مقفل', button: null });
+      expect(await sees({ ...NO_ROLE, mayManage: false })).toEqual({ says: 'دخول بلا دور', button: null });
+      expect(await sees({ ...NO_ROLE, id: 'me' })).toEqual({ says: 'دخول بلا دور', button: null });
+      // Looking changes nothing.
+      expect(await sees({ ...ENDING, mayManage: false })).toEqual({ says: 'استثناء ينتهي 31/12', button: 'عرض' });
+    });
+
+    it('a locked account reads «مقفل» under «الدخول»', async () => {
+      const { el } = await open(MAY, { rows: [person(1, LOCKED)] });
+      expect(cells(el, 1)[3]).toBe('مقفل');
+    });
+
+    it('«فك القفل» unlocks from the row, says whose account, and the row then says the next need', async () => {
+      const { el, http, settle, press, lists } = await open(MAY, { rows: [person(1, { ...LOCKED, ...TEMPORARY })] });
+      press('فك القفل').focus();
+      TestBed.tick();
+      press('فك القفل');
+      TestBed.tick();
+      // One call, however often it is pressed; and the row did not open.
+      http.expectOne({ method: 'POST', url: '/api/employees/e1/unlock' }).flush(null);
+      expect(TestBed.inject(Router).url).toBe('/employees');
+      await settle([person(1, TEMPORARY)]);
+      expect(lists).toHaveLength(2);
+      expect(need(el)).toEqual({ says: 'كلمة مرور مؤقتة', button: null, refused: '' });
+      expect(TestBed.inject(ToastBus).messages().map((m) => m.text)).toEqual(['فُك قفل حساب موظف رقم 1.']);
+      expect(document.activeElement).toBe(el.querySelector('tbody tr'));
+    });
+
+    it('a refusal shows in its own row in the words of the server, and the button stays', async () => {
+      const locked = [person(1, LOCKED), person(2, LOCKED)];
+      const { el, http, settle, press, lists } = await open(MAY, { rows: locked });
+      press('فك القفل');
+      TestBed.tick();
+      const refusal = { type: 'x', title: 'Employee.Refused', status: 409, detail: 'رفض الخادم.' };
+      http.expectOne({ method: 'POST', url: '/api/employees/e1/unlock' }).flush(refusal, { status: 409, statusText: 'x' });
+      await settle();
+      expect(need(el)).toEqual({ says: 'الحساب مقفل', button: 'فك القفل', refused: 'رفض الخادم.' });
+      expect(need(el, 2).refused).toBe('');
+      expect(lists).toHaveLength(1);
+    });
+
+    it('«إسناد دور» opens the person at the step of the role, «عرض» at «الصلاحيات الخاصة», and the row itself at the file', async () => {
+      const { el, settle, press } = await open(MAY, { rows: [person(1, NO_ROLE), person(2, ENDING)] });
+      const opened = (): (string | null)[] => ['data-id', 'data-tab', 'data-step'].map((a) => el.querySelector('app-employee-record')!.getAttribute(a));
+      press('إسناد دور');
+      await settle();
+      expect(opened()).toEqual(['e1', 'access', 'role']);
+      press('عرض:');
+      await settle();
+      expect(opened()).toEqual(['e2', 'exceptions', null]);
+      el.querySelector<HTMLElement>('tbody tr')!.click();
+      await settle();
+      expect(opened()).toEqual(['e1', null, null]);
+    });
+
+    it('on a phone the card has the need and its button, and nothing in their place without one', async () => {
+      const wide = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+      try {
+        const { el } = await open(MAY, { rows: [person(1, LOCKED), person(2)] });
+        const [first, second] = [...el.querySelectorAll('.ams-stack-actions')];
+        expect(plain(first.querySelector('strong')?.textContent)).toBe('الحساب مقفل');
+        expect(plain(first.querySelector('button')?.textContent)).toBe('فك القفل');
+        expect(second.childElementCount).toBe(0);
+      } finally {
+        window.matchMedia = wide;
+      }
+    });
   });
 });

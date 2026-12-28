@@ -8,11 +8,21 @@ export interface EmployeeListItem {
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
   readonly roleNamesAr: readonly string[] | null;
+  /** The account is locked while this is still to come. */
+  readonly lockoutEnd: string | null;
+  /** The temporary password was not changed yet. */
+  readonly mustChangePassword: boolean;
+  /** The nearest end of an exception within the notice period; always null for who may not manage exceptions. */
+  readonly exceptionEndsAt: string | null;
+  /** As on `EmployeeDetail`. */
+  readonly mayManage: boolean;
 }
 
 export interface EmployeeListPage {
   readonly items: readonly EmployeeListItem[];
   readonly totalCount: number;
+  /** How many days before its end an exception is announced; null for who may not manage exceptions. */
+  readonly exceptionNoticeDays: number | null;
 }
 
 /** `DepartmentLookupItem` (`Hr.Contracts/Departments/DepartmentContracts.cs`), wire shape — `GET /api/departments/lookup`

@@ -214,20 +214,6 @@ describe('EmployeeRecord', () => {
     expect(root.querySelector('app-exceptions-stub')).toBeNull();
   });
 
-  it('gives sign-in with a password shown once; it is gone with the window, and the list is read again', async () => {
-    const { harness, http, press, settle, text } = await open(HR, { people: { e1: person({ hasSystemAccess: false }), e2: person({ id: 'e2' }) } });
-    await press('الدخول والأدوار');
-    await press('منح مع توليد كلمة مرور');
-    http.expectOne({ method: 'POST', url: '/api/employees/e1/access/grant-with-generated-password' }).flush({ password: 'Kp-1234-xyz' });
-    await settle();
-    expect(text()).toContain('Kp-1234-xyz');
-    expect((harness.routeDebugElement!.componentInstance as ListHost).reads).toBe(1);
-    await TestBed.inject(Router).navigateByUrl('/employees?open=e2');
-    await settle();
-    await press('الدخول والأدوار');
-    expect(text()).not.toContain('Kp-1234-xyz');
-  });
-
   describe('one step deeper: the file, the numbers and the status', () => {
     const type = async (o: Awaited<ReturnType<typeof open>>, label: string, value: string): Promise<void> => {
       const found = [...o.root.querySelectorAll('label')].find((l) => l.textContent?.trim() === label)!;

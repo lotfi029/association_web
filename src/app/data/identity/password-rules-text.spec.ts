@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import type { PasswordRules } from '@data/identity/password-rules-api.service';
-import { passwordRulesText } from './password-rules-text';
+import type { PasswordRules } from './password-rules-api.service';
+import { meetsPasswordRules, passwordRulesText } from './password-rules-text';
 
 const LENGTH_ONLY: PasswordRules = { minLength: 8, requireUppercase: false, requireLowercase: false, requireDigit: false, requireSymbol: false, historyCount: 0 };
 const said = (rules: Partial<PasswordRules>): string => passwordRulesText({ ...LENGTH_ONLY, ...rules });
+
+describe('meetsPasswordRules', () => {
+  it.each([
+    ['the length', {}, 'abcdefg', 'abcdefgh'],
+    ['a capital letter', { requireUppercase: true }, 'abcdefg1', 'Abcdefg1'],
+    ['a small letter', { requireLowercase: true }, 'ABCDEFG1', 'ABCDEFg1'],
+    ['a digit', { requireDigit: true }, 'Abcdefgh', 'Abcdefg1'],
+    ['a symbol, which an Arabic letter is not', { requireSymbol: true }, 'Abcdefgح1', 'Abcdefg1!'],
+  ])('%s', (_name, on, weak, good) => {
+    expect(meetsPasswordRules({ ...LENGTH_ONLY, ...on }, weak)).toBe(false);
+    expect(meetsPasswordRules({ ...LENGTH_ONLY, ...on }, good)).toBe(true);
+  });
+});
 
 describe('passwordRulesText', () => {
   it('says every rule that is on, in one sentence', () => {

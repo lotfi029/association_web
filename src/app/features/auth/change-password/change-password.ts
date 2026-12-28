@@ -11,13 +11,13 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PasswordRulesApiService } from '@data/identity/password-rules-api.service';
+import { passwordRulesText } from '@data/identity/password-rules-text';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
 import { safeRxResource } from '@util/safe-resource';
 import { SignInFrame } from '../sign-in-frame/sign-in-frame';
-import { passwordRulesText } from './password-rules-text';
 
 interface ChangePasswordModel {
   currentPassword: string;

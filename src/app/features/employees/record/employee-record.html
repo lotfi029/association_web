@@ -96,12 +96,6 @@
               }
             </dl>
 
-            @if (generatedPassword(); as pw) {
-              <div class="rec-generated" role="status">
-                <p>كلمة المرور المُولّدة (تُعرض مرة واحدة فقط):</p>
-                <code dir="ltr">{{ pw }}</code>
-              </div>
-            }
             @if (!dialog() && error(); as msg) {
               <p class="rec-error" role="alert">{{ msg }}</p>
             }
@@ -109,8 +103,11 @@
             <div class="rec-actions">
               @if (!d.hasSystemAccess) {
                 @if (mayAccount(HrPermissions.Employees.GrantAccess)) {
-                  <ams-button variant="primary" [disabled]="busy()" (click)="open('grant')">منح الدخول بكلمة مرور</ams-button>
-                  <ams-button variant="secondary" [disabled]="busy()" (click)="grantGenerated()">منح مع توليد كلمة مرور</ams-button>
+                  @if (noGrant(); as reason) {
+                    <p class="rec-note" data-testid="emp-no-grant">{{ reason }}</p>
+                  } @else {
+                    <ams-button variant="primary" [disabled]="busy()" (click)="openStep('grant')" data-opens="grant" data-testid="emp-grant">منح الدخول</ams-button>
+                  }
                 }
               } @else {
                 @if (isLocked(d) && mayAccount(HrPermissions.Employees.Unlock)) {
@@ -220,6 +217,16 @@
       @case ('status') {
         <app-employee-status-step [person]="d" (saved)="stepSaved($event)" />
       }
+      @case ('grant') {
+        <app-employee-grant-step
+          [person]="d"
+          [roles]="givable()"
+          [rolesUnread]="canPickRoles() && !!allRoles.error()"
+          [held]="assignedRoles.value() ?? null"
+          (changed)="stepChanged()"
+          (giveRole)="leaveToGiveRole()"
+        />
+      }
     }
   }
 </ng-template>
@@ -228,8 +235,12 @@
     @if (edit.error(); as msg) {
       <p class="rec-error rec-foot__error" role="alert">{{ msg }}</p>
     }
-    <ams-button [variant]="edit.danger() ? 'danger' : 'primary'" [disabled]="edit.busy()" (click)="edit.save()" data-testid="emp-step-save">{{ edit.saveLabel() }}</ams-button>
-    <ams-button variant="secondary" [disabled]="edit.busy()" (click)="leaveStep()" data-testid="emp-step-back">{{ inPage() ? 'إلغاء' : 'رجوع' }}</ams-button>
+    @if (edit.finished()) {
+      <ams-button variant="primary" (click)="leaveStep()" data-testid="emp-step-done">تم</ams-button>
+    } @else {
+      <ams-button [variant]="edit.danger() ? 'danger' : 'primary'" [disabled]="edit.busy()" (click)="edit.save()" data-testid="emp-step-save">{{ edit.saveLabel() }}</ams-button>
+      <ams-button variant="secondary" [disabled]="edit.busy()" (click)="leaveStep()" data-testid="emp-step-back">{{ edit.leaveLabel() ?? (inPage() ? 'إلغاء' : 'رجوع') }}</ams-button>
+    }
   }
 </ng-template>
 
@@ -243,14 +254,6 @@
 </ng-template>
 
 <!-- ---- the windows that wait for their own tickets ---- -->
-<ams-dialog [open]="dialog() === 'grant'" (openChange)="!$event && close()" title="منح صلاحية الدخول" saveLabel="منح" [busy]="busy()" (saved)="saveGrant()">
-  <ams-field label="كلمة مرور أولية" kind="password" [value]="password()" (valueChange)="password.set($event)" />
-  <p class="rec-note">سيُطلب من الموظف تغييرها عند أول دخول.</p>
-  @if (error(); as msg) {
-    <p class="rec-error" role="alert">{{ msg }}</p>
-  }
-</ams-dialog>
-
 <ams-dialog [open]="dialog() === 'reset'" (openChange)="!$event && close()" title="إعادة تعيين كلمة المرور" saveLabel="إعادة التعيين" [busy]="busy()" (saved)="saveReset()">
   <ams-field label="كلمة مرور جديدة" kind="password" [value]="password()" (valueChange)="password.set($event)" />
   @if (error(); as msg) {

@@ -1,0 +1,99 @@
+<div class="find">
+  <ams-field class="find__search" icon="search" aria-label="ابحث عن صلاحية" placeholder="ابحث عن صلاحية" [value]="search()" (valueChange)="search.set($event ?? '')" data-testid="permission-search" />
+  <ams-segmented label="قوائم الصلاحيات" [options]="lists()" [value]="list()" (valueChange)="pickList($event)" data-testid="permission-lists" />
+</div>
+
+<div class="layout">
+  @if (!stacked()) {
+    <div class="rail" role="group" aria-label="الوحدات" data-testid="role-rail">
+      @for (m of modules(); track m.label) {
+        <button type="button" [attr.aria-pressed]="!narrowed() && m.label === module()" (click)="pickModule(m.label)">
+          <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
+          <span class="bar" aria-hidden="true"><i [style.inline-size.%]="(m.held / m.total) * 100"></i></span>
+        </button>
+      }
+    </div>
+  }
+
+  <div class="modules">
+    @for (m of shown(); track m.label) {
+      <section class="module" data-testid="role-module" [attr.aria-label]="m.label">
+        <header>
+          <h3>
+            @if (stacked() && !narrowed()) {
+              <button type="button" [attr.aria-expanded]="isOpen(m.label)" (click)="toggleModule(m.label)">
+                <ams-icon [name]="isOpen(m.label) ? 'chevronD' : 'chevronL'" [size]="18" />
+                <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
+              </button>
+            } @else {
+              <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
+            }
+          </h3>
+          @if (m.bulk; as bulk) {
+            <ams-button variant="ghost" [aria-label]="bulk.label + ' في ' + m.label" (click)="applyAll(bulk)">{{ bulk.label }}</ams-button>
+          }
+        </header>
+        @if (isOpen(m.label)) {
+          <div class="groups">
+            @for (g of m.groups; track g.label) {
+              <fieldset>
+                <legend>{{ g.label }}</legend>
+                @for (r of g.rows; track r.entry.permission) {
+                  <label class="row" [class.row--changed]="r.change" [class.row--locked]="r.locked" [attr.data-testid]="'permission-row-' + r.entry.permission">
+                    <input type="checkbox" [checked]="r.given" [disabled]="r.locked" (change)="toggle(r)" />
+                    <span class="row__text">
+                      <span>{{ r.entry.labelAr }}</span>
+                      @if (r.note) {
+                        &ngsp;<small>{{ r.note }}</small>
+                      }
+                    </span>
+                    @if (r.change) {
+                      &ngsp;<strong class="row__change" [class.row__change--removed]="r.change === 'removed'">{{ r.change === 'added' ? 'تُضاف' : 'تُزال' }}</strong>
+                    }
+                    @if (r.entry.isDangerous) {
+                      &ngsp;<ams-pill variant="warning">حساسة</ams-pill>
+                    }
+                  </label>
+                }
+              </fieldset>
+            }
+          </div>
+        }
+      </section>
+    } @empty {
+      <p class="none" role="status">لا صلاحية هنا. غيّر البحث أو القائمة.</p>
+    }
+  </div>
+</div>
+
+@if (changeCount() > 0) {
+  <div class="save" role="region" aria-label="حفظ التغييرات" data-testid="role-save-bar">
+    <div class="save__text">
+      <strong role="status">{{ changedText() }}</strong>
+      @if (barrier(); as why) {
+        <span class="refused" role="alert">{{ why }}</span>
+      } @else {
+        <span>{{ timing }}</span>
+      }
+    </div>
+    <div class="save__buttons">
+      <ams-button variant="primary" [disabled]="!!barrier()" (click)="ask()">حفظ الصلاحيات</ams-button>
+      <ams-button (click)="undo()">تراجع</ams-button>
+    </div>
+  </div>
+}
+
+<ams-confirm-dialog
+  [(open)]="confirming"
+  [title]="'حفظ صلاحيات «' + roleName() + '»'"
+  [description]="reach()"
+  confirmLabel="حفظ الصلاحيات"
+  [danger]="changes().removed.length > 0"
+  [busy]="saving()"
+  (confirmed)="save()"
+>
+  <app-role-permission-changes [changes]="changes()" />
+  @if (refusal(); as why) {
+    <p class="refused" role="alert">{{ why }}</p>
+  }
+</ams-confirm-dialog>

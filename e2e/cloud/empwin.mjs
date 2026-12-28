@@ -9,7 +9,7 @@ import { failedCalls, latinWords, launch, login, Proof, ROLES, settled, visibleG
 
 ROLES.Manager = 'kproof.manager@local';
 const VIEWS = { desktop: {}, phone: { viewport: { width: 390, height: 844 }, touch: true } };
-const ACCOUNT = /^(تغيير الحالة|إعادة تعيين كلمة المرور|إلغاء صلاحية الدخول|إلغاء القفل|إسناد دور|إزالة دور .*|منح .*)$/;
+const ACCOUNT = /^(تغيير الحالة|إعادة تعيين كلمة المرور|إلغاء الدخول|فك القفل|إسناد دور|إزالة دور .*|منح .*)$/;
 const proof = new Proof('empwin');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const picture = (name) => new URL(`./out/empwin-${name}.png`, import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
@@ -89,7 +89,8 @@ async function walk(s, role, view, people) {
       await visit(pg, `/employees?open=${people.above.id}`);
       await tab(window, 'الصلاحيات الخاصة');
       await window.locator('[data-testid="exception"], [data-testid="exceptions-none"]').first().waitFor();
-      const free = await window.locator('[data-testid="employee-exceptions"] button').count();
+      // «عرضها كلها» only reads
+      const free = await window.locator('[data-testid="employee-exceptions"] button:not([data-testid="exceptions-all"])').count();
       check('the exceptions of a person above HR only show, and say why', free === 0 && (await words(window, '[data-testid="employee-why"]')).join().includes('لا تملكها'), `${free} buttons`);
       await visit(pg, `/employees?open=${plain.id}`);
     }
@@ -119,6 +120,37 @@ async function walk(s, role, view, people) {
     await pg.keyboard.press('Escape');
     await fresh.waitFor({ state: 'detached' });
     check('Escape leaves it and the person stays open', (await window.count()) === 1);
+
+    // «كل ما يستطيع فعله» of a person who can do much: exactly what the API says works, each with its source (association_docs#181)
+    const works = (await must(role, 'GET', `/api/employees/${people.above.id}/permissions/map`)).permissions.filter((p) => p.isGranted).length;
+    await visit(pg, `/employees?open=${people.above.id}`);
+    const all = pg.getByRole('dialog', { name: 'كل ما يستطيع فعله' });
+    await tab(window, 'الدخول والأدوار');
+    await window.locator('[data-testid="exceptions-all"]').click();
+    await all.locator('[data-testid="everything-module"]').first().waitFor();
+    await pg.keyboard.press('Escape');
+    await all.waitFor({ state: 'detached' });
+    check('«كل ما يستطيع فعله» opens from «الدخول والأدوار» and comes back to it', (await words(window, '[role="tab"][aria-selected="true"]'))[0] === 'الدخول والأدوار');
+    await tab(window, 'الصلاحيات الخاصة');
+    await window.locator('[data-testid="exceptions-all"]').click();
+    const rows = all.locator('[data-testid="everything-module"] li');
+    await rows.first().waitFor();
+    await settled(pg);
+    const from = await rows.locator('span').allInnerTexts();
+    check('«كل ما يستطيع فعله» lists what the API says works, each with its source', from.length === works && from.every((t) => /دور «|استثناء|تأتي مع «/.test(t)), `${from.length} of ${works}`);
+    const code = (await all.innerText()).replace(/KPROOF|RV/g, '').match(/[A-Za-z]{2,}/);
+    check('«كل ما يستطيع فعله» has no Latin word', !code, code?.[0]);
+    const spill = await all.locator('.ams-drawer__body').evaluate((e) => e.scrollWidth - e.clientWidth);
+    check('«كل ما يستطيع فعله» fits its window', spill <= 1, `${spill}px`);
+    await pg.screenshot({ path: picture(`${role}-${view}-everything`) });
+    await proof.axe(s, `everything a person can do, ${view}`);
+    await all.locator('[data-testid="everything-search"] input').fill('عرض');
+    check('its search narrows the list', (await rows.count()) > 0 && (await rows.count()) < works, `${await rows.count()}`);
+    await pg.keyboard.press('Escape');
+    await all.waitFor({ state: 'detached' });
+    check('Escape comes back to the tab', (await words(window, '[role="tab"][aria-selected="true"]'))[0] === 'الصلاحيات الخاصة');
+    await visit(pg, `/employees?open=${plain.id}`);
+    await tab(window, 'الصلاحيات الخاصة');
   } else await tab(window, 'الدخول والأدوار');
   const open = (await words(window, '[role="tab"][aria-selected="true"]'))[0];
 

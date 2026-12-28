@@ -1,47 +1,25 @@
-import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { NO_ANSWER, noAnswer } from '@core/errors/lost-answer';
-import { PasswordRulesApiService } from '@data/identity/password-rules-api.service';
-import { meetsPasswordRules, passwordRulesText } from '@data/identity/password-rules-text';
 import { roleLabel } from '@util/enum-labels';
-import { safeRxResource } from '@util/safe-resource';
-import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsChoiceCards, type ChoiceCard } from '@ui/choice-cards/choice-cards';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import type { EmployeeRoleAssignment } from '../../models/employee.model';
 import { EmployeeApiService } from '../../services/employee-api.service';
 import { EmployeeStep } from './employee-step';
-
-type How = 'system' | 'typed';
-const HOW: readonly (ChoiceCard & { readonly value: How })[] = [
-  { value: 'system', label: 'يختارها النظام', description: 'تظهر لك مرة واحدة لتعطيها للموظف' },
-  { value: 'typed', label: 'أكتبها أنا', description: 'يغيّرها الموظف عند أول دخول' },
-];
+import { TemporaryPassword, TemporaryPasswordResult } from './temporary-password';
 
 /**
  * «منح الدخول» (association_docs#177): the e-mail when the file has none, the temporary password, and a role. Saving makes
  * the calls in that order. When one fails, the ones before it stay done: the step says what was done, never makes those
- * calls again, and its button does the one that failed. The password lives in this component only, so it goes with it.
+ * calls again, and its button does the one that failed.
  */
 @Component({
   selector: 'app-employee-grant-step',
-  imports: [AmsButton, AmsChoiceCards, AmsField],
+  imports: [AmsButton, AmsField, TemporaryPassword, TemporaryPasswordResult],
   template: `
     @if (granted()) {
-      <div class="grant-result" #result tabindex="-1" data-testid="emp-grant-result">
-        @if (chosen(); as password) {
-          <div class="grant-password">
-            <span>كلمة المرور المؤقتة. تظهر الآن فقط، فانسخها قبل الإغلاق.</span>
-            <div>
-              <bdi dir="ltr" data-testid="emp-grant-password">{{ password }}</bdi>
-              <ams-button (click)="copy(password)">نسخ</ams-button>
-            </div>
-          </div>
-        } @else {
-          <p class="grant-ok">حُفظت كلمة المرور التي كتبتها.</p>
-        }
-        <p class="step-now">يدخل بالبريد <strong><bdi dir="ltr">{{ email() }}</bdi></strong>، ويغيّر كلمة المرور عند أول دخول.</p>
+      <app-temporary-password-result [password]="chosen()" [email]="email()">
         @if (given(); as role) {
           <p class="step-now">أُسند إليه دور «{{ nameOf(role) }}».</p>
         }
@@ -51,7 +29,7 @@ const HOW: readonly (ChoiceCard & { readonly value: How })[] = [
             <div><ams-button (click)="giveRole.emit()" data-testid="emp-grant-role">إسناد دور</ams-button></div>
           }
         }
-      </div>
+      </app-temporary-password-result>
     }
     @if (done().length > 0) {
       <ul class="grant-done" role="status" data-testid="emp-grant-done">
@@ -66,13 +44,7 @@ const HOW: readonly (ChoiceCard & { readonly value: How })[] = [
       } @else {
         <ams-field label="البريد الإلكتروني" kind="email" [ltr]="true" hint="يسجّل به الدخول، ويُحفظ في ملفه" [disabled]="busy()" [(value)]="typedEmail" data-testid="emp-grant-email" />
       }
-      <div class="step-field">
-        <strong>كلمة المرور المؤقتة</strong>
-        <ams-choice-cards label="كلمة المرور المؤقتة" [options]="how" [value]="choice()" (valueChange)="choice.set($any($event))" [disabled]="busy()" />
-      </div>
-      @if (choice() === 'typed') {
-        <ams-field label="كلمة المرور" kind="password" autocomplete="new-password" [hint]="rulesText()" [disabled]="busy()" [(value)]="typedPassword" data-testid="emp-grant-typed" />
-      }
+      <app-temporary-password [busy]="busy()" />
     }
     @if (!granted() || roleFailed()) {
       @if (roles()) {
@@ -103,16 +75,10 @@ export class EmployeeGrantStep extends EmployeeStep {
   readonly giveRole = output<void>();
 
   private readonly api = inject(EmployeeApiService);
-  private readonly rulesApi = inject(PasswordRulesApiService);
-  private readonly toast = inject(ToastBus);
-  private readonly injector = inject(Injector);
-  private readonly result = viewChild<ElementRef<HTMLElement>>('result');
+  private readonly password = viewChild(TemporaryPassword);
 
   // ---- what is asked ----
-  protected readonly how = HOW;
-  protected readonly choice = signal<How>('system');
   protected readonly typedEmail = signal('');
-  protected readonly typedPassword = signal('');
   protected readonly roleId = signal('');
   protected readonly wanted = computed(() => this.roles()?.find((r) => r.id === this.roleId()));
   protected readonly roleOptions = computed<readonly FieldOption[]>(() => [
@@ -120,18 +86,6 @@ export class EmployeeGrantStep extends EmployeeStep {
     ...(this.roles() ?? []).map((r) => ({ value: r.id, label: this.nameOf(r) })),
   ]);
   protected readonly earlier = computed(() => (this.held() ?? []).map((r) => this.nameOf(r)).join('، '));
-
-  private readonly savedRules = safeRxResource({
-    params: () => (this.choice() === 'typed' ? true : undefined),
-    stream: () => this.rulesApi.get(),
-  });
-  /** No password was used before this one, so the rule about repeating is left out. Undefined when the rules were not read:
-   * then only the server judges the password. */
-  private readonly rules = computed(() => {
-    const saved = this.savedRules.value();
-    return saved && { ...saved, historyCount: 0 };
-  });
-  protected readonly rulesText = computed(() => (this.rules() ? passwordRulesText(this.rules()!) : ''));
 
   // ---- what was done ----
   private readonly savedEmail = signal<string | null>(null);
@@ -172,29 +126,28 @@ export class EmployeeGrantStep extends EmployeeStep {
   private missing(): string | null {
     if (this.granted()) return this.wanted() ? null : 'اختر الدور.';
     if (!this.email() && !this.typedEmail().trim()) return 'اكتب البريد الإلكتروني. به يسجّل الموظف الدخول.';
-    if (this.choice() === 'system') return null;
-    if (!this.typedPassword()) return 'اكتب كلمة المرور.';
-    const rules = this.rules();
-    return rules && !meetsPasswordRules(rules, this.typedPassword()) ? `كلمة المرور ${passwordRulesText(rules)}` : null;
+    return this.password()!.missing();
   }
 
   private async run(): Promise<void> {
     let changed = false;
     this.busy.set(true);
+    // Held here: it leaves the screen with the step, also while a call is out.
+    const password = this.password();
     try {
       if (!this.email()) {
         await this.saveEmail(this.typedEmail().trim());
         changed = true;
       }
-      if (!this.granted()) {
+      if (password) {
         // Refused or unanswered, sign-in may be on already, so the file is read again either way.
         changed = true;
-        await this.grant();
+        await this.grant(password);
       }
       const role = this.wanted();
       if (role) await this.give(role);
     } catch (e: unknown) {
-      this.error.set(this.sentence(e));
+      this.error.set(this.sentence(e, password));
     } finally {
       this.busy.set(false);
       if (changed && !this.gone) this.changed.emit();
@@ -208,14 +161,14 @@ export class EmployeeGrantStep extends EmployeeStep {
     this.savedEmail.set(email);
   }
 
-  private async grant(): Promise<void> {
+  private async grant(password: TemporaryPassword): Promise<void> {
     const id = this.person().id;
-    if (this.choice() === 'typed') await firstValueFrom(this.api.grantAccess(id, this.typedPassword()));
-    else this.chosen.set((await firstValueFrom(this.api.grantAccessWithGeneratedPassword(id))).password);
-    this.typedPassword.set('');
+    const chosen = await password.send(
+      (typed) => this.api.grantAccess(id, typed),
+      () => this.api.grantAccessWithGeneratedPassword(id),
+    );
+    this.chosen.set(chosen);
     this.granted.set(true);
-    // The pressed button is gone or changed: the focus goes to the answer, which is then read out.
-    if (!this.gone) afterNextRender(() => this.result()?.nativeElement.focus(), { injector: this.injector });
   }
 
   private async give(role: EmployeeRoleAssignment): Promise<void> {
@@ -229,20 +182,12 @@ export class EmployeeGrantStep extends EmployeeStep {
     this.given.set(role);
   }
 
-  private sentence(e: unknown): string {
+  private sentence(e: unknown, password: TemporaryPassword | undefined): string {
     if (!noAnswer(e)) return this.refusal(e);
-    if (this.granted() || !this.email()) return `${NO_ANSWER}. أعد المحاولة.`;
-    return this.choice() === 'typed'
-      ? `${NO_ANSWER}، وقد يكون الدخول فُتح. ارجع إلى الملف لتتأكد.`
-      : `${NO_ANSWER}، وقد يكون الدخول فُتح دون أن تصلك كلمة المرور. ارجع إلى الملف: إن كان الدخول مفعّلًا فاستخدم «إعادة تعيين كلمة المرور».`;
-  }
-
-  protected async copy(password: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(password);
-      this.toast.show('نُسخت كلمة المرور', 'success');
-    } catch {
-      this.toast.show('تعذّر النسخ. حدّد كلمة المرور وانسخها بنفسك.', 'danger');
-    }
+    if (this.granted() || !this.email() || !password) return `${NO_ANSWER}. أعد المحاولة.`;
+    return password.lost('الدخول فُتح', {
+      system: 'ارجع إلى الملف: إن كان الدخول مفعّلًا فاستخدم «إعادة تعيين كلمة المرور».',
+      typed: 'ارجع إلى الملف لتتأكد.',
+    });
   }
 }

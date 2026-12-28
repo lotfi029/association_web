@@ -52,9 +52,12 @@ export interface DrawerChip {
     <ng-template #figure><ng-content select="[amsDrawerFigure]" /></ng-template>
     <ng-template #foot><ng-content select="[amsDrawerFoot]" /></ng-template>
     <ng-template #sub><ng-content select="[amsDrawerSub]" /></ng-template>
+    <!-- What the record asks for now, above its tabs. -->
+    <ng-template #lead><ng-content select="[amsDrawerLead]" /></ng-template>
     @if (page) {
       @if (open()) {
         <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
+          <div class="ams-drawer__lead"><ng-container [ngTemplateOutlet]="lead" /></div>
           @if (pageTabs().length > 1) {
             <ams-tabs label="أقسام الملف" [tabs]="pageTabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" />
           }
@@ -142,6 +145,7 @@ export interface DrawerChip {
               <ams-segmented label="ارتفاع النافذة" [options]="heightOptions" [value]="heightValue()" (valueChange)="onHeightPick($event)" />
             </div>
           }
+          <div class="ams-drawer__lead"><ng-container [ngTemplateOutlet]="lead" /></div>
 
           @if (tabs().length) {
             <div class="ams-drawer__tabs" role="tablist">

@@ -1,5 +1,4 @@
-/** `EmployeeListItem` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape. `roleNamesAr` is null for who may not read a
- * person's roles, and empty for a person who holds none. */
+/** `EmployeeListItem` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape. */
 export interface EmployeeListItem {
   readonly id: string;
   readonly employeeNumber: string;
@@ -7,12 +6,25 @@ export interface EmployeeListItem {
   readonly departmentNameAr: string;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
+  /** Holds at least one role; every reader is told. */
+  readonly hasRole: boolean;
+  /** Only for display: null for who may not read a person's roles, and empty for a person who holds none. */
   readonly roleNamesAr: readonly string[] | null;
+  /** The account is locked while this is still to come. */
+  readonly lockoutEnd: string | null;
+  /** The temporary password was not changed yet. */
+  readonly mustChangePassword: boolean;
+  /** The nearest end of an exception within the notice period; always null for who may not manage exceptions. */
+  readonly exceptionEndsAt: string | null;
+  /** As on `EmployeeDetail`. */
+  readonly mayManage: boolean;
 }
 
 export interface EmployeeListPage {
   readonly items: readonly EmployeeListItem[];
   readonly totalCount: number;
+  /** How many days before its end an exception is announced; null for who may not manage exceptions. */
+  readonly exceptionNoticeDays: number | null;
 }
 
 /** `DepartmentLookupItem` (`Hr.Contracts/Departments/DepartmentContracts.cs`), wire shape — `GET /api/departments/lookup`
@@ -64,9 +76,6 @@ export const NEXT_STATUSES: Record<EmploymentStatus, readonly EmploymentStatus[]
   Terminated: [],
 };
 
-/** `GetEmployeesValidator` bounds — page is zero-based, pageSize 1..200 (default 50). Mirrored
- * here so the UI offers a sane limit instead of a 400 (G6's rule). */
-export const EMPLOYEES_MAX_PAGE_SIZE = 200;
 export const EMPLOYEES_DEFAULT_PAGE_SIZE = 20;
 
 /** `EmployeeDetail` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape, read verbatim (HR-REDESIGN: no job title, contract type or profile image). */
@@ -85,6 +94,9 @@ export interface EmployeeDetail {
   readonly terminationDate: string | null;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
+  /** Both as on `EmployeeListItem`. */
+  readonly hasRole: boolean;
+  readonly roleNamesAr: readonly string[] | null;
   readonly mustChangePassword: boolean;
   readonly notes: string | null;
   readonly lockoutEnd: string | null;

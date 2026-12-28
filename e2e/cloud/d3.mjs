@@ -163,40 +163,43 @@ try {
   await adm.page.getByRole('button', { name: 'دور جديد' }).click();
   const rd = adm.page.locator('[role="dialog"]:has(.qc)');
   await rd.waitFor();
-  const roleName = `KPROOF_D3_${tag}`;
-  await rd.getByLabel('رمز الدور (معرّف فريد)').fill(roleName);
-  await rd.locator('[data-testid="quick-more"] button').click(); // FW: the Arabic name is under «المزيد من التفاصيل»
-  await rd.getByLabel('اسم الدور (اختياري)').fill(`KPROOF-D3 دور ${tag}`);
-  const [rc] = await Promise.all([resp(adm.page, 'POST', '/api/roles'), rd.getByRole('button', { name: 'إنشاء الدور' }).click()]);
+  const roleName = `KPROOFD3${tag}`.replace(/[^A-Za-z0-9]/g, ''); // a role's code is letters and digits only
+  await rd.getByLabel('رمز الدور').fill(roleName);
+  await rd.getByLabel('اسم الدور').fill(`KPROOF-D3 دور ${tag}`);
+  const [rc] = await Promise.all([resp(adm.page, 'POST', '/api/roles'), rd.getByRole('button', { name: 'حفظ الدور' }).click()]);
   const roleId = (await rc.json()).id;
   await adm.page.waitForTimeout(800);
   proof.check('Admin: the new role opens on its page', new URL(adm.page.url()).pathname === `/roles/${roleId}`, adm.page.url());
   const pane = adm.page.locator('app-role-page');
   // an HR permission (never a Finance one — fin1 asserts no other role holds a Finance claim)
-  const hrModule = pane.locator('.ams-pm__module', { has: adm.page.locator('h3', { hasText: 'الموارد البشرية' }) });
-  // option A: the modules start closed - open them all first
-  await pane.getByRole('button', { name: 'فتح الكل' }).click();
-  const box = hrModule.locator('button.ams-pm__check[aria-checked="false"]').first();
+  const rail = pane.locator('[data-testid="role-rail"] button');
+  await rail.filter({ hasText: 'الموارد البشرية' }).click();
+  const box = pane.locator('[data-testid^="permission-row-HR."] input:not(:checked):not(:disabled)').first();
   await box.waitFor({ timeout: 15000 });
   const before = (await lib.api('GET', `/api/roles/${roleId}`, admin)).permissions.length;
   await box.click();
-  await pane.getByRole('button', { name: 'حفظ التغييرات' }).click();
-  const sure = adm.page.getByRole('dialog', { name: 'حفظ صلاحيات الدور' }).getByRole('button', { name: 'حفظ', exact: true });
+  await pane.locator('[data-testid="role-save-bar"]').getByRole('button', { name: 'حفظ الصلاحيات' }).click();
+  const sure = adm.page.getByRole('dialog', { name: /^حفظ صلاحيات «/ }).getByRole('button', { name: 'حفظ الصلاحيات', exact: true });
   const [rp] = await Promise.all([resp(adm.page, 'PUT', `/api/roles/${roleId}/permissions`), sure.click()]);
   const granted = (await lib.api('GET', `/api/roles/${roleId}`, admin)).permissions;
   proof.check('Admin: one HR permission granted in the matrix (= the API), no Finance claim', rp.status() < 300 && granted.length > before && granted.every((x) => !x.startsWith('Finance.')), `${before} → ${granted.length}: ${granted.join(',')}`);
-  proof.check('Admin: no AccessPolicy, leave, file or password-policy permission is offered',
-    (await pane.locator('.ams-pm').innerText()).match(/AccessPolicy|Leaves|Files|PasswordPolicy/) === null);
+  await adm.page.getByRole('dialog', { name: /^حفظ صلاحيات «/ }).waitFor({ state: 'hidden' });
+  let offered = '';
+  for (let i = 0; i < (await rail.count()); i++) {
+    await rail.nth(i).click();
+    offered += await pane.locator('app-role-permissions').innerText();
+  }
+  proof.check('Admin: no AccessPolicy, leave, file or password-policy permission is offered', offered.match(/AccessPolicy|Leaves|Files|PasswordPolicy/) === null);
   numbers.role = `${roleName}: ${before} → ${granted.length} permissions`;
   // the info window
   await pane.locator('[data-testid="role-edit"]').click();
   const ri = adm.page.locator('[data-testid="role-info"]');
   await ri.waitFor();
-  await ri.getByLabel('الوصف').fill(`KPROOF-D3 وصف ${tag}`);
-  const [ru] = await Promise.all([resp(adm.page, 'PUT', `/api/roles/${roleId}`), ri.getByRole('button', { name: 'حفظ', exact: true }).click()]);
+  await ri.getByLabel('الوصف', { exact: true }).fill(`KPROOF-D3 وصف ${tag}`);
+  const [ru] = await Promise.all([resp(adm.page, 'PUT', `/api/roles/${roleId}`), ri.getByRole('button', { name: 'حفظ الدور' }).click()]);
   proof.check('Admin: the role window saves the description (= the API)', ru.status() < 300 && (await lib.api('GET', `/api/roles/${roleId}`, admin)).description === `KPROOF-D3 وصف ${tag}`, `${ru.status()}`);
   await proof.step(adm, 'roles › matrix + info');
-  await latin(adm, '/roles', [roleName.split('_')[0], 'KPROOF_D3', roleName]);
+  await latin(adm, '/roles', ['KPROOF', roleName]);
   await shoot(adm, 'd3-roles');
 
   await adm.context.close();

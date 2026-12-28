@@ -33,6 +33,7 @@
   @if (canChange()) {
     <div><ams-button variant="secondary" (click)="adding.set(true)" data-testid="exception-new">استثناء جديد</ams-button></div>
   }
+  <app-employee-reach [employee]="employee()" [rules]="rules()" [signsIn]="signsIn()" [showAll]="showAll()" />
 }
 
 <ams-confirm-dialog

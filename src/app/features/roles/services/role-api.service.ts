@@ -2,9 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
   CreateRoleBody,
-  PermissionCatalogEntry,
   RoleDetail,
-  RoleMember,
   RoleSummary,
   UpdateRoleBody,
 } from '../models/role.model';
@@ -28,10 +26,6 @@ export class RoleApiService {
     return this.http.get<RoleDetail>(`/api/roles/${roleId}`);
   }
 
-  members(roleId: string) {
-    return this.http.get<readonly RoleMember[]>(`/api/roles/${roleId}/members`);
-  }
-
   create(body: CreateRoleBody) {
     return this.http.post<{ id: string }>('/api/roles', body);
   }
@@ -49,11 +43,8 @@ export class RoleApiService {
     return this.http.put<void>(`/api/roles/${roleId}/permissions`, { permissions });
   }
 
-  /** `HR.Employees.AssignPermissions`, not `Identity.Roles.*` — a different gate than everything
-   * else in this service. `RoleDetailView` fetches this directly via `httpResource` (not through
-   * this method) so it can read `.error()` and fall back to a synthetic catalog for a caller who
-   * holds `Identity.Roles.Update` but not this — kept here anyway as the documented route. */
-  catalog() {
-    return this.http.get<readonly PermissionCatalogEntry[]>('/api/permissions/catalog');
+  /** Gives a default role the permissions of its definition again; `Identity.Roles.AssignPermissions`. */
+  restoreDefaults(roleId: string) {
+    return this.http.post<void>(`/api/roles/${roleId}/restore-defaults`, null);
   }
 }

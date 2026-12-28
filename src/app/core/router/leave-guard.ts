@@ -6,6 +6,10 @@ export interface AsksBeforeLeaving {
   mayLeave(): boolean | Promise<boolean>;
 }
 
+/** The question of a page before it is left, for a way out that is no navigation yet («تسجيل الخروج»). A page that has none, or
+ * nothing unsaved, is left at once. */
+export const mayLeavePage = (page: unknown): boolean | Promise<boolean> => (page as Partial<AsksBeforeLeaving> | null)?.mayLeave?.() ?? true;
+
 /** The session is over or stopped: nothing typed can be saved any more, and no question may keep the page open. */
 const SESSION_PAGES = /^\/(login|change-password)(?![\w-])/;
 

@@ -48,6 +48,12 @@
   (activeTabIdChange)="pickTab($event)"
   (closed)="closeWindow()"
 >
+  @if (needs().length && !inStep()) {
+    <ams-attention-list amsDrawerLead [boxed]="true" [items]="needs()" (acted)="act($event.item.id)" data-testid="employee-needs" />
+  }
+  @if (endingFailed()) {
+    <ams-load-error amsDrawerLead [compact]="true" message="تعذّر تحميل الاستثناءات التي تنتهي قريبًا." (retried)="ending.reload()" data-testid="ending-failed" />
+  }
   @if (d) {
     @if (inStep()) {
       <ng-container [ngTemplateOutlet]="stepBody" />
@@ -85,18 +91,25 @@
           <ng-container [ngTemplateOutlet]="why" />
           <section>
             <h3>الدخول للنظام</h3>
-            <dl class="rec-facts">
+            <div class="rec-sign-in" data-testid="emp-sign-in">
               <div>
-                <dt>حالة الدخول</dt>
-                <dd><ams-pill [variant]="d.hasSystemAccess ? 'success' : 'neutral'">{{ d.hasSystemAccess ? 'مفعّل' : 'بلا دخول' }}</ams-pill></dd>
+                <strong>{{ signIn().title }}</strong>
+                <ams-pill [variant]="signIn().tone">{{ signIn().pill }}</ams-pill>
               </div>
-              <div><dt>تغيير كلمة المرور مطلوب</dt><dd>{{ d.mustChangePassword ? 'نعم' : 'لا' }}</dd></div>
-              @if (isLocked(d)) {
-                <div><dt>القفل</dt><dd><ams-pill variant="danger">الحساب مقفل</ams-pill></dd></div>
+              @if (locked()) {
+                <p>أخطأ في كلمة المرور خمس مرات. يُفتح وحده بعد نصف ساعة{{ canUnlock() ? '، أو تفك أنت القفل' : '' }}.</p>
+              } @else if (d.hasSystemAccess && d.mustChangePassword) {
+                <p>يغيّر كلمة المرور المؤقتة عند أول دخول.</p>
+              } @else if (d.hasSystemAccess) {
+                <p>يدخل بالبريد <bdi dir="ltr">{{ d.email || '—' }}</bdi>.</p>
+              } @else if (d.employmentStatus === 'Active') {
+                <p>يعمل في الجمعية ولا يدخل النظام. هذا عادي لمن لا يحتاج إليه.</p>
+              } @else {
+                <p>لا يدخل النظام من ليست حالته «نشط».</p>
               }
-            </dl>
+            </div>
 
-            @if (!dialog() && error(); as msg) {
+            @if (cardProblem(); as msg) {
               <p class="rec-error" role="alert">{{ msg }}</p>
             }
 
@@ -110,14 +123,14 @@
                   }
                 }
               } @else {
-                @if (isLocked(d) && mayAccount(HrPermissions.Employees.Unlock)) {
-                  <ams-button variant="primary" [disabled]="busy()" (click)="unlock()">إلغاء القفل</ams-button>
+                @if (canUnlock()) {
+                  <ams-button variant="primary" [disabled]="busy()" (click)="unlock('card')" data-testid="emp-unlock">فك القفل</ams-button>
                 }
                 @if (mayAccount(HrPermissions.Employees.ResetPassword)) {
-                  <ams-button variant="secondary" [disabled]="busy()" (click)="open('reset')" data-testid="emp-reset-password">إعادة تعيين كلمة المرور</ams-button>
+                  <ams-button variant="secondary" [disabled]="busy()" (click)="openStep('reset')" data-opens="reset" data-testid="emp-reset-password">إعادة تعيين كلمة المرور</ams-button>
                 }
                 @if (mayAccount(HrPermissions.Employees.RevokeAccess) && !isSelf()) {
-                  <ams-button variant="danger" [disabled]="busy()" (click)="confirmRevoke.set(true)">إلغاء صلاحية الدخول</ams-button>
+                  <ams-button variant="danger" [disabled]="busy()" (click)="askRevoke(true)" data-testid="emp-revoke">إلغاء الدخول</ams-button>
                 }
               }
             </div>
@@ -167,6 +180,9 @@
               }
             </section>
           }
+          @if (mayExceptions() && reach(); as line) {
+            <ng-container *ngComponentOutlet="line; inputs: { employee: d.id, signsIn: d.hasSystemAccess, showAll: openAll, asOf: rolesAsOf() }" />
+          }
         }
         @case ('exceptions') {
           <ng-container [ngTemplateOutlet]="why" />
@@ -176,7 +192,7 @@
       @if (exceptionsFor(); as id) {
         <section class="overrides-card" [hidden]="tab() !== 'exceptions'" data-testid="employee-exceptions">
           @if (overrides(); as screen) {
-            <ng-container *ngComponentOutlet="screen; inputs: { employee: id, personName: name(), readOnly: above() }" />
+            <ng-container *ngComponentOutlet="screen; inputs: { employee: id, personName: name(), readOnly: above(), signsIn: d.hasSystemAccess, showAll: openAll, asOf: rolesAsOf() }" />
           } @else {
             <p class="rec-note">جارٍ التحميل…</p>
           }
@@ -235,8 +251,18 @@
           (giveRole)="leaveToGiveRole()"
         />
       }
+      @case ('reset') {
+        <app-employee-reset-step [person]="d" (changed)="stepChanged()" />
+      }
       @case ('role') {
         <app-employee-role-step [person]="d" [all]="allRoles" [held]="assignedRoles.value() ?? []" (saved)="stepSaved($event)" />
+      }
+      @case ('all') {
+        @if (everything(); as screen) {
+          <ng-container *ngComponentOutlet="screen; inputs: { employee: d.id, signsIn: d.hasSystemAccess }" />
+        } @else {
+          <p class="rec-note">جارٍ التحميل…</p>
+        }
       }
     }
   }
@@ -246,12 +272,16 @@
     @if (edit.error(); as msg) {
       <p class="rec-error rec-foot__error" role="alert">{{ msg }}</p>
     }
-    @if (edit.finished()) {
+    @if (sessionOver()) {
+      <ams-button variant="primary" (click)="toSignIn()" data-testid="emp-to-sign-in">الانتقال إلى صفحة الدخول</ams-button>
+    } @else if (edit.finished()) {
       <ams-button variant="primary" (click)="leaveStep()" data-testid="emp-step-done">تم</ams-button>
     } @else {
       <ams-button [variant]="edit.danger() ? 'danger' : 'primary'" [disabled]="edit.busy()" (click)="edit.save()" data-testid="emp-step-save">{{ edit.saveLabel() }}</ams-button>
       <ams-button variant="secondary" [disabled]="edit.busy()" (click)="leaveStep()" data-testid="emp-step-back">{{ edit.leaveLabel() ?? (inPage() ? 'إلغاء' : 'رجوع') }}</ams-button>
     }
+  } @else if (step() === 'all') {
+    <ams-button variant="secondary" (click)="leaveStep()" data-testid="emp-all-back">{{ inPage() ? 'إغلاق' : 'رجوع' }}</ams-button>
   }
 </ng-template>
 
@@ -264,23 +294,28 @@
   }
 </ng-template>
 
-<!-- ---- the windows that wait for their own tickets ---- -->
-<ams-dialog [open]="dialog() === 'reset'" (openChange)="!$event && close()" title="إعادة تعيين كلمة المرور" saveLabel="إعادة التعيين" [busy]="busy()" (saved)="saveReset()">
-  <ams-field label="كلمة مرور جديدة" kind="password" [value]="password()" (valueChange)="password.set($event)" />
-  @if (error(); as msg) {
-    <p class="rec-error" role="alert">{{ msg }}</p>
-  }
-</ams-dialog>
-
 <ams-confirm-dialog
   [open]="confirmRevoke()"
-  (openChange)="confirmRevoke.set($event)"
-  title="إلغاء صلاحية الدخول"
-  description="لن يتمكن الموظف من الدخول للنظام حتى تُمنح له الصلاحية من جديد."
+  (openChange)="!$event && askRevoke(false)"
+  title="إلغاء الدخول"
+  [description]="'لن يدخل ' + name() + ' النظام، وتُغلق جلساته المفتوحة خلال دقيقة. أدواره تبقى محفوظة إن مُنح الدخول من جديد.'"
   confirmLabel="إلغاء الدخول"
   [busy]="busy()"
   (confirmed)="revoke()"
-  (dismissed)="confirmRevoke.set(false)"
+>
+  @if (error(); as msg) {
+    <p class="rec-error" role="alert">{{ msg }}</p>
+  }
+</ams-confirm-dialog>
+
+<!-- Over one's own new password, which the system chose. -->
+<ams-confirm-dialog
+  [(open)]="confirmLosing"
+  title="كلمة المرور لن تظهر مرة أخرى"
+  description="تغيّرت كلمة مرورك وخرجت من النظام، ولا تدخل من جديد إلا بالكلمة الظاهرة هنا. انسخها قبل الخروج."
+  confirmLabel="الخروج دونها"
+  cancelLabel="العودة إلى كلمة المرور"
+  (confirmed)="toSignIn()"
 />
 
 @if (d) {

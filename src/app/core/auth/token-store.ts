@@ -53,6 +53,7 @@ export class TokenStore {
   private _receivedAt = 0;
   /** Bumped by every `clear`, so a refresh that finishes after a sign-out never brings the session back (WEB-6). */
   private _generation = 0;
+  private _endedHere = false;
 
   private readonly channel: BroadcastChannel | null =
     typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(AUTH_CHANNEL);
@@ -89,6 +90,7 @@ export class TokenStore {
     if (this._changedElsewhere()) return;
     const had = this._tokens() !== null;
     this._tokens.set(null);
+    this._endedHere = false;
     this._generation++;
     if (had && options.broadcast) this.post({ type: 'signed-out' });
   }
@@ -96,6 +98,20 @@ export class TokenStore {
   /** A refresh answered for another employee (the cookie was replaced by a sign-in in another tab). */
   markChangedElsewhere(): void {
     this._changedElsewhere.set(true);
+  }
+
+  /**
+   * The user ended their own session from this tab (a reset of their own password), and what it answered must stay on
+   * screen: the tokens stay so that the page does not change, but no request leaves the tab, a refresh or a 401 still on its
+   * way does nothing (the interceptor, WEB-6), and no other tab is followed. `clear` ends it, on the way to /login.
+   */
+  endHere(): void {
+    this._endedHere = true;
+    this._generation++;
+  }
+
+  get endedHere(): boolean {
+    return this._endedHere;
   }
 
   /** Posts a message to the other tabs (never back to this one). */
@@ -136,7 +152,7 @@ export class TokenStore {
 
   private receive(message: AuthMessage): void {
     for (const listener of this.listeners) listener(message);
-    if (this._changedElsewhere()) return; // frozen: nothing more is adopted
+    if (this._changedElsewhere() || this._endedHere) return; // frozen: nothing more is adopted
     const before = this._tokens();
     if (message.type === 'signed-out') {
       if (before) this._changedElsewhere.set(true);

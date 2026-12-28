@@ -19,8 +19,10 @@ export interface RoleSummary extends RoleIdentity {
 
 /** `RoleDetail` (`RoleContracts.cs`) — `permissions` is what the role was given; `SetRolePermissionsCommand` is a **full
  * replace** (send the complete desired set every save, never only the deltas). `effectivePermissions` adds the ones those
- * imply: what the role can do. */
+ * imply: what the role can do. `defaultPermissions` is what a default role's definition gives, without the implied ones; null
+ * for a role the association added. */
 export interface RoleDetail extends RoleIdentity {
+  readonly defaultPermissions: readonly string[] | null;
   readonly permissions: readonly string[];
   readonly effectivePermissions: readonly string[];
 }
@@ -38,10 +40,7 @@ export interface RoleMember {
   readonly mayOpen: boolean;
 }
 
-/** `PermissionCatalogEntry` (`Hr.Contracts/Permissions/PermissionContracts.cs:5-13`) — the
- * matrix's 38 rows, `GET /api/permissions/catalog`. Declared here (not only as the `ui/`
- * component's structural mirror) because the role drawer's permission tab needs the full shape,
- * including `impliedBy`, to build `PermissionMatrixRow`s from it. */
+/** `PermissionCatalogEntry` (`Hr.Contracts/Permissions/PermissionContracts.cs`), a row of `GET /api/permissions/catalog`. */
 export interface PermissionCatalogEntry {
   readonly permission: string;
   readonly module: string;

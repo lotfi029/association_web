@@ -1,0 +1,42 @@
+@if (failure(); as msg) {
+  <ams-load-error [message]="msg" [compact]="true" (retried)="retry()" />
+} @else if (!rules()) {
+  <ams-loading [compact]="true" />
+} @else {
+  @if (!signsIn() && total()) {
+    <p class="all-note" role="note" data-testid="everything-no-sign-in">بلا دخول: لا تعمل هذه الصلاحيات حتى يُمنح الدخول.</p>
+  }
+  @if (denied().length) {
+    <section class="all-denied" data-testid="everything-denied">
+      <h3>ممنوع عنه وحده</h3>
+      <ul>
+        @for (one of denied(); track one.permission) {
+          <li>
+            <strong>{{ one.label }}</strong>
+            @if (one.stops) {
+              <span>تتوقف معها: {{ one.stops }}</span>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+  @if (total()) {
+    <p class="all-total" data-testid="everything-total">له {{ countAr(total()) }}.</p>
+    <ams-field label="ابحث عن الصلاحية" placeholder="اسم الصلاحية" icon="search" [value]="search()" (valueChange)="search.set($event)" data-testid="everything-search" />
+    @for (module of modules(); track module.label) {
+      <section data-testid="everything-module">
+        <h3>{{ module.label }} <span>{{ module.rows.length }}</span></h3>
+        <ul>
+          @for (row of module.rows; track row.permission) {
+            <li><strong>{{ row.label }}</strong> <span>{{ row.from }}</span></li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      <p class="all-total" role="status">لا شيء بهذا الاسم.</p>
+    }
+  } @else {
+    <p class="all-total">لا صلاحيات له في النظام الآن.</p>
+  }
+}

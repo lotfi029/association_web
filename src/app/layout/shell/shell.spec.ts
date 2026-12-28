@@ -1,13 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { defer, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IA_GROUPS } from '@core/nav/ia';
+import { type IdleEnd, IdleService } from '@core/auth/idle.service';
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
 import { PermissionService } from '@core/permissions/permission.service';
+import { leaveGuard } from '@core/router/leave-guard';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { Shell } from './shell';
 
 /** The shell on a phone, its menu opened from the top bar. */
@@ -336,5 +339,97 @@ describe('app-shell: the phone\'s bar of modules', () => {
       ['المخزون', '/inventory'],
       ['المطبخ', '/kitchen'],
     ]);
+  });
+});
+
+/** A page that asks before something typed on it is left. */
+@Component({ imports: [AmsLeaveConfirm], template: '<ams-leave-confirm />' })
+class AskingPage {
+  static typed = true;
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: false, changed: AskingPage.typed });
+  }
+}
+
+describe('app-shell: «تسجيل الخروج»', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  async function at(url: string, typed = true) {
+    AskingPage.typed = typed;
+    let end: (reason: IdleEnd) => void = () => undefined;
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'asks', component: AskingPage, canDeactivate: [leaveGuard] },
+          { path: '**', component: Blank },
+        ]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: IdleService, useValue: { warningLeftMs: signal(null), start: (then: typeof end) => (end = then), stop: () => undefined, extend: () => undefined } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Shell);
+    const el: HTMLElement = fixture.nativeElement;
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 3; i++) {
+        fixture.detectChanges();
+        await new Promise((r) => setTimeout(r));
+      }
+    };
+    await TestBed.inject(Router).navigateByUrl(url);
+    await settle();
+    const press = async (name: string): Promise<void> => {
+      [...el.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent!.trim()) === name)!.click();
+      await settle();
+    };
+    const http = TestBed.inject(HttpTestingController);
+    return {
+      press,
+      settle,
+      end: (reason: IdleEnd) => end(reason),
+      asks: () => el.querySelector('ams-leave-confirm h2')?.textContent ?? null,
+      /** The calls that end the session, sent and not answered yet. */
+      logouts: () => http.match('/api/auth/logout'),
+      url: () => TestBed.inject(Router).url,
+    };
+  }
+
+  it('asks first on a page with something unsaved: staying sends nothing, leaving signs out without a second question', async () => {
+    const { press, settle, asks, logouts, url } = await at('/asks');
+    await press('تسجيل الخروج');
+    expect(asks()).toBe('تغييرات لم تُحفظ');
+    expect(logouts()).toHaveLength(0);
+    await press('متابعة التعديل');
+    expect([asks(), logouts().length, url()]).toEqual([null, 0, '/asks']);
+    await press('تسجيل الخروج');
+    await press('تجاهل التغييرات');
+    const [call, ...others] = logouts();
+    expect(others).toEqual([]);
+    call.flush(null);
+    await settle();
+    expect([asks(), url()]).toEqual([null, '/login']);
+  });
+
+  it.each([
+    ['nothing unsaved', '/asks', false],
+    ['no question of its own', '/home', true],
+  ])('signs out at once on a page with %s', async (_, from, typed) => {
+    const { press, settle, asks, logouts, url } = await at(from, typed);
+    await press('تسجيل الخروج');
+    expect(asks()).toBeNull();
+    logouts()[0].flush(null);
+    await settle();
+    expect(url()).toBe('/login');
+  });
+
+  it('a session that ends by itself asks nobody', async () => {
+    const { settle, end, asks, logouts, url } = await at('/asks');
+    end('idle');
+    await settle();
+    expect(asks()).toBeNull();
+    logouts()[0].flush(null);
+    await settle();
+    expect(url()).toBe('/login');
   });
 });

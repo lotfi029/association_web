@@ -379,6 +379,24 @@ describe.each([
     expect(sent('PUT', '/api/roles/r-acc').request.body).toMatchObject({ nameAr: 'محاسب' });
   });
 
+  it('a name it already shares with another role does not stop an edit that leaves the name as it is', async () => {
+    const { press, type, wrong, sent, nothingSent, server } = await open(`${at}r-acc`);
+    server.roles = [ACCOUNTANT, { ...OWN, nameAr: 'محاسب' }, ADMIN_ROLE];
+    await press('تعديل الاسم والوصف');
+    await type('الوصف', 'وصف جديد');
+    await type('اسم الدور', ' محاسب ');
+    await press('حفظ الدور');
+    expect(wrong('اسم الدور')).toBe('');
+    const update = sent('PUT', '/api/roles/r-acc');
+    expect(update.request.body).toEqual({ name: 'Accountant', nameAr: 'محاسب', description: 'وصف جديد' });
+    update.flush({ title: 'Role.X', status: 409, detail: 'x' }, { status: 409, statusText: 'x' });
+    // A new name is still compared with the others.
+    await type('اسم الدور', 'مدير النظام');
+    await press('حفظ الدور');
+    expect(wrong('اسم الدور')).toBe('يوجد دور بهذا الاسم.');
+    nothingSent();
+  });
+
   it('a refused edit stays open and shows the server\'s reason', async () => {
     const { press, sent, refuse, alert, title } = await open(`${at}r-acc`);
     await press('تعديل الاسم والوصف');

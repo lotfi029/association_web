@@ -181,6 +181,8 @@ export class RoleForm {
   }
 
   private async used(f: RoleFields, role: RoleDetail | null): Promise<FieldErrors> {
+    // As in the API: a role keeps the name it has, also one that another role has too.
+    if (role?.nameAr?.trim() === f.nameAr.trim()) return {};
     const others = (await firstValueFrom(this.api.list())).filter((r) => r.id !== role?.id);
     const code = f.code.trim().toLowerCase();
     return {

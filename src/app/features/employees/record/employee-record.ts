@@ -38,8 +38,10 @@ import { EmployeeStep } from './steps/employee-step';
  * import another). */
 export interface EmployeeRecordRouteData {
   readonly overrides: () => Promise<Type<unknown>>;
-  /** «كل ما يستطيع فعله», which opens from that tab. */
+  /** «كل ما يستطيع فعله», which opens from that tab and from «الدخول والأدوار». */
   readonly everything: () => Promise<Type<unknown>>;
+  /** The line that says how much the person can do and opens it, for «الدخول والأدوار»; the other tab has it in itself. */
+  readonly reach: () => Promise<Type<unknown>>;
 }
 
 /** The edits that take the place of the file in its window. */
@@ -145,7 +147,7 @@ export class EmployeeRecord {
   });
 
   // ---- the tabs ----
-  private readonly mayExceptions = computed(() => this.permissions.has(HrPermissions.Employees.AssignPermissions));
+  protected readonly mayExceptions = computed(() => this.permissions.has(HrPermissions.Employees.AssignPermissions));
   protected readonly tabs = computed<readonly DrawerTab[]>(() =>
     this.person()
       ? [
@@ -173,6 +175,10 @@ export class EmployeeRecord {
    * reader looks at another tab. */
   protected readonly overrides = signal<Type<unknown> | null>(null);
   protected readonly exceptionsFor = signal<string | null>(null);
+  /** The last line of «الدخول والأدوار», read when that tab is first opened by who may manage exceptions. */
+  protected readonly reach = signal<Type<unknown> | null>(null);
+  /** Goes up when the person's roles may have changed, so both tabs say anew what the person can do. */
+  protected readonly rolesAsOf = signal(0);
 
   // ---- who may do what ----
   protected readonly isSelf = computed(() => !!this.person() && this.permissions.employeeId() === this.person()?.id);
@@ -231,6 +237,9 @@ export class EmployeeRecord {
       this.exceptionsFor.set(id);
       if (!untracked(this.overrides)) void this.screens.overrides?.().then((c) => this.overrides.set(c));
     });
+    effect(() => {
+      if (this.tab() === 'access' && this.mayExceptions() && !untracked(this.reach)) void this.screens.reach?.().then((c) => this.reach.set(c));
+    });
   }
 
   // ---- the step ----
@@ -261,7 +270,7 @@ export class EmployeeRecord {
     this.changedInStep = false;
     if (reads) {
       this.record.reload();
-      this.assignedRoles.reload();
+      this.rereadRoles();
     }
     if (this.inPage()) return;
     afterNextRender(
@@ -274,7 +283,7 @@ export class EmployeeRecord {
     );
   }
 
-  /** «كل ما يستطيع فعله»: a step that only reads. The tab «الصلاحيات الخاصة», which shows to the same readers, opens it. */
+  /** «كل ما يستطيع فعله»: a step that only reads. «الدخول والأدوار» and «الصلاحيات الخاصة» open it, for who may manage exceptions. */
   protected readonly everything = signal<Type<unknown> | null>(null);
   protected readonly openAll = (): void => {
     this.openStep('all');
@@ -299,8 +308,13 @@ export class EmployeeRecord {
     this.leaveStep();
     this.toast.show(message, 'success');
     this.removal()?.problem.set(null);
-    this.assignedRoles.reload();
+    this.rereadRoles();
     this.reread();
+  }
+
+  private rereadRoles(): void {
+    this.assignedRoles.reload();
+    this.rolesAsOf.update((n) => n + 1);
   }
 
   protected closeWindow(): void {

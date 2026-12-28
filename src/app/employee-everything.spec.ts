@@ -54,11 +54,12 @@ const HR = ['HR.Employees.View', 'HR.Employees.AssignRoles', 'Identity.Roles.Vie
 const ADMIN = [...HR, 'HR.Employees.AssignPermissions', 'Identity.Roles.AssignPermissions'];
 const WINDOW = `/employees?open=${MONA}`;
 const PAGE = `/employees/${MONA}`;
+const ACCOUNTANT = { id: 'r1', name: 'Accountant', nameAr: 'محاسب', description: null, isSystemRole: true, mayGive: true };
 const LINK = 'عرضها كلها';
 const TITLE = 'كل ما يستطيع فعله';
 
 /** A person through the app's own routes. A number for `server.map` is a failed read. */
-async function open(over: Record<string, Over>, { held = ADMIN, url = WINDOW, access = true } = {}) {
+async function open(over: Record<string, Over>, { held = ADMIN, url = WINDOW, access = true, roles = [] as object[] } = {}) {
   const server: { map: PermissionSource[] | number } = { map: mapOf(over) };
   // jsdom lays nothing out, so the focus trap is told what can take the focus.
   const focusable = (el: HTMLElement): boolean => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0;
@@ -79,6 +80,8 @@ async function open(over: Record<string, Over>, { held = ADMIN, url = WINDOW, ac
   const answer = (path: string): unknown => {
     if (path === '/api/employees') return { items: [], totalCount: 0 };
     if (path === '/api/permissions/catalog') return CATALOG;
+    if (path.endsWith('/roles')) return roles;
+    if (path.endsWith('/effect')) return { isHeld: true, permissions: [] };
     const [, id, rest] = /^\/api\/employees\/([^/]+)(\/permissions\/map)?$/.exec(path) ?? [];
     if (!id) return [];
     if (rest) return typeof server.map === 'number' ? server.map : { employeeId: id, permissions: server.map };
@@ -148,6 +151,7 @@ async function open(over: Record<string, Over>, { held = ADMIN, url = WINDOW, ac
   const view = (): HTMLElement | null => root.querySelector<HTMLElement>('[data-testid="employee-everything"]');
   return {
     server,
+    http,
     root,
     reads,
     until,
@@ -300,6 +304,44 @@ describe('«كل ما يستطيع فعله» of a person', () => {
         await o.until(() => expect(o.modules()).toHaveLength(1));
       }
     }
+  });
+
+  it('opens from «الدخول والأدوار» as well, with the same line, and comes back to that tab and its link', async () => {
+    const line = (o: Awaited<ReturnType<typeof open>>): string => o.clean(o.root.querySelector('[data-testid="exceptions-can"]'));
+    const map = { 'Finance.Funds.Manage': role('محاسب'), 'Finance.Funds.View': role('محاسب') };
+    const o = await open(map);
+    await o.press('الدخول والأدوار');
+    await o.until(() => expect(line(o)).toBe('له صلاحيتان من أدواره واستثناءاته. عرضها كلها'));
+    await o.press(LINK);
+    await o.until(() => expect(o.modules()).toHaveLength(1));
+    expect(o.clean(o.windows()[0].querySelector('h2'))).toBe(TITLE);
+    await o.press('رجوع');
+    expect(o.tab()).toBe('الدخول والأدوار');
+    expect(o.clean(document.activeElement)).toBe(LINK);
+    TestBed.resetTestingModule();
+
+    const page = await open(map, { url: `${PAGE}?tab=access`, access: false });
+    await page.until(() => expect(line(page)).toBe('في أدواره واستثناءاته صلاحيتان، ولا تعمل ما دام بلا دخول. عرضها كلها'));
+    await page.press(LINK);
+    await page.until(() => expect(page.modules()).toHaveLength(1));
+    await page.press('إغلاق');
+    expect(page.tab()).toBe('الدخول والأدوار');
+  });
+
+  it('both tabs count anew after a role was removed', async () => {
+    const line = (): string => o.clean([...o.root.querySelectorAll('[data-testid="exceptions-can"]')].find((e) => !e.closest('[hidden]')));
+    const o = await open({ 'Finance.Funds.View': role('محاسب'), 'Inventory.Stock.View': given() }, { roles: [ACCOUNTANT] });
+    await o.press('الصلاحيات الخاصة');
+    await o.until(() => expect(line()).toContain('له صلاحيتان'));
+    await o.press('الدخول والأدوار');
+    await o.until(() => expect(line()).toContain('له صلاحيتان'));
+    await o.press('إزالة دور محاسب');
+    await o.press('إزالة الدور');
+    o.server.map = mapOf({ 'Inventory.Stock.View': given() });
+    o.http.expectOne((r) => r.method === 'DELETE').flush(null);
+    await o.until(() => expect(line()).toContain('له صلاحية واحدة'));
+    await o.press('الصلاحيات الخاصة');
+    await o.until(() => expect(line()).toContain('له صلاحية واحدة'));
   });
 
   it('opens from the page of the person too, in a window at the side that closes to the page', async () => {

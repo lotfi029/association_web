@@ -26,6 +26,7 @@ const ADMIN_ROLE = role({ id: 'r-admin', name: 'Admin', nameAr: 'مدير الن
 /** What the API makes of the new role: nothing in it yet. */
 const NEW = role({ id: 'r-new', name: 'JuniorAccountant', nameAr: 'محاسب مساعد' });
 const ROLES = [ACCOUNTANT, OWN, ADMIN_ROLE];
+const CATALOG = [{ permission: 'Finance.Loans.View', module: 'Finance', entity: 'Loans', action: 'View', labelAr: 'عرض القروض', isDangerous: false, impliedBy: null }];
 const MEMBER: RoleMember = { employeeId: 'e1', employeeNumber: 'EMP_0004', firstNameAr: 'منى', lastNameAr: 'السيد', employmentStatus: 'Active', hasSystemAccess: true, departmentNameAr: 'الحسابات', mayOpen: true };
 
 const READER = ['Identity.Roles.View'];
@@ -62,7 +63,7 @@ async function open(url: string, { held = ADMIN, members = [] }: { held?: readon
           server.listReads++;
           if (server.listFails) r.flush({ title: 'x', detail: 'x' }, { status: 500, statusText: 'x' });
           else r.flush(server.roles);
-        } else if (path === '/api/permissions/catalog') r.flush([]);
+        } else if (path === '/api/permissions/catalog') r.flush(CATALOG);
         else if (path.endsWith('/members')) r.flush(members);
         else {
           const found = [...server.roles, NEW].find((x) => path === `/api/roles/${x.id}`);
@@ -213,6 +214,24 @@ describe('«دور جديد»', () => {
     await press('تعديل الاسم والوصف');
     await press('حفظ الدور');
     await answer(sent('PUT', '/api/roles/r-new'), null);
+    expect(copyFailed()).toBe('');
+  });
+
+  it('under that line the permissions are given on the same page, and the line goes with the first save', async () => {
+    const { root, press, settle, sent, answer, refuse, copyFailed, server } = await filled('r-acc');
+    await press('حفظ الدور');
+    await answer(sent('POST', '/api/roles'), { id: 'r-new' });
+    await refuse(sent('PUT', '/api/roles/r-new/permissions'), 'إحدى الصلاحيات غير متاحة.');
+    root.querySelector<HTMLInputElement>('[data-testid="permission-row-Finance.Loans.View"] input')!.click();
+    await settle();
+    // Only chosen so far: the role is still empty.
+    expect(copyFailed()).toContain('فالدور الآن بلا صلاحيات.');
+    await press('حفظ الصلاحيات');
+    await press('حفظ الصلاحيات');
+    const given = sent('PUT', '/api/roles/r-new/permissions');
+    expect(given.request.body).toEqual({ permissions: ['Finance.Loans.View'] });
+    server.roles = [...ROLES, { ...NEW, permissions: ['Finance.Loans.View'], effectivePermissions: ['Finance.Loans.View'] }];
+    await answer(given, null);
     expect(copyFailed()).toBe('');
   });
 

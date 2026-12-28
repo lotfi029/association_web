@@ -95,15 +95,15 @@ async function walk(s, role, view, api) {
   await window.locator('[data-testid="drawer-page-link"]').click();
   await pg.waitForURL(new RegExp(`/roles/${one.id}$`));
   const page = pg.locator('app-role-page');
-  await page.locator('.ams-pm').waitFor();
+  await page.locator('[data-testid="role-module"]').first().waitFor();
   await page.locator('[data-testid="role-members"]').waitFor();
   await settled(pg);
   check('the full-page icon opens the page, with the same facts and members', (await window.count()) === 0 && same(await words(page, '.facts > div'), facts) && same(await words(page, '[data-testid="role-members"] li'), people));
-  await page.getByRole('button', { name: 'فتح الكل' }).click();
-  await settled(pg);
-  check('the permissions have their Arabic names', (await page.locator('.ams-pm').innerText()).includes(api.label), api.label);
-  const outside = (await page.locator('button').evaluateAll((els) => els.filter((e) => e.offsetParent && !e.closest('.ams-pm')).map((e) => e.innerText.trim()))).filter((b) => EDITS.test(b));
-  const free = await page.locator('.ams-pm__row button:not([disabled])').count();
+  // The page opens on the module the role has most of: for the HR role its own, where this permission is.
+  check('the permissions have their Arabic names', (await page.locator('app-role-permissions').innerText()).includes(api.label), api.label);
+  check(phone ? 'the modules stand one under the other' : 'the modules stand at the side, one shown', (await page.locator('[data-testid="role-rail"]').count()) === (phone ? 0 : 1) && (await page.locator('[data-testid="role-module"]').count()) > 1 === phone);
+  const outside = (await page.locator('button').evaluateAll((els) => els.filter((e) => e.offsetParent && !e.closest('app-role-permissions')).map((e) => e.innerText.trim()))).filter((b) => EDITS.test(b));
+  const free = await page.locator('[data-testid^="permission-row-"] input:not([disabled])').count();
   check('who only reads: a line that says so, and nothing to edit', (await page.locator('[data-testid="role-read-only"]').count()) === (mayEdit ? 0 : 1) && same(outside, mayEdit ? ['تعديل الاسم والوصف'] : []) && free > 0 === mayEdit, `${outside.join(' | ')}; ${free} free rows`);
   await pg.screenshot({ path: picture(`${role}-${view}-page`) });
   await proof.axe(s, `the page, ${view}`);

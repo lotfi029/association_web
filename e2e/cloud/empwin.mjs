@@ -89,7 +89,8 @@ async function walk(s, role, view, people) {
       await visit(pg, `/employees?open=${people.above.id}`);
       await tab(window, 'الصلاحيات الخاصة');
       await window.locator('[data-testid="exception"], [data-testid="exceptions-none"]').first().waitFor();
-      const free = await window.locator('[data-testid="employee-exceptions"] button').count();
+      // «عرضها كلها» only reads
+      const free = await window.locator('[data-testid="employee-exceptions"] button:not([data-testid="exceptions-all"])').count();
       check('the exceptions of a person above HR only show, and say why', free === 0 && (await words(window, '[data-testid="employee-why"]')).join().includes('لا تملكها'), `${free} buttons`);
       await visit(pg, `/employees?open=${plain.id}`);
     }
@@ -123,9 +124,15 @@ async function walk(s, role, view, people) {
     // «كل ما يستطيع فعله» of a person who can do much: exactly what the API says works, each with its source (association_docs#181)
     const works = (await must(role, 'GET', `/api/employees/${people.above.id}/permissions/map`)).permissions.filter((p) => p.isGranted).length;
     await visit(pg, `/employees?open=${people.above.id}`);
+    const all = pg.getByRole('dialog', { name: 'كل ما يستطيع فعله' });
+    await tab(window, 'الدخول والأدوار');
+    await window.locator('[data-testid="exceptions-all"]').click();
+    await all.locator('[data-testid="everything-module"]').first().waitFor();
+    await pg.keyboard.press('Escape');
+    await all.waitFor({ state: 'detached' });
+    check('«كل ما يستطيع فعله» opens from «الدخول والأدوار» and comes back to it', (await words(window, '[role="tab"][aria-selected="true"]'))[0] === 'الدخول والأدوار');
     await tab(window, 'الصلاحيات الخاصة');
     await window.locator('[data-testid="exceptions-all"]').click();
-    const all = pg.getByRole('dialog', { name: 'كل ما يستطيع فعله' });
     const rows = all.locator('[data-testid="everything-module"] li');
     await rows.first().waitFor();
     await settled(pg);

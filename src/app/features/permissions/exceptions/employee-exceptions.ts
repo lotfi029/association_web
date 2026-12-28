@@ -11,10 +11,11 @@ import { cairoDateOf, formatDateOnly } from '@util/date';
 import { permissionModuleAr } from '@util/permission-modules';
 import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
+import { EmployeeReach } from '../everything/employee-reach';
 import type { PermissionCatalogEntry, PermissionMap, PermissionSource } from '../models/permission.model';
 import { PermissionApiService } from '../services/permission-api.service';
 import { ExceptionForm } from './exception-form';
-import { exceptionRules, permissionCountAr, type PersonPermission } from './exception-rules';
+import { exceptionRules, type PersonPermission } from './exception-rules';
 
 interface ExceptionRow {
   readonly permission: string;
@@ -35,7 +36,7 @@ interface ExceptionRow {
  */
 @Component({
   selector: 'app-employee-exceptions',
-  imports: [AmsButton, AmsConfirmDialog, AmsPill, AmsQuickCreate, ExceptionForm],
+  imports: [AmsButton, AmsConfirmDialog, AmsPill, AmsQuickCreate, EmployeeReach, ExceptionForm],
   templateUrl: './employee-exceptions.html',
   styleUrl: './employee-exceptions.scss',
 })
@@ -52,6 +53,8 @@ export class EmployeeExceptions {
   readonly signsIn = input(true);
   /** Opens «كل ما يستطيع فعله» in the record around this tab (association_docs#181). */
   readonly showAll = input<(() => void) | null>(null);
+  /** Goes up when the person's roles may have changed: what they can do is then read again. */
+  readonly asOf = input(0);
 
   private readonly catalog = safeHttpResource<readonly PermissionCatalogEntry[]>(() => '/api/permissions/catalog');
   private readonly map = safeHttpResource<PermissionMap>(() => `/api/employees/${this.employee()}/permissions/map`);
@@ -80,14 +83,6 @@ export class EmployeeExceptions {
     }));
   });
 
-  /** How much the person can do in all, roles included. */
-  protected readonly count = computed(() => this.rules()?.working().length ?? 0);
-  protected readonly can = computed(() => {
-    if (!this.count()) return 'لا صلاحيات له في النظام الآن.';
-    const all = permissionCountAr(this.count());
-    return this.signsIn() ? `له ${all} من أدواره واستثناءاته.` : `في أدواره واستثناءاته ${all}، ولا تعمل ما دام بلا دخول.`;
-  });
-
   protected readonly adding = signal(false);
   protected readonly form = viewChild(ExceptionForm);
 
@@ -110,6 +105,9 @@ export class EmployeeExceptions {
         this.adding.set(false);
         this.cancelling.set(null);
       });
+    });
+    effect(() => {
+      if (this.asOf()) untracked(() => this.map.reload());
     });
   }
 

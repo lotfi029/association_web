@@ -33,14 +33,7 @@
   @if (canChange()) {
     <div><ams-button variant="secondary" (click)="adding.set(true)" data-testid="exception-new">استثناء جديد</ams-button></div>
   }
-  <div class="exc-can" data-testid="exceptions-can">
-    <span>{{ can() }}</span>
-    @if (showAll(); as show) {
-      @if (count()) {
-        <button type="button" (click)="show()" data-opens="all" data-testid="exceptions-all">عرضها كلها</button>
-      }
-    }
-  </div>
+  <app-employee-reach [employee]="employee()" [rules]="rules()" [signsIn]="signsIn()" [showAll]="showAll()" />
 }
 
 <ams-confirm-dialog

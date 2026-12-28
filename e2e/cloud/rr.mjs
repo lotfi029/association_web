@@ -5,6 +5,7 @@
 // changes data.
 //   node e2e/cloud/rr.mjs [Role ...]
 import { IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
+import { must } from './api.mjs';
 import { collectNav, expectedNav, failedCalls, latinWords, launch, log, login, Proof, ROLES, settled, tokenClaims, visibleGuids, visit } from './login.mjs';
 
 ROLES.Auditor = 'kproof.auditor@local';
@@ -125,7 +126,10 @@ async function hrPicksRole(s, name) {
   await settled(pg);
   // The first option is «اختر الدور».
   const options = (await select.locator('option').allInnerTexts()).slice(1).map((o) => o.trim());
-  proof.check(`${name}: the role list is there, in Arabic, with only the roles HR may give`, options.length > 0 && options.every((o) => ['الموارد البشرية', 'مدير إدارة', 'موظف'].includes(o)), options.join('، '));
+  // What the API says HR may give: its three default roles, and any role the association added inside HR's own permissions.
+  const givable = (await must('HR', 'GET', '/api/roles')).filter((r) => r.mayGive).map((r) => r.nameAr ?? r.name);
+  const defaults = ['الموارد البشرية', 'مدير إدارة', 'موظف'];
+  proof.check(`${name}: the role list is there, in Arabic, with only the roles HR may give`, options.length > 0 && options.every((o) => givable.includes(o)) && defaults.every((d) => givable.includes(d)) && !givable.includes('مدير النظام'), options.join('، '));
   const failed = failedCalls(s.net);
   proof.check(`${name}: and no refused call`, failed.length === 0, failed.join(' | '));
   await window.locator('[data-testid="emp-step-back"]').click();

@@ -8,7 +8,6 @@ const APP = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
 const INSIDE = {
   AmsCalendar: 'ams-field (date) and ams-date-range',
   AmsDateInput: 'ams-field (date)',
-  AmsDrawerPage: 'renders a record window as a page; needs a real record',
   AmsFitRows: 'ams-list-frame',
   AmsTableGroup: 'ams-report-shell',
 };

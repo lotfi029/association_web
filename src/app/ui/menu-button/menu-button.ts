@@ -22,7 +22,7 @@ export interface MenuItem {
   imports: [RouterLink, AmsIcon],
   template: `
     @if (items().length === 1 && items()[0].path !== null) {
-      <a class="ams-menu-button__btn" [routerLink]="items()[0].path" [queryParams]="items()[0].query" [attr.data-action-id]="items()[0].id">
+      <a class="ams-menu-button__btn" [class.ams-menu-button__btn--secondary]="variant() === 'secondary'" [routerLink]="items()[0].path" [queryParams]="items()[0].query" [attr.data-action-id]="items()[0].id">
         <ams-icon name="plus" [size]="16" />{{ items()[0].label }}
       </a>
     } @else if (items().length > 0) {

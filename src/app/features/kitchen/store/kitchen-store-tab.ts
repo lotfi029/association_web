@@ -11,6 +11,8 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsLoadError } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { arabicIncludes } from '@util/arabic-normalize';
@@ -49,8 +51,9 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-kitchen-kitchen-store-tab',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsField, AmsListFrame, AmsPager, AmsTable, KitchenLineWindow, StoreItemWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsField, AmsListFrame, AmsLoadError, AmsPageFrame, AmsPager, AmsTable, KitchenLineWindow, StoreItemWindow],
   template: `
+    <ams-page-frame>
     <ams-list-frame
       heading="المخزن"
       testId="kitchen-store"
@@ -66,28 +69,21 @@ const COLUMNS: readonly TableColumn[] = [
       (searchTyped)="search.set($event.trim())"
       (listPicked)="pick($event)"
       (retried)="retry()"
+      (fitRows)="paging.fitTo($event)"
     >
-      <span listSummary data-testid="store-summary">{{ summary() }}</span>
+      <span listSummary data-testid="store-summary">{{ store.hasValue() ? summary() : '—' }}</span>
       @if (unread(); as what) {
-        <div listSummary role="alert">
-          {{ what }}
-          <button type="button" class="linklike" (click)="retry()">إعادة المحاولة</button>
-        </div>
+        <ams-load-error listSummary [compact]="true" [message]="what" (retried)="retry()" />
       }
       @if (warehouseOptions().length > 1) {
         <ams-field listActions kind="select" aria-label="مخزن المطبخ" [options]="warehouseOptions()" [value]="warehouseShown()" (valueChange)="chooseWarehouse($event)" data-testid="store-warehouse" />
       }
-      <ams-table label="المخزن" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="item.open($event.itemId)">
+      <ams-table label="المخزن" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="item.open($event.itemId)">
         <ng-template amsCellTemplate="item" let-row>
-          <div class="cell">
-            <strong>{{ row.itemNameAr ?? '—' }}</strong>
-            @if (unitOf(row.itemId); as unit) {
-              <span>{{ unit }}</span>
-            }
-            @if (left().get(row.itemId); as l) {
-              <span class="left">{{ leftText(l) }}</span>
-            }
-          </div>
+          <strong class="ams-row__name" [title]="row.itemNameAr ?? ''">{{ row.itemNameAr ?? '—' }}</strong>
+          @let unit = unitOf(row.itemId);
+          @let l = left().get(row.itemId);
+          <span class="ams-row__sub">{{ unit }}@if (l) {@if (unit) { · }<span class="left">{{ leftText(l) }}</span>}</span>
         </ng-template>
         <ng-template amsCellTemplate="action" let-row>
           @if (canReturn() && left().get(row.itemId); as l) {
@@ -95,8 +91,9 @@ const COLUMNS: readonly TableColumn[] = [
           }
         </ng-template>
       </ams-table>
-      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" (pageChanged)="paging.changed($event)" />
+      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
     </ams-list-frame>
+    </ams-page-frame>
 
     <!-- One window at a time: the line takes the item's place, and closing it gives the item back. -->
     <app-kitchen-store-item-window
@@ -115,8 +112,7 @@ const COLUMNS: readonly TableColumn[] = [
   `,
   styleUrl: '../shared/kitchen-records.scss',
   styles: `
-    .cell .left { color: var(--warning); font-weight: 500; }
-    .linklike { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+    .left { color: var(--warning); font-weight: 500; }
   `,
 })
 export class KitchenStoreTab {
@@ -208,7 +204,7 @@ export class KitchenStoreTab {
     if (this.store.value()?.storeWarehouseId === null) return 'لم يُضف مخزن للمطبخ بعد.';
     return this.search() ? 'لا يوجد صنف بهذا البحث.' : this.picked().empty;
   });
-  protected readonly paging = new PagingQuery(() => [this.chosen(), this.picked().key, this.search()], { total: () => this.shown().length });
+  protected readonly paging = new PagingQuery(() => [this.chosen(), this.picked().key, this.search()], { total: () => this.shown().length, fit: true });
   protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
   /** The store's name, and what all of it is worth for who may see money. */
   protected readonly summary = computed(() => {

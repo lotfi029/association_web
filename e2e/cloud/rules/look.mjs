@@ -53,7 +53,7 @@ export function look(root) {
     if (['checkbox', 'radio'].includes(type) || ['switch', 'checkbox'].includes(role)) return 'check';
     if (role === 'radio') return stacked(el) ? 'opener' : 'segment';
     if (['input', 'select', 'textarea'].includes(el.localName)) return el.localName === 'textarea' ? 'area' : 'field';
-    if (['menuitem', 'option'].includes(role) || el.matches('app-sidebar .sb__scroll :is(a, button):not(ams-pin-button *)')) return 'menu';
+    if (['menuitem', 'option'].includes(role) || el.matches('app-sidebar .sb__scroll :is(a, button):not(ams-pin-button *), app-hub-side nav :is(a, button)')) return 'menu';
     const s = css(el);
     const bare = !painted(el) && parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) < 8;
     if (el.localName === 'a' && !painted(el)) return 'link';
@@ -89,6 +89,16 @@ export function look(root) {
     if (c.kind === 'button' && !c.text && frames.some((f) => c.r.left >= f.left - 1 && c.r.right <= f.right + 1 && c.r.top >= f.top - 1 && c.r.bottom <= f.bottom + 1)) c.kind = 'inner';
   }
 
+  /** The cards of each strip, by the element that lays them out: the wrappers around a card hold nothing but it. */
+  const strips = new Map();
+  for (const el of root.querySelectorAll('*')) {
+    if (!(el.offsetHeight >= 56 && el.offsetWidth >= 60) || el.closest('table, svg, [role="dialog"] header')) continue;
+    if (parseFloat(css(el).borderTopLeftRadius) < 8 || !(bordered(el) || css(el).boxShadow !== 'none') || !visible(el)) continue;
+    let up = el;
+    while (up.parentElement && up.parentElement !== root && !/grid|flex/.test(css(up.parentElement).display)) up = up.parentElement;
+    if (up.parentElement) strips.set(up.parentElement, [...(strips.get(up.parentElement) ?? []), { el, slot: up, r: box(el) }]);
+  }
+
   // The accent colour as the browser writes it: the main button is painted with it.
   const swatch = document.createElement('i');
   swatch.style.background = 'var(--accent)';
@@ -121,5 +131,5 @@ export function look(root) {
     rule, part: part(el), text: named(el), says,
     box: { x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height },
   });
-  return { root, vw, css, box, visible, painted, bordered, words, text, controls, mains, floor, fault };
+  return { root, vw, css, box, visible, painted, bordered, words, text, controls, strips, mains, floor, fault };
 }

@@ -131,11 +131,6 @@
     height: var(--ctl-h-touch);
   }
 
-  /* The reports search: the label's 1px border would leave its input at 42px. */
-  :root .rcat__search.rcat__search {
-    height: 46px;
-  }
-
   :root .rcat__search.rcat__search input {
     align-self: stretch;
     font-size: var(--fs-field-phone);

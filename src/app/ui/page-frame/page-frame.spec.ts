@@ -1,7 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AmsDrawer, AmsDrawerPage } from '@ui/drawer/drawer';
 import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsPageFrame, frameLayout } from './page-frame';
 
 const AT_REST = { figuresMove: false, tight: false };
@@ -53,6 +56,38 @@ describe('AmsPageFrame', () => {
     const el = fixture.nativeElement as HTMLElement;
     const order = [...el.querySelectorAll('h1, #new, #figures, #own-tabs, #rows, #pager')].map((e) => e.id || e.tagName);
     expect(order).toEqual(['H1', 'new', 'figures', 'own-tabs', 'rows', 'pager']);
+  });
+
+  it('a part deep in the content gives it what must stay, and takes it back when it goes', () => {
+    @Component({
+      imports: [AmsDrawer, AmsDrawerPage, AmsPageFrame, AmsRecordTop],
+      template: `
+        <ams-page-frame>
+          @if (shown()) {
+            <div amsDrawerPage>
+              <ams-record-top heading="دفعة" backLabel="الدفعات" backLink="/"><button recordMain type="button" id="main">صرف</button></ams-record-top>
+              <ams-drawer sizeKey="x" [open]="true" [tabs]="[{ id: 'a', label: 'أ' }, { id: 'b', label: 'ب' }]" activeTabId="a">
+                <p id="content">المحتوى</p>
+                <button amsDrawerFoot type="button" id="foot">تعديل</button>
+              </ams-drawer>
+            </div>
+          }
+        </ams-page-frame>
+      `,
+    })
+    class RecordPage {
+      readonly shown = signal(true);
+    }
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(RecordPage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const inTop = () => ['h1', '#main', '[role="tablist"]', '#foot', '#content'].map((q) => !!el.querySelector(`.ams-frame__top ${q}`));
+    expect(inTop()).toEqual([true, true, true, true, false]);
+    expect(el.querySelectorAll('h1, #main, [role="tablist"], #foot').length).toBe(4);
+    fixture.componentInstance.shown.set(false);
+    fixture.detectChanges();
+    expect(el.querySelector('h1, #main, [role="tablist"], #foot')).toBeNull();
   });
 
   it('a list inside counts its rows by its own box, not by the window', () => {

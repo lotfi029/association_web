@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, InjectionToken, Injector, input, signal, type Signal, type TemplateRef, viewChild, type WritableSignal } from '@angular/core';
+import { afterEveryRender, afterNextRender, Component, computed, DestroyRef, effect, ElementRef, forwardRef, inject, InjectionToken, Injector, input, signal, type Signal, type TemplateRef, untracked, viewChild, type WritableSignal } from '@angular/core';
 import { mediaSignal, NARROW_QUERY } from '@util/media';
 
 /** The least height the content may have. With less, the figures move into it; with still less, the whole frame scrolls as one. */
@@ -19,10 +19,41 @@ export interface PageAround {
   readonly tabs: Signal<TemplateRef<unknown> | undefined>;
   /** The id of the panel its tabs open. */
   readonly panelId: Signal<string | null>;
+  /** The page's menu of what it can create. It gets whether it stands in the main button's place: only where the screen has no main
+   * button of its own, so there is one of them. */
+  readonly menu: Signal<TemplateRef<{ $implicit: boolean }> | undefined>;
+  /** A list of the page's sections, beside the content. It gets whether it must fold into one button: the frame has no room for all
+   * of it, and a list that scrolls beside the content would be a second scrolling area. */
+  readonly side: Signal<TemplateRef<{ $implicit: boolean }> | undefined>;
   /** The screen has a frame: the frame shows these parts, so the page around does not. */
   readonly framed: WritableSignal<boolean>;
 }
 export const AMS_PAGE_AROUND = new InjectionToken<PageAround>('AMS_PAGE_AROUND');
+
+/** What a part inside the frame may give it, so that it stays while the part scrolls: a list its buttons, a record's inline drawer its
+ * tabs and its buttons. A part takes back what it gave (`null`) when it goes. */
+export interface PageFrameHost {
+  /** The page around shows the title. */
+  readonly named: Signal<boolean>;
+  /** A record's whole top (`ams-record-top`). */
+  readonly top: WritableSignal<TemplateRef<unknown> | null>;
+  /** What stands at the end of the title's row; its main button's place has the class `ams-main`. */
+  readonly ends: WritableSignal<TemplateRef<unknown> | null>;
+  readonly tabs: WritableSignal<TemplateRef<unknown> | null>;
+}
+export const AMS_PAGE_FRAME = new InjectionToken<PageFrameHost | null>('AMS_PAGE_FRAME');
+
+/** Gives the frame `part` while `when` says so. For an injection context. */
+export function givesFrame(slot: WritableSignal<TemplateRef<unknown> | null> | undefined, part: () => TemplateRef<unknown> | undefined, when: () => boolean): void {
+  if (!slot) return;
+  let gave: TemplateRef<unknown> | null = null;
+  const give = (next: TemplateRef<unknown> | null): void => {
+    if (untracked(slot) === gave) slot.set(next);
+    gave = next;
+  };
+  effect(() => give(when() ? (part() ?? null) : null));
+  inject(DestroyRef).onDestroy(() => give(null));
+}
 
 export interface FrameLayout {
   /** The figures move with the content. */
@@ -44,6 +75,8 @@ export function frameLayout(room: number, figures: number, narrow: boolean, was:
  * Slots: `[frameTitle]` the title, `[frameActions]` other buttons and `[frameMain]` the main one at the end of its row,
  * `[frameFigures]`, `[frameTabs]`, `[frameFind]` the search and filters, the default slot the content, `[framePager]`. A part
  * that has its own title row (`ams-record-top`) goes in `[frameTitle]`; `ams-list-frame`, which has all of these, is the content.
+ * A list under the title of the page around it, a record's top, an inline drawer and a report give the frame what must stay by
+ * themselves (`PageFrameHost`), so a page that is made of one of them only puts the frame around it.
  *
  * - The content scrolls, or the one part inside it with the class `ams-frame-scroll`. Never both.
  * - A home gives `sectionRows`, the most rows a section shows, and marks each section's list with `frameRows`. When they do not
@@ -64,10 +97,19 @@ export function frameLayout(room: number, figures: number, narrow: boolean, was:
           <div class="ams-frame__around"><ng-container [ngTemplateOutlet]="title" /></div>
         }
         <div class="ams-frame__own" [class.sr-only]="around?.title()"><ng-content select="[frameTitle]" /></div>
+        @if (top(); as record) {
+          <div class="ams-frame__own"><ng-container [ngTemplateOutlet]="record" /></div>
+        }
         @if (around?.aside(); as aside) {
           <ng-container [ngTemplateOutlet]="aside" />
         }
+        @if (around?.menu(); as menu) {
+          <div class="ams-frame__menu" [class.ams-main]="!ownMain()"><ng-container [ngTemplateOutlet]="menu" [ngTemplateOutletContext]="{ $implicit: !ownMain() }" /></div>
+        }
         <div class="ams-frame__actions"><ng-content select="[frameActions]" /></div>
+        @if (ends(); as ends) {
+          <ng-container [ngTemplateOutlet]="ends" />
+        }
         <div class="ams-frame__main ams-main"><ng-content select="[frameMain]" /></div>
       </div>
       @if (!figuresMove()) {
@@ -76,9 +118,15 @@ export function frameLayout(room: number, figures: number, narrow: boolean, was:
       @if (around?.tabs(); as tabs) {
         <div><ng-container [ngTemplateOutlet]="tabs" /></div>
       }
+      @if (tabs(); as own) {
+        <div><ng-container [ngTemplateOutlet]="own" /></div>
+      }
       <ng-content select="[frameTabs]" />
       <ng-content select="[frameFind]" />
     </div>
+    @if (around?.side(); as side) {
+      <div class="ams-frame__side"><ng-container [ngTemplateOutlet]="side" [ngTemplateOutletContext]="{ $implicit: folded() }" /></div>
+    }
     <div #body class="ams-frame__body" [attr.role]="around?.panelId() ? 'tabpanel' : null" [attr.id]="around?.panelId() ?? null">
       <div #content class="ams-frame__content">
         @if (figuresMove()) {
@@ -89,13 +137,26 @@ export function frameLayout(room: number, figures: number, narrow: boolean, was:
     </div>
     <div class="ams-frame__foot"><ng-content select="[framePager]" /></div>
   `,
-  host: { class: 'ams-frame', '[class.ams-frame--tight]': 'tight()', '[class.ams-frame--named]': '!!around?.title()', '[style.--frame-under.px]': 'under()' },
+  host: {
+    class: 'ams-frame',
+    '[class.ams-frame--tight]': 'tight()',
+    '[class.ams-frame--named]': 'named()',
+    '[class.ams-frame--sided]': '!!around?.side() && !folded()',
+    '[style.--frame-under.px]': 'under()',
+  },
+  providers: [{ provide: AMS_PAGE_FRAME, useExisting: forwardRef(() => AmsPageFrame) }],
 })
-export class AmsPageFrame {
-  /** A home: the most rows each `frameRows` list shows. */
+export class AmsPageFrame implements PageFrameHost {
+  /** A home: the most rows each `frameRows` list shows. `null` = all of them, and the content scrolls. */
   readonly sectionRows = input<number | null>(null);
+  /** A home: how many rows each `frameRows` list may show now. A section with more says «عرض الكل». */
+  readonly shownRows = signal<number | null>(null);
 
   protected readonly around = inject(AMS_PAGE_AROUND, { optional: true });
+  readonly named = computed(() => !!this.around?.title());
+  readonly top = signal<TemplateRef<unknown> | null>(null);
+  readonly ends = signal<TemplateRef<unknown> | null>(null);
+  readonly tabs = signal<TemplateRef<unknown> | null>(null);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
@@ -107,11 +168,24 @@ export class AmsPageFrame {
   protected readonly tight = signal(false);
   /** The height at the frame's end that the fixed main button or the keyboard covers. */
   protected readonly under = signal(0);
+  /** The screen shows a main button of its own, whoever gave it: the page's menu then steps back. */
+  protected readonly ownMain = signal(false);
+  /** The side list is one button: narrow, or not enough room for the whole list. */
+  protected readonly folded = signal(false);
+  /** The height the whole side list needs, from the last time it was not folded. */
+  private sideHeight = 0;
 
   constructor() {
     this.around?.framed.set(true);
     const destroyed = inject(DestroyRef);
     destroyed.onDestroy(() => this.around?.framed.set(false));
+    if (this.around) {
+      afterEveryRender({ read: () => this.ownMain.set([...this.host.querySelectorAll(`${MAIN}:not(.ams-frame__menu)`)].some((e) => e.childElementCount > 0)) });
+    }
+    effect(() => {
+      this.sectionRows();
+      afterNextRender({ read: () => this.fitSections(this.area()) }, { injector: this.injector });
+    });
     afterNextRender(() => {
       let next = 0;
       const again = (): void => {
@@ -134,8 +208,13 @@ export class AmsPageFrame {
 
   private measure(observer: ResizeObserver | null): void {
     const { host } = this;
-    const box = host.getBoundingClientRect();
-    if (!box.height) return;
+    // Scrolling as one, it reaches into the page's padding (negative margins): the room it is given is the same either way.
+    const around = getComputedStyle(host);
+    const all = host.getBoundingClientRect();
+    const top = all.top - (parseFloat(around.marginTop) || 0);
+    const bottom = all.bottom + (parseFloat(around.marginBottom) || 0);
+    const box = { top, bottom, height: bottom - top };
+    if (!all.height) return;
 
     const main = [...host.querySelectorAll<HTMLElement>(MAIN)].find((e) => getComputedStyle(e).position === 'fixed');
     if (main) observer?.observe(main); // its height changes with a refusal or a question
@@ -146,25 +225,42 @@ export class AmsPageFrame {
 
     // What stays is everything from the first part to the last one but the part that scrolls, whichever way they lie now.
     const parts = [...host.children].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
-    const scrolls = host.querySelector<HTMLElement>(SCROLLS) ?? this.body().nativeElement;
+    const scrolls = this.area();
+    observer?.observe(scrolls); // it alone gives way when a pager comes under it
     const figures = host.querySelector<HTMLElement>('.ams-frame__figures')?.offsetHeight ?? 0;
     const fixed = parts[parts.length - 1].bottom - parts[0].top - scrolls.offsetHeight - (this.figuresMove() ? 0 : figures);
     const layout = frameLayout(box.height - under - fixed, figures, this.narrow(), { figuresMove: this.figuresMove(), tight: this.tight() });
     this.short.set(layout.figuresMove);
     this.tight.set(layout.tight);
 
+    const side = host.querySelector<HTMLElement>('.ams-frame__side');
+    if (side) {
+      if (!this.folded()) this.sideHeight = side.offsetHeight;
+      const top = host.querySelector<HTMLElement>('.ams-frame__top')?.getBoundingClientRect().bottom ?? box.top;
+      this.folded.set(this.narrow() || layout.tight || this.sideHeight > box.bottom - under - top);
+    }
+
     this.fitSections(scrolls);
     if (opened) afterNextRender({ write: () => this.showField() }, { injector: this.injector });
   }
 
+  /** What scrolls: the part that says so, else the content. */
+  private area(): HTMLElement {
+    return this.host.querySelector<HTMLElement>(SCROLLS) ?? this.body().nativeElement;
+  }
+
   /** Fewer rows in each section until the content fits, down to one. Where the content moves anyway, all of them. */
   private fitSections(area: HTMLElement): void {
-    const most = this.sectionRows();
-    if (most === null) return;
+    const show = (rows: number | null): void => {
+      if (rows === null) delete this.host.dataset['rows'];
+      else this.host.dataset['rows'] = String(rows);
+      this.host.style.setProperty('--frame-rows', rows === null ? null : String(rows));
+    };
+    let rows = untracked(this.sectionRows);
+    show(rows);
     const moves = this.narrow() || this.tight();
-    let rows = most;
-    this.host.dataset['rows'] = String(rows);
-    while (!moves && rows > 1 && area.scrollHeight > area.clientHeight + 1) this.host.dataset['rows'] = String(--rows);
+    while (rows !== null && !moves && rows > 1 && area.scrollHeight > area.clientHeight + 1) show(--rows);
+    this.shownRows.set(rows);
   }
 
   /** The keyboard has opened: the field in use, brought above it. */

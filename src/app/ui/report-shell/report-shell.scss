@@ -128,15 +128,70 @@
   cursor: pointer;
 }
 
+.rshell__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+
 .rshell__body {
   min-width: 0;
 }
 
 .rshell__metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--s3);
   margin-bottom: var(--s4);
+}
+
+// On a page frame the rows get the room: the parts over them are few and close.
+.rshell__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+
+  h2 {
+    font-size: var(--fs-page);
+    line-height: 1.4;
+
+    @include bp.bp-phone {
+      font-size: var(--fs-page-phone);
+    }
+  }
+}
+
+.rshell__about {
+  margin-bottom: var(--s3);
+  color: var(--text-2);
+
+  h2 {
+    font-size: var(--fs-card);
+    color: var(--heading);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+:host-context(.ams-frame) {
+  gap: var(--s3);
+
+  .rshell__head {
+    gap: var(--s2);
+    padding: var(--s2) var(--s4);
+
+    // Nothing to choose and nothing to say.
+    &:empty {
+      display: none;
+    }
+  }
+
+  .rshell__filters {
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
 .rshell__view {
@@ -192,12 +247,6 @@
   p {
     margin: var(--s1) 0 var(--s3);
   }
-}
-
-.rshell__loading {
-  padding: var(--s6);
-  text-align: center;
-  color: var(--text-3);
 }
 
 .inline-hint {

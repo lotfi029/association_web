@@ -76,7 +76,7 @@
 table {
   border-collapse: collapse;
   width: 100%;
-  min-width: 760px;
+  min-width: min(760px, var(--columns, 7) * 110px); // with less room it is cards (`fitWidth`)
 }
 
 // Design v2 table: head 42px, 12/700 in --th-fg on --th-bg with a --th-bd rule; rows 56px, hover --row-hover.

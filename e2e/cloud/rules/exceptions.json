@@ -39,5 +39,17 @@
   {"page": "design-system", "rule": "touch", "part": "ams-segmented button.ams-seg__btn", "sizes": [768], "reason": "For ticket 254: 60 by 32px, too small for a finger"},
   {"page": "design-system", "rule": "touch", "part": "ams-table button.ams-name__open", "sizes": [768], "reason": "For ticket 254: 59 by 16px, too small for a finger"},
   {"page": "design-system", "rule": "touch", "part": "app-design-system-page button", "sizes": [768, 390], "reason": "For ticket 254: 49 by 30px, too small for a finger"},
-  {"page": "design-system", "rule": "touch", "part": "app-ds-parts button.ams-date__btn", "sizes": [768], "reason": "For ticket 254: 32 by 30px, too small for a finger"}
+  {"page": "design-system", "rule": "touch", "part": "app-ds-parts button.ams-date__btn", "sizes": [768], "reason": "For ticket 254: 32 by 30px, too small for a finger"},
+  {"page": "reports.inventory", "rule": "heights", "part": "ams-pin-button button.ams-pin", "sizes": [1024], "reason": "For ticket 254, half A: 44px instead of 38 under a finger over 900px. Take it off when the two halves are one"},
+  {"page": "reports.kitchen", "rule": "heights", "part": "ams-pin-button button.ams-pin", "sizes": [1024], "reason": "For ticket 254, half A: 44px instead of 38 under a finger over 900px. Take it off when the two halves are one"},
+  {"page": "reports.finance", "rule": "heights", "part": "ams-pin-button button.ams-pin", "sizes": [1024], "reason": "For ticket 254, half A: 44px instead of 38 under a finger over 900px. Take it off when the two halves are one"},
+  {"page": "report", "rule": "heights", "part": "ams-pager button", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254, half A: 36px instead of 32 or 38. Take it off when the two halves are one"},
+  {"page": "report", "rule": "heights", "part": "ams-pager button.ams-pager__btn.ams-pager__step", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254, half A: 36px instead of 32 or 38. Take it off when the two halves are one"},
+  {"page": "report", "rule": "heights", "part": "ams-report-shell button.ams-btn.ams-btn--primary.ams-btn--sm", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254, half A: 32px instead of 38. Take it off when the two halves are one"},
+  {"page": "report", "rule": "heights", "part": "ams-report-shell button.ams-btn.ams-btn--secondary.ams-btn--sm", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254, half A: 32px instead of 38. Take it off when the two halves are one"},
+  {"page": "report", "rule": "heights", "part": "ams-table button.ams-btn.ams-btn--ghost.ams-btn--sm.ams-btn--icon", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254, half A: 32px instead of 38. Take it off when the two halves are one"},
+  {"page": "report", "rule": "row", "part": "ams-pager button", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254, half A: 36px beside the box of 38. Take it off when the two halves are one"},
+  {"page": "report", "rule": "row", "part": "ams-pager button.ams-pager__btn.ams-pager__step", "sizes": [1920, 1440, 1366], "reason": "For ticket 254, half A: 36px beside the box of 38. Take it off when the two halves are one"},
+  {"page": "report", "rule": "touch", "part": "ams-phone-filters button.ams-date__btn", "sizes": [768], "reason": "For ticket 254, half A: 32 by 30px. Take it off when the two halves are one"},
+  {"page": "report", "rule": "touch", "part": "ams-phone-filters label.rshell__check", "sizes": [768], "reason": "For ticket 254, half A: 38px high. Take it off when the two halves are one"}
 ]

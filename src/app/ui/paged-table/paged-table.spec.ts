@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsCellTemplateDirective } from '@ui/table/table';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AmsPagedTable } from './paged-table';
@@ -56,6 +57,26 @@ describe('ams-paged-table', () => {
     const custom = [...fixture.nativeElement.querySelectorAll('.custom-cell')].map((b: Element) => b.textContent);
     expect(custom).toContain('مسودة!');
     expect(custom).toContain('معتمد!');
+  });
+
+  it('as the list of an ams-list-frame it leaves its pager under the rows that scroll', () => {
+    @Component({
+      imports: [AmsListFrame, AmsPagedTable],
+      template: `
+        <ams-list-frame heading="الأصناف" testId="x" [rowCount]="1">
+          <ams-paged-table [asList]="true" [columns]="columns" [rows]="rows" [rowId]="rowId" [cellText]="cellText" [page]="1" [pageSize]="20" [totalCount]="45" />
+        </ams-list-frame>
+      `,
+    })
+    class InList extends Host {}
+    const fixture = TestBed.createComponent(InList);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelectorAll('ams-pager').length).toBe(1);
+    expect(el.querySelector('.ams-list__rows ams-table')).not.toBeNull();
+    expect(el.querySelector('.ams-list__rows ams-pager')).toBeNull();
+    // The list scrolls the rows, not the table inside it.
+    expect(el.querySelectorAll('.ams-frame-scroll').length).toBe(1);
   });
 
   it('pages through ams-pager and keeps its pageChanged output', () => {

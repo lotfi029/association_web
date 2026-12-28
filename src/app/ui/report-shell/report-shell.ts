@@ -12,6 +12,7 @@ import {
   linkedSignal,
   output,
   signal,
+  type TemplateRef,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -20,7 +21,9 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsFitRows } from '@ui/fit-rows/fit-rows';
 import { AmsIcon, IconName } from '@ui/icon/icon';
+import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsMetric } from '@ui/metric/metric';
+import { AMS_PAGE_FRAME, givesFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPrintPage } from '@ui/print-page/print-page';
@@ -46,6 +49,11 @@ const CARD_HEIGHT = 240;
 /** What a report puts around its rows: the table's toolbar and head, the footer and the page's end. */
 const AROUND_ROWS = 220;
 const METRICS_HEIGHT = 130;
+/** Over the rows: the table's toolbar and its column titles. */
+const OVER_ROWS = 107;
+/** On a page frame the toolbar is lower, and the count is of the frame's own room, which also holds what the report is and the pager. */
+const OVER_ROWS_IN_FRAME = 89;
+const AROUND_ROWS_IN_FRAME = OVER_ROWS_IN_FRAME + 35 + 75;
 
 export type ReportStatus = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -84,6 +92,7 @@ interface PrintRun {
     AmsField,
     AmsFitRows,
     AmsIcon,
+    AmsLoading,
     AmsMetric,
     AmsPager,
     AmsPhoneFilters,
@@ -126,6 +135,11 @@ export class AmsReportShell {
   protected readonly noMatchHint = 'غيّر الاختيارات أو امسحها.';
 
   private readonly filterRow = viewChild<ElementRef<HTMLElement>>('filterRow');
+
+  /** The page is on a page frame (association_docs#254): the filters, the column titles and the pager stay, and the rows scroll. */
+  protected readonly frame = inject(AMS_PAGE_FRAME, { optional: true });
+  protected readonly underTitle = computed(() => !!this.frame?.named());
+  private readonly ends = viewChild<TemplateRef<unknown>>('ends');
 
   /** Required first (plan §R.3), each group in registry order. */
   protected readonly fields = computed(() => {
@@ -201,7 +215,10 @@ export class AmsReportShell {
     // Inventory and Kitchen pages draw their tables closer (`styles/_j.scss`).
     return this.host.closest('[data-density="compact"]') ? DENSE_ROW_HEIGHT : ROW_HEIGHT;
   });
-  protected readonly reserve = computed(() => AROUND_ROWS + (this.vm().hasMetrics ? METRICS_HEIGHT : 0));
+  protected readonly reserve = computed(() => (this.frame ? AROUND_ROWS_IN_FRAME : AROUND_ROWS) + (this.vm().hasMetrics ? METRICS_HEIGHT : 0));
+  /** As many bars stand where the rows will be. */
+  protected readonly fitted = signal(5);
+  protected readonly overRows = this.frame ? OVER_ROWS_IN_FRAME : OVER_ROWS;
   /** What the measure in use was taken for. */
   private fittedFor = '';
 
@@ -214,6 +231,7 @@ export class AmsReportShell {
     const run = this.currentRun();
     if (this.status() === 'ready' && (measuredFor === this.fittedFor || run?.progress || run?.tables)) return;
     this.fittedFor = measuredFor;
+    this.fitted.set(rows);
     this.query().fit(rows);
   }
 
@@ -257,6 +275,7 @@ export class AmsReportShell {
   });
 
   constructor() {
+    givesFrame(this.frame?.ends, () => this.ends(), () => this.underTitle());
     const onCards = (event: MediaQueryListEvent) => this.inCards.set(event.matches);
     this.cards.addEventListener('change', onCards);
     inject(DestroyRef).onDestroy(() => {

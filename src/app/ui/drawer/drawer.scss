@@ -386,6 +386,13 @@
     border-top: 0;
     padding-inline: 0;
   }
+
+  // At the end of the title's row of a page frame; up to 900px it is the bar over the bottom one (`_frame.scss`).
+  &__foot--frame {
+    padding: 0;
+    border-top: 0;
+    background: none;
+  }
 }
 
 // D3: the drawer rendered as a page section (`AMS_DRAWER_PAGE`) — a card, no scrim, no header; the body grows with the

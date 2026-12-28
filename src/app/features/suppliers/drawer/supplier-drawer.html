@@ -40,14 +40,13 @@
             </dl>
             <div class="form-actions">
               @if (permissions.has(SuppliersPermissions.Suppliers.Update)) {
-                <ams-button variant="secondary" size="sm" (click)="startEditInfo()"
+                <ams-button variant="secondary" (click)="startEditInfo()"
                   >تعديل</ams-button
                 >
               }
               @if (permissions.has(SuppliersPermissions.Suppliers.ChangeStatus)) {
                 <ams-button
                   variant="ghost"
-                  size="sm"
                   [disabled]="togglingActive()"
                   (click)="toggleActive()"
                 >
@@ -104,10 +103,10 @@
               <p class="inline-error">{{ msg }}</p>
             }
             <div class="form-actions">
-              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()"
+              <ams-button variant="primary" [disabled]="savingInfo()" (click)="saveInfo()"
                 >حفظ</ams-button
               >
-              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)"
+              <ams-button variant="ghost" (click)="editingInfo.set(false)"
                 >إلغاء</ams-button
               >
             </div>
@@ -167,7 +166,7 @@
 
             @if (permissions.has(SuppliersPermissions.SupplierProducts.Link)) {
               @if (!showLinkForm()) {
-                <ams-button variant="secondary" size="sm" (click)="openLinkForm()"
+                <ams-button variant="secondary" (click)="openLinkForm()"
                   >+ ربط صنف</ams-button
                 >
               } @else {
@@ -187,12 +186,11 @@
                   <div class="form-actions">
                     <ams-button
                       variant="primary"
-                      size="sm"
                       [disabled]="linking()"
                       (click)="submitLink()"
                       >ربط</ams-button
                     >
-                    <ams-button variant="ghost" size="sm" (click)="showLinkForm.set(false)"
+                    <ams-button variant="ghost" (click)="showLinkForm.set(false)"
                       >إلغاء</ams-button
                     >
                   </div>

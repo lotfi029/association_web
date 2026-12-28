@@ -17,6 +17,7 @@ import { AmsFundOffer, type FundOfferShort } from '@ui/fund-offer/fund-offer';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager, PageChange } from '@ui/pager/pager';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
@@ -84,6 +85,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsKpiRow,
     AmsMenuButton,
     AmsNeedChips,
+    AmsPageFrame,
     AmsPager,
     AmsPhoneFilters,
     AmsPill,
@@ -199,6 +201,16 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <ams-report-shell [vm]="report" [query]="reportQuery" status="ready" moduleId="inventory" moduleLabel="المخزون" icon="box" [embedded]="true">
         <ams-segmented reportPeriod label="الفترة" [options]="periods" [value]="period()" (valueChange)="period.set($event)" />
       </ams-report-shell>
+    </section>
+
+    <section class="panel panel--wide ds-demo__framed" data-testid="ds-frame-report">
+      <h2>تقرير على الإطار</h2>
+      <p>الاسم والأزرار والتصفية وعناوين الأعمدة ثابتة، والصفوف وحدها تتحرك.</p>
+      <div class="ds-demo__window">
+        <ams-page-frame>
+          <ams-report-shell [vm]="report" [query]="reportQuery" status="ready" moduleId="inventory" moduleLabel="المخزون" icon="box" />
+        </ams-page-frame>
+      </div>
     </section>
 
     <section class="panel panel--wide" data-testid="ds-report-paged">

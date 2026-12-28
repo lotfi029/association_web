@@ -1,4 +1,4 @@
-<div class="ams-table-shell">
+<div class="ams-table-shell" [class.ams-table-list]="asList()">
   <div class="ams-table-shell__toolbar" [class.ams-table-shell__toolbar--bare]="!customizable()">
     <ng-content select="[amsTableToolbar]" />
     <span class="ams-table-shell__spacer"></span>
@@ -61,6 +61,7 @@
     }
   } @else if (cardMode() && stack()) {
     <!-- RD2 (U1): the stacked mode below bp-phone - one card per row laid out by each column's stackRole. -->
+    <div [class.ams-frame-scroll]="scrolls()">
     <div class="ams-table-cards ams-table-cards--stack">
       @for (row of rows(); track rowId()(row)) {
         <div
@@ -115,8 +116,10 @@
         </div>
       }
     </div>
+    </div>
   } @else if (cardMode()) {
-    <!-- R3: below 900px, a stacked card list instead of a table. -->
+    <!-- R3: where the table does not fit, a stacked card list instead of it. -->
+    <div [class.ams-frame-scroll]="scrolls()">
     <div class="ams-table-cards">
       @for (row of rows(); track rowId()(row)) {
         <!--
@@ -188,10 +191,11 @@
         </div>
       }
     </div>
+    </div>
   } @else {
-    <!-- A wide table scrolls here: focusable so the keyboard can scroll it (axe scrollable-region-focusable, D9). -->
-    <div class="ams-tablewrap" tabindex="0" role="region" [attr.aria-label]="label()">
-      <table>
+    <!-- The rows of a list scroll here: focusable so the keyboard can scroll them (axe scrollable-region-focusable, D9). -->
+    <div class="ams-tablewrap" [class.ams-frame-scroll]="scrolls()" tabindex="0" role="region" [attr.aria-label]="label()">
+      <table [style.--columns]="effectiveColumns().length">
         <thead>
           <tr>
             @if (selectable()) {
@@ -255,7 +259,12 @@
               }
               @for (col of effectiveColumns(); track col.key) {
                 <td [class]="hideClass(col)">
-                  @if (templateFor(col.key); as tpl) {
+                  @if (asList() && col.stackRole === 'action') {
+                    <div class="ams-table__acts"><ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" /></div>
+                  } @else if (asList() && !templateFor(col.key)) {
+                    @let text = cellText()(row, col.key);
+                    <span class="ams-cell" [class.ams-cell--whole]="keptWhole(col, text)" [title]="keptWhole(col, text) ? '' : text">{{ text }}</span>
+                  } @else if (templateFor(col.key); as tpl) {
                     <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row, row: row }" />
                   } @else {
                     {{ cellText()(row, col.key) }}

@@ -18,6 +18,7 @@ import { NameIds, ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
 import type { FieldOption } from '@ui/field/field';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
 import { reportCell, sortKeysOf } from '@ui/report-shell/report-column';
@@ -68,8 +69,9 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
  * pages through the server's export cap as before. */
 @Component({
   selector: 'app-inventory-reports-page',
-  imports: [AmsButton, AmsIcon, AmsReportShell, LowStockOrder],
+  imports: [AmsButton, AmsIcon, AmsPageFrame, AmsReportShell, LowStockOrder],
   template: `
+    <ams-page-frame>
     <ams-report-shell
       [vm]="vm()"
       [query]="query"
@@ -93,6 +95,7 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
         </ams-button>
       }
     </ams-report-shell>
+    </ams-page-frame>
     @if (ordering.offered() && ordering.open()) {
       <app-low-stock-order [stores]="ordering.stores()" [readAll]="readToOrder" (closed)="ordering.open.set(false)" />
     }

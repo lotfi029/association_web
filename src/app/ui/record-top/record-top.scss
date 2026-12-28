@@ -2,9 +2,14 @@
 @use '../../../styles/main-action';
 
 :host {
-  display: grid;
-  gap: var(--s3);
+  display: block;
   min-width: 0;
+}
+
+.ams-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
 }
 
 .ams-top__crumbs {

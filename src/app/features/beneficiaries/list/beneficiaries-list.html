@@ -14,13 +14,11 @@
   errorMessage="تعذّر تحميل الأسر."
   [emptyTitle]="empty().title"
   [emptyHint]="empty().hint"
-  [rowHeight]="narrow() ? 116 : 76"
-  [reserve]="phone() ? 109 : narrow() ? 65 : 101"
   (searchTyped)="typed($event)"
   (filtersOpened)="filtersOpen.set(true)"
   (listPicked)="pickReady($event)"
   (retried)="reload()"
-  (fitRows)="fitSize.set($event)"
+  (fitRows)="paging.fitTo($event)"
 >
   <app-family-export listActions />
   @if (canCreate()) {

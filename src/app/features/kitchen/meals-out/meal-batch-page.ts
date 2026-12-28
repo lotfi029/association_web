@@ -3,16 +3,19 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AmsDrawerPage } from '@ui/drawer/drawer';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { MealBatchWindow } from './meal-batch-window';
 
 /** One batch of ready meals as a page, `/kitchen/meal-batches/<id>`: its window's content and steps, rendered inline. */
 @Component({
   selector: 'app-kitchen-meal-batch-page',
-  imports: [AmsDrawerPage, MealBatchWindow],
+  imports: [AmsDrawerPage, AmsPageFrame, MealBatchWindow],
   template: `
-    <div amsDrawerPage>
-      <app-meal-batch-window [batchId]="id()" [inPage]="true" (deleted)="back()" />
-    </div>
+    <ams-page-frame>
+      <div amsDrawerPage>
+        <app-meal-batch-window [batchId]="id()" [inPage]="true" (deleted)="back()" />
+      </div>
+    </ams-page-frame>
   `,
   host: { style: 'display: block' },
 })

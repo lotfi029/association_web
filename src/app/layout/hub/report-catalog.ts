@@ -7,6 +7,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPinButton } from '@ui/pin-button/pin-button';
 import { arabicSearch, normalizeArabic, TextPart } from '@util/arabic-normalize';
 import { PAGE_RELOAD } from '../session-notice/page-reload';
@@ -53,7 +54,7 @@ interface CardGroup {
  */
 @Component({
   selector: 'app-report-catalog',
-  imports: [NgTemplateOutlet, RouterLink, AmsButton, AmsEmpty, AmsIcon, AmsLoadError, AmsLoading, AmsPinButton],
+  imports: [NgTemplateOutlet, RouterLink, AmsButton, AmsEmpty, AmsIcon, AmsLoadError, AmsLoading, AmsPageFrame, AmsPinButton],
   templateUrl: './report-catalog.html',
   styleUrl: './report-catalog.scss',
 })

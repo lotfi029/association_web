@@ -94,7 +94,7 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--r-card);
-      overflow: hidden;
+      overflow: clip; /* not hidden: the column titles stick to what scrolls around the tables */
     }
     .ams-table-group__title {
       margin: 0;

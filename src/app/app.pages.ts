@@ -586,6 +586,7 @@ export function detailRoutes(): Route[] {
     // row) and picks the record, which the drawer takes as its row input.
     record('supplier', {
       title: 'مورد',
+      frame: true,
       read: () => '/api/suppliers?includeInactive=true',
       pick: { rowInput: 'supplier' },
       numberKey: 'nameAr',

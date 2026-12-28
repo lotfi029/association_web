@@ -107,12 +107,8 @@ export class BeneficiariesListPage {
   protected readonly canCreate = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Create));
 
   protected readonly narrow = mediaSignal(NARROW_QUERY);
-  /** On a phone the pager takes two lines. */
-  protected readonly phone = mediaSignal('(max-width: 560px)');
   /** The «تصفية» side window. */
   protected readonly filtersOpen = signal(false);
-  /** BEN-A: how many rows fit the screen (`amsFitRows`); the page size until the user picks 20 / 50 / 100. */
-  protected readonly fitSize = signal<number | null>(null);
 
   /** The family beside the list. */
   protected readonly drawer = drawerParam();
@@ -265,7 +261,7 @@ export class BeneficiariesListPage {
   protected readonly paging = new PagingQuery(() => this.filterParams(), {
     firstPage: 0,
     total: (): number => this.total(),
-    fit: () => this.fitSize(),
+    fit: true,
   });
 
   // ─── M3: one stream - debounce 250 ms, list + facets together, a stale pair cancelled ───────────────────────────

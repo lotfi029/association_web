@@ -1,11 +1,12 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, effect, ElementRef, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, model, output, signal, type TemplateRef, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AMS_PAGE_FRAME, givesFrame } from '@ui/page-frame/page-frame';
 import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
 import { AmsTabs } from '@ui/tabs/tabs';
 import { AMS_DRAWER_PAGE, DrawerTab } from './drawer-page';
@@ -45,18 +46,21 @@ export interface DrawerChip {
 @Component({
   selector: 'ams-drawer',
   imports: [CdkTrapFocus, NgTemplateOutlet, RouterLink, AmsIcon, AmsPill, AmsSegmented, AmsTabs],
-  // A drawer opened from inside an inline one is an overlay again.
-  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
+  // A drawer opened from inside an inline one is an overlay again, and what is in a window is not on the page's frame.
+  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }, { provide: AMS_PAGE_FRAME, useValue: null }],
   template: `
     <ng-template #body><ng-content /></ng-template>
     <ng-template #figure><ng-content select="[amsDrawerFigure]" /></ng-template>
     <ng-template #foot><ng-content select="[amsDrawerFoot]" /></ng-template>
     <ng-template #sub><ng-content select="[amsDrawerSub]" /></ng-template>
+    <!-- On a page frame these two stay in the frame's top, and only the content scrolls. -->
+    <ng-template #tabStrip><ams-tabs label="أقسام الملف" [tabs]="pageTabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" /></ng-template>
+    <ng-template #ends><div class="ams-drawer__foot ams-drawer__foot--frame ams-main"><ng-container [ngTemplateOutlet]="foot" /></div></ng-template>
     @if (page) {
       @if (open()) {
         <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
-          @if (pageTabs().length > 1) {
-            <ams-tabs label="أقسام الملف" [tabs]="pageTabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" />
+          @if (pageTabs().length > 1 && !frame) {
+            <ng-container [ngTemplateOutlet]="tabStrip" />
           }
           <div class="ams-drawer__body">
             <ng-container [ngTemplateOutlet]="body" />
@@ -66,7 +70,9 @@ export interface DrawerChip {
               }
             }
           </div>
-          <div class="ams-drawer__foot ams-drawer__foot--page"><ng-container [ngTemplateOutlet]="foot" /></div>
+          @if (!frame) {
+            <div class="ams-drawer__foot ams-drawer__foot--page"><ng-container [ngTemplateOutlet]="foot" /></div>
+          }
         </section>
       }
     } @else if (open() && !leaving()) {
@@ -238,6 +244,8 @@ export class AmsDrawer {
   readonly closed = output<void>();
 
   protected readonly page = inject(AMS_DRAWER_PAGE, { optional: true, skipSelf: true });
+  /** The page this drawer is drawn in is on a frame, which keeps the tabs and the buttons in sight. */
+  protected readonly frame = this.page ? inject(AMS_PAGE_FRAME, { optional: true, skipSelf: true }) : null;
   protected readonly pageTabs = computed(() => [...this.tabs(), ...(this.page?.extraTabs() ?? [])].map((t) => ({ id: t.id, label: t.label })));
   protected readonly extraActive = computed(() => {
     const id = this.activeTabId();
@@ -262,6 +270,8 @@ export class AmsDrawer {
 
   private readonly router = inject(Router);
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly tabStrip = viewChild<TemplateRef<unknown>>('tabStrip');
+  private readonly ends = viewChild<TemplateRef<unknown>>('ends');
   private destroyed = false;
   /** The pointer drag: the panel's fixed outer edge, captured at pointerdown, and whether the pointer moved (a tap on a
    * phone's grip toggles the height). */
@@ -283,6 +293,8 @@ export class AmsDrawer {
       if (this.open() && !this.page) untracked(() => this.win.load());
     });
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    givesFrame(this.frame?.tabs, () => this.tabStrip(), () => this.open() && this.pageTabs().length > 1);
+    givesFrame(this.frame?.ends, () => this.ends(), () => this.open());
   }
 
   /**

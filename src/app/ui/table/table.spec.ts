@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AmsButton } from '@ui/button/button';
 import { AmsCellTemplateDirective, AmsTable, TableSort } from './table';
 
@@ -105,6 +105,62 @@ describe('ams-table: sortable titles', () => {
     buttons[1].click();
     expect(fixture.componentInstance.asked).toEqual(['qty']);
     expect(buttons[1].querySelector('[aria-hidden="true"]')!.textContent).toBe('↕');
+  });
+});
+
+@Component({
+  imports: [AmsButton, AmsCellTemplateDirective, AmsTable],
+  template: `
+    <ams-table [asList]="true" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
+      <ng-template amsCellTemplate="do"><ams-button>صرف</ams-button></ng-template>
+    </ams-table>
+  `,
+})
+class ListHost {
+  readonly columns = [{ key: 'name', label: 'الاسم' }, { key: 'note', label: 'ملاحظة' }, { key: 'do', label: 'الإجراء', stackRole: 'action' as const }];
+  readonly rows = signal([{ id: '1' }]);
+  readonly rowId = (r: { id: string }) => r.id;
+  readonly cellText = (_: unknown, key: string) => (key === 'name' ? 'سكر' : 'تمت المراجعة مع مسؤول المخزن ومندوب الجمعية');
+}
+
+describe('ams-table: the list of its page', () => {
+  beforeEach(() => {
+    window.matchMedia ??= ((query: string) =>
+      ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps a short text whole and cuts a long one, which its title then shows; the buttons of a row stand together', () => {
+    const fixture = TestBed.createComponent(ListHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect([...el.querySelectorAll('.ams-cell')].map((c) => [c.classList.contains('ams-cell--whole'), c.getAttribute('title')])).toEqual([[true, ''], [false, 'تمت المراجعة مع مسؤول المخزن ومندوب الجمعية']]);
+    expect(el.querySelector('td:last-child .ams-table__acts button')!.textContent!.trim()).toBe('صرف');
+    // Its own scrolling area on a page frame: it stands in no `ams-list-frame`.
+    expect(el.querySelector('.ams-tablewrap')!.classList.contains('ams-frame-scroll')).toBe(true);
+  });
+
+  it('is cards while its room is narrower than it needs, and a table again when there is enough', () => {
+    let room = 400;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => room);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.localName === 'table' ? Math.max(room, 520) : room;
+    });
+    const fixture = TestBed.createComponent(ListHost);
+    const look = () => {
+      fixture.componentInstance.rows.set([{ id: '1' }]);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('table') ? 'table' : 'cards';
+    };
+    expect(look()).toBe('cards');
+    room = 519;
+    expect(look()).toBe('cards');
+    room = 520;
+    expect(look()).toBe('table');
   });
 });
 

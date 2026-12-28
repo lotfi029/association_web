@@ -12,7 +12,6 @@
   {"page": "design-system", "rule": "heights", "part": "ams-pager button", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254: its own height: 36px instead of 32 or 38"},
   {"page": "design-system", "rule": "heights", "part": "ams-pager button.ams-pager__btn.ams-pager__step", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254: its own height: 36px instead of 32 or 38"},
   {"page": "design-system", "rule": "heights", "part": "ams-permission-matrix button.ams-btn.ams-btn--ghost.ams-btn--sm", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254: its own height: 32px instead of 38"},
-  {"page": "design-system", "rule": "heights", "part": "ams-pin-button button.ams-pin", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254: its own height: 36px instead of 38"},
   {"page": "design-system", "rule": "heights", "part": "ams-report-shell button.ams-btn.ams-btn--secondary.ams-btn--sm", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254: its own height: 32px instead of 38"},
   {"page": "design-system", "rule": "heights", "part": "ams-saved-views button.ams-views__view", "sizes": [1920, 1440, 1366, 1024, 768], "reason": "For ticket 254: its own height: 40px instead of 38"},
   {"page": "design-system", "rule": "heights", "part": "ams-table button.ams-btn.ams-btn--ghost.ams-btn--sm.ams-btn--icon", "sizes": [1920, 1440, 1366, 1024], "reason": "For ticket 254: its own height: 32px instead of 38"},

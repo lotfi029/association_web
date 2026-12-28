@@ -1,9 +1,11 @@
+@use '../../../styles/breakpoints' as bp;
+
 .ams-pin {
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
   padding: 0;
   border: 0;
   border-radius: var(--r-btn);
@@ -33,10 +35,14 @@
     opacity: 1;
   }
 
-  // No hover to wait for, and a finger to fit.
-  @media (hover: none), (pointer: coarse) {
+  // A finger to fit: by the window's width, as every control (association_docs#232).
+  @include bp.bp-narrow {
     width: var(--ctl-h-touch);
     height: var(--ctl-h-touch);
+  }
+
+  // No hover to wait for.
+  @media (hover: none), (pointer: coarse) {
     opacity: 1;
   }
 }

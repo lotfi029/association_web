@@ -43,7 +43,7 @@ async function walk(s, role, view, api) {
   const wrong = api.roles.filter((r) => {
     const row = rows[r.id] ?? '';
     const kind = !r.isDefault ? 'أضافته الجمعية' : r.matchesDefault ? 'افتراضي' : 'معدّل';
-    return ![r.nameAr, r.description, kind].every((w) => row.includes(w)) || ![r.memberCount, r.permissionCount].every((n) => row.match(/\d+/g)?.includes(String(n)));
+    return ![r.nameAr, r.description ?? 'لا يوجد وصف', kind].every((w) => row.includes(w)) || ![r.memberCount, r.permissionCount].every((n) => row.match(/\d+/g)?.includes(String(n)));
   });
   check('every role shows its description, kind and the API\'s two counts', wrong.length === 0 && Object.keys(rows).length === api.roles.length, wrong.map((r) => `${r.name}: ${rows[r.id]}`).join(' | '));
   const count = (f) => String(api.roles.filter(f).length);

@@ -60,9 +60,15 @@ const GRANT: Call = { method: 'POST', url: '/api/employees/e1/access/grant' };
 const GENERATED: Call = { method: 'POST', url: '/api/employees/e1/access/grant-with-generated-password' };
 const MAIL: Call = { method: 'PUT', url: '/api/employees/e1' };
 const GIVE: Call = { method: 'POST', url: '/api/employees/e1/roles/r2' };
+const RESET: Call = { method: 'POST', url: '/api/employees/e1/password-reset' };
+const RESET_GENERATED: Call = { method: 'POST', url: '/api/employees/e1/password-reset-with-generated-password' };
+const UNLOCK: Call = { method: 'POST', url: '/api/employees/e1/unlock' };
+const REVOKE: Call = { method: 'POST', url: '/api/employees/e1/access/revoke' };
 
 interface Setup {
   readonly held?: readonly string[];
+  /** The reader's own number. */
+  readonly me?: string;
   readonly url?: string;
   readonly over?: Partial<EmployeeDetail>;
   /** The roles held from before: whoever has some was given sign-in once. */
@@ -78,7 +84,7 @@ interface Setup {
 const BOTH = [role('r1', 'محاسب'), role('r2', 'باحث اجتماعي')];
 
 /** The person's window (or page) at «الدخول والأدوار», over an API that keeps what is saved in it. */
-async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier = [], all = BOTH, rolesFail = false, heldRead, rulesFail = false }: Setup = {}) {
+async function open({ held = ALL, me = 'me', url = '/employees?open=e1', over = {}, earlier = [], all = BOTH, rolesFail = false, heldRead, rulesFail = false }: Setup = {}) {
   const server = { person: person({ canHoldRoles: earlier.length > 0, ...over }), roles: [...earlier] };
   const reads: string[] = [];
   const waiting: TestRequest[] = [];
@@ -90,7 +96,7 @@ async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier
         { path: 'employees', component: ListHost, providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }] },
         { path: 'employees/:id', component: EmployeeProfilePage, providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }] },
       ]),
-      { provide: PermissionService, useValue: { employeeId: signal('me'), has: (p: string) => held.includes(p) } },
+      { provide: PermissionService, useValue: { employeeId: signal(me), has: (p: string) => held.includes(p) } },
     ],
   });
   const harness = await RouterTestingHarness.create(url);
@@ -156,6 +162,8 @@ async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier
     else {
       if (call === MAIL) server.person = { ...server.person, email: (sent.request.body as { email: string }).email };
       else if (call === GIVE) server.roles.push(role('r2', 'باحث اجتماعي'));
+      else if (call === UNLOCK) server.person = { ...server.person, lockoutEnd: null };
+      else if (call === REVOKE) server.person = { ...server.person, hasSystemAccess: false };
       else server.person = { ...server.person, hasSystemAccess: true, mustChangePassword: true, canHoldRoles: true };
       sent.flush(reply);
     }
@@ -585,5 +593,222 @@ describe('«منح الدخول»', () => {
     expect(await why(mayStatus, 'Suspended')).toBe('الدخول للموظف النشط فقط. غيّر الحالة أولًا.');
     expect(await why(mayStatus, 'Terminated')).toBe('الدخول للموظف النشط فقط.');
     expect(await why(ALL, 'Suspended')).toBe('الدخول للموظف النشط فقط.');
+  });
+});
+
+describe('a person who has sign-in', () => {
+  const MAY = [...ALL, 'HR.Employees.ResetPassword', 'HR.Employees.Unlock', 'HR.Employees.RevokeAccess'];
+  const but = (gone: string): string[] => MAY.filter((p) => p !== `HR.Employees.${gone}`);
+  const LOCKED = '2999-01-01T00:00:00Z';
+  const signedIn = (setup: Setup = {}) => open({ held: MAY, earlier: [role('r1', 'محاسب')], ...setup, over: { hasSystemAccess: true, ...setup.over } });
+  const card = (o: { readonly root: HTMLElement }): string => o.root.querySelector('[data-testid="emp-sign-in"]')!.textContent!.replace(/\s+/g, ' ');
+
+  beforeEach(() => {
+    window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  it('the card says in one sentence what the sign-in is now', async () => {
+    const said = async (over: Partial<EmployeeDetail>): Promise<string> => {
+      const text = card(await signedIn({ over }));
+      TestBed.resetTestingModule();
+      return text;
+    };
+    expect(await said({})).toContain('يدخل بالبريد marwa@example.org');
+    expect(await said({ mustChangePassword: true })).toContain('يغيّر كلمة المرور المؤقتة عند أول دخول.');
+    expect(await said({ hasSystemAccess: false })).toContain('يعمل في الجمعية ولا يدخل النظام. هذا عادي لمن لا يحتاج إليه.');
+  });
+
+  describe('«إعادة تعيين كلمة المرور»', () => {
+    it('the system chooses the password: a step of the window that says what happens, and shows it once', async () => {
+      const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      const logged = [vi.spyOn(console, 'log'), vi.spyOn(console, 'warn'), vi.spyOn(console, 'error')];
+      const o = await signedIn();
+      await o.press('إعادة تعيين كلمة المرور');
+      expect(o.title()).toBe('إعادة تعيين كلمة المرور');
+      expect(o.root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+      expect(o.text()).toContain('تُغلق جلساته المفتوحة، ولا تعمل كلمة المرور القديمة بعدها.');
+      o.silent();
+      await o.press('إعادة التعيين');
+      await o.answer(RESET_GENERATED, { password: 'Kp-1234-xyz' });
+      o.silent();
+      expect(o.title()).toBe('أُعيد تعيين كلمة المرور');
+      for (const said of ['تظهر الآن فقط', 'Kp-1234-xyz', 'يدخل بالبريد marwa@example.org', 'ويغيّر كلمة المرور عند أول دخول']) expect(o.text()).toContain(said);
+      expect(document.activeElement?.textContent).toContain('Kp-1234-xyz');
+      expect(o.listReads()).toBe(1);
+      await o.press('نسخ');
+      expect(writeText).toHaveBeenCalledWith('Kp-1234-xyz');
+      await o.press('تم');
+      expect(o.text()).not.toContain('Kp-1234-xyz');
+      expect(card(o)).toContain('يغيّر كلمة المرور المؤقتة عند أول دخول.');
+      const kept = JSON.stringify([logged.map((l) => l.mock.calls), { ...localStorage }, { ...sessionStorage }, TestBed.inject(Router).url]);
+      expect(kept).not.toContain('Kp-1234-xyz');
+    });
+
+    it('a typed password: a weak one is refused with the rule before anything is sent, and it is never shown', async () => {
+      const o = await signedIn();
+      await o.press('إعادة تعيين كلمة المرور');
+      await o.choose('أكتبها أنا');
+      expect(o.text()).toContain(RULE);
+      await o.press('إعادة التعيين');
+      expect(o.alert()).toBe('اكتب كلمة المرور.');
+      await o.type('كلمة المرور', 'abcd1234');
+      await o.press('إعادة التعيين');
+      expect(o.alert()).toBe(`كلمة المرور ${RULE}`);
+      o.silent();
+      await o.type('كلمة المرور', 'Abcd1234');
+      await o.press('إعادة التعيين');
+      expect(await o.answer(RESET)).toEqual({ newPassword: 'Abcd1234' });
+      expect(o.title()).toBe('أُعيد تعيين كلمة المرور');
+      expect(o.text()).toContain('حُفظت كلمة المرور التي كتبتها.');
+      expect(o.text()).not.toContain('Abcd1234');
+      expect(o.buttons()).not.toContain('نسخ');
+    });
+
+    it('a refusal shows the sentence of the server, keeps what was typed, and can be sent again', async () => {
+      const o = await signedIn();
+      await o.press('إعادة تعيين كلمة المرور');
+      await o.choose('أكتبها أنا');
+      await o.type('كلمة المرور', 'Abcd1234');
+      await o.press('إعادة التعيين');
+      await o.answer(RESET, null, 'لا يمكنك إدارة هذا الموظف.');
+      expect(o.alert()).toBe('لا يمكنك إدارة هذا الموظف.');
+      expect((o.field('كلمة المرور') as HTMLInputElement).value).toBe('Abcd1234');
+      expect(o.listReads()).toBe(0);
+      await o.press('إعادة التعيين');
+      await o.answer(RESET);
+      expect(o.title()).toBe('أُعيد تعيين كلمة المرور');
+    });
+
+    it('a connection that drops: says that the password may have changed, and pressing again shows a new one', async () => {
+      const o = await signedIn();
+      await o.press('إعادة تعيين كلمة المرور');
+      await o.press('إعادة التعيين');
+      await o.answer(RESET_GENERATED, null, 0);
+      expect(o.alert()).toBe('انقطع الاتصال قبل وصول الرد، وقد يكون التغيير تم دون أن تصلك كلمة المرور. اضغط «إعادة التعيين» مرة أخرى لتظهر لك كلمة جديدة.');
+      expect(o.listReads()).toBe(1);
+      await o.press('إعادة التعيين');
+      await o.answer(RESET_GENERATED, { password: 'Kp-5678-xyz' });
+      expect(o.text()).toContain('Kp-5678-xyz');
+    });
+
+    it("one's own is typed only: it ends one's own session, and a password shown then would be lost with the page", async () => {
+      const o = await signedIn({ me: 'e1' });
+      await o.press('إعادة تعيين كلمة المرور');
+      expect(o.root.querySelectorAll('.ams-choice')).toHaveLength(0);
+      expect(o.text()).toContain('تُغلق جلستك الآن');
+      await o.type('كلمة المرور', 'Abcd1234');
+      await o.press('إعادة التعيين');
+      expect(await o.answer(RESET)).toEqual({ newPassword: 'Abcd1234' });
+    });
+
+    it('works the same from the page, in a window at the side of it', async () => {
+      const o = await signedIn({ url: '/employees/e1' });
+      await o.press('إعادة تعيين كلمة المرور');
+      await o.press('إعادة التعيين');
+      await o.answer(RESET_GENERATED, { password: 'Kp-1234-xyz' });
+      expect(o.text()).toContain('Kp-1234-xyz');
+      await o.press('تم');
+      expect(o.root.querySelector('[role="dialog"]')).toBeNull();
+      expect(o.text()).not.toContain('Kp-1234-xyz');
+    });
+  });
+
+  describe('a locked account', () => {
+    it('says why it is locked and that it opens by itself, and «فك القفل» opens it at once', async () => {
+      const o = await signedIn({ over: { lockoutEnd: LOCKED } });
+      expect(card(o)).toContain('مقفل مؤقتًا');
+      expect(card(o)).toContain('أخطأ في كلمة المرور خمس مرات. يُفتح وحده بعد نصف ساعة، أو تفك أنت القفل.');
+      await o.press('فك القفل');
+      await o.answer(UNLOCK);
+      expect(card(o)).not.toContain('مقفل');
+      expect(card(o)).toContain('مفعّل');
+      expect(o.buttons()).not.toContain('فك القفل');
+      expect(o.listReads()).toBe(1);
+      expect(document.activeElement?.getAttribute('role')).toBe('tab');
+    });
+
+    it('who may not unlock still reads why, with no button and no word of one', async () => {
+      const setups: readonly Setup[] = [{ held: but('Unlock') }, { over: { mayManage: false } }];
+      for (const setup of setups) {
+        const o = await signedIn({ ...setup, over: { ...setup.over, lockoutEnd: LOCKED } });
+        expect(card(o)).toContain('أخطأ في كلمة المرور خمس مرات. يُفتح وحده بعد نصف ساعة.');
+        expect(card(o)).not.toContain('تفك');
+        expect(o.buttons()).not.toContain('فك القفل');
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('is not locked any more once the half hour is over', async () => {
+      const o = await signedIn({ over: { lockoutEnd: '2020-01-01T00:00:00Z' } });
+      expect(card(o)).not.toContain('مقفل');
+      expect(o.buttons()).not.toContain('فك القفل');
+    });
+
+    it('a refusal shows by the button, which stays', async () => {
+      const o = await signedIn({ over: { lockoutEnd: LOCKED } });
+      await o.press('فك القفل');
+      await o.answer(UNLOCK, null, 'رفض الخادم.');
+      expect(o.alert()).toBe('رفض الخادم.');
+      expect(o.buttons()).toContain('فك القفل');
+    });
+  });
+
+  describe('«إلغاء الدخول»', () => {
+    it('asks first and says what happens; «رجوع» sends nothing', async () => {
+      const o = await signedIn();
+      await o.press('إلغاء الدخول');
+      expect(o.title()).toBe('إلغاء الدخول');
+      expect(o.text()).toContain('لن يدخل مروة حسن النظام، وتُغلق جلساته المفتوحة خلال دقيقة. أدواره تبقى محفوظة إن مُنح الدخول من جديد.');
+      await o.press('رجوع');
+      o.silent();
+      expect(o.title()).toBe('مروة حسن');
+      expect(card(o)).toContain('مفعّل');
+    });
+
+    it('then turns it off, and the roles stay', async () => {
+      const o = await signedIn();
+      await o.press('إلغاء الدخول');
+      await o.press('إلغاء الدخول');
+      await o.answer(REVOKE);
+      expect(o.title()).toBe('مروة حسن');
+      expect(card(o)).toContain('بلا دخول');
+      expect(o.root.querySelector('.rec-roles')?.textContent).toContain('محاسب');
+      expect(o.buttons()).toContain('منح الدخول');
+      expect(o.listReads()).toBe(1);
+      expect(document.activeElement?.getAttribute('role')).toBe('tab');
+    });
+
+    it('the last person who can manage permissions: the sentence of the server shows in the question, which stays', async () => {
+      const o = await signedIn();
+      await o.press('إلغاء الدخول');
+      await o.press('إلغاء الدخول');
+      await o.answer(REVOKE, null, 'لا بد من شخص يدير الصلاحيات.');
+      expect(o.title()).toBe('إلغاء الدخول');
+      expect([...o.root.querySelectorAll('[role="alert"]')].map((a) => a.textContent!.trim())).toEqual(['لا بد من شخص يدير الصلاحيات.']);
+      await o.press('رجوع');
+      expect(o.alert()).toBe('');
+      expect(card(o)).toContain('مفعّل');
+    });
+  });
+
+  it("each button shows only to who may use it on this person, and never to turn off one's own sign-in", async () => {
+    const [unlock, reset, off] = ['فك القفل', 'إعادة تعيين كلمة المرور', 'إلغاء الدخول'];
+    const offered = async (setup: Setup): Promise<string[]> => {
+      const { buttons } = await signedIn({ ...setup, over: { ...setup.over, lockoutEnd: LOCKED } });
+      TestBed.resetTestingModule();
+      return buttons().filter((b) => [unlock, reset, off].includes(b));
+    };
+    expect(await offered({})).toEqual([unlock, reset, off]);
+    expect(await offered({ held: but('Unlock') })).toEqual([reset, off]);
+    expect(await offered({ held: but('ResetPassword') })).toEqual([unlock, off]);
+    expect(await offered({ held: but('RevokeAccess') })).toEqual([unlock, reset]);
+    expect(await offered({ me: 'e1' })).toEqual([unlock, reset]);
+    expect(await offered({ over: { mayManage: false } })).toEqual([]);
+    expect(await offered({ over: { hasSystemAccess: false } })).toEqual([]);
   });
 });

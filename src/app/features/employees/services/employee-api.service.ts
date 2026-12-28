@@ -58,6 +58,11 @@ export class EmployeeApiService {
     return this.http.post<void>(`/api/employees/${id}/password-reset`, { newPassword });
   }
 
+  /** Returns `{ password }` once, as the grant does (association_docs#178). */
+  resetPasswordWithGenerated(id: string) {
+    return this.http.post<{ password: string }>(`/api/employees/${id}/password-reset-with-generated-password`, {});
+  }
+
   unlock(id: string) {
     return this.http.post<void>(`/api/employees/${id}/unlock`, {});
   }

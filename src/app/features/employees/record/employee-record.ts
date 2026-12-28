@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, linkedSignal, output, signal, Type, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Observable } from 'rxjs';
 import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -10,9 +10,7 @@ import { formatDateOnly } from '@core/date/date';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
-import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer, type DrawerChip, type DrawerTab } from '@ui/drawer/drawer';
-import { AmsField } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
@@ -31,6 +29,7 @@ import { givableRoles } from './givable-roles';
 import { EmployeeGrantStep } from './steps/employee-grant-step';
 import { EmployeeInfoStep } from './steps/employee-info-step';
 import { EmployeeNumbersStep } from './steps/employee-numbers-step';
+import { EmployeeResetStep } from './steps/employee-reset-step';
 import { EmployeeRoleStep } from './steps/employee-role-step';
 import { EmployeeStatusStep } from './steps/employee-status-step';
 import { EmployeeStep } from './steps/employee-step';
@@ -41,16 +40,16 @@ export interface EmployeeRecordRouteData {
   readonly overrides: () => Promise<Type<unknown>>;
 }
 
-/** The edits that take the place of the file in its window; the others still open a window of their own. */
+/** The edits that take the place of the file in its window. */
 const STEP_TITLES = {
   info: 'تعديل البيانات',
   numbers: 'الرقم الوظيفي والرقم القومي',
   status: 'تغيير الحالة',
   grant: 'منح الدخول',
+  reset: 'إعادة تعيين كلمة المرور',
   role: 'إسناد دور',
 } as const;
 type Step = keyof typeof STEP_TITLES;
-type EditDialog = 'reset' | null;
 type RecordTab = 'file' | 'access' | 'exceptions';
 
 const ACCOUNT_ACTIONS = [
@@ -79,15 +78,14 @@ const ACCOUNT_ACTIONS = [
   imports: [
     AmsButton,
     AmsConfirmDialog,
-    AmsDialog,
     AmsDrawer,
-    AmsField,
     AmsIcon,
     AmsPill,
     AmsRecordTop,
     EmployeeGrantStep,
     EmployeeInfoStep,
     EmployeeNumbersStep,
+    EmployeeResetStep,
     EmployeeRoleRemoval,
     EmployeeRoleStep,
     EmployeeStatusStep,
@@ -211,12 +209,11 @@ export class EmployeeRecord {
   }
 
   constructor() {
-    // Another person: no window, password or refusal of the last one stays.
+    // Another person: no step, question or refusal of the last one stays.
     effect(() => {
       this.employeeId();
       untracked(() => {
         this.step.set(null);
-        this.dialog.set(null);
         this.error.set(null);
         this.changedInStep = false;
         this.confirmRevoke.set(false);
@@ -297,7 +294,6 @@ export class EmployeeRecord {
     if (!this.editing()?.busy()) this.closed.emit();
   }
 
-  protected readonly dialog = signal<EditDialog>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -320,61 +316,49 @@ export class EmployeeRecord {
   /** A read failed for who could otherwise give a role here. */
   protected readonly rolesUnread = computed(() => !!this.allRoles.error() || (this.canReadRoles() && !!this.assignedRoles.error()));
 
-  // ---- form models ----
-  protected readonly password = signal('');
+  // ---- the questions ----
   protected readonly confirmRevoke = signal(false);
   protected readonly removal = viewChild(EmployeeRoleRemoval);
-
-  protected open(which: Exclude<EditDialog, null>): void {
-    this.error.set(null);
-    this.password.set('');
-    this.dialog.set(which);
-  }
 
   private reread(): void {
     this.record.reload();
     this.changed.emit();
   }
 
-  protected close(): void {
-    this.dialog.set(null);
-  }
-
-  /** Runs one write; on success closes the window, reloads and shows the toast. A failure keeps the window open. */
-  private async run(action: () => Promise<unknown>, success: string, keepOpen = false): Promise<boolean> {
-    this.busy.set(true);
+  /** Opens and leaves «إلغاء الدخول»; no refusal goes from the question to the card, or back. */
+  protected askRevoke(open: boolean): void {
     this.error.set(null);
-    try {
-      await action();
-      if (!keepOpen) this.dialog.set(null);
-      this.assignedRoles.reload();
-      this.toast.show(success, 'success');
-      this.reread();
-      return true;
-    } catch (e: unknown) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'حدث خطأ.');
-      return false;
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  protected saveReset(): void {
-    if (!this.password()) {
-      this.error.set('أدخل كلمة مرور جديدة.');
-      return;
-    }
-    void this.run(() => firstValueFrom(this.api.resetPassword(this.detail().id, this.password())), 'تم إعادة تعيين كلمة المرور.');
+    this.confirmRevoke.set(open);
   }
 
   protected revoke(): void {
-    void this.run(() => firstValueFrom(this.api.revokeAccess(this.detail().id)), 'تم إلغاء صلاحية الدخول.').then(() =>
-      this.confirmRevoke.set(false),
-    );
+    void this.run(this.api.revokeAccess(this.detail().id), 'أُلغي الدخول.');
   }
 
   protected unlock(): void {
-    void this.run(() => firstValueFrom(this.api.unlock(this.detail().id)), 'تم إلغاء القفل.');
+    void this.run(this.api.unlock(this.detail().id), 'فُك قفل الحساب.');
+  }
+
+  /** One call on the sign-in. A refusal shows where it was asked: in the question, or by the button. */
+  private async run(call: Observable<unknown>, done: string): Promise<void> {
+    if (this.busy()) return;
+    const id = this.employeeId();
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(call);
+    } catch (e: unknown) {
+      if (this.employeeId() === id) this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.');
+      return;
+    } finally {
+      this.busy.set(false);
+    }
+    this.toast.show(done, 'success');
+    this.reread();
+    if (this.employeeId() !== id) return;
+    this.confirmRevoke.set(false);
+    // The pressed button goes away, so the open tab has the focus.
+    afterNextRender(() => this.host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(), { injector: this.injector });
   }
 
   protected roleName(r: EmployeeRoleAssignment): string {
@@ -398,7 +382,14 @@ export class EmployeeRecord {
     }
   }
 
-  protected isLocked(d: EmployeeDetail): boolean {
-    return !!d.lockoutEnd && new Date(d.lockoutEnd).getTime() > Date.now();
-  }
+  // ---- the card of the sign-in ----
+  protected readonly locked = computed(() => {
+    const d = this.person();
+    return !!d?.hasSystemAccess && !!d.lockoutEnd && new Date(d.lockoutEnd).getTime() > Date.now();
+  });
+  protected readonly canUnlock = computed(() => this.locked() && this.mayAccount(HrPermissions.Employees.Unlock));
+  protected readonly signIn = computed<{ readonly title: string; readonly pill: string; readonly tone: PillVariant }>(() => {
+    if (this.locked()) return { title: 'مقفل مؤقتًا', pill: 'مقفل', tone: 'danger' };
+    return this.person()?.hasSystemAccess ? { title: 'مفعّل', pill: 'لديه دخول', tone: 'success' } : { title: 'بلا دخول', pill: 'بلا دخول', tone: 'neutral' };
+  });
 }

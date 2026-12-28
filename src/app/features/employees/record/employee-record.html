@@ -85,18 +85,25 @@
           <ng-container [ngTemplateOutlet]="why" />
           <section>
             <h3>الدخول للنظام</h3>
-            <dl class="rec-facts">
+            <div class="rec-sign-in" data-testid="emp-sign-in">
               <div>
-                <dt>حالة الدخول</dt>
-                <dd><ams-pill [variant]="d.hasSystemAccess ? 'success' : 'neutral'">{{ d.hasSystemAccess ? 'مفعّل' : 'بلا دخول' }}</ams-pill></dd>
+                <strong>{{ signIn().title }}</strong>
+                <ams-pill [variant]="signIn().tone">{{ signIn().pill }}</ams-pill>
               </div>
-              <div><dt>تغيير كلمة المرور مطلوب</dt><dd>{{ d.mustChangePassword ? 'نعم' : 'لا' }}</dd></div>
-              @if (isLocked(d)) {
-                <div><dt>القفل</dt><dd><ams-pill variant="danger">الحساب مقفل</ams-pill></dd></div>
+              @if (locked()) {
+                <p>أخطأ في كلمة المرور خمس مرات. يُفتح وحده بعد نصف ساعة{{ canUnlock() ? '، أو تفك أنت القفل' : '' }}.</p>
+              } @else if (d.hasSystemAccess && d.mustChangePassword) {
+                <p>يغيّر كلمة المرور المؤقتة عند أول دخول.</p>
+              } @else if (d.hasSystemAccess) {
+                <p>يدخل بالبريد <bdi dir="ltr">{{ d.email || '—' }}</bdi>.</p>
+              } @else if (d.employmentStatus === 'Active') {
+                <p>يعمل في الجمعية ولا يدخل النظام. هذا عادي لمن لا يحتاج إليه.</p>
+              } @else {
+                <p>لا يدخل النظام من ليست حالته «نشط».</p>
               }
-            </dl>
+            </div>
 
-            @if (!dialog() && error(); as msg) {
+            @if (!confirmRevoke() && error(); as msg) {
               <p class="rec-error" role="alert">{{ msg }}</p>
             }
 
@@ -110,14 +117,14 @@
                   }
                 }
               } @else {
-                @if (isLocked(d) && mayAccount(HrPermissions.Employees.Unlock)) {
-                  <ams-button variant="primary" [disabled]="busy()" (click)="unlock()">إلغاء القفل</ams-button>
+                @if (canUnlock()) {
+                  <ams-button variant="primary" [disabled]="busy()" (click)="unlock()" data-testid="emp-unlock">فك القفل</ams-button>
                 }
                 @if (mayAccount(HrPermissions.Employees.ResetPassword)) {
-                  <ams-button variant="secondary" [disabled]="busy()" (click)="open('reset')" data-testid="emp-reset-password">إعادة تعيين كلمة المرور</ams-button>
+                  <ams-button variant="secondary" [disabled]="busy()" (click)="openStep('reset')" data-opens="reset" data-testid="emp-reset-password">إعادة تعيين كلمة المرور</ams-button>
                 }
                 @if (mayAccount(HrPermissions.Employees.RevokeAccess) && !isSelf()) {
-                  <ams-button variant="danger" [disabled]="busy()" (click)="confirmRevoke.set(true)">إلغاء صلاحية الدخول</ams-button>
+                  <ams-button variant="danger" [disabled]="busy()" (click)="askRevoke(true)" data-testid="emp-revoke">إلغاء الدخول</ams-button>
                 }
               }
             </div>
@@ -235,6 +242,9 @@
           (giveRole)="leaveToGiveRole()"
         />
       }
+      @case ('reset') {
+        <app-employee-reset-step [person]="d" (changed)="stepChanged()" />
+      }
       @case ('role') {
         <app-employee-role-step [person]="d" [all]="allRoles" [held]="assignedRoles.value() ?? []" (saved)="stepSaved($event)" />
       }
@@ -264,24 +274,19 @@
   }
 </ng-template>
 
-<!-- ---- the windows that wait for their own tickets ---- -->
-<ams-dialog [open]="dialog() === 'reset'" (openChange)="!$event && close()" title="إعادة تعيين كلمة المرور" saveLabel="إعادة التعيين" [busy]="busy()" (saved)="saveReset()">
-  <ams-field label="كلمة مرور جديدة" kind="password" [value]="password()" (valueChange)="password.set($event)" />
-  @if (error(); as msg) {
-    <p class="rec-error" role="alert">{{ msg }}</p>
-  }
-</ams-dialog>
-
 <ams-confirm-dialog
   [open]="confirmRevoke()"
-  (openChange)="confirmRevoke.set($event)"
-  title="إلغاء صلاحية الدخول"
-  description="لن يتمكن الموظف من الدخول للنظام حتى تُمنح له الصلاحية من جديد."
+  (openChange)="!$event && askRevoke(false)"
+  title="إلغاء الدخول"
+  [description]="'لن يدخل ' + name() + ' النظام، وتُغلق جلساته المفتوحة خلال دقيقة. أدواره تبقى محفوظة إن مُنح الدخول من جديد.'"
   confirmLabel="إلغاء الدخول"
   [busy]="busy()"
   (confirmed)="revoke()"
-  (dismissed)="confirmRevoke.set(false)"
-/>
+>
+  @if (error(); as msg) {
+    <p class="rec-error" role="alert">{{ msg }}</p>
+  }
+</ams-confirm-dialog>
 
 @if (d) {
   <app-employee-role-removal [person]="d" (removed)="stepSaved($event)" />

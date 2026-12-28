@@ -9,7 +9,7 @@ import { failedCalls, latinWords, launch, login, Proof, ROLES, settled, visibleG
 
 ROLES.Manager = 'kproof.manager@local';
 const VIEWS = { desktop: {}, phone: { viewport: { width: 390, height: 844 }, touch: true } };
-const ACCOUNT = /^(تغيير الحالة|إعادة تعيين كلمة المرور|إلغاء صلاحية الدخول|إلغاء القفل|إسناد دور|إزالة دور .*|منح .*)$/;
+const ACCOUNT = /^(تغيير الحالة|إعادة تعيين كلمة المرور|إلغاء الدخول|فك القفل|إسناد دور|إزالة دور .*|منح .*)$/;
 const proof = new Proof('empwin');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const picture = (name) => new URL(`./out/empwin-${name}.png`, import.meta.url).pathname.replace(/^\/(\w:)/, '$1');

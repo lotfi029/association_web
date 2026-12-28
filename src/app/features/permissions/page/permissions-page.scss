@@ -63,10 +63,12 @@
   display: flex;
   flex-direction: column;
 
+  // Wraps: the side window and a phone are narrower than a long name and its permission.
   li {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--s3);
+    gap: var(--s1) var(--s3);
     padding: var(--s3) var(--s5);
     border-bottom: 1px solid var(--border);
     font-size: 13px;
@@ -78,7 +80,8 @@
 
   &__name {
     font-weight: 500;
-    flex: none;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   &__perm {

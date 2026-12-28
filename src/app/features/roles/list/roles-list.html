@@ -1,58 +1,71 @@
-<div class="pagehead">
-  <div>
-    <h1>الأدوار والصلاحيات</h1>
-    <p>الدور يحدد ماذا يفعل المستخدم، والنطاق (القسم أو المخزن أو المطبخ أو الصندوق) يحدد على أي سجلات.</p>
-  </div>
+<ams-list-frame
+  heading="الأدوار والصلاحيات"
+  testId="roles"
+  searchLabel="ابحث عن دور"
+  searchPlaceholder="ابحث باسم الدور أو وصفه"
+  [search]="searchText()"
+  [lists]="lists()"
+  [ownCards]="true"
+  [loading]="roles.isLoading()"
+  [failed]="!!roles.error()"
+  [rowCount]="shown().length"
+  errorMessage="تعذّر تحميل الأدوار."
+  [emptyTitle]="narrowed() ? 'لا شيء في هذه القائمة' : 'لا توجد أدوار.'"
+  [emptyHint]="narrowed() ? 'امسح البحث والتصفية لترى الكل.' : ''"
+  [canShowAll]="narrowed()"
+  (searchTyped)="searchText.set($event)"
+  (listPicked)="list.set($event)"
+  (retried)="roles.reload()"
+  (allShown)="showAll()"
+>
+  <span listSummary>الدور يحدد ماذا يفعل الموظف. والقسم أو الصندوق يحدد على أي سجلات.</span>
   @if (permissions.has(IdentityPermissions.Roles.Create)) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(true)">دور جديد</ams-button>
-    </div>
+    <ams-button listCreate variant="primary" (click)="showCreateForm.set(true)">دور جديد</ams-button>
   }
-</div>
+  @if (!permissions.has(IdentityPermissions.Roles.Update)) {
+    <p listFigures class="only-reads" role="note" data-testid="roles-read-only">تعرض الأدوار فقط. تعديلها لمدير النظام.</p>
+  }
+
+  @for (g of groups(); track g.label) {
+    <ams-card [heading]="g.label" [flush]="true" [attr.data-testid]="'roles-group-' + (g.area ?? 'own')">
+      <ams-table
+        [label]="g.label"
+        [stack]="true"
+        [customizable]="false"
+        [columns]="columns"
+        [rows]="g.roles"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        (rowClicked)="opened.open($event.id)"
+      >
+        <ng-template amsCellTemplate="role" let-row>
+          <div class="role">
+            <!-- The row takes the keyboard (Enter opens it); the link is for the mouse: a new tab, a copied address. -->
+            <a tabindex="-1" [routerLink]="[]" [queryParams]="{ open: row.id }" queryParamsHandling="merge" [replaceUrl]="true" [attr.data-testid]="'role-open-' + row.name">{{ label(row) }}</a>
+            <span>{{ description(row) }}</span>
+          </div>
+        </ng-template>
+        <ng-template amsCellTemplate="kind" let-row>
+          <ams-pill [variant]="kind(row).tone">{{ kind(row).label }}</ams-pill>
+        </ng-template>
+      </ams-table>
+    </ams-card>
+  }
+</ams-list-frame>
 
 <!-- FW: «دور جديد» is a floating window - the role key; its Arabic name and description under «المزيد». -->
 <ams-quick-create [(open)]="showCreateForm" title="دور جديد" saveLabel="إنشاء الدور" [busy]="creating()" testId="role-create" (saved)="submitCreate()">
-  <div class="drawer-form">
+  <div class="create">
     <ams-field label="رمز الدور (معرّف فريد)" [value]="createForm().name" (valueChange)="updateCreateField('name', $any($event))" />
     <p class="hint">تستطيع تعديل الصلاحيات بعد الإنشاء، ثم إسناد الدور للموظفين من ملفاتهم.</p>
     @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
+      <p class="error" role="alert">{{ msg }}</p>
     }
   </div>
-  <div qcDetails class="drawer-form">
+  <div qcDetails class="create">
     <ams-field label="اسم الدور (اختياري)" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
     <ams-field label="الوصف (اختياري)" [value]="createForm().description" (valueChange)="updateCreateField('description', $any($event))" />
   </div>
 </ams-quick-create>
 
-@if (roles.isLoading()) {
-  <div class="loading">جارٍ التحميل…</div>
-} @else if (items().length === 0) {
-  <ams-empty message="لا توجد أدوار." />
-} @else {
-  <ul class="role-grid" data-testid="roles-grid" aria-label="الأدوار">
-    @for (r of items(); track r.id) {
-      <li>
-        <button
-          type="button"
-          class="rcard"
-          [attr.data-role-id]="r.name"
-          [attr.aria-current]="r.id === selectedId() ? 'true' : null"
-          (click)="pick(r.id)"
-        >
-          <span class="rcard__name">
-            <b>{{ label(r) }}</b>
-            @if (r.isSystemRole) {
-              <ams-pill variant="archived">نظامي</ams-pill>
-            }
-          </span>
-          <small>{{ r.description || 'لا يوجد وصف.' }}</small>
-        </button>
-      </li>
-    }
-  </ul>
-
-  <section #detail class="role-detail" aria-label="تفاصيل الدور">
-    <app-role-detail [roleId]="selectedId()" (saved)="onRoleSaved()" (deleted)="onRoleDeleted()" />
-  </section>
-}
+<app-role-record [roleId]="opened.id()" (closed)="opened.close()" />

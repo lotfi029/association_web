@@ -24,10 +24,6 @@ export interface DrawerParam {
  *
  * Must be called from an injection context (a component field initializer or constructor) — same
  * rule as `toSignal`, which this is built on.
- *
- * Deliberately NOT used to retrofit the HR (employees/leaves/roles) drawers, which keep their
- * existing local-signal-only pattern — plan rule 3 keeps HR unchanged; this is new infrastructure
- * for the Inventory/Suppliers/Beneficiaries/Kitchen screens starting M1.
  */
 export function drawerParam(paramName = 'open'): DrawerParam {
   const route = inject(ActivatedRoute);

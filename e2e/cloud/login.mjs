@@ -345,12 +345,14 @@ export async function visit(page, path) {
   return new URL(page.url()).pathname + new URL(page.url()).search;
 }
 
-/** association_docs#162: opens the first employee's profile from «الموظفون» and returns its «الصلاحيات الخاصة» card. */
+/** association_docs#162: opens the first employee of «الموظفون» at the side and returns their «الصلاحيات الخاصة». */
 export async function openOverrides(page) {
   await visit(page, '/employees');
-  await page.locator('[data-testid="employees-grid"] a[data-testid^="employee-card-"]').first().click();
+  await page.locator('[data-testid="employees-table"] a[data-testid^="employee-open-"]').first().click();
+  await page.getByRole('tab', { name: 'الصلاحيات الخاصة' }).click();
   const card = page.locator('.overrides-card');
-  await card.getByLabel('الموظف', { exact: true }).waitFor({ timeout: 15000 });
+  // The matrix opens with every module collapsed: its rows are rendered, not visible.
+  await card.locator('.ams-pm__row').first().waitFor({ state: 'attached', timeout: 15000 });
   await page.waitForLoadState('networkidle');
   return card;
 }

@@ -1,7 +1,9 @@
 <div class="page">
-  <div class="pagehead">
-    <h1>مصفوفة الصلاحيات</h1>
-  </div>
+  @if (!employee()) {
+    <div class="pagehead">
+      <h1>مصفوفة الصلاحيات</h1>
+    </div>
+  }
 
   @if (expiringCardItems(); as items) {
     @if (items.length > 0) {
@@ -20,19 +22,21 @@
     }
   }
 
-  <ams-card>
-    <ams-field
-      label="الموظف"
-      kind="select"
-      [options]="employeeOptions()"
-      [value]="selectedEmployeeId() ?? ''"
-      [disabled]="pickerDisabled()"
-      (valueChange)="selectEmployee($any($event))"
-    />
-    @if (pickerDisabled()) {
-      <p class="field-hint">احفظ التغييرات المعلّقة أو تراجع عنها قبل اختيار موظف آخر.</p>
-    }
-  </ams-card>
+  @if (!employee()) {
+    <ams-card>
+      <ams-field
+        label="الموظف"
+        kind="select"
+        [options]="employeeOptions()"
+        [value]="selectedEmployeeId() ?? ''"
+        [disabled]="pickerDisabled()"
+        (valueChange)="selectEmployee($any($event))"
+      />
+      @if (pickerDisabled()) {
+        <p class="field-hint">احفظ التغييرات المعلّقة أو تراجع عنها قبل اختيار موظف آخر.</p>
+      }
+    </ams-card>
+  }
 
   @if (!selectedEmployeeId()) {
     <ams-empty message="اختر موظفًا من القائمة أعلاه لعرض مصفوفة صلاحياته." />
@@ -58,7 +62,7 @@
         [catalog]="catalog()"
         [rows]="rows()"
         mode="tri"
-        [readOnly]="isSelf() || saving()"
+        [readOnly]="isSelf() || readOnly() || saving()"
         [filterText]="filterText()"
         [explainable]="true"
         [expandedPermission]="expandedPermission()"

@@ -1,19 +1,83 @@
-<div class="pagehead">
-  <div>
-    <h1>الموظفون</h1>
-    <p>
-      <span class="num">{{ totalCount() }}</span> موظفًا في <span class="num">{{ activeDepartments().length }}</span> أقسام. افتح أي موظف لرؤية
-      ملفه وصلاحية دخوله.
-    </p>
-  </div>
-  @if (permissions.has(HrPermissions.Employees.Create)) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(true)">+ موظف جديد</ams-button>
-    </div>
+<ams-list-frame
+  heading="الموظفون"
+  testId="employees"
+  searchLabel="ابحث عن موظف"
+  searchPlaceholder="ابحث بالاسم أو الرقم الوظيفي أو القومي"
+  [search]="searchText()"
+  [hasFilters]="true"
+  [filtersChosen]="filtersChosen()"
+  [lists]="departmentLists()"
+  listsLabel="الأقسام"
+  [listsWrap]="true"
+  [loading]="employees.isLoading()"
+  [failed]="!!employees.error()"
+  [rowCount]="items().length"
+  errorMessage="تعذّر تحميل قائمة الموظفين."
+  [emptyTitle]="narrowed() ? 'لا شيء في هذه القائمة' : 'لا يوجد موظفون بعد.'"
+  [emptyHint]="narrowed() ? 'امسح البحث والتصفية لترى الكل.' : ''"
+  [canShowAll]="narrowed()"
+  (searchTyped)="searchText.set($event)"
+  (filtersOpened)="openFilters()"
+  (listPicked)="department.set($event)"
+  (retried)="reload()"
+  (allShown)="showAll()"
+>
+  <span listSummary>{{ total() }}</span>
+  @if (canCreate()) {
+    <ams-button listCreate variant="primary" (click)="showCreateForm.set(true)">موظف جديد</ams-button>
   }
-</div>
 
-<!-- FW: «موظف جديد» is a floating window - the one create form, compact until «المزيد من التفاصيل». -->
+  <section listFigures class="figures" aria-label="الأرقام">
+    @for (f of figures(); track f.label) {
+      <ams-stat-card [label]="f.label" [value]="f.value" [caption]="f.caption" [pressed]="f.on" (picked)="pickFigure(f)" />
+    }
+  </section>
+
+  @if (filtersChosen() > 0) {
+    <ams-facet-chips listChosen class="chosen" [groups]="groups" [selected]="chips()" (selectedChange)="onChips($event)" />
+  }
+
+  <ams-table
+    label="الموظفون"
+    data-testid="employees-table"
+    [stack]="true"
+    [customizable]="false"
+    [columns]="columns()"
+    [rows]="items()"
+    [rowId]="rowId"
+    [cellText]="cellText"
+    (rowClicked)="opened.open($event.id)"
+  >
+    <ng-template amsCellTemplate="who" let-row>
+      <div class="who">
+        <span class="who__avatar" aria-hidden="true">{{ initials(row.fullNameAr) }}</span>
+        <div class="who__text">
+          <!-- The row takes the keyboard (Enter opens it); the link is for the mouse: a new tab, a copied address. -->
+          <a tabindex="-1" [routerLink]="[]" [queryParams]="{ open: row.id }" queryParamsHandling="merge" [replaceUrl]="true" [attr.data-testid]="'employee-open-' + row.employeeNumber">{{ row.fullNameAr }}</a>
+          <bdi dir="ltr">{{ row.employeeNumber }}</bdi>
+        </div>
+      </div>
+    </ng-template>
+    <ng-template amsCellTemplate="access" let-row>
+      <ams-pill [variant]="row.hasSystemAccess ? 'success' : 'neutral'">{{ cellText(row, 'access') }}</ams-pill>
+    </ng-template>
+    <ng-template amsCellTemplate="status" let-row>
+      <ams-pill [variant]="statusTone(row)">{{ cellText(row, 'status') }}</ams-pill>
+    </ng-template>
+  </ams-table>
+  <ams-pager listPager label="صفحات الموظفين" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="totalCount()" (pageChanged)="paging.changed($event)" />
+</ams-list-frame>
+
+<ams-dialog [(open)]="filtersOpen" title="تصفية الموظفين" saveLabel="تطبيق" testId="employees-filters" (saved)="applyFilters()">
+  <div class="filters">
+    <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="كل الحالات" [options]="groups[0].options" [value]="draft().status" (valueChange)="setDraft('status', $event)" />
+    <ams-field label="الدخول للنظام" kind="select" [optional]="true" emptyLabel="الكل" [options]="groups[1].options" [value]="draft().access" (valueChange)="setDraft('access', $event)" />
+  </div>
+</ams-dialog>
+
+<app-employee-record [employeeId]="opened.id()" (closed)="opened.close()" (changed)="reload()" />
+
+<!-- FW: «موظف جديد» is the one create form, compact until «المزيد من التفاصيل». -->
 <ams-quick-create
   [(open)]="showCreateForm"
   [(detailed)]="createDetailed"
@@ -27,65 +91,3 @@
     <app-employee-create-form [embedded]="true" [compact]="!createDetailed()" (created)="onEmployeeCreated()" (cancelled)="showCreateForm.set(false)" />
   }
 </ams-quick-create>
-
-<div class="kpis">
-  @for (k of kpis(); track k.label) {
-    <div class="kpi" [attr.data-tone]="k.tone">
-      <span class="kpi__label">{{ k.label }}</span>
-      <span class="kpi__value num">{{ k.value ?? '—' }}</span>
-    </div>
-  }
-</div>
-
-<div class="toolbar">
-  <div class="chips" role="group" aria-label="الأقسام">
-    <button type="button" class="chip" [class.chip--on]="!departmentFilter()" [attr.aria-pressed]="!departmentFilter()" (click)="departmentFilter.set('')">
-      كل الأقسام
-    </button>
-    @for (dept of activeDepartments(); track dept.id) {
-      <button type="button" class="chip" [class.chip--on]="departmentFilter() === dept.id" [attr.aria-pressed]="departmentFilter() === dept.id" (click)="departmentFilter.set(dept.id)">
-        {{ dept.nameAr }}
-      </button>
-    }
-  </div>
-  <div class="filters">
-    <ams-field class="filters__search" placeholder="بحث بالاسم أو الرقم الوظيفي…" [value]="searchText()" (valueChange)="searchText.set($event)" />
-    <select class="filter-select" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)" aria-label="كل الحالات">
-      <option value="">كل الحالات</option>
-      @for (status of employmentStatuses; track status) {
-        <option [value]="status">{{ statusLabelsMap[status] }}</option>
-      }
-    </select>
-    <select class="filter-select" [value]="accessFilter()" (change)="accessFilter.set($any($event.target).value)" aria-label="كل حالات الدخول">
-      <option value="">كل حالات الدخول</option>
-      <option value="true">لديه دخول للنظام</option>
-      <option value="false">بلا دخول</option>
-    </select>
-  </div>
-</div>
-
-@if (employees.isLoading() && !employees.hasValue()) {
-  <div class="state">جارٍ التحميل…</div>
-} @else if (employees.error()) {
-  <div class="state state--error" role="alert">تعذّر تحميل قائمة الموظفين.</div>
-} @else if (items().length === 0) {
-  <ams-empty message="لا يوجد موظفون." />
-} @else {
-  <ul class="grid" data-testid="employees-grid">
-    @for (e of items(); track e.id) {
-      <li>
-        <a class="ecard" [routerLink]="['/employees', e.id]" [attr.data-testid]="'employee-card-' + e.employeeNumber">
-          <span class="ecard__avatar" aria-hidden="true">{{ initials(e.fullNameAr) }}</span>
-          <span class="ecard__name">{{ e.fullNameAr }}</span>
-          <span class="ecard__num num" dir="ltr">{{ e.employeeNumber }}</span>
-          <span class="ecard__dept">{{ e.departmentNameAr }}</span>
-          <span class="ecard__foot">
-            <span class="dot" [attr.data-tone]="statusTone(e.employmentStatus)">{{ statusLabel(e.employmentStatus) }}</span>
-            <span class="ecard__access" [class.ecard__access--on]="e.hasSystemAccess">{{ e.hasSystemAccess ? 'لديه دخول' : 'بلا دخول' }}</span>
-          </span>
-        </a>
-      </li>
-    }
-  </ul>
-  <ams-pager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="totalCount()" (pageChanged)="paging.changed($event)" />
-}

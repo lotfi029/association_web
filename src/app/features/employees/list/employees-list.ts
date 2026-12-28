@@ -1,119 +1,257 @@
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { debounceTime } from 'rxjs';
 import { PagingQuery } from '@core/paging/paging-query';
-import { HrPermissions } from '@core/permissions/permissions';
+import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
+import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
 import { AmsButton } from '@ui/button/button';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
+import type { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsField } from '@ui/field/field';
+import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
 import { AmsPager } from '@ui/pager/pager';
+import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { AmsStatCard } from '@ui/stat-card/stat-card';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { countAr } from '@util/date';
+import { safeHttpResource } from '@util/safe-resource';
 import { EmployeeCreateForm } from '../create/employee-create-form';
+import { EmployeeRecord } from '../record/employee-record';
 import {
   DepartmentSummary,
   EMPLOYEES_DEFAULT_PAGE_SIZE,
   EMPLOYMENT_STATUSES,
   EMPLOYMENT_STATUS_LABELS_AR,
+  EmployeeListItem,
   EmployeeListPage,
   EmploymentStatus,
 } from '../models/employee.model';
-import { safeHttpResource } from '@util/safe-resource';
+
+/** The two filters of «تصفية»; empty = no filter. `access` is the wire's `hasSystemAccess`. */
+interface Filters {
+  readonly status: EmploymentStatus | '';
+  readonly access: 'true' | 'false' | '';
+}
+const NO_FILTERS: Filters = { status: '', access: '' };
+
+const GROUPS: readonly FacetGroup[] = [
+  { key: 'status', label: 'الحالة', options: EMPLOYMENT_STATUSES.map((value) => ({ value, label: EMPLOYMENT_STATUS_LABELS_AR[value] })) },
+  {
+    key: 'access',
+    label: 'الدخول',
+    options: [
+      { value: 'true', label: 'لديه دخول' },
+      { value: 'false', label: 'بلا دخول' },
+    ],
+  },
+];
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'who', label: 'الموظف', stackRole: 'main' },
+  { key: 'department', label: 'القسم' },
+  { key: 'roles', label: 'الأدوار' },
+  { key: 'access', label: 'الدخول' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+
+const STATUS_TONES: Record<EmploymentStatus, PillVariant> = { Active: 'success', Inactive: 'info', Suspended: 'warning', Terminated: 'archived' };
 
 /**
- * HR-REDESIGN (design B): «الموظفون» as cards - four counts (on duty, with access, suspended, departments with no
- * manager), department chips, search and two filters, then one card per employee (initials, name, number, department,
- * status). A card opens «ملف الموظف» (`/employees/:id`); an older `?open=<id>` link lands there too. «موظف جديد» is a
- * floating window (FW).
+ * «الموظفون» (association_docs#173): three counts that filter, the departments with their people, a search and «تصفية», then
+ * the employees in a table with their roles, sign-in and status (cards on a phone). A row opens the person
+ * in the side window (`?open=<id>`), whose full-page icon opens `/employees/:id`. The roles show only to who may read a
+ * person's roles: the API sends them to nobody else.
  */
 @Component({
   selector: 'app-employees-list-page',
-  imports: [RouterLink, AmsButton, AmsEmpty, AmsField, AmsPager, AmsQuickCreate, EmployeeCreateForm],
+  imports: [
+    RouterLink,
+    AmsButton,
+    AmsCellTemplateDirective,
+    AmsDialog,
+    AmsFacetChips,
+    AmsField,
+    AmsListFrame,
+    AmsPager,
+    AmsPill,
+    AmsQuickCreate,
+    AmsStatCard,
+    AmsTable,
+    EmployeeCreateForm,
+    EmployeeRecord,
+  ],
   templateUrl: './employees-list.html',
   styleUrl: './employees-list.scss',
 })
 export class EmployeesListPage {
-  protected readonly permissions = inject(PermissionService);
-  protected readonly HrPermissions = HrPermissions;
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionService);
+  /** The open person, in the address (`?open=<id>`), so the link can be sent. */
+  protected readonly opened = drawerParam();
 
-  protected readonly employmentStatuses = EMPLOYMENT_STATUSES;
-  protected readonly statusLabelsMap = EMPLOYMENT_STATUS_LABELS_AR;
+  protected readonly canCreate = computed(() => this.permissions.has(HrPermissions.Employees.Create));
+  private readonly canReadRoles = computed(
+    () => this.permissions.has(HrPermissions.Employees.AssignRoles) || this.permissions.has(IdentityPermissions.Roles.View),
+  );
+  protected readonly columns = computed(() => COLUMNS.filter((c) => c.key !== 'roles' || this.canReadRoles()));
 
   protected readonly showCreateForm = signal(false);
   protected readonly createDetailed = signal(false);
   protected readonly empForm = viewChild(EmployeeCreateForm);
 
-  /** An older `?open=<id>` deep link (the drawer era) now opens the profile page. */
-  private readonly openParam = toSignal(this.route.queryParamMap.pipe(map((p) => p.get('open'))), {
-    initialValue: this.route.snapshot.queryParamMap.get('open'),
+  // ---- what narrows the list; any change goes back to page 1 ----
+  protected readonly searchText = signal('');
+  /** The search as sent: once the typing stops. */
+  private readonly search = signal('');
+  protected readonly department = signal('');
+  protected readonly filters = signal<Filters>(NO_FILTERS);
+  protected readonly filtersChosen = computed(() => Object.values(this.filters()).filter(Boolean).length);
+  protected readonly narrowed = computed(() => !!this.search() || !!this.department() || this.filtersChosen() > 0);
+
+  protected readonly paging = new PagingQuery(() => [this.search(), this.department(), this.filters()], {
+    defaultSize: EMPLOYEES_DEFAULT_PAGE_SIZE,
+    total: (): number => this.totalCount(),
   });
 
+  protected readonly employees = safeHttpResource<EmployeeListPage>(() => {
+    const { status, access } = this.filters();
+    return {
+      url: '/api/employees',
+      params: {
+        ...this.paging.params(),
+        ...(this.search() ? { searchText: this.search() } : {}),
+        ...(this.department() ? { departmentId: this.department() } : {}),
+        ...(status ? { status } : {}),
+        ...(access ? { hasSystemAccess: access } : {}),
+      },
+    };
+  });
+  /** The rows on screen stay while the next ones load. */
+  private readonly page = linkedSignal<EmployeeListPage | undefined, EmployeeListPage | undefined>({
+    source: () => this.employees.value(),
+    computation: (next, before) => next ?? before?.value,
+  });
+  protected readonly items = computed(() => this.page()?.items ?? []);
+  protected readonly totalCount = computed(() => this.page()?.totalCount ?? 0);
+
+  // ---- the counts: a page-of-one read each (only the total is used), over everyone the user may see ----
+  private readonly everyone = this.countOf({});
+  private readonly tiles = [
+    { label: 'على رأس العمل', caption: 'حالتهم «نشط»', filters: { status: 'Active', access: '' } },
+    { label: 'لديهم دخول للنظام', caption: 'يسجّلون الدخول الآن', filters: { status: '', access: 'true' } },
+    { label: 'موقوفون', caption: 'بلا دخول حتى تعود الحالة', filters: { status: 'Suspended', access: '' } },
+  ].map((t) => ({ ...t, filters: t.filters as Filters, count: this.countOf(t.filters as Filters) }));
+
+  protected readonly figures = computed(() =>
+    this.tiles.map((t) => ({
+      label: t.label,
+      caption: t.caption,
+      filters: t.filters,
+      value: t.count.value()?.totalCount ?? null,
+      on: t.filters.status === this.filters().status && t.filters.access === this.filters().access,
+    })),
+  );
+  protected readonly total = computed(() => {
+    const n = this.everyone.value()?.totalCount;
+    return n === undefined ? '' : countAr(n, 'موظف واحد', 'موظفان', 'موظفين', 'موظفًا');
+  });
+
+  private readonly departments = safeHttpResource<readonly DepartmentSummary[]>(() => ({ url: '/api/departments/lookup' }));
+  /** «كل الأقسام», then the departments whose people the user may see (the others come with no count). */
+  protected readonly departmentLists = computed<readonly ReadyList[]>(() => [
+    { key: '', label: 'كل الأقسام', count: this.everyone.value()?.totalCount ?? null, on: !this.department() },
+    ...(this.departments.value() ?? [])
+      .filter((d) => typeof d.employeeCount === 'number')
+      .map((d) => ({ key: d.id, label: d.nameAr, count: d.employeeCount, on: d.id === this.department() })),
+  ]);
+
+  // ---- «تصفية»: the choices wait in the window until «تطبيق» ----
+  protected readonly filtersOpen = signal(false);
+  protected readonly draft = signal<Filters>(NO_FILTERS);
+  protected readonly groups = GROUPS;
+  protected readonly chips = computed<FacetSelection>(() =>
+    Object.fromEntries(Object.entries(this.filters()).flatMap(([key, value]) => (value ? [[key, [value as string]]] : []))),
+  );
+
   constructor() {
-    effect(() => {
-      const id = this.openParam();
-      if (id) void this.router.navigate(['/employees', id], { replaceUrl: true });
-    });
-    openOnNewParam(() => this.permissions.has(HrPermissions.Employees.Create), () => true, () => this.showCreateForm.set(true));
+    toObservable(this.searchText)
+      .pipe(debounceTime(300), takeUntilDestroyed())
+      .subscribe((text) => this.search.set(text.trim()));
+
+    openOnNewParam(() => this.canCreate(), () => true, () => this.showCreateForm.set(true));
+  }
+
+  private countOf(filters: Partial<Filters>) {
+    return safeHttpResource<EmployeeListPage>(() => ({
+      url: '/api/employees',
+      params: { page: 0, pageSize: 1, ...(filters.status ? { status: filters.status } : {}), ...(filters.access ? { hasSystemAccess: filters.access } : {}) },
+    }));
+  }
+
+  protected reload(): void {
+    this.employees.reload();
+    this.departments.reload();
+    for (const count of [this.everyone, ...this.tiles.map((t) => t.count)]) count.reload();
   }
 
   protected onEmployeeCreated(): void {
     this.showCreateForm.set(false);
-    this.employees.reload();
-    this.reloadCounts();
+    this.reload();
   }
 
-  // GetEmployeesQuery filters - searchText/departmentId/status/hasSystemAccess. Any change goes back to page 1.
-  protected readonly searchText = signal('');
-  protected readonly departmentFilter = signal('');
-  protected readonly statusFilter = signal<EmploymentStatus | ''>('');
-  protected readonly accessFilter = signal<'' | 'true' | 'false'>('');
-  protected readonly paging = new PagingQuery(
-    () => [this.searchText(), this.departmentFilter(), this.statusFilter(), this.accessFilter()],
-    { defaultSize: EMPLOYEES_DEFAULT_PAGE_SIZE, total: (): number => this.totalCount() },
-  );
-
-  protected readonly employees = safeHttpResource<EmployeeListPage>(() => ({
-    url: '/api/employees',
-    params: {
-      ...this.paging.params(),
-      ...(this.searchText() ? { searchText: this.searchText() } : {}),
-      ...(this.departmentFilter() ? { departmentId: this.departmentFilter() } : {}),
-      ...(this.statusFilter() ? { status: this.statusFilter() } : {}),
-      ...(this.accessFilter() ? { hasSystemAccess: this.accessFilter() } : {}),
-    },
-  }));
-
-  protected readonly departments = safeHttpResource<readonly DepartmentSummary[]>(() => ({ url: '/api/departments/lookup' }));
-  protected readonly activeDepartments = computed(() => (this.departments.value() ?? []).filter((d) => d.isActive));
-
-  // ---- the four counts: one page-of-one read each (only the total is used) ----
-  private readonly activeCount = safeHttpResource<EmployeeListPage>(() => ({ url: '/api/employees', params: { page: 0, pageSize: 1, status: 'Active' } }));
-  private readonly accessCount = safeHttpResource<EmployeeListPage>(() => ({ url: '/api/employees', params: { page: 0, pageSize: 1, hasSystemAccess: 'true' } }));
-  private readonly suspendedCount = safeHttpResource<EmployeeListPage>(() => ({ url: '/api/employees', params: { page: 0, pageSize: 1, status: 'Suspended' } }));
-
-  protected readonly kpis = computed(() => [
-    { label: 'على رأس العمل', value: this.activeCount.value()?.totalCount, tone: 'accent' },
-    { label: 'لديهم دخول للنظام', value: this.accessCount.value()?.totalCount, tone: 'info' },
-    { label: 'موقوفون', value: this.suspendedCount.value()?.totalCount, tone: 'warning' },
-    {
-      label: 'أقسام بلا مدير',
-      value: this.departments.hasValue() ? this.activeDepartments().filter((d) => !d.managerId).length : undefined,
-      tone: 'danger',
-    },
-  ]);
-
-  private reloadCounts(): void {
-    this.activeCount.reload();
-    this.accessCount.reload();
-    this.suspendedCount.reload();
+  protected openFilters(): void {
+    this.draft.set(this.filters());
+    this.filtersOpen.set(true);
   }
 
-  protected readonly items = computed(() => this.employees.value()?.items ?? []);
-  protected readonly totalCount = computed(() => this.employees.value()?.totalCount ?? 0);
+  protected setDraft(key: string, value: string | null): void {
+    this.draft.update((d) => ({ ...d, [key]: value ?? '' }));
+  }
+
+  protected applyFilters(): void {
+    this.filters.set(this.draft());
+    this.filtersOpen.set(false);
+  }
+
+  protected onChips(selection: FacetSelection): void {
+    this.filters.set({ status: (selection['status']?.[0] ?? '') as Filters['status'], access: (selection['access']?.[0] ?? '') as Filters['access'] });
+  }
+
+  protected showAll(): void {
+    this.searchText.set('');
+    this.search.set('');
+    this.department.set('');
+    this.filters.set(NO_FILTERS);
+  }
+
+  /** A count that is on gives the whole list back. */
+  protected pickFigure(figure: { readonly on: boolean; readonly filters: Filters }): void {
+    this.filters.set(figure.on ? NO_FILTERS : figure.filters);
+  }
+
+  protected readonly rowId = (e: EmployeeListItem): string => e.id;
+  protected readonly cellText = (e: EmployeeListItem, key: string): string => {
+    switch (key) {
+      case 'department':
+        return e.departmentNameAr;
+      case 'roles':
+        return e.roleNamesAr?.join('، ') || '—';
+      case 'access':
+        return e.hasSystemAccess ? 'لديه دخول' : 'بلا دخول';
+      case 'status':
+        return EMPLOYMENT_STATUS_LABELS_AR[e.employmentStatus as EmploymentStatus] ?? '—';
+      default:
+        return '';
+    }
+  };
+
+  protected statusTone(e: EmployeeListItem): PillVariant {
+    return STATUS_TONES[e.employmentStatus as EmploymentStatus] ?? 'neutral';
+  }
 
   protected initials(name: string): string {
     return name
@@ -121,24 +259,6 @@ export class EmployeesListPage {
       .filter(Boolean)
       .slice(0, 2)
       .map((w) => w.charAt(0))
-      .join('');
+      .join(' ');
   }
-
-  protected statusLabel(status: string): string {
-    return EMPLOYMENT_STATUS_LABELS_AR[status as EmploymentStatus] ?? status;
-  }
-
-  protected statusTone(status: string): string {
-    switch (status as EmploymentStatus) {
-      case 'Active':
-        return 'success';
-      case 'Suspended':
-        return 'warning';
-      case 'Terminated':
-        return 'archived';
-      default:
-        return 'info';
-    }
-  }
-
 }

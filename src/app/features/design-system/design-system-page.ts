@@ -129,6 +129,8 @@ interface PagedTableDemoRow {
               </tbody>
             </table>
           </ams-list-frame>
+          <p class="ds__note">وقد تسبق القائمةَ أرقام تصفّيها: الرقم المختار ملوّن، وضغطه ثانيةً يعيد الكل.</p>
+          <ams-stat-card label="أصناف ناقصة" [value]="3" caption="تحتاج شراء" [pressed]="figureOn()" (picked)="figureOn.set(!figureOn())" data-testid="ds-figure" />
           <p class="ds__note">قائمة في مجموعات: سطر تحت العنوان، وبطاقة لكل مجموعة.</p>
           <ams-list-frame
             heading="الأصناف الناقصة"
@@ -484,6 +486,7 @@ export class DesignSystemPage {
     },
     { id: 'a2', icon: 'package', title: 'إذن استلام مسودة', meta: 'بانتظار التأكيد', tag: 'مسودة', tagTone: 'neutral', link: '/design-system' },
   ];
+  protected readonly figureOn = signal(true);
   protected readonly lastAction = signal('');
   protected readonly stepsDemo: readonly StepperStep[] = [
     { label: 'إعداد', state: 'done' },

@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 .ams-stat {
   container-type: inline-size;
   display: flex;
@@ -13,8 +15,42 @@
   text-decoration: none;
 }
 
-a.ams-stat:hover {
+a.ams-stat:hover,
+.ams-stat--pick:hover {
   border-color: var(--accent-bd);
+}
+
+// A tile that filters its page.
+.ams-stat--pick {
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &.is-on {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  // Three stand side by side on a phone: the name and the figure are enough there.
+  @include bp.bp-phone {
+    justify-content: space-between; // a name on two lines keeps the figures level
+    padding: var(--s3);
+
+    .ams-stat__label {
+      font-size: var(--fs-sm);
+      line-height: 1.4;
+    }
+
+    .ams-stat__caption {
+      display: none;
+    }
+  }
 }
 
 .ams-stat__top {

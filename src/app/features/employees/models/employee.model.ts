@@ -1,4 +1,5 @@
-/** `EmployeeListItem` (`Hr.Contracts/Employees/EmployeeContracts.cs:5-11`), wire shape. */
+/** `EmployeeListItem` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape. `roleNamesAr` is null for who may not read a
+ * person's roles, and empty for a person who holds none. */
 export interface EmployeeListItem {
   readonly id: string;
   readonly employeeNumber: string;
@@ -6,6 +7,7 @@ export interface EmployeeListItem {
   readonly departmentNameAr: string;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
+  readonly roleNamesAr: readonly string[] | null;
 }
 
 export interface EmployeeListPage {
@@ -13,8 +15,8 @@ export interface EmployeeListPage {
   readonly totalCount: number;
 }
 
-/** `DepartmentSummary` (`Hr.Contracts/Departments/DepartmentContracts.cs:5-6`), wire shape —
- * `GET /api/departments/lookup` returns a bare array of these. */
+/** `DepartmentLookupItem` (`Hr.Contracts/Departments/DepartmentContracts.cs`), wire shape — `GET /api/departments/lookup`
+ * returns a bare array of these. `employeeCount` is null for a department outside the caller's scope. */
 export interface DepartmentSummary {
   readonly id: string;
   readonly code: string;
@@ -22,6 +24,7 @@ export interface DepartmentSummary {
   readonly managerId: string | null;
   readonly managerName: string | null;
   readonly isActive: boolean;
+  readonly employeeCount: number | null;
 }
 
 /** `CreateEmployeeCommand` (`EmployeeContracts.cs:94-108`) — no `employeeNumber`, the server
@@ -53,13 +56,20 @@ export const EMPLOYMENT_STATUS_LABELS_AR: Record<EmploymentStatus, string> = {
   Terminated: 'منتهي الخدمة',
 };
 
+/** The statuses that can follow each one: the same moves as `Employee.ChangeStatus` in the API, which refuses any other. */
+export const NEXT_STATUSES: Record<EmploymentStatus, readonly EmploymentStatus[]> = {
+  Active: ['Inactive', 'Suspended', 'Terminated'],
+  Inactive: ['Active', 'Terminated'],
+  Suspended: ['Active', 'Terminated'],
+  Terminated: [],
+};
+
 /** `GetEmployeesValidator` bounds — page is zero-based, pageSize 1..200 (default 50). Mirrored
  * here so the UI offers a sane limit instead of a 400 (G6's rule). */
 export const EMPLOYEES_MAX_PAGE_SIZE = 200;
 export const EMPLOYEES_DEFAULT_PAGE_SIZE = 20;
 
-/** `EmployeeDetail` (`Hr.Contracts/Employees/EmployeeContracts.cs:23-48`), wire shape — all 24
- * properties, read verbatim (HR-REDESIGN: no job title, contract type or profile image). */
+/** `EmployeeDetail` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape, read verbatim (HR-REDESIGN: no job title, contract type or profile image). */
 export interface EmployeeDetail {
   readonly id: string;
   readonly employeeNumber: string;
@@ -79,6 +89,8 @@ export interface EmployeeDetail {
   readonly notes: string | null;
   readonly lockoutEnd: string | null;
   readonly address: string | null;
+  /** False when the person holds a permission the reader lacks: the API then refuses changes to their sign-in and roles. */
+  readonly mayManage: boolean;
 }
 
 /** `UpdateEmployeeRequest` body (`EmployeeEndpoints.cs:79-82`) — no id, no nationalId, no

@@ -105,8 +105,8 @@ async function open(url: string, { held = ADMIN, members = [] }: { held?: readon
     request.flush(body);
     await settle();
   };
-  const refuse = async (request: TestRequest, detail: string, title = 'Role.Refused', errors: Record<string, readonly string[]> = { [title]: [detail] }): Promise<void> => {
-    request.flush({ type: 'x', title, status: 409, detail, errors }, { status: 409, statusText: 'x' });
+  const refuse = async (request: TestRequest, detail: string, title = 'Role.Refused', errors: Record<string, readonly string[]> = { [title]: [detail] }, status = 409): Promise<void> => {
+    request.flush({ type: 'x', title, status, detail, errors }, { status, statusText: 'x' });
     await settle();
   };
   /** The connection is lost before the answer comes. */
@@ -289,32 +289,35 @@ describe('«دور جديد»', () => {
   });
 
   it.each([
-    ['the Arabic name', [], 'اسم الدور', 'رمز الدور'],
-    ['the code', [role({ id: 'r-other', name: 'JuniorAccountant', nameAr: 'غيره' })], 'رمز الدور', 'اسم الدور'],
-  ])('a name that the server finds used is refused in its words beside %s, the one that is used', async (_, added, label, other) => {
-    const { press, sent, server, refuse, wrong } = await filled();
+    ['a used code', 409, 'Role.DuplicateName', undefined, 'يوجد دور بهذا الاسم بالفعل.', 'رمز الدور'],
+    ['a used Arabic name', 409, 'Role.DuplicateNameAr', undefined, 'يوجد دور آخر بهذا الاسم العربي. اختر اسمًا مختلفًا.', 'اسم الدور'],
+    ['a missing Arabic name', 400, 'Validation.General', 'NameAr', 'اسم الدور بالعربية مطلوب.', 'اسم الدور'],
+    ['a code that is too long', 400, 'Validation.General', 'Name', 'الرمز أطول من المسموح.', 'رمز الدور'],
+    ['a description that is too long', 400, 'Validation.General', 'Description', 'الوصف أطول من المسموح.', 'الوصف'],
+  ])('%s that the server refuses is said in its words beside its own field only, and nothing is read for it', async (_, status, title, key, text, label) => {
+    const { press, sent, refuse, wrong, server, alert } = await filled();
     await press('حفظ الدور');
-    const create = sent('POST', '/api/roles');
-    server.roles = [...ROLES, ...added];
-    await refuse(create, 'يوجد دور بهذا الاسم بالفعل.', 'Role.DuplicateName');
-    expect(wrong(label)).toBe('يوجد دور بهذا الاسم بالفعل.');
-    expect(wrong(other)).toBe('');
+    const reads = server.listReads;
+    await refuse(sent('POST', '/api/roles'), text, title, { [key ?? title]: [text] }, status);
+    const said = Object.fromEntries(['اسم الدور', 'الوصف', 'رمز الدور'].map((l) => [l, wrong(l)]));
+    expect(said).toEqual({ 'اسم الدور': '', الوصف: '', 'رمز الدور': '', [label]: text });
+    expect(alert()).toBe('');
+    expect(server.listReads).toBe(reads);
   });
 
-  it('a used name is said also when the page is left while the roles are read to place it', async () => {
-    const { press, sent, go, toasts } = await filled();
-    await press('حفظ الدور');
-    const detail = 'يوجد دور بهذا الاسم بالفعل.';
-    sent('POST', '/api/roles').flush({ title: 'Role.DuplicateName', status: 409, detail }, { status: 409, statusText: 'x' });
+  it('takes no more than the server does in each field', async () => {
+    const { press, field } = await open('/roles');
+    await press('دور جديد');
+    expect(['اسم الدور', 'الوصف', 'رمز الدور'].map((l) => field(l).getAttribute('maxlength'))).toEqual(['100', '500', '256']);
+  });
+
+  it('a used name is said also when the page is left while the names are compared', async () => {
+    const { button, server, go, toasts, nothingSent } = await filled();
+    server.roles = [...ROLES, role({ id: 'r-other', name: 'Other', nameAr: 'محاسب مساعد' })];
+    button('حفظ الدور')!.click();
     await go('/roles/r-own');
-    expect(toasts()).toEqual([detail]);
-  });
-
-  it('a field that the server finds wrong says so beside it', async () => {
-    const { press, sent, refuse, wrong } = await filled();
-    await press('حفظ الدور');
-    await refuse(sent('POST', '/api/roles'), 'x', 'Validation.General', { NameAr: ['الاسم العربي مطلوب.'], Name: ['الرمز أطول من المسموح.'] });
-    expect([wrong('اسم الدور'), wrong('رمز الدور')]).toEqual(['الاسم العربي مطلوب.', 'الرمز أطول من المسموح.']);
+    expect(toasts()).toEqual(['يوجد دور بهذا الاسم.']);
+    nothingSent();
   });
 
   it('a new role whose page was left while it was made is still told of, and stands in the list', async () => {
@@ -385,17 +388,27 @@ describe.each([
     expect(title()).toBe('تعديل الاسم والوصف');
   });
 
-  it('a name that the server finds used, and a code that it keeps, are refused in its words beside each', async () => {
-    const { press, sent, refuse, wrong, code } = await open(`${at}r-acc`);
+  it.each([
+    ['a used Arabic name', 409, 'Role.DuplicateNameAr', undefined, 'يوجد دور آخر بهذا الاسم العربي. اختر اسمًا مختلفًا.', 'nameAr'],
+    ['a missing Arabic name', 400, 'Validation.General', 'NameAr', 'اسم الدور بالعربية مطلوب.', 'nameAr'],
+    ['a used code', 409, 'Role.DuplicateName', undefined, 'يوجد دور بهذا الاسم بالفعل.', 'code'],
+    ['a code that is fixed', 409, 'Role.DefaultRoleCodeIsFixed', undefined, 'لا يمكن تغيير الاسم الرمزي لدور افتراضي. يمكن تعديل اسمه العربي ووصفه فقط.', 'code'],
+  ])('%s that the server refuses is said in its words beside its own field only, and nothing is read for it', async (_, status, title, key, text, place) => {
+    const { press, sent, refuse, wrong, code, server } = await open(`${at}r-acc`);
     await press('تعديل الاسم والوصف');
     await press('حفظ الدور');
-    await refuse(sent('PUT', '/api/roles/r-acc'), 'يوجد دور بهذا الاسم بالفعل.', 'Role.DuplicateName');
-    expect(wrong('اسم الدور')).toBe('يوجد دور بهذا الاسم بالفعل.');
-    await press('حفظ الدور');
-    const fixed = 'لا يمكن تغيير الاسم الرمزي لدور افتراضي. يمكن تعديل اسمه العربي ووصفه فقط.';
-    await refuse(sent('PUT', '/api/roles/r-acc'), fixed, 'Role.DefaultRoleCodeIsFixed');
-    expect(code()).toBe(`رمز الدور Accountant لا يتغير. ${fixed}`);
-    expect(wrong('اسم الدور')).toBe('');
+    const reads = server.listReads;
+    await refuse(sent('PUT', '/api/roles/r-acc'), text, title, { [key ?? title]: [text] }, status);
+    expect(wrong('اسم الدور')).toBe(place === 'nameAr' ? text : '');
+    expect(wrong('الوصف')).toBe('');
+    expect(code()).toBe(place === 'code' ? `رمز الدور Accountant لا يتغير. ${text}` : 'رمز الدور Accountant لا يتغير.');
+    expect(server.listReads).toBe(reads);
+  });
+
+  it('takes no more than the server does in each field', async () => {
+    const { press, field } = await open(`${at}r-acc`);
+    await press('تعديل الاسم والوصف');
+    expect(['اسم الدور', 'الوصف'].map((l) => field(l).getAttribute('maxlength'))).toEqual(['100', '500']);
   });
 
   it('an edit with no answer may have been saved: it says so, and the role is read again under what was typed', async () => {

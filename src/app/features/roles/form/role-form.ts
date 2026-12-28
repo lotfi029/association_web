@@ -31,8 +31,14 @@ interface RoleFields {
 type FieldErrors = Partial<Record<keyof RoleFields, string>>;
 
 const CODE = /^[A-Za-z][A-Za-z0-9]*$/;
-/** The refusals of a changed code: the role keeps the one it has. */
-const CODE_IS_FIXED = ['Role.DefaultRoleCodeIsFixed', 'Role.SystemRoleCannotBeRenamed'];
+/** The longest of each, as in the API (`CreateRole.cs`, `UpdateRole.cs`). */
+const LONGEST = { nameAr: 100, description: 500, code: 256 } as const;
+/** The field that each refusal of the API is about (`RoleErrors.cs`); a validation failure names its own. */
+const REFUSED_FIELD: Readonly<Record<string, keyof RoleFields | undefined>> = {
+  'Role.DuplicateName': 'code',
+  'Role.DuplicateNameAr': 'nameAr',
+  'Role.DefaultRoleCodeIsFixed': 'code',
+};
 const differs = (a: RoleFields, b: RoleFields): boolean => (Object.keys(a) as (keyof RoleFields)[]).some((k) => a[k] !== b[k]);
 const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ');
 
@@ -45,8 +51,8 @@ const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' '
   selector: 'app-role-form',
   imports: [AmsField],
   template: `
-    <ams-field label="اسم الدور" [error]="errors().nameAr ?? null" [disabled]="busy()" [value]="form().nameAr" (valueChange)="set('nameAr', $event)" />
-    <ams-field label="الوصف" hint="سطر واحد يقول ما يفعله صاحب الدور" [error]="errors().description ?? null" [disabled]="busy()" [value]="form().description" (valueChange)="set('description', $event)" />
+    <ams-field label="اسم الدور" [maxChars]="longest.nameAr" [error]="errors().nameAr ?? null" [disabled]="busy()" [value]="form().nameAr" (valueChange)="set('nameAr', $event)" />
+    <ams-field label="الوصف" hint="سطر واحد يقول ما يفعله صاحب الدور" [maxChars]="longest.description" [error]="errors().description ?? null" [disabled]="busy()" [value]="form().description" (valueChange)="set('description', $event)" />
     @if (role(); as r) {
       <div class="role-form__code" data-testid="role-code">
         <p class="role-form__note">رمز الدور <bdi dir="ltr">{{ r.name }}</bdi> لا يتغير.</p>
@@ -55,7 +61,7 @@ const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' '
         }
       </div>
     } @else {
-      <ams-field label="رمز الدور" hint="حروف إنجليزية، ولا يتغير بعد الحفظ" [ltr]="true" [error]="errors().code ?? null" [disabled]="busy()" [value]="form().code" (valueChange)="set('code', $event)" />
+      <ams-field label="رمز الدور" hint="حروف إنجليزية، ولا يتغير بعد الحفظ" [ltr]="true" [maxChars]="longest.code" [error]="errors().code ?? null" [disabled]="busy()" [value]="form().code" (valueChange)="set('code', $event)" />
       @if (canCopy) {
         <ams-field label="الصلاحيات" kind="select" [options]="starts()" [disabled]="busy()" [value]="form().copy" (valueChange)="set('copy', $any($event) ?? '')" />
       } @else {
@@ -128,6 +134,7 @@ export class RoleForm {
   /** What is wrong with a field, beside it until it is edited. */
   protected readonly errors = signal<FieldErrors>({});
   protected readonly refusal = signal<string | null>(null);
+  protected readonly longest = LONGEST;
 
   constructor() {
     // The first field takes the focus, also from the focus trap of a window that opens with the form.
@@ -167,7 +174,7 @@ export class RoleForm {
       const words = { nameAr: f.nameAr.trim(), description: f.description.trim() || null };
       await (role ? this.edit(role, words) : this.make({ name: f.code.trim(), ...words }, f.copy));
     } catch (error: unknown) {
-      await this.show(this.writer.refused(error));
+      this.show(this.writer.refused(error));
     } finally {
       this.busy.set(false);
     }
@@ -185,7 +192,7 @@ export class RoleForm {
   /** The code goes back as it is: nobody changes it. */
   private async edit(role: RoleDetail, words: Pick<CreateRoleBody, 'nameAr' | 'description'>): Promise<void> {
     const refusal = await this.writer.send(this.api.update(role.id, { name: role.name, ...words }), { roleId: role.id }, { done: 'حفظ الدور تم', said: 'حُفظ الدور.' });
-    if (refusal) await this.show(refusal);
+    if (refusal) this.show(refusal);
     else if (!this.writer.gone) this.saved.emit();
   }
 
@@ -197,7 +204,7 @@ export class RoleForm {
       ({ id } = await firstValueFrom(this.api.create(body)));
     } catch (error: unknown) {
       if (noAnswer(error)) this.writes.made({ roleId: null });
-      await this.show(this.writer.refused(error, mayBeMade('الدور', 'قائمة الأدوار')));
+      this.show(this.writer.refused(error, mayBeMade('الدور', 'قائمة الأدوار')));
       return;
     }
     const made: NewRole = { id, copy: source && (await this.copyTo(id, source)) };
@@ -218,33 +225,28 @@ export class RoleForm {
   }
 
   /** A refusal in the words of the server: beside the field it is about, else under the fields. */
-  private async show({ error, text }: RoleRefusal): Promise<void> {
+  private show({ error, text }: RoleRefusal): void {
     if (this.writer.gone) return;
-    const wrong = await this.fieldsOf(error, text);
+    const wrong = this.fieldsOf(error, text);
     if (Object.keys(wrong).length) this.refuse(wrong);
     else this.refusal.set(text);
   }
 
-  private async fieldsOf(error: unknown, text: string): Promise<FieldErrors> {
+  private fieldsOf(error: unknown, text: string): FieldErrors {
     if (!(error instanceof HttpErrorResponse)) return {};
-    const said = Object.entries({ nameAr: 'NameAr', description: 'Description', code: 'Name' }).flatMap(([field, path]) => {
-      const msg = this.errorDisplay.fieldError(error, path);
-      return msg ? [[field, msg] as const] : [];
-    });
-    if (said.length) return Object.fromEntries(said);
-    const title = this.errorDisplay.problemOf(error)?.title;
-    if (title && CODE_IS_FIXED.includes(title)) return { code: text };
-    if (!title?.startsWith('Role.Duplicate')) return {};
-    // Which of the two names is used is not said. The code of a role that is there was not changed; for a new one the roles
-    // tell, and where they show no such code it is the Arabic name, which the server may compare more loosely than this page.
-    const role = this.role();
-    const used = role ? {} : await this.used(this.form(), role).catch((): FieldErrors => ({}));
-    return used.code && !used.nameAr ? { code: text } : { nameAr: text };
+    const field = REFUSED_FIELD[this.errorDisplay.problemOf(error)?.title ?? ''];
+    if (field) return { [field]: text };
+    return Object.fromEntries(
+      Object.entries({ nameAr: 'NameAr', description: 'Description', code: 'Name' }).flatMap(([key, path]) => {
+        const said = this.errorDisplay.fieldError(error, path);
+        return said ? [[key, said]] : [];
+      }),
+    );
   }
 
   /** Shows what is wrong, and gives the first wrong field the focus. */
   private refuse(errors: FieldErrors): void {
-    // Left while the roles were read.
+    // Left while the names were compared.
     if (this.writer.gone) return this.toast.show([...new Set(Object.values(errors))].join(' '), 'danger');
     this.errors.set(errors);
     afterNextRender(

@@ -110,6 +110,7 @@ export interface FieldOption {
             [disabled]="disabled()"
             [value]="value() ?? ''"
             [attr.inputmode]="kind() === 'number' && (minValue() ?? -1) >= 0 ? 'decimal' : null"
+            [attr.maxlength]="maxChars()"
             [attr.step]="step()"
             [attr.min]="minValue()"
             [attr.max]="maxValue()"
@@ -188,7 +189,7 @@ export class AmsField<TValue extends string | number | null = string> {
   readonly maxDate = input<string | null>(null);
   /** `kind="date"` only: `'year'` opens an empty field's calendar on the years (a birth date). */
   readonly startView = input<'day' | 'year'>('day');
-  /** `kind="textarea"` only: the most characters it takes (not `maxLength`: see `step`'s note on Signal Forms). */
+  /** A text field, of one line or more: the most characters it takes (not `maxLength`: see `step`'s note on Signal Forms). */
   readonly maxChars = input<number | null>(null);
 
   // FormValueControl<TValue> contract — Signal Forms' [formField] binds directly to these.

@@ -28,19 +28,46 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # Two commits: the check of the design rules compares its not-moved list with the one before this change.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            e2e/cloud/package-lock.json
 
       - name: npm ci
         run: npm ci --no-audit --no-fund
 
+      # For the check of the design rules in a browser. Chromium is downloaded again only when Playwright changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('e2e/cloud/package-lock.json') }}
+
+      - name: Playwright and its Chromium
+        working-directory: e2e/cloud
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps --only-shell chromium
+
       # The list of checks is in scripts/check.mjs; add or remove one there.
       - name: checks (lint, unit tests, build, gates)
         run: npm run check
+
+      - name: pictures of what broke a design rule
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-rules
+          path: e2e/cloud/out/rules
+          if-no-files-found: ignore
+          retention-days: 7
 
       - uses: docker/setup-buildx-action@v3
 

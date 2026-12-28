@@ -9,12 +9,9 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, log } from './login.mjs';
+import { ink, ROOM, SIDE, UP, WORDS } from './rules/ink.mjs';
 
 const ROOT = resolve(process.argv[2] ?? fileURLToPath(new URL('../../dist/association_web/browser', import.meta.url)));
-const WORDS = [
-  'حفظ', 'إلغاء', 'إغلاق', 'تعديل', 'إضافة', 'حذف', 'استلام', 'صرف', 'تحويل', 'تسوية', 'شراء', 'إرجاع', 'تمديد', 'تصدير', 'طباعة',
-  'تنفيذ', 'تأكيد الأمر', 'مستند جديد', 'إعادة المحاولة', 'عرض الكل',
-];
 const KINDS = ['primary', 'secondary', 'ghost', 'danger'];
 const SCREENS = [
   { name: 'desktop', width: 1440, height: 900, scale: 1, heights: { md: 38, sm: 32 } },
@@ -22,10 +19,6 @@ const SCREENS = [
   { name: 'tablet', width: 768, height: 1024, scale: 2, heights: { md: 44, sm: 44 } },
   { name: 'phone', width: 390, height: 844, scale: 3, heights: { md: 44, sm: 44 } },
 ];
-const UP = 1.5;
-const SIDE = 1;
-const ROOM = 0.01; // for the arithmetic, not for the eye
-
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const id = '00000000-0000-4000-8000-000000000001';
 const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -67,32 +60,6 @@ function grid({ words, kinds }) {
   return boxes.map(({ b, kind, size, word }) => {
     const r = b.getBoundingClientRect();
     return { kind, size, word, x: r.x, y: r.y, w: r.width, h: r.height };
-  });
-}
-
-/** In the page: where the ink of each button is, from the picture: its distance from the button's middle, in CSS pixels. */
-async function ink({ png, boxes, scale }) {
-  const img = new Image();
-  img.src = `data:image/png;base64,${png}`;
-  await img.decode();
-  const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
-  const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(img, 0, 0);
-  return boxes.map((b) => {
-    const [bx, by, bw, bh] = [b.x, b.y, b.w, b.h].map((v) => Math.round(v * scale));
-    const { data } = x.getImageData(bx, by, bw, bh);
-    const at = (px, py) => data.subarray((py * bw + px) * 4, (py * bw + px) * 4 + 3);
-    const inset = Math.round(6 * scale);
-    const paper = at(inset, Math.floor(bh / 2));
-    const far = (q) => Math.abs(q[0] - paper[0]) + Math.abs(q[1] - paper[1]) + Math.abs(q[2] - paper[2]);
-    let most = 0;
-    for (let py = inset / 2; py < bh - inset / 2; py++) for (let px = inset; px < bw - inset; px++) most = Math.max(most, far(at(px, Math.floor(py))));
-    let [top, bottom, left, right] = [bh, -1, bw, -1];
-    for (let py = Math.ceil(inset / 2); py < bh - inset / 2; py++) for (let px = inset; px < bw - inset; px++) if (far(at(px, py)) > most * 0.35) {
-      top = Math.min(top, py); bottom = Math.max(bottom, py); left = Math.min(left, px); right = Math.max(right, px);
-    }
-    // From the button's exact box, not the rounded one the picture was cut by. + = below the middle.
-    return { ...b, dy: (by + (top + bottom + 1) / 2) / scale - (b.y + b.h / 2), dx: (bx + (left + right + 1) / 2) / scale - (b.x + b.w / 2) };
   });
 }
 

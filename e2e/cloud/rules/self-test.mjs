@@ -1,0 +1,163 @@
+// The check is tested itself: a small page that keeps every rule must pass, and the same page with one thing broken must fail for
+// that rule. Then the lists are given what they must refuse.
+import { join } from 'node:path';
+import * as catalog from '../../../src/app/core/permissions/permissions.ts';
+import { context, newPage, open, thrown } from './browser.mjs';
+import { exceptionFaults, judge, listFaults } from './lists.mjs';
+import { inPage, RULE_NAMES } from './measure.mjs';
+import { DESIGN_SYSTEM } from './pages.mjs';
+import { measure, SIZES, windowOf } from './run.mjs';
+import { letterReader } from './letters.mjs';
+import * as frame from './scrolling.mjs';
+import { everyPermission, serve } from './server.mjs';
+
+const PAGE = { id: 'sample', path: '/' };
+const [DESKTOP, PHONE] = [SIZES[1], SIZES[5]];
+
+const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>
+  :root { --accent: #0e7c86 } * { box-sizing: border-box; font: 14px/22px sans-serif } body { margin: 0; display: flex }
+  button, input { height: 38px; padding: 0 16px; border: 1px solid #ccc; border-radius: 8px; background: #fff; white-space: nowrap }
+  .main { background: var(--accent); color: #fff } .icon { width: 38px; padding: 0 } td button { height: 32px } input { width: 160px }
+  app-sidebar { width: 256px; flex: none } app-sidebar a { display: flex; align-items: center; height: 40px }
+  main { flex: 1; min-width: 0; padding: 32px } header, .line, .cards { display: flex; gap: 16px } header { justify-content: space-between }
+  h1 { font-size: 26px; line-height: 38px; margin: 0 } [role=tab] { height: 44px; border: 0 } label { display: block }
+  .cards > section { flex: 1 1 0; min-width: 0; height: 120px; border: 1px solid #ccc; border-radius: 16px } .check { min-height: 44px } .bar { display: none }
+  .window { position: fixed; inset: 40px auto 40px 40px; width: 480px; background: #fff } .foot { position: absolute; bottom: 12px; right: 16px; display: flex; gap: 8px }
+  @media (max-width: 900px) { button, input, td button { height: 44px } .icon { width: 44px } app-sidebar { display: none } .bar { display: block; position: fixed; inset: auto 0 0 0; height: 56px } }
+  @media (max-width: 560px) { .line, .cards { flex-direction: column } main { padding: 16px } header .main { position: fixed; inset: auto 16px 64px 16px } .cards > section { flex: none } .window { width: 310px } }
+</style><body><app-root hidden><i></i></app-root><app-sidebar><nav class="sb__scroll"><a class="item" href="#">الأصناف</a><a href="#">المخازن</a></nav></app-sidebar>
+<main><header><h1>الأصناف</h1><div class="line"><button class="other">تصدير</button><button class="main">صنف جديد</button></div></header>
+  <div role="tablist"><button role="tab" class="tab">الآن</button><button role="tab">السجل</button></div>
+  <label class="name" for="q">اسم الصنف</label><div class="line"><input id="q"><button class="beside">بحث</button><button class="icon" aria-label="طباعة"><svg width="18" height="18"></svg></button></div>
+  <label class="check"><input type="checkbox" style="height:18px;width:18px"> النشط فقط</label>
+  <div class="cards"><section class="box"><h2>الرصيد</h2></section><section class="box second"><h2>الحركة</h2></section></div>
+  <table><tbody><tr><td>أرز مصري</td><td><button class="row">صرف</button> <button>تعديل</button></td></tr></tbody></table>
+</main><nav class="bar"></nav></body></html>`;
+
+const WINDOW = '<div class="window" role="dialog" aria-modal="true"><h2>صنف جديد</h2><p><input></p><div class="foot"><button class="main save">حفظ</button><button class="second-one">حفظ وإضافة</button><button class="cancel">إلغاء</button></div></div>';
+
+/** `[rule, what is broken, how, the size]`: `css` is added, `html` changes the page. One for each thing a rule says. */
+const BROKEN = [
+  ['heights', 'a button of 40px', { css: '.beside { height: 40px }' }],
+  ['heights', 'a button of 32px outside a row', { css: '.beside { height: 32px }' }],
+  ['heights', 'a button of 36px in a row', { css: '.row { height: 36px }' }],
+  ['heights', 'a field of 50px', { css: '#q { height: 50px }' }],
+  ['heights', 'an icon alone that is not square', { css: '.icon { width: 44px }' }],
+  ['heights', 'a tab of 38px', { css: '.tab { height: 38px }' }],
+  ['heights', 'a menu item of 36px', { css: '.item { height: 36px }' }],
+  ['heights', 'a button of 38px on a phone', { css: '.beside { height: 38px }' }, PHONE],
+  ['row', 'a button lower than the field beside it', { css: '.beside { position: relative; top: 3px }' }],
+  ['row', 'two heights in one row', { css: '.row { height: 38px }' }],
+  ['cut', 'a cut word on a button', { css: '.beside { width: 40px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis }', html: ['>بحث<', '>بحث في كل الأصناف<'] }],
+  ['cut', 'a word wider than its button', { css: '.beside { width: 40px }', html: ['>بحث<', '>بحث في كل الأصناف<'] }],
+  ['cut', 'a cut tab', { css: '.tab { width: 30px; padding: 0; overflow: hidden }', html: ['>الآن<', '>المطلوب الآن<'] }],
+  ['cut', 'a cut menu item', { css: '.item { width: 20px; overflow: hidden }' }],
+  ['cut', 'a cut title', { css: 'h1 { width: 40px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }' }],
+  ['cut', 'a cut name of a field', { css: '.name { width: 30px; overflow: hidden; white-space: nowrap }' }],
+  ['cards', 'a card wider than the one beside it', { css: '.cards > .second { flex: 1.1 1 0 }' }],
+  ['cards', 'a card that starts lower', { css: '.second { margin-top: 3px }' }],
+  ['touch', 'a check of 20px on a phone', { css: '.check { min-height: 0; height: 20px }' }, PHONE],
+  ['touch', 'an icon 30px wide on a phone', { css: '.icon { width: 30px }' }, PHONE],
+  ['main', 'the main button under the title', { css: 'header { display: block } header .line { margin-top: 24px; justify-content: end }' }],
+  ['main', 'the main button away from the edge', { css: 'header .line { margin-left: 60px }' }],
+  ['main', 'two main buttons', { html: ['class="beside"', 'class="beside main"'] }],
+  ['main', 'the main button not fixed on a phone', { css: 'header .main { position: static }' }, PHONE],
+  ['main', 'a window with «إلغاء» first', { window: true, css: '.cancel { order: -1 }' }],
+  ['main', 'a window with «إلغاء» before another button', { window: true, css: '.second-one { order: 1 }' }],
+  ['main', 'a window with its buttons in the middle', { window: true, css: '.foot { bottom: 200px }' }],
+];
+
+/** Broken on the built app itself, whose font and shared button the rule is about. */
+const LETTERS = ['letters', 'letters 4px below the middle', '.ams-btn { padding-top: 10px !important }'];
+
+export async function selfTest(browser, { root, shapes }) {
+  const faults = [];
+  const script = inPage(frame.READY ? { scrolling: frame.scrolling } : {});
+  const c = await browser.newContext({ locale: 'ar-EG' });
+  const page = await c.newPage();
+  const see = async (size, { css = '', html, window: dialog } = {}) => {
+    let text = GOOD.replace('</style>', `${css}</style>`);
+    if (html) text = text.replace(...html);
+    if (dialog) text = text.replace('</body>', `${WINDOW}</body>`);
+    await page.setViewportSize(size);
+    await page.setContent(text);
+    await page.evaluate(script);
+    return page.evaluate((w) => window.__measure(w).faults, windowOf(PAGE, size));
+  };
+  const line = (f) => `${f.rule}: ${f.part} «${f.text}»: ${f.says}`;
+  for (const size of SIZES) {
+    for (const dialog of [false, true]) {
+      for (const f of await see(size, { window: dialog })) faults.push(`the page that keeps every rule failed at ${size.width}${dialog ? ' with a window' : ''}: ${line(f)}`);
+    }
+  }
+  for (const [rule, name, how, size = DESKTOP] of BROKEN) {
+    if (!(await see(size, how)).some((f) => f.rule === rule)) faults.push(`${rule}: ${name} was not found`);
+  }
+  await c.close();
+  faults.push(...(await appTest(browser, { root, shapes, script })));
+  for (const rule of RULE_NAMES) {
+    if (rule === 'scrolling' && !frame.READY) continue;
+    if (![...BROKEN, LETTERS].some(([r]) => r === rule)) faults.push(`${rule}: nobody breaks it on purpose (BROKEN in rules/self-test.mjs)`);
+  }
+  const asked = listsTest();
+  faults.push(...asked.faults);
+  return { faults, tried: BROKEN.length + 2 + asked.tried };
+}
+
+async function appTest(browser, { root, shapes, script }) {
+  const [rule, name, css] = LETTERS;
+  const server = await serve({ root: join(root, 'dist/association_web/browser'), shapes, state: 'normal', permissions: everyPermission(catalog) });
+  const c = await context(browser);
+  await c.addInitScript(script);
+  try {
+    const page = await newPage(c);
+    await open(page, server.url + DESIGN_SYSTEM[0].path);
+    const w = { ...windowOf(DESIGN_SYSTEM[0], DESKTOP), mayScroll: false };
+    const read = async () => (await measure(page, w, letterReader())).filter((f) => f.rule === rule);
+    // To the page's own buttons with action words on them.
+    await page.locator('.ams-btn', { hasText: /^\s*تصدير\s*$/ }).first().scrollIntoViewIfNeeded();
+    const before = await read();
+    await page.addStyleTag({ content: css });
+    const after = await read();
+    // And what a made-up answer of the wrong shape does to a page.
+    const quiet = await thrown(page);
+    await page.evaluate(() => { console.error('ERROR', new TypeError('made up')); document.body.prepend('NaN'); });
+    const loud = await thrown(page);
+    return [
+      ...before.map((f) => `the shared button as it is failed: ${f.part} «${f.text}»: ${f.says}`),
+      ...(after.length ? [] : [`${rule}: ${name} was not found`]),
+      ...(quiet.length ? [`a page with nothing wrong was reported: ${quiet[0]}`] : []),
+      ...(loud.length === 2 ? [] : ['a page that throws and shows NaN was not reported']),
+    ];
+  } finally {
+    await c.close();
+    server.close();
+  }
+}
+
+/** The lists refuse what they must, and let through what they may. */
+function listsTest() {
+  const known = new Set(['a', 'b', 'c']);
+  const fault = { page: 'a', rule: 'heights', part: 'x', size: 390 };
+  const why = 'For a good reason';
+  const e = { page: 'a', rule: 'heights', part: 'x', reason: why };
+  const of = (list, base) => listFaults(list, known, base).length;
+  const judged = (notMoved, exceptions, f = fault) => judge([f], notMoved, exceptions, known);
+  const wanted = {
+    'a list that got shorter passes': of(['a'], { list: ['a', 'b'] }) === 0,
+    'a page added to the list fails': of(['a', 'b', 'c'], { list: ['a', 'b'] }) === 1,
+    'one page put in the place of another fails': of(['a', 'c'], { list: ['a', 'b'] }) === 1,
+    'a listed page that is not in the menu fails': of(['a', 'gone'], { list: ['a', 'gone'] }) === 1,
+    'a page listed twice fails': of(['a', 'a'], { list: ['a'] }) === 1,
+    'a base that cannot be read fails': of(['a'], { problem: 'no base' }) === 1,
+    'an exception with no reason fails': exceptionFaults([{ ...e, reason: '' }], ['heights']).length === 1,
+    'an exception with a reason passes': exceptionFaults([e], ['heights']).length === 0,
+    'a fault of a page off the list fails': judged([], []).failing.length === 1,
+    'a fault of a page on the list is counted': judged(['a'], []).counted.length === 1,
+    'an exception excuses its fault': judged([], [e]).excused.length === 1,
+    'an exception does not excuse another size': judged([], [{ ...e, sizes: [768] }]).failing.length === 1,
+    'an exception does not excuse another page': judged([], [{ ...e, page: 'b' }]).failing.length === 1,
+    'an exception that excuses nothing is named': judged([], [{ ...e, part: 'y' }]).unused.length === 1,
+  };
+  return { tried: Object.keys(wanted).length, faults: Object.entries(wanted).filter(([, ok]) => !ok).map(([name]) => `the lists: ${name}: it does not`) };
+}

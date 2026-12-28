@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { NO_ANSWER, noAnswer } from '@core/errors/lost-answer';
 import { PasswordRulesApiService } from '@data/identity/password-rules-api.service';
 import { meetsPasswordRules, passwordRulesText } from '@data/identity/password-rules-text';
+import { roleLabel } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -152,7 +153,7 @@ export class EmployeeGrantStep extends EmployeeStep {
   );
 
   protected nameOf(role: EmployeeRoleAssignment): string {
-    return role.nameAr ?? role.name;
+    return roleLabel(role.name, role.nameAr);
   }
 
   save(): void {

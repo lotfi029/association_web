@@ -91,6 +91,8 @@ export interface EmployeeDetail {
   readonly address: string | null;
   /** False when the person holds a permission the reader lacks: the API then refuses changes to their sign-in and roles. */
   readonly mayManage: boolean;
+  /** False until sign-in is granted for the first time: the API then refuses every role. It stays true once sign-in is off. */
+  readonly canHoldRoles: boolean;
 }
 
 /** `UpdateEmployeeRequest` body (`EmployeeEndpoints.cs:79-82`) — no id, no nationalId, no
@@ -124,4 +126,13 @@ export interface EmployeeRoleAssignment {
   readonly nameAr: string | null;
   readonly description: string | null;
   readonly isSystemRole: boolean;
+  /** Whether the reader may give this role, or remove it: about the role only, not about the person. */
+  readonly mayGive: boolean;
+}
+
+/** `GET /api/employees/{id}/roles/{roleId}/effect`: what giving the role adds (`isHeld` false) or removing it takes away
+ * (`isHeld` true), by what the person can really do. An empty list changes nothing. */
+export interface RoleEffect {
+  readonly isHeld: boolean;
+  readonly permissions: readonly { readonly permission: string; readonly module: string; readonly labelAr: string }[];
 }

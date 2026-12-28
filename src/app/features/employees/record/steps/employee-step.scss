@@ -37,8 +37,17 @@
 
 .step-now,
 .step-note,
+.step-adds,
 .step-warn {
   margin: 0;
+}
+
+.step-adds {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-input);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
 }
 
 .step-note {

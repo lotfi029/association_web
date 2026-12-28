@@ -24,12 +24,14 @@ const ID = '0193a000-0000-7000-8000-000000000042';
 const EMPLOYEE = {
   id: ID, employeeNumber: 'EMP_0004', firstNameAr: 'منى', lastNameAr: 'السيد', nationalId: '27205212310028', email: 'emp4@example.org', phoneNumber: null,
   departmentId: 'd1', departmentNameAr: 'الحسابات', hireDate: '2021-02-01', dateOfBirth: '1972-05-21', terminationDate: null, employmentStatus: 'Active',
-  hasSystemAccess: true, mustChangePassword: false, notes: null, lockoutEnd: null, address: null, mayManage: true,
+  hasSystemAccess: true, mustChangePassword: false, notes: null, lockoutEnd: null, address: null, mayManage: true, canHoldRoles: true,
 };
 const ROLE = {
   id: ID, name: 'KPROOF_X', nameAr: 'منسق المتطوعين', description: null, isSystemRole: false, area: null, isDefault: false, matchesDefault: null,
   memberCount: 0, permissionCount: 0, permissions: [], effectivePermissions: [],
 };
+const HELD = { id: 'r1', name: 'Accountant', nameAr: 'محاسب', description: null, isSystemRole: true, mayGive: true };
+const GIVABLE = { ...ROLE, id: 'r2', mayGive: true };
 const AUDIT = {
   id: 'a1', atUtc: '2026-12-24T08:42:00Z', action: 'Update', module: 'ben', entityName: 'Family', entityId: ID, actorId: 'e1', actorNameAr: 'منى علي',
   changedColumns: ['MembersCount'], oldValues: { MembersCount: 4 }, newValues: { MembersCount: 5 }, redacted: false, redactedLabel: null, requestMethod: null, requestPath: null,
@@ -39,8 +41,10 @@ const LETTERHEAD = { nameAr: 'جمعية رواد', nameLatin: null, ministryAr:
 
 const answers = (signIn: boolean): Readonly<Record<string, unknown>> => ({
   '/api/employees': { items: [], totalCount: 0 },
-  [`/api/employees/${ID}`]: { ...EMPLOYEE, hasSystemAccess: signIn },
-  [`/api/employees/${ID}/roles`]: [{ id: 'r1', name: 'Accountant', nameAr: 'محاسب', description: null, isSystemRole: true }],
+  [`/api/employees/${ID}`]: { ...EMPLOYEE, hasSystemAccess: signIn, canHoldRoles: signIn },
+  [`/api/employees/${ID}/roles`]: signIn ? [HELD] : [],
+  [`/api/employees/${ID}/roles/r1/effect`]: { isHeld: true, permissions: [] },
+  '/api/roles': [GIVABLE],
   [`/api/roles/${ID}`]: ROLE,
   '/api/permissions/catalog': [{ permission: 'Finance.Loans.View', module: 'Finance', entity: 'Loans', action: 'View', labelAr: 'عرض القروض', isDangerous: false, impliedBy: null }],
   '/api/departments': [{ id: 'd1', code: 'ACC', nameAr: 'الحسابات', managerId: null, managerName: null, isActive: true, employeeCount: 1 }],
@@ -121,12 +125,15 @@ interface HrWindow {
   readonly signIn?: boolean;
 }
 
-const ON_THE_FILE: readonly HrWindow[] = [
-  { title: 'منح صلاحية الدخول', url: ACCESS, opener: 'منح الدخول بكلمة مرور', signIn: false },
-  { title: 'إعادة تعيين كلمة المرور', url: ACCESS, opener: 'إعادة تعيين كلمة المرور' },
+/** Steps of the employee: on the page each opens a window; in the employee's window it takes the place of the file. */
+const STEPS: readonly HrWindow[] = [
+  { title: 'منح الدخول', url: ACCESS, opener: 'منح الدخول', signIn: false },
   { title: 'إسناد دور', url: ACCESS, opener: 'إسناد دور' },
+];
+const ON_THE_FILE: readonly HrWindow[] = [
+  { title: 'إعادة تعيين كلمة المرور', url: ACCESS, opener: 'إعادة تعيين كلمة المرور' },
   { title: 'إلغاء صلاحية الدخول', url: ACCESS, opener: 'إلغاء صلاحية الدخول' },
-  { title: 'إزالة الدور', url: ACCESS, opener: 'إزالة دور محاسب' },
+  { title: 'إزالة دور «محاسب»', url: ACCESS, opener: 'إزالة دور محاسب' },
 ];
 /** The list's filter; then the new employee, the file's six windows and two questions, the roles' four, and the log's two. */
 const WINDOWS: readonly HrWindow[] = [
@@ -135,6 +142,7 @@ const WINDOWS: readonly HrWindow[] = [
   { title: 'تعديل البيانات', url: FILE, opener: 'تعديل البيانات' },
   { title: 'الرقم الوظيفي والرقم القومي', url: FILE, opener: 'تغيير الرقم الوظيفي أو القومي' },
   { title: 'تغيير الحالة', url: FILE, opener: 'تغيير الحالة' },
+  ...STEPS,
   ...ON_THE_FILE,
   { title: 'دور جديد', url: '/roles', opener: 'دور جديد' },
   { title: 'تعديل الدور', url: ROLE_PAGE, opener: 'تعديل الاسم والوصف' },
@@ -173,6 +181,22 @@ describe('the windows of the HR pages', () => {
     const control = await press('button', opener);
     expect(titles()).toEqual(['منى السيد', title]);
     expect(root.querySelector(CENTRED)).toBeNull();
+    await escape();
+    expect(titles()).toEqual(['منى السيد']);
+    expect(document.activeElement).toBe(control);
+    await escape();
+    expect(titles()).toEqual([]);
+  });
+
+  it.each(STEPS)('in the employee\'s window, «$title» takes the place of the file, and Escape closes only it, back to its button', async ({ title, opener, signIn }) => {
+    const { root, press, escape, windows, titles } = await start(`/employees?open=${ID}`, signIn);
+    await press('[role="tab"]', 'الدخول والأدوار');
+    const control = await press('button', opener);
+    expect(titles()).toEqual([title]);
+    expect(windows()[0].classList).toContain('ams-drawer');
+    expect(root.querySelector(CENTRED)).toBeNull();
+    expect(windows()[0].contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(control);
     await escape();
     expect(titles()).toEqual(['منى السيد']);
     expect(document.activeElement).toBe(control);

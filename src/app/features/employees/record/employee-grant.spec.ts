@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { drawerParam } from '@core/router/drawer-param';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
-import type { EmployeeDetail } from '../models/employee.model';
+import type { EmployeeDetail, EmployeeRoleAssignment } from '../models/employee.model';
 import { EmployeeProfilePage } from '../profile/employee-profile-page';
 import { EmployeeRecord } from './employee-record';
 
@@ -41,9 +41,10 @@ const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   lockoutEnd: null,
   address: 'سنورس',
   mayManage: true,
+  canHoldRoles: false,
   ...over,
 });
-const role = (id: string, nameAr: string) => ({ id, name: `Code${id}`, nameAr, description: `وصف ${nameAr}`, isSystemRole: true });
+const role = (id: string, nameAr: string, mayGive = true): EmployeeRoleAssignment => ({ id, name: `Code${id}`, nameAr, description: `وصف ${nameAr}`, isSystemRole: true, mayGive });
 const RULES = { minLength: 8, requireUppercase: true, requireLowercase: true, requireDigit: true, requireSymbol: false, historyCount: 5 };
 const RULE = '8 أحرف على الأقل، منها حرف كبير وحرف صغير ورقم.';
 
@@ -64,14 +65,19 @@ interface Setup {
   readonly held?: readonly string[];
   readonly url?: string;
   readonly over?: Partial<EmployeeDetail>;
-  readonly earlier?: readonly ReturnType<typeof role>[];
+  /** The roles held from before: whoever has some was given sign-in once. */
+  readonly earlier?: readonly EmployeeRoleAssignment[];
+  /** Every role of the system. */
+  readonly all?: readonly EmployeeRoleAssignment[];
   readonly rolesFail?: boolean;
   readonly rulesFail?: boolean;
 }
 
+const BOTH = [role('r1', 'محاسب'), role('r2', 'باحث اجتماعي')];
+
 /** The person's window (or page) at «الدخول والأدوار», over an API that keeps what is saved in it. */
-async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier = [], rolesFail = false, rulesFail = false }: Setup = {}) {
-  const server = { person: person(over), roles: [...earlier] };
+async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier = [], all = BOTH, rolesFail = false, rulesFail = false }: Setup = {}) {
+  const server = { person: person({ canHoldRoles: earlier.length > 0, ...over }), roles: [...earlier] };
   const reads: string[] = [];
   TestBed.configureTestingModule({
     providers: [
@@ -99,8 +105,9 @@ async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier
         if (asked === '/api/employees/e1') r.flush(server.person);
         else if (asked === '/api/employees/e2') r.flush(person({ id: 'e2', firstNameAr: 'هند' }));
         else if (asked === '/api/employees/e1/roles') r.flush([...server.roles]);
+        else if (asked === '/api/employees/e1/roles/r2/effect') r.flush({ isHeld: false, permissions: [] });
         else if (asked === '/api/auth/password-rules') r.flush(rulesFail ? null : RULES, rulesFail ? failed : undefined);
-        else if (asked === '/api/roles') r.flush(rolesFail ? null : [role('r1', 'محاسب'), role('r2', 'باحث اجتماعي')], rolesFail ? failed : undefined);
+        else if (asked === '/api/roles') r.flush(rolesFail ? null : [...all], rolesFail ? failed : undefined);
         else r.flush([]);
       }
     }
@@ -142,7 +149,7 @@ async function open({ held = ALL, url = '/employees?open=e1', over = {}, earlier
     else {
       if (call === MAIL) server.person = { ...server.person, email: (sent.request.body as { email: string }).email };
       else if (call === GIVE) server.roles.push(role('r2', 'باحث اجتماعي'));
-      else server.person = { ...server.person, hasSystemAccess: true, mustChangePassword: true };
+      else server.person = { ...server.person, hasSystemAccess: true, mustChangePassword: true, canHoldRoles: true };
       sent.flush(reply);
     }
     await settle();
@@ -276,7 +283,35 @@ describe('«منح الدخول»', () => {
     expect(o.text()).toContain('ليس له دور بعد، فلن يرى أي صفحة.');
     await o.press('إسناد دور');
     expect(o.title()).toBe('إسناد دور');
+    expect(o.root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     expect(o.text()).not.toContain('Kp-1234-xyz');
+    await o.type('الدور', 'r2');
+    await o.press('إسناد الدور');
+    await o.answer(GIVE);
+    expect(o.title()).toBe('مروة حسن');
+    expect(o.root.querySelector('.rec-roles')?.textContent).toContain('باحث اجتماعي');
+  });
+
+  it('offers only the roles the user may give, with the sign-in and after it', async () => {
+    const o = await open({ all: [role('r0', 'مدير النظام', false), ...BOTH] });
+    await o.press('منح الدخول');
+    expect(o.options()).toEqual(['اختر الدور (يمكن لاحقًا)', 'محاسب', 'باحث اجتماعي']);
+    await o.press('منح الدخول');
+    await o.answer(GENERATED, { password: 'Kp-1234-xyz' });
+    await o.press('إسناد دور');
+    expect(o.options()).toEqual(['اختر الدور', 'محاسب', 'باحث اجتماعي']);
+  });
+
+  it('who may give none of the roles sees no role field and no «إسناد دور» in the step, and still gives the sign-in', async () => {
+    const o = await open({ all: BOTH.map((r) => ({ ...r, mayGive: false })) });
+    await o.press('منح الدخول');
+    expect(o.reads).toContain('/api/roles');
+    expect(o.field('الدور')).toBeNull();
+    expect(o.text()).not.toContain('تعذّر تحميل الأدوار');
+    await o.press('منح الدخول');
+    await o.answer(GENERATED, { password: 'Kp-1234-xyz' });
+    expect(o.text()).toContain('ليس له دور بعد، فلن يرى أي صفحة.');
+    expect(o.buttons()).not.toContain('إسناد دور');
   });
 
   it('e-mail, sign-in and role go out one after the other, each only once the one before is done', async () => {
@@ -472,6 +507,21 @@ describe('«منح الدخول»', () => {
     expect(o.root.querySelector('[role="dialog"]')).toBeNull();
     expect(o.text()).not.toContain('Kp-1234-xyz');
     expect(o.text()).toContain('مفعّل');
+  });
+
+  it('on the page, «إسناد دور» after it opens the step of the role in the window at the side', async () => {
+    const o = await open({ url: '/employees/e1' });
+    await o.press('منح الدخول');
+    await o.press('منح الدخول');
+    await o.answer(GENERATED, { password: 'Kp-1234-xyz' });
+    await o.press('إسناد دور');
+    expect(o.title()).toBe('إسناد دور');
+    expect(o.root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    await o.type('الدور', 'r2');
+    await o.press('إسناد الدور');
+    await o.answer(GIVE);
+    expect(o.root.querySelector('[role="dialog"]')).toBeNull();
+    expect(o.root.querySelector('.rec-roles')?.textContent).toContain('باحث اجتماعي');
   });
 
   it('is offered only for a person who is «نشط», without sign-in, to who may give it and may act on them', async () => {

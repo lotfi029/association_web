@@ -23,7 +23,6 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { countAr } from '@util/date';
-import { ToastBus } from '@util/toast-bus';
 import { safeHttpResource } from '@util/safe-resource';
 import { EmployeeCreateForm } from '../create/employee-create-form';
 import { employeeNeeds, isLocked, type EmployeeNeed } from '../employee-needs';
@@ -67,7 +66,7 @@ const GROUPS: readonly FacetGroup[] = [
 const COLUMNS: readonly TableColumn[] = [
   { key: 'who', label: 'الموظف', stackRole: 'main' },
   { key: 'department', label: 'القسم', drops: 2 },
-  { key: 'roles', label: 'الأدوار', drops: 1 },
+  { key: 'roles', label: 'الأدوار', drops: 1, asks: 144 },
   { key: 'access', label: 'الدخول' },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
   { key: 'need', label: 'المطلوب الآن', stackRole: 'action' },
@@ -235,7 +234,6 @@ export class EmployeesListPage {
   // ---- «المطلوب الآن»: the first need of each row, with its button ----
   protected readonly unlocking = inject(EmployeeUnlock);
   private readonly focusReturn = inject(FocusReturn);
-  private readonly toast = inject(ToastBus);
   private readonly needs = computed(
     () =>
       new Map(
@@ -245,6 +243,13 @@ export class EmployeesListPage {
   protected needOf(e: EmployeeListItem): EmployeeNeed | undefined {
     return this.needs().get(e.id);
   }
+  /** The accounts of these rows that are still locked after a try, each with the server's reason. */
+  protected readonly refused = computed(() =>
+    this.items().flatMap((e) => {
+      const why = this.needOf(e)?.kind === 'locked' ? this.unlocking.refusalFor(e.id) : null;
+      return why ? [{ id: e.id, name: e.fullNameAr, why }] : [];
+    }),
+  );
 
   protected act(e: EmployeeListItem, need: EmployeeNeed): void {
     if (need.kind === 'locked') void this.unlock(e);
@@ -256,12 +261,7 @@ export class EmployeesListPage {
   }
 
   private async unlock(e: EmployeeListItem): Promise<void> {
-    if (!(await this.unlocking.unlock(e.id, `فُك قفل حساب ${e.fullNameAr}.`))) {
-      // Its row keeps the refusal, cut on one line; here it is said whole, and whose it is.
-      const refusal = this.unlocking.refusalFor(e.id);
-      if (refusal) this.toast.show(`${e.fullNameAr}: ${refusal}`, 'danger');
-      return;
-    }
+    if (!(await this.unlocking.unlock(e.id, `فُك قفل حساب ${e.fullNameAr}.`))) return; // `refused` says why
     // The pressed button goes with the new rows, so its row takes the focus.
     this.focusReturn.closed(e.id);
     this.employees.reload();

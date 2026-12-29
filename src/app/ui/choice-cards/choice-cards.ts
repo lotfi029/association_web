@@ -1,7 +1,7 @@
 import { Component, input, model } from '@angular/core';
 
-export interface ChoiceCard {
-  readonly value: string;
+export interface ChoiceCard<T extends string = string> {
+  readonly value: T;
   readonly label: string;
   /** What choosing it means, in a line. */
   readonly description?: string;
@@ -44,10 +44,10 @@ let groups = 0;
     .ams-choice__text strong { color: var(--heading); font-size: var(--fs-body); }
   `,
 })
-export class AmsChoiceCards {
-  readonly options = input.required<readonly ChoiceCard[]>();
+export class AmsChoiceCards<T extends string = string> {
+  readonly options = input.required<readonly ChoiceCard<T>[]>();
   /** `''`: nothing chosen yet. */
-  readonly value = model<string>('');
+  readonly value = model<T | ''>('');
   readonly label = input.required<string>();
   readonly disabled = input(false);
   protected readonly name = `ams-choice-${++groups}`;

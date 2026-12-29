@@ -7,22 +7,6 @@
   min-width: 0;
 }
 
-// The window scrolls, so the list in it does not; what was chosen stays at the window's end while its rows pass.
-ams-check-list ::ng-deep {
-  // One class more than the part's own rule for rows of two lines, which gives them a height.
-  .ams-checks--rows .ams-checks__list.ams-checks__list {
-    max-height: none;
-    overflow: visible;
-  }
-
-  .ams-checks__hint {
-    position: sticky;
-    bottom: calc(-1 * var(--page-end, 0px));
-    padding-block: var(--s2);
-    background: var(--surface);
-  }
-}
-
 .exc-form__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -34,16 +18,8 @@ ams-check-list ::ng-deep {
   }
 }
 
-.exc-form__note,
-.exc-form__error {
-  margin: 0;
-  font-size: var(--fs-sm);
-}
-
 .exc-form__note {
+  margin: 0;
   color: var(--text-2);
-}
-
-.exc-form__error {
-  color: var(--danger);
+  font-size: var(--fs-sm);
 }

@@ -57,3 +57,50 @@
     color: inherit;
   }
 }
+
+.ams-opener--line {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  // One of a list.
+  &[aria-pressed]:hover {
+    background: var(--hover);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--accent-bg);
+    font-weight: 700;
+  }
+
+  // Inside: the card around it cuts what stands out.
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+.ams-opener--row {
+  min-width: 0;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+}

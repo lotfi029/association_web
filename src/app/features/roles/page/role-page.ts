@@ -13,22 +13,24 @@ import { RoleDetailView } from '../detail/role-detail';
   imports: [AmsPageFrame, NgTemplateOutlet, RoleDetailView],
   template: `
     <ams-page-frame>
-      <app-role-detail [roleId]="id()" (deleted)="toList()" />
-      <ng-container framePager [ngTemplateOutlet]="record()?.saveBar() ?? null" />
+      <app-role-detail #detail [roleId]="id()" (deleted)="toList()" />
+      <!-- Not the frame's own place for buttons (\`ends\`): that is the end of the title's row, where the role's buttons stand. This bar speaks of what
+           was changed in the content, so it stands under the content, and this slot is the frame's one place there. -->
+      <ng-container framePager [ngTemplateOutlet]="detail.saveBar() ?? null" />
     </ams-page-frame>
   `,
 })
 export class RolePage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  protected readonly record = viewChild(RoleDetailView);
+  private readonly record = viewChild.required(RoleDetailView);
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
   /** Nothing changed on a role that is gone can be saved any more. */
   private gone = false;
 
   /** The route's `leaveGuard` asks here. */
   mayLeave(): boolean | Promise<boolean> {
-    return this.gone || (this.record()?.mayLeave() ?? true);
+    return this.gone || this.record().mayLeave();
   }
 
   protected toList(): void {

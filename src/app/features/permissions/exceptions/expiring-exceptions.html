@@ -14,7 +14,7 @@
         <li class="soon-row" data-testid="exception-soon">
           <div class="exc-text">
             <div class="exc-name">
-              <ams-opener look="name" [hover]="row.name" (click)="openPerson()(row.employeeId)">{{ row.name }}</ams-opener>
+              <ams-opener look="name" [wholeRow]="true" [hover]="row.name" (click)="openPerson()(row.employeeId)">{{ row.name }}</ams-opener>
               <ams-pill [variant]="row.given ? 'success' : 'danger'">{{ row.given ? 'ممنوحة' : 'ممنوعة' }}</ams-pill>
             </div>
             <span class="soon-row__about" [title]="row.about">{{ row.about }}</span>

@@ -10,14 +10,13 @@
   cursor: pointer;
 }
 
-.loading-note {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--text-3);
+// While the people are read it takes the room of the field: its name's line and its box.
+.manager-field {
+  min-height: calc(var(--s5) + var(--ctl-h-auto));
 }
 
 .inline-error {
-  margin: var(--s3) 0 0;
+  margin: 0;
   font-size: var(--fs-sm);
   color: var(--danger);
 }

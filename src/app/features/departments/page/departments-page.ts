@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
+import { errorCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { HrPermissions } from '@core/permissions/permissions';
@@ -37,6 +38,20 @@ interface DepartmentFormModel {
 }
 
 const EMPTY_FORM: DepartmentFormModel = { code: '', nameAr: '' };
+
+/** What is wrong, beside the field it is about; `form` is about no field and stands at the form's end. */
+type FormErrors = Partial<Record<keyof DepartmentFormModel | 'managerId' | 'form', string>>;
+/** The refusals of the API that are about one field (`DepartmentErrors.cs`); a validation failure names its own. */
+const REFUSED_FIELD: Readonly<Record<string, keyof FormErrors | undefined>> = {
+  'Department.CodeTaken': 'code',
+  'Department.ManagerNotActive': 'managerId',
+};
+const FIELD_PATHS = { code: 'Code', nameAr: 'NameAr', managerId: 'ManagerId' } as const;
+
+const missing = (f: DepartmentFormModel): FormErrors => ({
+  ...(f.code.trim() ? {} : { code: 'الرمز مطلوب.' }),
+  ...(f.nameAr.trim() ? {} : { nameAr: 'الاسم بالعربية مطلوب.' }),
+});
 
 /**
  * H2 — one flat list (`.rows.tree`, matching the prototype's own `vDepts()` almost exactly, not
@@ -72,25 +87,36 @@ export class DepartmentsPage {
   }));
   protected readonly items = computed(() => this.departments.value() ?? []);
 
+  /** A refusal in the words of the server, beside the field it is about. */
+  private refusal(error: unknown, code = ''): FormErrors {
+    if (!(error instanceof HttpErrorResponse)) return { form: 'حدث خطأ.' };
+    const field = REFUSED_FIELD[errorCode(error) ?? ''];
+    if (field) return { [field]: this.errorDisplay.messageFor(error, { code }) };
+    const about = Object.entries(FIELD_PATHS).flatMap(([key, path]) => {
+      const said = this.errorDisplay.fieldError(error, path);
+      return said ? [[key, said]] : [];
+    });
+    return about.length ? Object.fromEntries(about) : { form: this.errorDisplay.refusalFor(error) };
+  }
+
   // ─── create ───────────────────────────────────────────────────────────────────────────────
   protected readonly showCreateForm = signal(false);
   protected readonly createForm = signal<DepartmentFormModel>(EMPTY_FORM);
   protected readonly creating = signal(false);
-  protected readonly createError = signal<string | null>(null);
+  protected readonly createErrors = signal<FormErrors>({});
 
   protected updateCreateField<K extends keyof DepartmentFormModel>(key: K, value: DepartmentFormModel[K]): void {
     this.createForm.set({ ...this.createForm(), [key]: value });
+    this.createErrors.update((e) => ({ ...e, [key]: undefined }));
   }
 
   protected async submitCreate(): Promise<void> {
     const f = this.createForm();
-    if (!f.code.trim() || !f.nameAr.trim()) {
-      this.createError.set('الرمز والاسم بالعربية مطلوبان.');
-      return;
-    }
+    const wrong = missing(f);
+    this.createErrors.set(wrong);
+    if (Object.keys(wrong).length) return;
     const body: CreateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim() };
     this.creating.set(true);
-    this.createError.set(null);
     try {
       await firstValueFrom(this.api.create(body));
       this.toast.show('تم إنشاء القسم.', 'success');
@@ -98,9 +124,7 @@ export class DepartmentsPage {
       this.createForm.set(EMPTY_FORM);
       this.departments.reload();
     } catch (error: unknown) {
-      this.createError.set(
-        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error, { code: f.code }) : 'حدث خطأ.',
-      );
+      this.createErrors.set(this.refusal(error, f.code));
     } finally {
       this.creating.set(false);
     }
@@ -110,40 +134,37 @@ export class DepartmentsPage {
   protected readonly editingId = signal<string | null>(null);
   protected readonly editForm = signal<DepartmentFormModel>(EMPTY_FORM);
   protected readonly saving = signal(false);
-  protected readonly editError = signal<string | null>(null);
+  protected readonly editErrors = signal<FormErrors>({});
 
   protected openEdit(dept: DepartmentSummary): void {
     this.editingId.set(dept.id);
     this.editForm.set({ code: dept.code, nameAr: dept.nameAr });
-    this.editError.set(null);
+    this.editErrors.set({});
     // Editing and manager assignment are two windows - only one open at a time.
     this.managerPickerId.set(null);
   }
 
   protected updateEditField<K extends keyof DepartmentFormModel>(key: K, value: DepartmentFormModel[K]): void {
     this.editForm.set({ ...this.editForm(), [key]: value });
+    this.editErrors.update((e) => ({ ...e, [key]: undefined }));
   }
 
   protected async submitEdit(): Promise<void> {
     const id = this.editingId();
     if (!id) return;
     const f = this.editForm();
-    if (!f.code.trim() || !f.nameAr.trim()) {
-      this.editError.set('الرمز والاسم بالعربية مطلوبان.');
-      return;
-    }
+    const wrong = missing(f);
+    this.editErrors.set(wrong);
+    if (Object.keys(wrong).length) return;
     const body: UpdateDepartmentBody = { code: f.code.trim(), nameAr: f.nameAr.trim() };
     this.saving.set(true);
-    this.editError.set(null);
     try {
       await firstValueFrom(this.api.update(id, body));
       this.toast.show('تم حفظ بيانات القسم.', 'success');
       this.editingId.set(null);
       this.departments.reload();
     } catch (error: unknown) {
-      this.editError.set(
-        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error, { code: f.code }) : 'حدث خطأ.',
-      );
+      this.editErrors.set(this.refusal(error, f.code));
     } finally {
       this.saving.set(false);
     }
@@ -161,9 +182,10 @@ export class DepartmentsPage {
   /** The select says null for «بدون مدير». */
   protected pickManager(id: string | null): void {
     this.selectedManagerId.set(id ?? '');
+    this.managerErrors.set({});
   }
   protected readonly assigningManager = signal(false);
-  protected readonly managerError = signal<string | null>(null);
+  protected readonly managerErrors = signal<FormErrors>({});
 
   protected readonly managerCandidates = safeHttpResource<readonly import('../models/department.model').EmployeeRef[]>(
     () => (this.managerPickerId() ? '/api/departments/manager-candidates' : undefined),
@@ -179,7 +201,7 @@ export class DepartmentsPage {
   protected openManagerPicker(dept: DepartmentSummary): void {
     this.managerPickerId.set(dept.id);
     this.selectedManagerId.set(dept.managerId ?? '');
-    this.managerError.set(null);
+    this.managerErrors.set({});
     this.editingId.set(null);
   }
 
@@ -203,7 +225,7 @@ export class DepartmentsPage {
     const affectsSelf = this.managerChangeAffectsSelf();
     const managerId = this.selectedManagerId() || null;
     this.assigningManager.set(true);
-    this.managerError.set(null);
+    this.managerErrors.set({});
     try {
       await firstValueFrom(this.api.assignManager(id, managerId));
       this.managerPickerId.set(null);
@@ -222,7 +244,7 @@ export class DepartmentsPage {
       this.toast.show('تم تحديث مدير القسم.', 'success');
       this.departments.reload();
     } catch (error: unknown) {
-      this.managerError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.managerErrors.set(this.refusal(error));
     } finally {
       this.assigningManager.set(false);
     }

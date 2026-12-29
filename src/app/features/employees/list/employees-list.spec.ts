@@ -253,12 +253,14 @@ describe('EmployeesListPage', () => {
     const need = (el: HTMLElement, row = 1) => {
       const cell = el.querySelector(`tbody tr:nth-child(${row}) td:last-child`)!;
       const button = cell.querySelector('button');
-      return { says: plain(cell.querySelector('strong')?.textContent), button: button && plain(button.textContent), refused: plain(cell.querySelector('[role="alert"]')?.textContent) };
+      return { says: plain(cell.querySelector('strong')?.textContent), button: button && plain(button.textContent) };
     };
+    /** The refusals a person reads (and hears), wherever they stand. */
+    const refusals = (el: HTMLElement): string[] => [...el.querySelectorAll('[role="alert"]')].map((e) => plain(e.textContent));
     const sees = async (over: Partial<EmployeeListItem>, held: readonly string[] = MAY): Promise<{ says: string; button: string | null }> => {
-      const { says, button } = need((await open(held, { rows: [person(1, over)] })).el);
+      const seen = need((await open(held, { rows: [person(1, over)] })).el);
       TestBed.resetTestingModule();
-      return { says, button };
+      return seen;
     };
 
     it('says each need alone, with its button', async () => {
@@ -315,22 +317,30 @@ describe('EmployeesListPage', () => {
       expect(TestBed.inject(Router).url).toBe('/employees');
       await settle([person(1, TEMPORARY)]);
       expect(lists).toHaveLength(2);
-      expect(need(el)).toEqual({ says: 'كلمة مرور مؤقتة', button: null, refused: '' });
+      expect(need(el)).toEqual({ says: 'كلمة مرور مؤقتة', button: null });
+      expect(refusals(el)).toEqual([]);
       expect(TestBed.inject(ToastBus).messages().map((m) => m.text)).toEqual(['فُك قفل حساب موظف رقم 1.']);
       expect(document.activeElement).toBe(el.querySelector('tbody tr'));
     });
 
-    it('a refusal shows in its own row in the words of the server, and the button stays', async () => {
+    it('a refusal is said once and whole under the rows, with whose it is, and the button stays', async () => {
       const locked = [person(1, LOCKED), person(2, LOCKED)];
-      const { el, http, settle, press, lists } = await open(MAY, { rows: locked });
+      const { el, http, settle, press, lists, text } = await open(MAY, { rows: locked });
       press('فك القفل');
       TestBed.tick();
-      const refusal = { type: 'x', title: 'Employee.Refused', status: 409, detail: 'رفض الخادم.' };
+      const why = 'لا يمكن فك قفل هذا الحساب الآن: تجاوز عدد المحاولات المسموح به اليوم.';
+      const refusal = { type: 'x', title: 'Employee.Refused', status: 409, detail: why };
       http.expectOne({ method: 'POST', url: '/api/employees/e1/unlock' }).flush(refusal, { status: 409, statusText: 'x' });
       await settle();
-      expect(need(el)).toEqual({ says: 'الحساب مقفل', button: 'فك القفل', refused: 'رفض الخادم.' });
-      expect(need(el, 2).refused).toBe('');
+      expect(need(el)).toEqual({ says: 'الحساب مقفل', button: 'فك القفل' });
+      expect(refusals(el)).toEqual([`موظف رقم 1: ${why}`]);
+      expect(text().split(why)).toHaveLength(2);
+      // No message that goes by itself says it too.
+      expect(TestBed.inject(ToastBus).messages()).toEqual([]);
       expect(lists).toHaveLength(1);
+      press('فك القفل: موظف رقم 1');
+      await settle();
+      expect(refusals(el)).toEqual([]);
     });
 
     it('two locked accounts are unlocked at once, each row busy, refused or done by itself', async () => {
@@ -347,14 +357,13 @@ describe('EmployeesListPage', () => {
       call('e1').flush({ type: 'x', title: 'Employee.Refused', status: 409, detail: 'رفض الخادم.' }, { status: 409, statusText: 'x' });
       await settle();
       expect([busy(1), busy(2)]).toEqual([false, true]);
-      expect([need(el).refused, need(el, 2).refused]).toEqual(['رفض الخادم.', '']);
+      expect(refusals(el)).toEqual(['موظف رقم 1: رفض الخادم.']);
       second.flush(null);
       await settle([person(1, LOCKED), person(2)]);
-      expect(need(el, 2)).toEqual({ says: '', button: null, refused: '' });
+      expect(need(el, 2)).toEqual({ says: '', button: null });
       // What was refused is still said.
-      expect(need(el).refused).toBe('رفض الخادم.');
-      // The row cuts a long refusal on one line, so it is said whole once, with whose it is.
-      expect(TestBed.inject(ToastBus).messages().map((m) => [m.text, m.kind])).toEqual([['موظف رقم 1: رفض الخادم.', 'danger'], ['فُك قفل حساب موظف رقم 2.', 'success']]);
+      expect(refusals(el)).toEqual(['موظف رقم 1: رفض الخادم.']);
+      expect(TestBed.inject(ToastBus).messages().map((m) => [m.text, m.kind])).toEqual([['فُك قفل حساب موظف رقم 2.', 'success']]);
     });
 
     it('«إسناد دور» opens the person at the step of the role, «عرض» at «الصلاحيات الخاصة», and the row itself at the file', async () => {

@@ -55,16 +55,10 @@ const REASON_MAX = 500;
       }
     </div>
     <p class="exc-form__note" data-testid="exception-when">إن كان الموظف داخل النظام الآن، يصله التغيير خلال ربع ساعة على الأكثر.</p>
-    @if (refusal(); as msg) {
-      <p class="exc-form__error" role="alert">{{ msg }}</p>
-    }
     <div class="exc-form__pair">
       <ams-field label="ابحث عن الصلاحية" placeholder="مثال: عكس" [value]="search()" (valueChange)="search.set($event)" data-testid="exception-search" />
       <ams-field label="الوحدة" kind="select" [options]="modules()" [value]="module()" (valueChange)="module.set($event)" data-testid="exception-module" />
     </div>
-    @if (tried() && !chosen().length) {
-      <p class="exc-form__error" role="alert">اختر صلاحية واحدة على الأقل.</p>
-    }
     @if (limited()) {
       <p class="exc-form__note">تظهر الصلاحيات التي تستطيع أنت منحها. بقية الصلاحيات يمنحها مدير النظام.</p>
     }
@@ -74,6 +68,8 @@ const REASON_MAX = 500;
       [searchAt]="NO_SEARCH"
       [emptyText]="emptyText()"
       [summary]="summary()"
+      [whole]="true"
+      [error]="listError()"
       [disabled]="busy()"
       [value]="chosen()"
       (valueChange)="picked.set($event)"
@@ -117,6 +113,8 @@ export class ExceptionForm {
   protected readonly reasonError = signal<string | null>(null);
   protected readonly lastDayError = signal<string | null>(null);
   protected readonly refusal = signal<string | null>(null);
+  /** Under the permissions, which are also the end of the form. */
+  protected readonly listError = computed(() => this.refusal() ?? (this.tried() && !this.chosen().length ? 'اختر صلاحية واحدة على الأقل.' : null));
   readonly busy = signal(false);
   readonly dirty = computed(() => this.chosen().length > 0 || !!this.reason().trim() || !!this.lastDay());
 

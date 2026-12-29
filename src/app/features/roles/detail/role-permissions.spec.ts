@@ -183,14 +183,16 @@ describe('a role\'s permissions: the modules', () => {
     expect(names()).toEqual(['إدارة الصناديق', 'عرض الصناديق', 'عرض القروض', 'إعدام قرض']);
   });
 
-  it('the list says which module is open, and a search that goes over all of them opens none', async () => {
+  it('the list says which module shows beside it, and a search that goes over all of them chooses none', async () => {
     const { root, pickModule, search } = await open();
-    const opened = () => [...root.querySelectorAll('[data-testid="role-rail"] button[aria-expanded="true"]')].map((b) => b.querySelector('span')!.textContent);
-    expect(opened()).toEqual(['الحسابات']);
+    const chosen = () => [...root.querySelectorAll('[data-testid="role-rail"] button[aria-pressed="true"]')].map((b) => b.textContent!.trim().replace(/\s+\d.*/, ''));
+    expect(chosen()).toEqual(['الحسابات']);
     await pickModule('المخزون');
-    expect(opened()).toEqual(['المخزون']);
+    expect(chosen()).toEqual(['المخزون']);
+    // It opens nothing under itself.
+    expect(root.querySelector('[data-testid="role-rail"] [aria-expanded]')).toBeNull();
     await search('عرض');
-    expect(opened()).toEqual([]);
+    expect(chosen()).toEqual([]);
   });
 });
 

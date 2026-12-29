@@ -89,7 +89,8 @@ export function frameLayout(room: number, figures: number, phone: boolean, was: 
  * shell also takes the window's height as soon as the page on screen has a frame; a page without one scrolls as a whole.
  *
  * Slots: `[frameTitle]` the title, `[frameActions]` other buttons and `[frameMain]` the main one at the end of its row,
- * `[frameFigures]`, `[frameTabs]`, `[frameFind]` the search and filters, the default slot the content, `[framePager]`. A part
+ * `[frameFigures]`, `[frameTabs]`, `[frameFind]` the search and filters, the default slot the content, `[framePager]` the pager, or what else
+ * stays under the content. A part
  * that has its own title row (`ams-record-top`) goes in `[frameTitle]`; `ams-list-frame`, which has all of these, is the content.
  * A list under the title of the page around it, a record's top, an inline drawer and a report give the frame what must stay by
  * themselves (`PageFrameHost`), so a page that is made of one of them only puts the frame around it.

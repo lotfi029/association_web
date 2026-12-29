@@ -22,25 +22,9 @@
     flex: none;
   }
 
-  // The opener has no box of its own: what is drawn is its button.
+  // Only its colour, that of the names in «الصلاحيات الخاصة» beside it.
   ::ng-deep .ams-opener {
-    min-width: 0;
     color: var(--heading);
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-    }
-
-    &:focus-visible {
-      outline: none;
-
-      &::after {
-        outline: 2px solid var(--accent);
-        outline-offset: -2px;
-      }
-    }
   }
 }
 

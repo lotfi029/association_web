@@ -375,6 +375,23 @@ describe('«الصلاحيات الخاصة»', () => {
       }
     });
 
+    it('what is wrong with the permissions stands under their list: that none was chosen, and a refusal of the server', async () => {
+      const o = await openNew({});
+      /** The parts of the form a person passes, down to the sentence. */
+      const under = (sentence: string): boolean => {
+        const alert = [...o.dialog()!.querySelectorAll('[role="alert"]')].find((e) => o.clean(e) === sentence)!;
+        const list = boxes(o).at(-1)!;
+        return !!(list.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING) && list.closest('fieldset') === alert.closest('fieldset');
+      };
+      await fill(o, 'السبب', 'سبب');
+      await o.press('منح');
+      expect(under('اختر صلاحية واحدة على الأقل.')).toBe(true);
+      await tick(o, 'عرض الأسر');
+      expect(said(o)).toEqual([]);
+      await saveWith(o, 'منح', 'رفض الخادم.');
+      expect(under('رفض الخادم.')).toBe(true);
+    });
+
     it("a refusal shows the server's sentence and keeps what was typed", async () => {
       const o = await openNew({});
       await tick(o, 'عرض الأسر');

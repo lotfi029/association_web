@@ -7,9 +7,11 @@
   @if (!stacked()) {
     <div class="rail" role="group" aria-label="الوحدات" data-testid="role-rail">
       @for (m of modules(); track m.label) {
-        <ams-opener look="card" [expanded]="!narrowed() && m.label === module()" (click)="pickModule(m.label)">
-          <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
-          <span class="bar" aria-hidden="true"><i [style.inline-size.%]="(m.held / m.total) * 100"></i></span>
+        <ams-opener look="line" [pressed]="!narrowed() && m.label === module()" (click)="pickModule(m.label)">
+          <span class="rail__item">
+            <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
+            <span class="bar" aria-hidden="true"><i [style.inline-size.%]="(m.held / m.total) * 100"></i></span>
+          </span>
         </ams-opener>
       }
     </div>
@@ -21,9 +23,11 @@
         <header>
           <h3>
             @if (stacked() && !narrowed()) {
-              <ams-opener look="card" [expanded]="isOpen(m.label)" (click)="toggleModule(m.label)">
-                <ams-icon [name]="isOpen(m.label) ? 'chevronD' : 'chevronL'" [size]="18" />
-                <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
+              <ams-opener look="line" [expanded]="isOpen(m.label)" (click)="toggleModule(m.label)">
+                <span class="module__opens">
+                  <ams-icon [name]="isOpen(m.label) ? 'chevronD' : 'chevronL'" [size]="18" />
+                  <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
+                </span>
               </ams-opener>
             } @else {
               <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>

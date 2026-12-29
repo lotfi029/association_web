@@ -59,6 +59,12 @@
   }
 }
 
+// The width is what the column is reckoned with, the least one what is drawn. A narrower window has a third of it to give (`TableColumn.asks`).
+.ams-table-shell--yields .ams-cell--asks {
+  width: calc(var(--asks) / 3);
+  min-width: 100%;
+}
+
 // What names a row keeps the room of a few words, or of a number and a date; the least important columns go first (`dropsColumns`).
 @media (min-width: 901px) {
   .ams-col--names {
@@ -68,6 +74,10 @@
 @media (min-width: 1181px) {
   .ams-col--names {
     min-width: 232px;
+  }
+
+  .ams-table-shell--yields .ams-cell--asks {
+    width: var(--asks);
   }
 }
 
@@ -156,7 +166,7 @@ th,
 td {
   text-align: start;
   padding: 0 var(--s4);
-  height: 56px;
+  height: var(--row-h);
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
@@ -187,7 +197,7 @@ th {
 // The cell that names its row looks like the others.
 tbody th {
   position: static;
-  height: 56px;
+  height: var(--row-h);
   background: none;
   border-bottom-color: var(--border);
   color: inherit;

@@ -109,6 +109,22 @@
     padding-block: var(--s2);
     border-block-end: 1px solid var(--border);
   }
+
+  .ds__whole-row {
+    position: relative;
+  }
+}
+
+.ds__side-list {
+  max-width: 260px;
+  overflow: clip;
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+}
+
+.ds__side-item {
+  display: block;
+  padding: var(--s3) var(--s4);
 }
 
 .ds__kpis {

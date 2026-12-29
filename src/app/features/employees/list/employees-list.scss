@@ -38,19 +38,16 @@
   align-items: center;
   gap: var(--s3);
 
+  // At least as wide in every row, so the buttons beside it start at one line.
   strong {
+    flex: none;
+    min-width: calc(3 * var(--s8));
     color: var(--text-2);
     font-weight: 500;
   }
 
   .need__act {
     color: var(--warning);
-  }
-
-  p {
-    margin: 0;
-    color: var(--danger);
-    font-size: var(--fs-sm);
   }
 
   @include bp.bp-phone {
@@ -60,14 +57,13 @@
   }
 }
 
-// One width in every row, so the buttons beside it start at one line.
-.need__says {
-  flex: none;
-  width: 144px;
-
-  @include bp.bp-phone {
-    width: auto;
-  }
+// Over the pager, for each refused person of these rows.
+.refused {
+  margin: 0;
+  padding: var(--s2) var(--s5);
+  border-top: 1px solid var(--border);
+  color: var(--danger);
+  overflow-wrap: anywhere;
 }
 
 .who {

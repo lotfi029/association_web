@@ -8,21 +8,21 @@
     <ams-button frameMain variant="primary" (click)="editingId.set(null); showCreateForm.set(true)">قسم جديد</ams-button>
   }
 
-  @if (departments.isLoading() && !departments.hasValue()) {
-    <ams-card [flush]="true"><ams-loading /></ams-card>
-  } @else if (departments.error()) {
+  @if (departments.error() && !departments.isLoading()) {
     <ams-card [flush]="true"><ams-load-error message="تعذّر تحميل القائمة." (retried)="departments.reload()" /></ams-card>
   } @else {
     <section class="panel org-root" aria-label="الجذر التنظيمي">
       <span class="org-icon" aria-hidden="true"><ams-icon name="building" [size]="20" /></span>
       <div>
         <b>رواد للأعمال الخيرية</b>
-        <span class="meta">الجذر التنظيمي · <span class="num">{{ items().length }}</span> أقسام</span>
+        <span class="meta">الجذر التنظيمي · <span class="num">{{ departments.hasValue() ? items().length : '—' }}</span> أقسام</span>
       </div>
     </section>
 
     <h2 class="org-heading">الأقسام التابعة</h2>
-    @if (items().length === 0) {
+    @if (!departments.hasValue()) {
+      <ams-card [flush]="true"><ams-loading /></ams-card>
+    } @else if (items().length === 0) {
       <ams-empty message="لا توجد أقسام." />
     } @else {
       <div class="org-grid">
@@ -67,10 +67,10 @@
 <!-- HR-REDESIGN (design B): every edit is a floating window, never a side panel. -->
 <ams-dialog [open]="editingId() !== null" (openChange)="!$event && editingId.set(null)" title="تعديل القسم" saveLabel="حفظ" [busy]="saving()" testId="department-edit" (saved)="submitEdit()">
   <div class="drawer-form">
-    <ams-field label="الرمز" [value]="editForm().code" (valueChange)="updateEditField('code', $event)" />
-    <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $event)" />
-    @if (editError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
+    <ams-field label="الرمز" [error]="editErrors().code ?? null" [value]="editForm().code" (valueChange)="updateEditField('code', $event)" />
+    <ams-field label="الاسم بالعربية" [error]="editErrors().nameAr ?? null" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $event)" />
+    @if (editErrors().form; as msg) {
+      <p class="inline-error" role="alert">{{ msg }}</p>
     }
   </div>
 </ams-dialog>
@@ -86,19 +86,21 @@
   (saved)="submitManager()"
 >
   <div class="drawer-form">
-    @if (managerCandidates.isLoading()) {
-      <p class="loading-note">جارٍ تحميل قائمة المرشحين…</p>
-    } @else {
-      <!-- Rendered once the candidates arrive: a native select's [value] only re-applies when the bound value changes (H2). -->
-      <ams-field label="مدير القسم" kind="select" [options]="managerOptions()" [value]="selectedManagerId()" (valueChange)="pickManager($event)" />
-    }
+    <div class="manager-field">
+      @if (managerCandidates.isLoading()) {
+        <ams-loading [compact]="true" />
+      } @else {
+        <!-- Rendered once the candidates arrive: a native select's [value] only re-applies when the bound value changes (H2). -->
+        <ams-field label="مدير القسم" kind="select" [options]="managerOptions()" [error]="managerErrors().managerId ?? null" [value]="selectedManagerId()" (valueChange)="pickManager($event)" />
+      }
+    </div>
     @if (managerChangeAffectsSelf()) {
       <p class="warning-note">
         هذا التغيير يشمل حسابك الخاص، وسيُبطل جلستك الحالية فورًا بعد الحفظ — سيتم تسجيل خروجك تلقائيًا وستحتاج لتسجيل الدخول من جديد.
       </p>
     }
-    @if (managerError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
+    @if (managerErrors().form; as msg) {
+      <p class="inline-error" role="alert">{{ msg }}</p>
     }
   </div>
 </ams-dialog>
@@ -106,10 +108,10 @@
 <!-- FW: «قسم جديد» is a floating window - both fields are required. -->
 <ams-quick-create [(open)]="showCreateForm" title="قسم جديد" saveLabel="حفظ" [showMore]="false" [busy]="creating()" testId="department-create" (saved)="submitCreate()">
   <div class="drawer-form">
-    <ams-field label="الرمز" [value]="createForm().code" (valueChange)="updateCreateField('code', $event)" />
-    <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $event)" />
-    @if (createError(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
+    <ams-field label="الرمز" [error]="createErrors().code ?? null" [value]="createForm().code" (valueChange)="updateCreateField('code', $event)" />
+    <ams-field label="الاسم بالعربية" [error]="createErrors().nameAr ?? null" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $event)" />
+    @if (createErrors().form; as msg) {
+      <p class="inline-error" role="alert">{{ msg }}</p>
     }
   </div>
 </ams-quick-create>

@@ -10,18 +10,36 @@ import { windowHost } from './window-host';
  */
 export function purchaseOrderWindow(): PurchaseOrderWindow {
   const host = windowHost(Injector.create({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }], parent: inject(EnvironmentInjector) }));
-  return {
-    open(poId, options) {
-      const left = host.ask();
-      void import('@features/kitchen-store/drawers/purchase-order-drawer').then(({ PurchaseOrderDrawer }) => {
-        if (left()) return;
-        const { instance } = host.show(PurchaseOrderDrawer, { side: options?.side ?? 'kitchen', storeOptions: options?.stores ?? [], poId, open: true });
-        instance.changed.subscribe(() => options?.changed?.());
-        instance.closed.subscribe(() => {
-          host.close();
-          options?.closed?.();
-        });
+  const open: PurchaseOrderWindow['open'] = (poId, options) => {
+    const left = host.ask();
+    void import('@features/kitchen-store/drawers/purchase-order-drawer').then(({ PurchaseOrderDrawer }) => {
+      if (left()) return;
+      const shown = host.show(PurchaseOrderDrawer, {
+        side: options?.side ?? 'kitchen', storeOptions: options?.stores ?? [], notice: options?.notice ?? null, poId, open: true,
       });
-    },
+      shown.instance.changed.subscribe(() => {
+        if (host.isOpen(shown)) shown.setInput('notice', null);
+        options?.changed?.();
+      });
+      shown.instance.closed.subscribe(() => {
+        host.close();
+        options?.closed?.();
+      });
+    });
   };
+  const buy: PurchaseOrderWindow['buy'] = (shortages, { stores, warehouseId, changed }) => {
+    const left = host.ask();
+    void import('@features/kitchen-store/drawers/new-kitchen-order').then(({ NewKitchenOrder }) => {
+      if (left()) return;
+      const { instance } = host.show(NewKitchenOrder, { side: 'inventory', stores, shortages, startAt: warehouseId ?? null, open: true });
+      instance.closed.subscribe(() => host.close());
+      instance.unsure.subscribe(() => changed?.());
+      instance.created.subscribe(({ id, warehouseId: at, notice }) => {
+        const store = stores.find((s) => s.id === at);
+        changed?.();
+        open(id, { side: store?.side, stores: store ? [store] : [], notice, changed });
+      });
+    });
+  };
+  return { open, buy };
 }

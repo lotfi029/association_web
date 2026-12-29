@@ -92,6 +92,8 @@ export const OTHER_PAGES = [
   { id: 'supplier-new', path: '/suppliers?tab=list', states: ['normal'], press: ['[data-testid="supplier-new"] button', '[data-testid="quick-more"] button', '[data-testid="dialog-save"] button'] },
   { id: 'supplier-edit', path: `/suppliers/${guid('supplier', 0)}`, record: true, states: ['much'], press: '[data-testid="supplier-edit"] button' },
   { id: 'supplier-item-link', path: `/suppliers/${guid('supplier', 0)}?section=items`, record: true, states: ['much'], press: ['[data-testid="supplier-item-add"] button', '[data-testid="quick-more"] button'] },
+  // «شراء» of an item under «حد الطلب» (association_docs#242): the order it opens, already filled.
+  { id: 'item-buy', path: `/inventory/items/${guid('item', 0)}`, record: true, states: ['normal', 'much'], press: '[data-testid="item-buy"] button' },
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

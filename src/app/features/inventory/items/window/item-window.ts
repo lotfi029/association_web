@@ -22,7 +22,7 @@ import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { ItemLevelsDialog } from '../edit/item-levels-dialog';
-import { ItemBuy, itemBuying } from '../item-buy';
+import { itemBuying } from '../item-buy';
 import { ItemLending } from '../page/item-lending';
 import { ItemData } from './item-data';
 import { ItemMoves } from './item-moves';
@@ -39,7 +39,7 @@ import { ItemVariants } from './item-variants';
 @Component({
   selector: 'app-item-window',
   imports: [
-    AmsButton, AmsDrawer, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsRecordTop, ItemBuy, ItemData, ItemLending, ItemLevelsDialog, ItemMoves, ItemNow, ItemSuppliers, ItemVariants,
+    AmsButton, AmsDrawer, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsRecordTop, ItemData, ItemLending, ItemLevelsDialog, ItemMoves, ItemNow, ItemSuppliers, ItemVariants,
     NgTemplateOutlet,
   ],
   template: `
@@ -57,7 +57,7 @@ import { ItemVariants } from './item-variants';
     </ng-template>
     <ng-template #mainAction>
       @if (toBuy().length) {
-        <ams-button variant="primary" (click)="buyingRows.set(toBuy())" data-testid="item-buy">شراء</ams-button>
+        <ams-button variant="primary" (click)="orders.buy(toBuy())" data-testid="item-buy">شراء</ams-button>
       }
       @if (refusal(); as e) {
         <p class="refusal" role="alert" data-testid="item-refusal">{{ e }}</p>
@@ -100,7 +100,7 @@ import { ItemVariants } from './item-variants';
         @if (it(); as it) {
           @switch (tab()) {
             @case ('now') {
-              <app-item-now [item]="it" [unit]="unit()" [shortages]="shortages()" [checked]="checked()" [buying]="orders" [version]="version()" (bought)="buyingRows.set($event)" (levelsAsked)="levelsOpen.set(true)" (itemAsked)="openItem($event)" />
+              <app-item-now [item]="it" [unit]="unit()" [shortages]="shortages()" [checked]="checked()" [buying]="orders" [version]="version()" (bought)="buyHere($event)" (levelsAsked)="levelsOpen.set(true)" (itemAsked)="openItem($event)" />
             }
             @case ('moves') {
               <app-item-moves [item]="it" [version]="version()" />
@@ -134,7 +134,6 @@ import { ItemVariants } from './item-variants';
       }
     </ams-drawer>
 
-    <app-item-buy [rows]="buyingRows()" [stores]="orders.stores()" (closed)="bought()" />
     @if (it(); as it) {
       <app-item-levels-dialog [(open)]="levelsOpen" [item]="it" [unit]="unit()" (changed)="reread()" />
     }
@@ -191,10 +190,12 @@ export class ItemWindow {
   });
   protected readonly shortages = computed<readonly LowStockRow[]>(() => this.shortagesRes.value()?.items ?? []);
   protected readonly checked = computed(() => (this.shortagesRes.hasValue() ? 'yes' : this.shortagesRes.error() ? 'failed' : 'loading'));
-  protected readonly orders = itemBuying(() => this.shortages());
+  protected readonly orders = itemBuying(() => this.shortages(), () => this.reread());
   protected readonly toBuy = computed(() => (this.it()?.isActive ? this.orders.buyable(this.shortages()) : []));
-  /** The shortages whose order is being written; null = none. */
-  protected readonly buyingRows = signal<readonly LowStockRow[] | null>(null);
+  /** «شراء» beside one shortage: its warehouse first, with the item's other shortages behind it. */
+  protected buyHere([row]: readonly LowStockRow[]): void {
+    this.orders.buy(this.toBuy().filter((r) => r.itemId === row.itemId), row.warehouseId);
+  }
   protected readonly pill = computed(() => {
     if (!this.it()?.isActive) return { variant: 'archived', label: 'موقوف' } as const;
     return this.shortages().length ? ({ variant: 'warning', label: 'تحت حد الطلب' } as const) : ({ variant: 'success', label: 'نشط' } as const);
@@ -205,18 +206,12 @@ export class ItemWindow {
     effect(() => {
       this.itemId();
       this.refusal.set(null);
-      this.buyingRows.set(null);
       this.levelsOpen.set(false);
     });
   }
 
   /** «حد الطلب» of every warehouse is being set, from «الآن» or «البيانات». */
   protected readonly levelsOpen = signal(false);
-
-  protected bought(): void {
-    this.buyingRows.set(null);
-    this.version.update((v) => v + 1);
-  }
 
   // ─── the actions ─────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly canLend = computed(() => !!this.it()?.isLendable && !!this.it()?.isActive && this.has(this.P.Lending.Manage));

@@ -1,7 +1,7 @@
 import { HttpBackend, HttpErrorResponse, HttpHeaders, type HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
 import type { Provider } from '@angular/core';
 import { type Observable, of, throwError } from 'rxjs';
-import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
+import { PURCHASE_ORDER_WINDOW, type PurchaseOfShortagesOptions, type PurchaseShortage } from '@core/kitchen/purchase-order-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
@@ -44,8 +44,8 @@ const item = (id: string, nameAr: string, over: Partial<FakeItem> = {}): FakeIte
   description: null, isActive: true, variantCount: 0, ...over,
 });
 /** One warehouse's shortage, as the low-stock report sends it. */
-const low = (i: FakeItem, warehouseId: string, warehouseNameAr: string, qty: number, minQty: number) => ({
-  itemId: i.id, itemCode: i.code, itemNameAr: i.nameAr, warehouseId, warehouseNameAr, qty, minQty, shortfall: minQty - qty, templateId: i.variantOfId,
+const low = (i: FakeItem, warehouseId: string, warehouseNameAr: string, qty: number, minQty: number, onOrder = 0) => ({
+  itemId: i.id, itemCode: i.code, itemNameAr: i.nameAr, warehouseId, warehouseNameAr, qty, minQty, shortfall: minQty - qty, templateId: i.variantOfId, onOrder,
 });
 const balance = (id: string, nameAr: string, qty: number, value: number | null = qty * 10, unit = 'شيكارة', unitId = unit === 'قطعة' ? 'pc' : 'bag') => ({
   id, code: null, nameAr, qty, value, rate: value === null ? null : 10, minQty: null, belowMinimum: false, stockUomId: unitId, stockUomNameAr: unit,
@@ -65,7 +65,7 @@ export function itemsWorld() {
   const drill = item('drill', 'مثقاب كهربائي', { isActive: false });
   const world = {
     items: [rice, oil, chair, large, small, drill],
-    low: [low(rice, 'w1', 'المخزن الرئيسي', 5, 12), low(rice, 'w2', 'مخزن الفرع', 0, 4), low(large, 'w1', 'المخزن الرئيسي', 1, 3)],
+    low: [low(rice, 'w1', 'المخزن الرئيسي', 5, 12, 3), low(rice, 'w2', 'مخزن الفرع', 0, 4), low(large, 'w1', 'المخزن الرئيسي', 1, 3)],
     /** By `groupBy`: the list asks by template, the variants by item, an item's page by warehouse. */
     balances: {
       template: [balance('rice', 'أرز مصري', 5), balance('chair', 'كرسي متحرك', 7, 700, 'قطعة')],
@@ -109,6 +109,8 @@ export function itemsWorld() {
     calls: [] as HttpRequest<unknown>[],
     /** The purchase orders opened in their own window. */
     opened: [] as string[],
+    /** The orders «شراء» opened: each shortage it was filled with, and the warehouse it starts with when one was named. */
+    bought: [] as { readonly rows: readonly string[]; readonly at?: string }[],
     /** A reply of the test's own, before the usual one. */
     answer: (() => null) as (req: HttpRequest<unknown>) => Reply | null,
   };
@@ -191,7 +193,12 @@ export function itemsWorld() {
         provideHttpClient(),
         { provide: HttpBackend, useValue: { handle } },
         { provide: AMS_WINDOW_PLACEMENT, useValue: 'side' },
-        { provide: PURCHASE_ORDER_WINDOW, useValue: { open: (id: string) => world.opened.push(id) } },
+        { provide: PURCHASE_ORDER_WINDOW, useValue: {
+            open: (id: string) => world.opened.push(id),
+            buy: (rows: readonly PurchaseShortage[], { warehouseId }: PurchaseOfShortagesOptions) =>
+              world.bought.push({ rows: rows.map((r) => `${r.itemNameAr} · ${r.warehouseId}`), ...(warehouseId ? { at: warehouseId } : {}) }),
+          },
+        },
         { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), hasAny: (all: readonly string[]) => all.some((p) => held.includes(p)), employeeId: () => null } },
       ] as Provider[],
   });

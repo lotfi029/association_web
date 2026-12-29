@@ -98,6 +98,8 @@ export interface LowStockRow {
   readonly shortfall: number;
   /** The item whose variant the row is about; null for the others (association_docs#235). */
   readonly templateId?: string | null;
+  /** What confirmed purchase orders still bring to the warehouse, in the stock unit; a draft is not on order (association_docs#242). */
+  readonly onOrder: number;
 }
 
 export interface IssuesByFamilyRow {

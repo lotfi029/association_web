@@ -6,16 +6,41 @@
 // The window is resized by its edge: the row wraps by its own room.
 .item {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: start; // an error under one field leaves the boxes on one line
   gap: var(--s2) var(--s4);
   padding-block-end: var(--s3);
   border-block-end: 1px solid var(--border);
 
+  &__head {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+
   &__name {
-    align-self: center;
     font-size: var(--fs-body);
     overflow-wrap: anywhere;
+  }
+
+  // Why the quantity is what it is.
+  &__says {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: var(--s1);
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__note {
+    color: var(--warning);
+    font-weight: 500;
   }
 }
 

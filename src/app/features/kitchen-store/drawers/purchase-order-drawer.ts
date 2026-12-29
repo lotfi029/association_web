@@ -67,7 +67,7 @@ import { AmsReceiveRows, type ReceiveEntry, type ReceiveRow } from '@ui/receive-
 import { AmsStatusFlow, docStatusPill, type DocStatusInfo } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
-import { orderIsLate } from '../order-step';
+import { DRAFT_LATE, draftIsLate, orderIsLate } from '../order-step';
 import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
 import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { storeProductPicker, uomOptions } from './store-product-search';
@@ -211,6 +211,12 @@ export class PurchaseOrderDrawer {
   protected readonly late = computed(() => {
     const d = this.detail.value();
     return !!d && !this.inKitchen() && orderIsLate(d, todayCairo());
+  });
+  protected readonly DRAFT_LATE = DRAFT_LATE;
+  /** Said beside the date, in the colour of what waits for the person; red is for an order the supplier is late with. */
+  protected readonly draftLate = computed(() => {
+    const d = this.detail.value();
+    return !!d && !this.inKitchen() && draftIsLate(d, todayCairo());
   });
   protected readonly hasEstimates = computed(() =>
     (this.detail.value()?.lines ?? []).some((l) => l.estimatedUnitCost != null),

@@ -203,6 +203,15 @@ describe('PurchaseOrderDrawer on the inventory side', () => {
     expect(fact('مطلوب قبل')).toBe('—');
   });
 
+  it('a draft whose day has passed says beside the date that it was not confirmed, not in red', async () => {
+    await opened([MANAGE], { status: 'Draft', requestedDeliveryDate: '2026-01-05' });
+    expect(fact('مطلوب قبل')).toBe('05/01/2026 فات موعده ولم يُؤكَّد');
+    expect(main().querySelector('[data-testid="po-late"]')).toBeNull();
+    TestBed.resetTestingModule();
+    await opened([MANAGE], { status: 'Draft', requestedDeliveryDate: '2099-01-05' });
+    expect(fact('مطلوب قبل')).toBe('05/01/2099');
+  });
+
   it('a draft\'s date is typed, changed and cleared with its supplier and notes', async () => {
     const { http, settle } = await opened([MANAGE], { requestedDeliveryDate: '2027-01-05' });
     const save = async (text: string) => {

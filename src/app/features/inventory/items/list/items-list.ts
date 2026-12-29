@@ -26,7 +26,7 @@ import { countAr } from '@util/date';
 import { checkedOf } from '@util/dom';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
-import { ItemBuy, itemBuying } from '../item-buy';
+import { itemBuying } from '../item-buy';
 import { ItemForm } from '../edit/item-form';
 import { ITEM_LISTS, type ItemListFilters, type ItemListKey, itemListParams } from '../item-rules';
 import { balanceText, shortagesByItem, shortageText } from '../item-shortage';
@@ -55,7 +55,7 @@ const ALL_ROWS = 500;
 @Component({
   selector: 'app-items-list',
   imports: [
-    AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, ItemBuy, ItemForm, ItemWindow,
+    AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, ItemForm, ItemWindow,
     NgTemplateOutlet,
   ],
   template: `
@@ -113,7 +113,7 @@ const ALL_ROWS = 500;
           </ng-template>
           <ng-template amsCellTemplate="action" let-row>
             @if (buyableOf(row).length) {
-              <ams-button [attr.data-testid]="'item-buy-' + row.code" (click)="buying.set(buyableOf(row))">شراء</ams-button>
+              <ams-button [attr.data-testid]="'item-buy-' + row.code" (click)="orders.buy(buyableOf(row))">شراء</ams-button>
             }
           </ng-template>
         </ams-table>
@@ -135,7 +135,6 @@ const ALL_ROWS = 500;
     </ams-dialog>
     <app-item-form [(open)]="createOpen" (created)="onCreated($event)" />
     <app-item-window [itemId]="drawer.id()" (closed)="showWindow(null)" (changed)="reread()" (otherAsked)="showWindow($event)" />
-    <app-item-buy [rows]="buying()" [stores]="orders.stores()" (closed)="bought()" />
   `,
   styles: `
     .filters {
@@ -205,9 +204,7 @@ export class ItemsListPage {
       : undefined,
   );
   private readonly shortages = computed(() => shortagesByItem(this.shortagesRes.value() ?? []));
-  protected readonly orders = itemBuying(() => this.shortagesRes.value() ?? []);
-  /** The shortages whose order is being written; null = none. */
-  protected readonly buying = signal<readonly LowStockRow[] | null>(null);
+  protected readonly orders = itemBuying(() => this.shortagesRes.value() ?? [], () => this.shortagesRes.reload());
 
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { key: 'name', label: 'الصنف', stackRole: 'main', rowHeader: true },
@@ -216,7 +213,7 @@ export class ItemsListPage {
       ? [
           { key: 'balance', label: 'الرصيد' },
           { key: 'need', label: 'يحتاج إلى' },
-          ...(this.orders.stores().size ? [{ key: 'action', label: 'الإجراء', stackRole: 'action' as const }] : []),
+          ...(this.orders.offered() ? [{ key: 'action', label: 'الإجراء', stackRole: 'action' as const }] : []),
         ]
       : [
           { key: 'unit', label: 'وحدة المخزون' },
@@ -316,11 +313,5 @@ export class ItemsListPage {
   }
   protected buyableOf(row: ItemSummary): readonly LowStockRow[] {
     return row.isActive ? this.orders.buyable(this.shortages().get(row.id) ?? []) : [];
-  }
-
-  /** The window of the order is gone: what is on order may have changed. */
-  protected bought(): void {
-    this.buying.set(null);
-    this.shortagesRes.reload();
   }
 }

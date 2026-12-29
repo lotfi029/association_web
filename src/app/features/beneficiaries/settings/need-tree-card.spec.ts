@@ -21,7 +21,7 @@ describe('NeedTreeCard', () => {
     };
     fixture.detectChanges();
     await settle();
-    return { el, http, settle, count: () => el.querySelector('.ams-card__sub')?.textContent };
+    return { el, http, settle, count: () => el.querySelector('[data-testid="need-tree-count"]')?.textContent };
   }
 
   it('a failed read is not an empty tree: it says so, with no count, and «إعادة المحاولة» reads it again', async () => {

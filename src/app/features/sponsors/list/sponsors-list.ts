@@ -1,7 +1,7 @@
 import { keepListState } from '@util/list-state';
 import { Component, DestroyRef, computed, inject, signal, WritableSignal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { catchError, debounceTime, filter, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { money } from '@core/format/format';
 import { FacetQuery, PagingQuery } from '@core/paging/paging-query';
@@ -12,21 +12,20 @@ import { TERMS } from '@core/terms/terms';
 import { SponsorsApiService, type SponsorFacets, type SponsorListItem } from '@data/sponsors/sponsors-api.service';
 import { formatDateOnly } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
-import { NARROW_QUERY, mediaSignal } from '@util/media';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
 import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { facetCount, type FacetCounts, type FacetGroup, type FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsFitRows } from '@ui/fit-rows/fit-rows';
-import { AmsIcon } from '@ui/icon/icon';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
+import { figuresRoll } from '../engine/spn-figures';
 import { SponsorDialog } from '../form/sponsor-dialog';
 import { SPONSOR_TYPES } from '../sponsor-types';
 import { safeRxResource } from '@util/safe-resource';
@@ -45,15 +44,14 @@ const GROUP_PARAM: Readonly<Record<string, string>> = { supplierType: 'supplierT
   selector: 'app-sponsors-list-page',
   imports: [
     AmsButton,
-    AmsCard,
     AmsContactLinks,
     AmsEmpty,
     AmsFacetChips,
     AmsDialog,
     AmsFacetPanel,
-    AmsFitRows,
-    AmsIcon,
     AmsKpiRow,
+    AmsListFrame,
+    AmsPageFrame,
     AmsPagedTable,
     AmsPill,
     AmsCellTemplateDirective,
@@ -68,12 +66,8 @@ export class SponsorsListPage {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
 
-  /** BRD: hosted as the «الكفلاء» tab of «الكفالات» - the page's own header names it, so this title is for screen readers only. */
-  protected readonly inTab = inject(ActivatedRoute).snapshot.data['pageId'] === 'spn';
-  protected readonly narrow = mediaSignal(NARROW_QUERY);
+  protected readonly rolls = figuresRoll();
   protected readonly filtersOpen = signal(false);
-  /** Design A: how many rows fit the screen (`amsFitRows`) - the default page size. */
-  protected readonly fitSize = signal<number | null>(null);
   protected readonly canCreate = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Create));
 
   private readonly facetQuery = new FacetQuery();
@@ -106,7 +100,7 @@ export class SponsorsListPage {
     }
     return p;
   });
-  protected readonly paging = new PagingQuery(() => this.filterParams(), { firstPage: 0, total: (): number => this.total(), fit: () => this.fitSize() });
+  protected readonly paging = new PagingQuery(() => this.filterParams(), { firstPage: 0, total: (): number => this.total(), fit: true });
 
   // M3: list + facets together, 250 ms after the last change, a stale pair cancelled; counts below the drawer width only
   // once the sheet opens.
@@ -135,6 +129,10 @@ export class SponsorsListPage {
   protected readonly items = computed(() => this.result()?.list?.items ?? []);
   protected readonly total = computed(() => this.result()?.list?.totalCount ?? 0);
   protected readonly failed = computed(() => this.result()?.error === true);
+  protected readonly emptyText = computed(() => (this.chosenCount() || this.searchText() ? 'لا نتائج لهذه الفلاتر.' : 'لا يوجد كفلاء بعد.'));
+  protected reload(): void {
+    this.reloadTick.update((n) => n + 1);
+  }
   protected readonly counts = computed<FacetCounts>(() => this.result()?.facets?.facets ?? {});
 
   /** The server decides: money exists only when it sent the `money` facet group (or a money field). */
@@ -216,7 +214,6 @@ export class SponsorsListPage {
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { key: 'sponsor', label: 'الكافل', stackRole: 'main' },
     { key: 'status', label: 'الحالة', stackRole: 'end' },
-    { key: 'contact', label: 'التواصل', hideAt: 'tablet' },
     ...(this.hasMoney()
       ? ([
           { key: 'active', label: 'كفالات نشطة', numeric: true },
@@ -228,6 +225,8 @@ export class SponsorsListPage {
           { key: 'lastPayment', label: 'آخر دفعة', hideAt: 'tablet' },
         ] as TableColumn[])
       : []),
+    // A row's buttons stand in its last column.
+    { key: 'contact', label: 'التواصل', stackRole: 'action' },
   ]);
   protected readonly rowId = (r: SponsorListItem) => r.id;
   protected readonly cellText = (r: SponsorListItem, key: string): string => {

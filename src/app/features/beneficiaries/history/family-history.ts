@@ -7,6 +7,7 @@ import type { FamilyEvent } from '@data/beneficiaries/models/family-restructure.
 import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { eventSummary } from './event-summary';
 import { FamilyAuditTrail } from './family-audit-trail';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
@@ -22,7 +23,7 @@ export const MERGED_SHOWN = 50;
  */
 @Component({
   selector: 'app-family-history',
-  imports: [AmsDate, AmsEmpty, AmsLoadError, AmsLoading, FamilyAuditTrail, RouterLink],
+  imports: [AmsDate, AmsEmpty, AmsLoadError, AmsLoading, AmsSegmented, FamilyAuditTrail, RouterLink],
   templateUrl: './family-history.html',
   styleUrls: ['../family-shared.scss', './family-history.scss'],
 })
@@ -35,7 +36,12 @@ export class FamilyHistory {
     () => `/api/families/${this.familyId()}/events`,
   );
   /** LR W4: «الكل» · «التكوين» · «الإعارة» (the event's `category`). */
-  protected readonly category = signal<'all' | 'structure' | 'lending'>('all');
+  protected readonly category = signal('all');
+  protected readonly categories: readonly SegmentOption[] = [
+    { value: 'all', label: 'الكل' },
+    { value: 'structure', label: 'التكوين' },
+    { value: 'lending', label: 'الإعارة' },
+  ];
   protected readonly hasLending = computed(() => (this.events.value() ?? []).some((e) => e.category === 'lending'));
   protected readonly rows = computed(() =>
     (this.events.value() ?? [])

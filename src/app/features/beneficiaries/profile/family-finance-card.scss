@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 .figs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
@@ -22,23 +24,22 @@
   }
 }
 
-.table-wrap {
-  overflow-x: auto;
-}
-
 .pays {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-desc);
+  font-size: var(--fs-body);
 
   th,
   td {
-    padding: var(--s3) var(--s2);
+    height: 56px;
+    padding: 0 var(--s2);
     border-bottom: 1px solid var(--border);
     text-align: start;
     font-weight: 400;
+    white-space: nowrap;
   }
   thead th {
+    height: var(--ctl-h-touch);
     color: var(--text-3);
     font-size: var(--fs-sm);
   }
@@ -47,7 +48,31 @@
   }
   tbody th {
     font-weight: 700;
-    white-space: nowrap;
+  }
+
+  @include bp.bp-phone {
+    tbody {
+      grid-auto-rows: 1fr;
+    }
+    tbody th,
+    td {
+      height: auto;
+    }
+  }
+}
+.sub {
+  display: block;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+// The fund's name takes what the other columns leave, on one line.
+@media not all and (max-width: 560px) {
+  .grow {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 

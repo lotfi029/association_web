@@ -1,5 +1,6 @@
 import { afterNextRender, Component, inject, Injector, input, model, output } from '@angular/core';
 import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsOpener } from '@ui/opener/opener';
 
 /** One action of «المزيد». */
 export interface FamilyAction {
@@ -16,17 +17,17 @@ export interface FamilyAction {
  */
 @Component({
   selector: 'app-family-actions-window',
-  imports: [AmsDialog],
+  imports: [AmsDialog, AmsOpener],
   template: `
     <ams-dialog [(open)]="open" title="إجراءات على الأسرة" [subtitle]="familyName()" size="sm" [showSave]="false" testId="family-actions">
       <div class="fam-actions">
         @for (a of actions(); track a.id) {
-          <button type="button" class="fam-actions__item" [class.fam-actions__item--danger]="a.danger" [attr.data-action-id]="a.id" (click)="pick(a.id)">
+          <ams-opener look="card" class="fam-actions__item" [class.fam-actions__item--danger]="a.danger" [attr.data-action-id]="a.id" (click)="pick(a.id)">
             <b>{{ a.label }}</b>
             @if (a.detail) {
               <span>{{ a.detail }}</span>
             }
-          </button>
+          </ams-opener>
         }
       </div>
     </ams-dialog>
@@ -37,12 +38,13 @@ export interface FamilyAction {
       flex-direction: column;
       gap: var(--s2);
     }
-    .fam-actions__item {
+    /* The card is the opener's own button: the opener has no box. */
+    .fam-actions__item ::ng-deep .ams-opener {
       display: flex;
       flex-direction: column;
       justify-content: center;
       gap: var(--s1);
-      min-height: 44px;
+      min-height: var(--s8);
       padding: var(--s2) var(--s4);
       border: 1px solid var(--border);
       border-radius: var(--r-btn);
@@ -52,21 +54,21 @@ export interface FamilyAction {
       text-align: start;
       cursor: pointer;
     }
-    .fam-actions__item:hover {
+    .fam-actions__item ::ng-deep .ams-opener:hover {
       background: var(--hover);
     }
-    .fam-actions__item:focus-visible {
+    .fam-actions__item ::ng-deep .ams-opener:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
     .fam-actions__item b {
-      font-weight: 600;
+      font-weight: 700;
     }
     .fam-actions__item span {
       color: var(--text-2);
       font-size: var(--fs-sm);
     }
-    .fam-actions__item--danger {
+    .fam-actions__item--danger ::ng-deep .ams-opener {
       border-color: var(--danger-bd);
     }
     .fam-actions__item--danger b {

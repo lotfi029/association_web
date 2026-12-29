@@ -1,76 +1,73 @@
-<ams-card [flush]="true" [heading]="section().title" [subheading]="countText()" [attr.data-testid]="'ben-settings-' + section().id">
+<ams-page-frame [attr.data-testid]="'ben-settings-' + section().id">
+<ams-list-frame
+  [heading]="section().title"
+  [testId]="'ben-settings-' + section().id"
+  searchLabel="بحث"
+  searchPlaceholder="ابحث بالاسم"
+  [search]="search()"
+  [loading]="list.isLoading()"
+  [failed]="!list.hasValue() && !list.isLoading()"
+  [rowCount]="rows().length"
+  errorMessage="تعذّر تحميل القائمة."
+  [emptyTitle]="search() ? 'لا نتائج للبحث.' : 'لا توجد قيم بعد.'"
+  (searchTyped)="search.set($event)"
+  (retried)="list.reload()"
+>
+  <span listSummary><strong class="lookup__title">{{ section().title }}</strong> <span data-testid="ben-settings-count">{{ countText() }}</span></span>
   @if (canUpdate()) {
-    <div amsCardActions class="lookup__create">
-      <ams-button variant="primary" (click)="openAdd()" [attr.data-testid]="'ben-settings-add-' + section().id">{{ section().create }}</ams-button>
-    </div>
+    <ams-button listCreate variant="primary" (click)="openAdd()" [attr.data-testid]="'ben-settings-add-' + section().id">{{ section().create }}</ams-button>
   }
-
-  <div class="lookup__toolbar">
-    <ams-field class="lookup__search" label="بحث" placeholder="ابحث بالاسم" [value]="search()" (valueChange)="search.set($event ?? '')" />
-    @if (parentKind()) {
-      <ams-field
-        class="lookup__parent"
-        [label]="parentLabel()"
-        kind="select"
-        [optional]="true"
-        [emptyLabel]="'كل ' + (parentKind() === 'governorates' ? 'المحافظات' : 'المراكز')"
-        [options]="parentOptions()"
-        [value]="parentId()"
-        (valueChange)="parentId.set($event ?? '')"
-        [attr.data-testid]="'ben-settings-parent-' + section().id"
-      />
-    }
-  </div>
-
-  @if (!list.hasValue()) {
-    @if (list.isLoading()) {
-      <ams-loading />
-    } @else {
-      <ams-load-error message="تعذّر تحميل القائمة." (retried)="list.reload()" />
-    }
-  } @else if (rows().length === 0) {
-    <ams-empty [message]="search() ? 'لا نتائج للبحث.' : 'لا توجد قيم بعد.'" />
-  } @else {
-    <div class="lookup__rows">
+  @if (parentKind()) {
+    <ams-field
+      listChosen
+      class="lookup__parent"
+      [aria-label]="parentLabel()"
+      kind="select"
+      [optional]="true"
+      [emptyLabel]="'كل ' + (parentKind() === 'governorates' ? 'المحافظات' : 'المراكز')"
+      [options]="parentOptions()"
+      [value]="parentId()"
+      (valueChange)="parentId.set($event ?? '')"
+      [attr.data-testid]="'ben-settings-parent-' + section().id"
+    />
+  }
       <ams-table
-        [columns]="columns()"
-        [rows]="rows()"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        [interactiveRows]="canUpdate()"
-        [customizable]="false"
-        [stack]="true"
-        [label]="section().title"
-        (rowClicked)="openEdit($event)"
-      >
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'مفعّل' : 'معطّل' }}</ams-pill>
-        </ng-template>
-        <ng-template amsCellTemplate="extra" let-row>
-          @if (isPriority()) {
-            <span class="lookup__prio"><span dir="ltr">{{ row.rank }}</span> <ams-pill [variant]="priorityVariant(row.colorToken)">{{ row.nameAr }}</ams-pill></span>
-          } @else if (hasCode()) {
-            <span dir="ltr">{{ extra(row) }}</span>
-          } @else {
-            {{ extra(row) }}
-          }
-        </ng-template>
-        <ng-template amsCellTemplate="actions" let-row>
-          @if (canUpdate()) {
-            <span class="lookup__actions">
-              <ams-button variant="ghost" size="sm" (click)="openEdit(row)">تعديل</ams-button>
-              <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggle(row)">{{ row.isActive ? 'تعطيل' : 'تفعيل' }}</ams-button>
-            </span>
-          }
-        </ng-template>
-      </ams-table>
-    </div>
-  }
-
+      [columns]="columns()"
+      [rows]="rows()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [interactiveRows]="canUpdate()"
+      [customizable]="false"
+      [asList]="true"
+      [stack]="true"
+      [label]="section().title"
+      (rowClicked)="openEdit($event)"
+    >
+      <ng-template amsCellTemplate="name" let-row><span class="one" [title]="row.nameAr">{{ row.nameAr }}</span></ng-template>
+    <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'مفعّل' : 'معطّل' }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="extra" let-row>
+        @if (isPriority()) {
+          <span class="lookup__prio"><span dir="ltr">{{ row.rank }}</span> <ams-pill [variant]="priorityVariant(row.colorToken)">{{ row.nameAr }}</ams-pill></span>
+        } @else if (hasCode()) {
+          <span dir="ltr">{{ extra(row) }}</span>
+        } @else {
+          <span class="one lookup__extra" [title]="extra(row)">{{ extra(row) }}</span>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="actions" let-row>
+        @if (canUpdate()) {
+          <ams-button variant="ghost" size="sm" (click)="openEdit(row)">تعديل</ams-button>
+          <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggle(row)">{{ row.isActive ? 'تعطيل' : 'تفعيل' }}</ams-button>
+        }
+      </ng-template>
+    </ams-table>
   @if (error() && !dialogOpen()) {
-    <p class="inline-error lookup__refused" role="alert">{{ error() }}</p>
+    <p listPager class="inline-error lookup__refused" role="alert">{{ error() }}</p>
   }
-</ams-card>
+</ams-list-frame>
+</ams-page-frame>
 
 <ams-quick-create
   [(open)]="dialogOpen"

@@ -10,11 +10,10 @@ import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.
 import type { CaseLookupItem } from '@data/beneficiaries/models/case-data.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { AmsPill, PRIORITY_TONE_OPTIONS, priorityVariant } from '@ui/pill/pill';
 import { arabicIncludes } from '@util/arabic-normalize';
@@ -55,7 +54,7 @@ const EMPTY: Draft = { nameAr: '', code: '', rank: null, colorToken: 'warning', 
  */
 @Component({
   selector: 'app-lookup-section',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsQuickCreate, AmsEmpty, AmsField, AmsLoadError, AmsLoading, AmsPill, AmsTable],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsQuickCreate, AmsField, AmsListFrame, AmsPageFrame, AmsPill, AmsTable],
   templateUrl: './lookup-section.html',
   styleUrl: './lookup-section.scss',
 })

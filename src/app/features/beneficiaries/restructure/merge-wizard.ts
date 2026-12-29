@@ -17,6 +17,7 @@ import { FamilyRestructureApiService } from '@data/beneficiaries/family-restruct
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
 import type { FamilyReasonKind, RestructureBlocker } from '@data/beneficiaries/models/family-restructure.model';
+import { AmsLoadError } from '@ui/load-state/load-state';
 import { AmsButton } from '@ui/button/button';
 import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { familyErrorCode, restructureBlockers } from '../family-errors';
@@ -35,7 +36,7 @@ import { RelationsTable, type RelationRowLabel } from './relations-table';
  */
 @Component({
   selector: 'app-merge-wizard',
-  imports: [AmsButton, AmsFormWizard, AmsWizardStep, BlockerList, FamilyTargetPicker, ReasonFields, RelationsTable],
+  imports: [AmsLoadError, AmsButton, AmsFormWizard, AmsWizardStep, BlockerList, FamilyTargetPicker, ReasonFields, RelationsTable],
   templateUrl: './merge-wizard.html',
   styleUrl: '../family-shared.scss',
 })

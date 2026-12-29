@@ -5,18 +5,18 @@
   </p>
   <div class="cell-actions">
     @if (canUpdate() && !merged()) {
-      <ams-button variant="primary" size="sm" (click)="openAdd()" data-testid="member-add"
+      <ams-button variant="secondary" (click)="openAdd()" data-testid="member-add"
         >{{ T.addPerson }}</ams-button
       >
     }
     @if (canRestructure()) {
-      <ams-button variant="secondary" size="sm" (click)="openHead()" data-testid="restructure-head"
+      <ams-button variant="secondary" (click)="openHead()" data-testid="restructure-head"
         >تغيير العائل</ams-button
       >
-      <ams-button variant="secondary" size="sm" (click)="openMove()" data-testid="restructure-move"
+      <ams-button variant="secondary" (click)="openMove()" data-testid="restructure-move"
         >فصل / نقل أفراد</ams-button
       >
-      <ams-button variant="ghost" size="sm" (click)="openMerge()" data-testid="restructure-merge"
+      <ams-button variant="ghost" (click)="openMerge()" data-testid="restructure-merge"
         >دمج في مستفيد آخر</ams-button
       >
     }
@@ -40,7 +40,9 @@
 } @else if (rows().length === 0) {
   <ams-empty message="لا أفراد مسجَّلون." />
 } @else {
+  <div class="ams-table-list even">
   <ams-table
+    [stack]="true"
     [columns]="columns()"
     [rows]="rows()"
     [rowId]="rowId"
@@ -51,21 +53,27 @@
     data-testid="members-table"
   >
     <ng-template amsCellTemplate="name" let-row>
-      {{ row.fullNameAr }}
-      @if (row.isHead) {
-        <ams-pill variant="accent">العائل</ams-pill>
-      }
-      @if (row.nationalId) {
-        <div class="muted" dir="ltr">{{ row.nationalId }}</div>
-      }
+      <span class="name">
+        <b class="ams-row__name" [title]="row.fullNameAr">{{ row.fullNameAr }}</b>
+        @if (row.isHead) {
+          <ams-pill variant="accent">العائل</ams-pill>
+        }
+      </span>
+      <span class="ams-row__sub"><bdi dir="ltr">{{ row.beneficiaryNumber }}</bdi>@if (row.nickname) { · {{ row.nickname }} }</span>
     </ng-template>
-    <ng-template amsCellTemplate="orphan" let-row>
+    <ng-template amsCellTemplate="relation" let-row>
+      <span class="ams-cell">{{ row.relationAr }}</span>
+      <span class="ams-row__sub">{{ cellText(row, 'age') }}</span>
+    </ng-template>
+    <ng-template amsCellTemplate="social" let-row>
+      <span class="ams-cell" [title]="cellText(row, 'social')">{{ cellText(row, 'social') }}</span>
       @if (row.isOrphan) {
-        <ams-pill variant="info">يتيم</ams-pill>
-      } @else {
-        —
+        <span class="ams-row__sub">يتيم</span>
       }
     </ng-template>
+    @for (key of oneLine; track key) {
+      <ng-template [amsCellTemplate]="key" let-row><span class="ams-cell" [title]="cellText(row, key)">{{ cellText(row, key) }}</span></ng-template>
+    }
     <ng-template amsCellTemplate="status" let-row>
       <ams-pill [variant]="statusVariant(row)">{{ row.statusAr }}</ams-pill>
       @if (row.isWaiting) {
@@ -77,25 +85,17 @@
         </a>
       }
     </ng-template>
-    <ng-template amsCellTemplate="name" let-row>
-      {{ row.fullNameAr }}
-      @if (row.isHead) {
-        <ams-pill variant="accent">العائل</ams-pill>
-      }
-      @if (row.nickname) {
-        <span class="muted">({{ row.nickname }})</span>
-      }
-    </ng-template>
     <ng-template amsCellTemplate="identity" let-row>
       @if (row.identityComplete) {
-        {{ row.idTypeAr }} <span dir="ltr">{{ row.nationalId }}</span>
+        <span class="ams-cell">{{ row.idTypeAr }}</span>
+        <span class="ams-row__sub"><bdi dir="ltr">{{ row.nationalId }}</bdi></span>
       } @else {
         <ams-pill variant="danger" [attr.data-testid]="'member-identity-' + row.beneficiaryNumber">ناقصة</ams-pill>
       }
     </ng-template>
     <ng-template amsCellTemplate="actions" let-row>
       @if (rowMenu(row).length) {
-        <!-- RD2 (§5b.2): on phones the row buttons are hidden; every action, «تعيين عائلًا» included, is in «⋯». -->
+        <!-- RD2 (§5b.2): in a table's row and on phones the buttons are hidden; every action, «تعيين عائلًا» included, is in «⋯». -->
         <ams-menu-button class="row-menu" label="إجراءات" icon="menu" variant="secondary" [items]="rowMenu(row)" [testId]="'member-menu-' + row.beneficiaryNumber" (selected)="onRowMenu(row, $event)" />
       }
       <div class="cell-actions row-buttons">
@@ -166,6 +166,7 @@
       </div>
     </ng-template>
   </ams-table>
+  </div>
 }
 
 @if (deleteError(); as msg) {

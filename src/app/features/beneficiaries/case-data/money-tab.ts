@@ -12,6 +12,7 @@ import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { drawerParam } from '@core/router/drawer-param';
 import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsIcon } from '@ui/icon/icon';
 import { enumLabel } from '@util/enum-labels';
@@ -46,7 +47,7 @@ const FAMILY = 'المستفيد';
 /**
  * FC W2 / NWF (05, D26-D28 «الدخل والمصروفات»): the family's income and expense lists, grouped by person and «الأسرة».
  * Income has no need column. An expense line carries a status pill («قائم» / «مكتمل»; a completed line is greyed
- * «لا يُحتسب»), «احتياجات: n» with a chevron (`aria-expanded`) that shows its need sub-rows (a click opens the need
+ * «لا يُحتسب»), «احتياجات: n» that opens and closes its need sub-rows (`aria-expanded`) (a click opens the need
  * window), a checkbox on an open line (the bulk bar «تحويل إلى احتياج (n)») and a row menu «تحويل إلى احتياج» /
  * «تعليم كمكتمل» / «إعادة فتح». A click anywhere else on the line opens the expense window (`?expense=`); the checkbox,
  * the toggle and the menu keep their own job. «تعديل» replaces a kind's list (`PUT`), lines updated by id so a kept line
@@ -54,7 +55,7 @@ const FAMILY = 'المستفيد';
  */
 @Component({
   selector: 'app-family-money-tab',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsIcon, AmsMenuButton, AmsPill, ExpenseToNeeds, ExpenseWindow, NeedCreate, NeedWindow],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsIcon, AmsMenuButton, AmsOpener, AmsPill, ExpenseToNeeds, ExpenseWindow, NeedCreate, NeedWindow],
   template: `
     <div class="money-summary" data-testid="money-summary">
       <span>صافي الدخل: <b class="num" [class.negative]="family().totals.netIncome < 0" data-testid="money-net">{{ fmt(family().totals.netIncome) }}</b></span>
@@ -66,21 +67,19 @@ const FAMILY = 'المستفيد';
         @if (kind === 'expenses' && selected().size > 0) {
           <div class="money-bulk" role="region" aria-label="المصروفات المحددة" data-testid="money-bulk">
             <span>{{ selected().size }} محدد</span>
-            <ams-button variant="primary" size="sm" (click)="openConvert(selectedLines())" data-testid="money-bulk-convert">تحويل إلى احتياج ({{ selected().size }})</ams-button>
-            <ams-button variant="ghost" size="sm" (click)="selected.set(emptySet)">إلغاء التحديد</ams-button>
+            <ams-button variant="primary" (click)="openConvert(selectedLines())" data-testid="money-bulk-convert">تحويل إلى احتياج ({{ selected().size }})</ams-button>
+            <ams-button variant="ghost" (click)="selected.set(emptySet)">إلغاء التحديد</ams-button>
           </div>
         }
         @for (group of groups(kind); track group.who) {
           <h4 class="money-group">{{ group.who }}</h4>
-          <div class="table-scroll">
-          <table class="money-table">
+          <table class="money-table ams-cards-phone">
             <thead>
               <tr>
                 @if (kind === 'expenses') {
                   <th class="money-tick"><span class="sr-only">تحديد</span></th>
-                  <th class="money-tick"><span class="sr-only">الاحتياجات</span></th>
                 }
-                <th>النوع</th><th>المبلغ</th><th>ملاحظة</th>
+                <th class="money-name">النوع</th><th>المبلغ</th>
                 @if (kind === 'expenses') {
                   <th>الحالة</th><th>الاحتياجات</th><th><span class="sr-only">إجراءات</span></th>
                 }
@@ -100,47 +99,49 @@ const FAMILY = 'المستفيد';
                   >
                     <td class="money-tick">
                       @if (canEdit() && l.status !== 'Completed' && !l.isRestricted) {
+                        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- the box inside has the keys; the label only keeps its press from the row -->
+                        <label class="money-pick" (click)="$event.stopPropagation()">
                         <input
                           type="checkbox"
                           [checked]="selected().has(l.id)"
                           [attr.aria-label]="'تحديد ' + l.typeAr"
-                          (click)="$event.stopPropagation()"
                           (keydown.enter)="$event.stopPropagation()"
                           (change)="toggleSelected(l.id)"
                           [attr.data-testid]="'money-select-' + l.id"
                         />
+                        </label>
                       }
                     </td>
-                    <td class="money-tick">
-                      @if (l.needs?.length) {
-                        <button
-                          type="button"
-                          class="money-toggle"
-                          [attr.aria-expanded]="expanded().has(l.id)"
-                          [attr.aria-label]="'احتياجات ' + l.typeAr"
-                          (click)="$event.stopPropagation(); toggleExpanded(l.id)"
-                          (keydown.enter)="$event.stopPropagation()"
-                          [attr.data-testid]="'money-toggle-' + l.id"
-                        >
-                          <ams-icon [name]="expanded().has(l.id) ? 'chevronD' : 'chevronL'" [size]="14" />
-                        </button>
-                      }
+                    <td class="money-name">
+                      <span class="one" [title]="l.typeAr">{{ l.typeAr }}</span>
+                      <span class="one sub" [title]="l.note ?? ''">
+                        {{ l.isRestricted ? '—' : (l.note ?? '—') }}
+                        @if (excluded(l)) {
+                          <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
+                        }
+                      </span>
                     </td>
-                    <td>{{ l.typeAr }}</td>
-                    <td class="num">{{ fmt(l.amount) }}</td>
-                    <td>
-                      {{ l.isRestricted ? '—' : (l.note ?? '—') }}
-                      @if (excluded(l)) {
-                        <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
-                      }
-                    </td>
-                    <td>
+                    <td class="num" data-label="المبلغ">{{ fmt(l.amount) }}</td>
+                    <td data-label="الحالة">
                       <ams-pill [variant]="l.status === 'Completed' ? 'archived' : 'info'" [attr.data-testid]="'money-status-' + l.id">{{ expenseStatus(l) }}</ams-pill>
                       @if (l.status === 'Completed') {
-                        <span class="excluded-note">لا يُحتسب</span>
+                        <span class="sub">لا يُحتسب</span>
                       }
                     </td>
-                    <td>احتياجات: {{ l.needs?.length ?? 0 }}</td>
+                    <td data-label="الاحتياجات">
+                      @if (l.needs?.length) {
+                        <ams-opener
+                          [expanded]="expanded().has(l.id)"
+                          [aria-label]="'احتياجات ' + l.typeAr"
+                          (click)="$event.stopPropagation(); toggleExpanded(l.id)"
+                          (keydown.enter)="$event.stopPropagation()"
+                          [testId]="'money-toggle-' + l.id"
+                          >احتياجات: {{ l.needs?.length ?? 0 }} <ams-icon [name]="expanded().has(l.id) ? 'chevronD' : 'chevronL'" [size]="14"
+                        /></ams-opener>
+                      } @else {
+                        احتياجات: 0
+                      }
+                    </td>
                     <td class="money-menu" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
                       @if (canEdit() && !l.isRestricted) {
                         <ams-menu-button label="إجراءات" icon="menu" variant="secondary" [items]="lineMenu(l)" (selected)="onLineMenu(l, $event)" [testId]="'money-menu-' + l.id" />
@@ -150,38 +151,37 @@ const FAMILY = 'المستفيد';
                   @if (expanded().has(l.id)) {
                     @for (n of l.needs ?? []; track n.id) {
                       <tr class="money-need" tabindex="0" (click)="needs.open(n.id)" (keydown.enter)="needs.open(n.id)" [attr.data-testid]="'money-need-' + n.number">
-                        <td></td>
-                        <td></td>
-                        <td dir="ltr" class="money-need__num">{{ n.number }}</td>
-                        <td>{{ needKind(n) }}</td>
-                        <td>@if (n.kind === 'Finance') { <span class="num">{{ fmt(n.amount) }}</span> }</td>
-                        <td><ams-pill [variant]="needVariant(n)">{{ needStatus(n) }}</ams-pill></td>
+                        <td class="money-tick"></td>
+                        <td class="money-name"><bdi dir="ltr">{{ n.number }}</bdi> · {{ needKind(n) }}</td>
+                        <td class="num" data-label="المبلغ">{{ n.kind === 'Finance' ? fmt(n.amount) : '—' }}</td>
+                        <td data-label="الحالة"><ams-pill [variant]="needVariant(n)">{{ needStatus(n) }}</ams-pill></td>
                         <td colspan="2"></td>
                       </tr>
                     }
                   }
                 } @else {
                   <tr [attr.data-testid]="'money-line-' + l.id" [class.excluded]="excluded(l)">
-                    <td>{{ l.typeAr }}</td>
-                    <td class="num">{{ fmt(l.amount) }}</td>
-                    <td>
-                      {{ l.isRestricted ? '—' : (l.note ?? '—') }}
-                      @if (excluded(l)) {
-                        <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
-                      }
+                    <td class="money-name">
+                      <span class="one" [title]="l.typeAr">{{ l.typeAr }}</span>
+                      <span class="one sub" [title]="l.note ?? ''">
+                        {{ l.isRestricted ? '—' : (l.note ?? '—') }}
+                        @if (excluded(l)) {
+                          <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
+                        }
+                      </span>
                     </td>
+                    <td class="num" data-label="المبلغ">{{ fmt(l.amount) }}</td>
                   </tr>
                 }
               }
             </tbody>
           </table>
-          </div>
         } @empty {
           <p class="muted">لا توجد بنود.</p>
         }
         <p class="money-total" [attr.data-testid]="'money-total-' + kind">الإجمالي: <b class="num">{{ fmt(total(kind)) }}</b></p>
         @if (canEdit()) {
-          <ams-button variant="secondary" size="sm" (click)="startEdit(kind)" [attr.data-testid]="'money-edit-' + kind">تعديل</ams-button>
+          <ams-button variant="secondary" (click)="startEdit(kind)" [attr.data-testid]="'money-edit-' + kind">تعديل</ams-button>
         }
       </ams-card>
     }
@@ -199,11 +199,11 @@ const FAMILY = 'المستفيد';
               <ams-field label="النوع" kind="select" [options]="typeOptions(kind)" [value]="r.typeId" (valueChange)="set(i, 'typeId', $event ?? '')" />
               <ams-field label="المبلغ (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="r.amount" (valueChange)="set(i, 'amount', $event)" />
               <ams-field label="ملاحظة" [optional]="true" [value]="r.note" (valueChange)="set(i, 'note', $event ?? '')" />
-              <ams-button variant="ghost" size="sm" (click)="remove(i)">حذف البند</ams-button>
+              <ams-button variant="ghost" (click)="remove(i)">حذف البند</ams-button>
             }
           </div>
         }
-        <ams-button variant="secondary" size="sm" (click)="add()" [attr.data-testid]="'money-add-' + kind">+ بند</ams-button>
+        <ams-button variant="secondary" (click)="add()" [attr.data-testid]="'money-add-' + kind">+ بند</ams-button>
         <p class="money-total">الإجمالي بعد الحفظ: <b class="num" [attr.data-testid]="'money-live-' + kind">{{ fmt(liveTotal()) }}</b></p>
         @if (error(); as e) {
           <p class="inline-error" role="alert" [attr.data-testid]="'money-error-' + kind">{{ e }}</p>

@@ -55,8 +55,18 @@ export async function pickGovernorate(scope) {
 // are `display: contents`, so a click goes to the inner <button>.
 /** The inner <button> of the `ams-button` (or menu button) with this test id inside `scope`. */
 export const tidButton = (scope, id) => scope.getByTestId(id).locator('button').first();
+/** What a member's row can do, as its menu names it (association_docs#258): one menu in a table's row, buttons on a card. */
+const MEMBER_ACTION = { edit: 'edit', status: 'status', reactivate: 'status', wait: 'wait', unwait: 'unwait', 'make-head': 'head', move: 'move', delete: 'delete' };
 /** Clicks the inner <button> of an `ams-button` by test id. */
 export async function clickTid(scope, id) {
+  const [, action, number] = /^member-(edit|status|reactivate|wait|unwait|make-head|move|delete)-(.+)$/.exec(id) ?? [];
+  const menu = number && scope.getByTestId(`member-menu-${number}`);
+  if (menu) await menu.or(tidButton(scope, id)).first().waitFor({ state: 'attached' });
+  if (menu && (await menu.isVisible())) {
+    await menu.click();
+    await scope.locator('ams-menu-button').filter({ has: menu }).locator(`[data-action-id="${MEMBER_ACTION[action]}"]`).click();
+    return;
+  }
   await tidButton(scope, id).click();
 }
 /** «التالي» on a wizard. */

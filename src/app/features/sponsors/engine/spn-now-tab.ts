@@ -7,18 +7,23 @@ import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnOrderStatus, SpnOrderSummary, SpnPaymentItem } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsDate } from '@ui/date/date';
+import { AmsCard } from '@ui/card/card';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, AmsTable } from '@ui/table/table';
+import { formatDateOnly } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnDueTab } from './orders/spn-due-tab';
 import { SpnConfirmWindow } from './payments/spn-confirm-window';
 import { SpnSponsorshipForm } from './sponsorships/spn-sponsorship-form';
 import { SpnSponsorshipWindow } from './sponsorships/spn-sponsorship-window';
+import { CARD_ROWS } from './spn-now';
 import { orderStatusVariant, spnLabel } from './spn-shared';
+import { spnTable } from './spn-table';
 
-/** How many rows a card shows before «عرض الكل» takes over. */
-const CARD_ROWS = 10;
 /** An order that still asks for something: to be executed, or its lines to be confirmed as delivered. */
 const OPEN_ORDER_STATUSES: readonly SpnOrderStatus[] = ['Prepared', 'Approved', 'Executed'];
 
@@ -30,84 +35,69 @@ const OPEN_ORDER_STATUSES: readonly SpnOrderStatus[] = ['Prepared', 'Approved', 
  */
 @Component({
   selector: 'app-spn-now-tab',
-  imports: [RouterLink, AmsButton, AmsDate, AmsPill, SpnConfirmWindow, SpnDueTab, SpnSponsorshipForm, SpnSponsorshipWindow],
+  imports: [RouterLink, AmsButton, AmsCard, AmsCellTemplateDirective, AmsLoadError, AmsLoading, AmsOpener, AmsPageFrame, AmsPill, AmsTable, SpnConfirmWindow, SpnDueTab, SpnSponsorshipForm, SpnSponsorshipWindow],
   template: `
-    <app-spn-due-tab [now]="true" (sponsorshipPicked)="openId.set($event)" />
+    <ams-page-frame [sectionRows]="cardRows">
+      <app-spn-due-tab [now]="true" [shownRows]="shown()" (sponsorshipPicked)="openId.set($event)" />
 
-    <section class="now-card" data-testid="spn-now-payments">
-      <div class="now-card__head">
-        <h2>مبالغ من الكفلاء تنتظر التأكيد</h2>
-        <a class="linkbtn" routerLink="/sponsorships" [queryParams]="{ tab: 'payments' }">كل الدفعات</a>
-      </div>
-      @if (pending.value(); as p) {
-        @if (p.items.length) {
-          <div class="table-wrap">
-            <table class="now-table">
-              <thead><tr><th scope="col">الكفيل</th><th scope="col">الكفالة</th><th scope="col">المبلغ</th><th scope="col">دُفع في</th><th scope="col"><span class="sr-only">الإجراء</span></th></tr></thead>
-              <tbody>
-                @for (row of p.items; track row.id) {
-                  <tr>
-                    <th scope="row" class="now-who">{{ row.supplierNameAr ?? '—' }}</th>
-                    <td><button type="button" class="now-name" (click)="openId.set(row.sponsorshipId)">{{ row.sponsorshipNameAr }}</button></td>
-                    <td class="num">{{ money(row.amount) }}</td>
-                    <td><ams-date [value]="row.paidOn" /></td>
-                    <td class="actions">
-                      @if (canRecord()) {
-                        <ams-button variant="secondary" size="sm" (click)="confirming.set(row)" data-testid="spn-now-confirm">تأكيد الاستلام</ams-button>
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          @if (p.totalCount > p.items.length) {
-            <p class="muted">يظهر أول {{ p.items.length }} من {{ p.totalCount }}. <a class="linkbtn" routerLink="/sponsorships" [queryParams]="{ tab: 'payments' }">عرض الكل</a></p>
+      <div class="ams-cards">
+        <ams-card heading="مبالغ من الكفلاء تنتظر التأكيد" data-testid="spn-now-payments">
+          <a amsCardActions class="now-all" routerLink="/sponsorships" [queryParams]="{ tab: 'payments' }">كل الدفعات</a>
+          @if (pending.value(); as l) {
+            @if (l.items.length) {
+              <div class="ams-table-list" frameRows>
+                <ams-table label="مبالغ من الكفلاء تنتظر التأكيد" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="paymentTable.columns" [rows]="l.items" [rowId]="rowId" [cellText]="paymentTable.cellText">
+                  <ng-template amsCellTemplate="sponsor" let-row><span class="ams-row__name" [title]="row.supplierNameAr ?? ''">{{ row.supplierNameAr ?? '—' }}</span></ng-template>
+                  <ng-template amsCellTemplate="sponsorship" let-row>
+                    <ams-opener look="name" [hover]="row.sponsorshipNameAr" (click)="openId.set(row.sponsorshipId)">{{ row.sponsorshipNameAr }}</ams-opener>
+                  </ng-template>
+                  <ng-template amsCellTemplate="actions" let-row>
+                    @if (canRecord()) {
+                      <ams-button variant="secondary" size="sm" (click)="confirming.set(row)" data-testid="spn-now-confirm">تأكيد الاستلام</ams-button>
+                    }
+                  </ng-template>
+                </ams-table>
+              </div>
+              @if (l.totalCount > shown()) {
+                <p class="muted under">يظهر أول {{ least(l.items.length, shown()) }} من {{ l.totalCount }}.</p>
+              }
+            } @else {
+              <p class="muted">لا مبالغ تنتظر التأكيد.</p>
+            }
+          } @else if (pending.error()) {
+            <ams-load-error [compact]="true" message="تعذّر تحميل الدفعات." (retried)="pending.reload()" />
+          } @else {
+            <ams-loading [rows]="3" [rowHeight]="56" />
           }
-        } @else {
-          <p class="muted">لا مبالغ تنتظر التأكيد.</p>
-        }
-      } @else if (pending.error()) {
-        <p class="error" role="alert">تعذّر تحميل الدفعات. <button class="linkbtn" (click)="pending.reload()">إعادة المحاولة</button></p>
-      } @else {
-        <p class="muted">جارٍ التحميل…</p>
-      }
-    </section>
+        </ams-card>
 
-    <section class="now-card" data-testid="spn-now-orders">
-      <div class="now-card__head">
-        <h2>أوامر صرف لم تكتمل</h2>
-        <a class="linkbtn" routerLink="/sponsorships" [queryParams]="{ tab: 'orders' }">كل أوامر الصرف</a>
-      </div>
-      @if (orders.value(); as o) {
-        @if (o.items.length) {
-          <div class="table-wrap">
-            <table class="now-table">
-              <thead><tr><th scope="col">الأمر</th><th scope="col">الكفالة</th><th scope="col">المبلغ</th><th scope="col">الحالة</th></tr></thead>
-              <tbody>
-                @for (row of o.items; track row.id) {
-                  <tr>
-                    <th scope="row"><a class="linkbtn" routerLink="/sponsorships" [queryParams]="{ tab: 'orders', open: row.id }" dir="ltr" data-testid="spn-now-order">{{ row.number }}</a></th>
-                    <td><button type="button" class="now-name" (click)="openId.set(row.sponsorshipId)">{{ row.sponsorshipNameAr }}</button></td>
-                    <td class="num">{{ money(row.total) }}</td>
-                    <td><ams-pill [variant]="orderVariant(row.status)">{{ label('spnOrderStatus', row.status) }}</ams-pill></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          @if (o.totalCount > o.items.length) {
-            <p class="muted">يظهر أول {{ o.items.length }} من {{ o.totalCount }}. <a class="linkbtn" routerLink="/sponsorships" [queryParams]="{ tab: 'orders' }">عرض الكل</a></p>
+        <ams-card heading="أوامر صرف لم تكتمل" data-testid="spn-now-orders">
+          <a amsCardActions class="now-all" routerLink="/sponsorships" [queryParams]="{ tab: 'orders' }">كل أوامر الصرف</a>
+          @if (orders.value(); as l) {
+            @if (l.items.length) {
+              <div class="ams-table-list" frameRows>
+                <ams-table label="أوامر صرف لم تكتمل" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="orderTable.columns" [rows]="l.items" [rowId]="rowId" [cellText]="orderTable.cellText">
+                  <ng-template amsCellTemplate="number" let-row><a class="now-all" routerLink="/sponsorships" [queryParams]="{ tab: 'orders', open: row.id }" dir="ltr" data-testid="spn-now-order">{{ row.number }}</a></ng-template>
+                  <ng-template amsCellTemplate="sponsorship" let-row>
+                    <ams-opener look="name" [hover]="row.sponsorshipNameAr" (click)="openId.set(row.sponsorshipId)">{{ row.sponsorshipNameAr }}</ams-opener>
+                  </ng-template>
+                  <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="orderVariant(row.status)">{{ label('spnOrderStatus', row.status) }}</ams-pill></ng-template>
+                </ams-table>
+              </div>
+              @if (l.totalCount > shown()) {
+                <p class="muted under">يظهر أول {{ least(l.items.length, shown()) }} من {{ l.totalCount }}.</p>
+              }
+            } @else {
+              <p class="muted">لا أوامر صرف مفتوحة.</p>
+            }
+          } @else if (orders.error()) {
+            <ams-load-error [compact]="true" message="تعذّر تحميل أوامر الصرف." (retried)="orders.reload()" />
+          } @else {
+            <ams-loading [rows]="3" [rowHeight]="56" />
           }
-        } @else {
-          <p class="muted">لا أوامر صرف مفتوحة.</p>
-        }
-      } @else if (orders.error()) {
-        <p class="error" role="alert">تعذّر تحميل أوامر الصرف. <button class="linkbtn" (click)="orders.reload()">إعادة المحاولة</button></p>
-      } @else {
-        <p class="muted">جارٍ التحميل…</p>
-      }
-    </section>
+        </ams-card>
+      </div>
+    </ams-page-frame>
 
     <app-spn-confirm-window [paymentId]="confirming()?.id ?? null" [amount]="confirming()?.amount ?? null" [sponsorNameAr]="confirming()?.supplierNameAr ?? null" (closed)="confirming.set(null)" (confirmed)="onConfirmed()" />
     <app-spn-sponsorship-window [open]="!!openId()" (openChange)="!$event && openId.set(null)" [sponsorshipId]="openId()" (changed)="reload()" (edit)="edit($event)" />
@@ -119,7 +109,11 @@ export class SpnNowTab {
   private readonly api = inject(SpnApiService);
   private readonly permissions = inject(PermissionService);
   private readonly toast = inject(ToastBus);
-  protected readonly money = money;
+  protected readonly cardRows = CARD_ROWS;
+  protected readonly least = Math.min;
+  private readonly frame = viewChild(AmsPageFrame);
+  /** How many rows of each card are in sight. */
+  protected readonly shown = computed(() => this.frame()?.shownRows() ?? CARD_ROWS);
   protected readonly label = spnLabel;
   protected readonly orderVariant = orderStatusVariant;
   protected readonly canRecord = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorPayments.Record));
@@ -128,6 +122,21 @@ export class SpnNowTab {
     params: () => ({}),
     stream: () => this.api.payments({ status: 'Pending', page: 0, pageSize: CARD_ROWS }),
   });
+
+  protected readonly rowId = (r: { readonly id: string }): string => r.id;
+  protected readonly paymentTable = spnTable<SpnPaymentItem>([
+    { key: 'sponsor', label: 'الكفيل', stackRole: 'main', text: (r) => r.supplierNameAr ?? '—' },
+    { key: 'sponsorship', label: 'الكفالة', text: (r) => r.sponsorshipNameAr },
+    { key: 'amount', label: 'المبلغ', numeric: true, stackRole: 'end', text: (r) => money(r.amount) },
+    { key: 'paidOn', label: 'دُفع في', text: (r) => formatDateOnly(r.paidOn) },
+    { key: 'actions', label: 'الإجراء', stackRole: 'action', text: () => '' },
+  ]);
+  protected readonly orderTable = spnTable<SpnOrderSummary>([
+    { key: 'number', label: 'الأمر', stackRole: 'end', text: (r) => r.number },
+    { key: 'sponsorship', label: 'الكفالة', stackRole: 'main', text: (r) => r.sponsorshipNameAr },
+    { key: 'total', label: 'المبلغ', numeric: true, text: (r) => money(r.total) },
+    { key: 'status', label: 'الحالة', text: (r) => spnLabel('spnOrderStatus', r.status) },
+  ]);
 
   /** One read per open status (the list filters by one status), newest first, cut to the card's size. */
   protected readonly orders = safeRxResource({

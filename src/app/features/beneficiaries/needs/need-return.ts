@@ -5,6 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { LendingApiService } from '@data/inventory/lending-api.service';
 import type { LendingDetail, ReturnLineInput } from '@data/inventory/models/lending.model';
 import { ScopeStore } from '@data/reference/scope.store';
+import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { todayCairo } from '@util/date';
@@ -20,7 +21,7 @@ type DeviceRow = ReturnLineInput & { readonly label: string; readonly included: 
  */
 @Component({
   selector: 'app-need-return',
-  imports: [AmsDialog, AmsField],
+  imports: [AmsLoading, AmsDialog, AmsField],
   template: `
     <ams-dialog [open]="lendingId() !== null" (closed)="close()" title="استلام الأجهزة" saveLabel="استلام" [showSave]="detail() !== null" [busy]="busy()" size="md" testId="need-return" (saved)="save()">
       @if (detail(); as d) {
@@ -49,7 +50,7 @@ type DeviceRow = ReturnLineInput & { readonly label: string; readonly included: 
           }
         </div>
       } @else if (!error()) {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading [compact]="true" />
       }
       @if (error(); as e) {
         <p class="inline-error" role="alert" data-testid="return-error">{{ e }}</p>

@@ -2,10 +2,10 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { money } from '@core/format/format';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { formatInstantCairo } from '@util/date';
@@ -21,57 +21,65 @@ import { SpnOrderWindow } from './spn-order-window';
 /** SPN «أوامر الصرف» (`/api/spn/orders`): the list and the order window (approve, execute, cancel, confirm lines). */
 @Component({
   selector: 'app-spn-orders-tab',
-  imports: [AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, SpnLookupPicker, SpnOrderWindow],
+  imports: [AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, SpnLookupPicker, SpnOrderWindow],
   template: `
-    <ams-card class="board" [flush]="true">
-      <div class="toolbar">
-        <app-spn-lookup-picker label="الكفالة" [search]="sponsorshipSearch" [value]="sponsorshipId()" (valueChange)="sponsorshipId.set($event)" [(selectedLabel)]="sponsorshipLabel" />
+    <ams-page-frame>
+    <ams-list-frame
+      heading="أوامر الصرف"
+      testId="spn-orders"
+      [hasFilters]="true"
+      [filtersChosen]="filtersChosen()"
+      [loading]="loading()"
+      [failed]="!!list.error()"
+      [rowCount]="list.value()?.items?.length ?? 0"
+      errorMessage="تعذّر تحميل أوامر الصرف."
+      emptyTitle="لا أوامر صرف مطابقة. تُعدّ الأوامر من تبويب «المستحق»."
+      (filtersOpened)="filtersOpen.set(true)"
+      (retried)="list.reload()"
+      (fitRows)="paging.fitTo($event)"
+    >
+      <ams-paged-table
+        data-testid="spn-orders"
+        label="أوامر الصرف"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [columns]="columns"
+        [rows]="list.value()?.items ?? []"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [fitSize]="paging.fitSize()"
+        [fitting]="paging.fitting()"
+        [totalCount]="list.value()?.totalCount ?? 0"
+        (pageChanged)="paging.changed($event)"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        (rowClicked)="open.show($event.id)"
+      >
+        <ng-template amsCellTemplate="number" let-row><bdi dir="ltr">{{ row.number }}</bdi></ng-template>
+        <ng-template amsCellTemplate="sponsorship" let-row>
+          <span class="ams-row__name" [title]="row.sponsorshipNameAr">{{ row.sponsorshipNameAr }}</span>
+          <span class="ams-row__sub"><bdi dir="ltr">{{ row.sponsorshipNumber }}</bdi></span>
+        </ng-template>
+        <ng-template amsCellTemplate="finance" let-row>
+          @if (row.financeState) {
+            <ams-pill [variant]="financeVariant(row.financeState)">{{ label('financeState', row.financeState) }}</ams-pill>
+          } @else { — }
+        </ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="statusVariant(row.status)">{{ label('spnOrderStatus', row.status) }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+    </ams-list-frame>
+    </ams-page-frame>
+
+    <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="spn-orders-filters">
+      <div class="grid2">
+        <app-spn-lookup-picker class="full" label="الكفالة" [search]="sponsorshipSearch" [value]="sponsorshipId()" (valueChange)="sponsorshipId.set($event)" [(selectedLabel)]="sponsorshipLabel" />
         <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
         <ams-field kind="select" label="النوع" [options]="kindOptions" [value]="kind()" (valueChange)="kind.set($event)" />
       </div>
-
-      <div class="rows" amsFitRows [rowHeight]="56" [reserve]="150" (fitRows)="fitSize.set($event)">
-        @if (list.value(); as l) {
-          @if (l.items.length) {
-            <ams-paged-table
-              data-testid="spn-orders"
-              label="أوامر الصرف"
-              [stack]="true"
-              [customizable]="false"
-              [columns]="columns"
-              [rows]="l.items"
-              [page]="paging.page()"
-              [pageSize]="paging.pageSize()"
-              [fitSize]="paging.fitSize()"
-              [fitting]="paging.fitting()"
-              [totalCount]="l.totalCount"
-              (pageChanged)="paging.changed($event)"
-              [rowId]="rowId"
-              [cellText]="cellText"
-              (rowClicked)="open.show($event.id)"
-            >
-              <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
-              <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span> {{ row.sponsorshipNameAr }}</ng-template>
-              <ng-template amsCellTemplate="finance" let-row>
-                @if (row.financeState) {
-                  <ams-pill [variant]="financeVariant(row.financeState)">{{ label('financeState', row.financeState) }}</ams-pill>
-                } @else { — }
-              </ng-template>
-              <ng-template amsCellTemplate="status" let-row>
-                <ams-pill [variant]="statusVariant(row.status)">{{ label('spnOrderStatus', row.status) }}</ams-pill>
-              </ng-template>
-            </ams-paged-table>
-          } @else {
-            <ams-empty message="لا أوامر صرف مطابقة. تُعدّ الأوامر من تبويب «المستحق»." />
-          }
-        } @else if (list.error()) {
-          <p class="error" role="alert">تعذّر تحميل أوامر الصرف. <button class="linkbtn" (click)="list.reload()">إعادة المحاولة</button></p>
-        } @else {
-          <div class="loading">جارٍ التحميل…</div>
-        }
-      </div>
-    </ams-card>
-
+    </ams-dialog>
     <app-spn-order-window [open]="!!open.id()" (openChange)="!$event && open.close()" [orderId]="open.id()" (changed)="list.reload()" />
   `,
   styleUrl: '../spn.scss',
@@ -102,12 +110,15 @@ export class SpnOrdersTab {
     status: this.status() || null,
     kind: this.kind() || null,
   }));
-  protected readonly fitSize = signal<number | null>(null);
-  protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: () => this.fitSize() });
+  protected readonly filtersOpen = signal(false);
+  protected readonly filtersChosen = computed(() => Object.values(this.filters()).filter(Boolean).length);
+  protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: true });
   protected readonly list = safeRxResource({
     params: () => (this.paging.sizeReady() ? { ...this.filters(), ...this.paging.params() } : undefined),
     stream: ({ params }) => this.api.orders(params),
   });
+
+  protected readonly loading = computed(() => this.list.isLoading() || !this.paging.sizeReady());
 
   protected readonly columns: readonly TableColumn[] = [
     { key: 'number', label: 'الرقم', stackRole: 'end' },

@@ -6,6 +6,7 @@ import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { executePageIds } from './need-press-plan';
 import { NeedPressWindow } from './need-press-window';
@@ -20,8 +21,9 @@ import { executeManyTitle } from './need-words';
  */
 @Component({
   selector: 'app-need-press-page',
-  imports: [AmsButton, AmsLoading, AmsRecordTop, NeedPressWindow],
+  imports: [AmsButton, AmsLoading, AmsPageFrame, AmsRecordTop, NeedPressWindow],
   template: `
+    <ams-page-frame>
     <ams-record-top [heading]="title()" backLabel="الاحتياجات" backLink="/beneficiaries/needs" data-testid="press-page">
       <span recordMeta>{{ finished() ? 'هذا ما تم.' : 'راجع ما سيحدث، ثم أكّد مرة واحدة.' }}</span>
       @if (finished()) {
@@ -42,14 +44,7 @@ import { executeManyTitle } from './need-words';
     } @else {
       <ams-loading />
     }
-  `,
-  styles: `
-    :host {
-      display: flex;
-      flex-direction: column;
-      gap: var(--s4);
-      min-width: 0;
-    }
+    </ams-page-frame>
   `,
 })
 export class NeedPressPage {

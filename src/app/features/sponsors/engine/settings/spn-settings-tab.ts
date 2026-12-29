@@ -7,6 +7,8 @@ import { SpnApiService } from '@data/sponsors/spn-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 
@@ -14,8 +16,9 @@ import { ToastBus } from '@util/toast-bus';
  * settings page now (`spn-duration-types.ts`, `/beneficiaries/settings/periods`). */
 @Component({
   selector: 'app-spn-settings-tab',
-  imports: [AmsButton, AmsCard, AmsField],
+  imports: [AmsButton, AmsCard, AmsField, AmsLoadError, AmsLoading, AmsPageFrame],
   template: `
+    <ams-page-frame>
     <ams-card heading="إعدادات الكفالات">
       @if (settings.value(); as s) {
         <div class="grid2">
@@ -24,16 +27,17 @@ import { ToastBus } from '@util/toast-bus';
           <ams-field kind="number" label="حد الاعتماد (جنيه)" hint="تكلفة أعلى منه تحتاج اعتمادًا" [(value)]="limit" [disabled]="!canEdit()" />
         </div>
         @if (canEdit()) {
-          <div class="btnrow">
+          <div class="btnrow card-foot">
             <ams-button variant="primary" [disabled]="busy()" (click)="saveSettings()" data-testid="spn-settings-save">حفظ</ams-button>
           </div>
         }
       } @else if (settings.error()) {
-        <p class="error" role="alert">تعذّر تحميل الإعدادات. <button class="linkbtn" (click)="settings.reload()">إعادة المحاولة</button></p>
+        <ams-load-error message="تعذّر تحميل الإعدادات." (retried)="settings.reload()" />
       } @else {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading />
       }
     </ams-card>
+    </ams-page-frame>
   `,
   styleUrl: '../spn.scss',
 })

@@ -13,23 +13,68 @@
   color: var(--text-2);
 }
 
+// Every line of the lists has one height. The name, with its note under it, takes what the other columns leave.
 .money-table {
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-sm);
 
-  th {
+  th,
+  td {
+    padding: 0 var(--s2);
     text-align: start;
+    white-space: nowrap;
+  }
+
+  th {
+    height: var(--ctl-h-touch);
+    position: relative; // it holds its own `.sr-only` label
     background: var(--th-bg);
     color: var(--th-fg);
     border-bottom: 1px solid var(--th-bd);
-    padding: var(--s2);
-    font-weight: 600;
+    font-weight: 700;
   }
 
   td {
-    padding: var(--s2);
+    height: 56px;
     border-bottom: 1px solid var(--border);
+  }
+}
+
+.one {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sub {
+  color: var(--text-3);
+}
+
+@include bp.bp-phone {
+  .money-table tbody {
+    grid-auto-rows: 1fr;
+  }
+
+  .money-table td {
+    height: auto;
+  }
+
+  .one {
+    width: 100%;
+  }
+
+  .money-table .money-tick:empty {
+    display: none;
+  }
+}
+
+@media not all and (max-width: 560px) {
+  .money-name {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -123,17 +168,6 @@ tr.excluded .excluded-note {
 }
 
 // NWF (D26-D28): the expense lines - a clickable row, status, needs sub-rows, the bulk bar.
-.table-scroll {
-  max-width: 100%;
-  overflow-x: auto;
-
-  // A header's `.sr-only` label is absolute: without a positioned cell its containing block is outside the scroller, so at
-  // 390px it stuck out of the page (the nwf sweep found it). The cell holds it inside the scroll area.
-  th {
-    position: relative;
-  }
-}
-
 tr.money-line,
 tr.money-need {
   cursor: pointer;
@@ -157,25 +191,16 @@ tr.money-need td {
   font-size: var(--fs-sm);
 }
 
-.money-need__num {
-  text-align: end;
-}
-
 .money-tick {
-  width: 2.25rem;
-  text-align: center;
+  width: var(--ctl-h-touch);
 }
 
-.money-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 2rem;
-  min-height: 2rem;
-  border: 0;
-  border-radius: var(--r-btn);
-  background: transparent;
-  color: var(--text-2);
+// The whole of a finger, inside the line's height.
+.money-pick {
+  display: inline-grid;
+  place-items: center;
+  width: var(--ctl-h-touch);
+  aspect-ratio: 1;
   cursor: pointer;
 }
 

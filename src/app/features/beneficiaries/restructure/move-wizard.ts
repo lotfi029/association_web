@@ -17,6 +17,7 @@ import { FamilyRestructureApiService } from '@data/beneficiaries/family-restruct
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
 import type { FamilyReasonKind, MoveResult } from '@data/beneficiaries/models/family-restructure.model';
+import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsButton } from '@ui/button/button';
 import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
@@ -78,6 +79,7 @@ const asPrefill = (m: FamilyMemberDto): PrefillMember => ({
 @Component({
   selector: 'app-move-wizard',
   imports: [
+    AmsLoading,
     AmsButton,
     AmsFormWizard,
     AmsWizardStep,

@@ -62,14 +62,12 @@ function paymentPill(item: FamilyPaymentItem): { readonly variant: PillVariant; 
             <div><dt>آخر حركة</dt><dd data-testid="family-finance-last"><ams-date [value]="d.payments.lastMovementOn" /></dd></div>
           </dl>
           @if (rows().length) {
-            <div class="table-wrap">
               <table class="pays ams-cards-phone" [attr.aria-busy]="list.isLoading()" aria-label="المستندات التي استلمت بها الأسرة" data-testid="family-payments">
                 <thead>
                   <tr>
                     <th scope="col">المستند</th>
                     <th scope="col">التاريخ</th>
-                    <th scope="col">المصدر</th>
-                    <th scope="col">الصندوق</th>
+                    <th scope="col" class="grow">الصندوق</th>
                     <th scope="col">المبلغ</th>
                     <th scope="col">الحالة</th>
                   </tr>
@@ -83,10 +81,10 @@ function paymentPill(item: FamilyPaymentItem): { readonly variant: PillVariant; 
                         } @else {
                           <span dir="ltr" data-testid="family-payment-number">{{ r.item.number }}</span>
                         }
+                        <span class="sub" data-testid="family-payment-source">{{ r.source }}</span>
                       </th>
                       <td data-label="التاريخ"><ams-date [value]="r.item.date" /></td>
-                      <td data-label="المصدر" data-testid="family-payment-source">{{ r.source }}</td>
-                      <td data-label="الصندوق">{{ r.item.fundNameAr || '—' }}</td>
+                      <td data-label="الصندوق" class="grow" [title]="r.item.fundNameAr ?? ''">{{ r.item.fundNameAr || '—' }}</td>
                       <td data-label="المبلغ">
                         <span class="amount">
                           <span data-money data-testid="family-payment-amount" [class.is-out]="r.out" [class.is-reversed]="r.out && r.item.isReversed">{{ money(r.item.amount) }}</span>
@@ -100,7 +98,6 @@ function paymentPill(item: FamilyPaymentItem): { readonly variant: PillVariant; 
                   }
                 </tbody>
               </table>
-            </div>
           } @else {
             <ams-empty [message]="period() === 'all' ? 'لا توجد حركة مالية بعد.' : 'لا توجد حركة مالية في هذه الفترة.'" />
           }

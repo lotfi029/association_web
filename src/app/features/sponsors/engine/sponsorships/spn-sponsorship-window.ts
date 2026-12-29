@@ -23,14 +23,18 @@ import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsRecordTop } from '@ui/record-top/record-top';
+import { AmsCellTemplateDirective, AmsTable } from '@ui/table/table';
 import { isMoney } from '@util/money';
-import { todayCairo } from '@util/date';
+import { formatDateOnly, todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { SpnPaymentForm } from '../payments/spn-payment-form';
 import { SpnEndDialog, type SpnEndInput } from '../spn-end-dialog';
 import { SpnEvents } from '../spn-events';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { EXPORT_FORMATS, httpError, paymentStatusVariant, recipientLink, recipientText, spnLabel, sponsorshipStatusVariant } from '../spn-shared';
+import { spnTable } from '../spn-table';
 import { SpnMemberForm } from './spn-member-form';
 
 type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignment'; id: string; name: string };
@@ -50,9 +54,14 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
     AmsDate,
     AmsDialog,
     AmsField,
+    AmsCellTemplateDirective,
     AmsKpiRow,
+    AmsLoadError,
+    AmsLoading,
     AmsPill,
     AmsReasonDialog,
+    AmsRecordTop,
+    AmsTable,
     SpnEndDialog,
     SpnEvents,
     SpnLookupPicker,
@@ -60,51 +69,64 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
     SpnPaymentForm,
   ],
   template: `
+    <ng-template #mainAct>
+      @if (detail(); as d) {
+        @if (canManage() && d.sponsorship.status === 'Draft') {
+          <ams-button variant="primary" [disabled]="busy()" (click)="run(api.activate(d.sponsorship.id), 'فُعّلت الكفالة.')" data-testid="spn-sp-activate">تفعيل</ams-button>
+        }
+        @if (canManage() && d.sponsorship.status === 'Suspended') {
+          <ams-button variant="primary" [disabled]="busy()" (click)="run(api.resume(d.sponsorship.id), 'استُؤنفت الكفالة.')" data-testid="spn-sp-resume">استئناف</ams-button>
+        }
+      }
+    </ng-template>
+    <ng-template #otherActs>
+      @if (detail(); as d) {
+        @if (canManage() && d.sponsorship.status !== 'Closed') {
+          <ams-button variant="secondary" (click)="edit.emit(d.sponsorship.id)" data-testid="spn-sp-edit">تعديل</ams-button>
+          @if (d.sponsorship.status === 'Active') {
+            <ams-button variant="secondary" [disabled]="busy()" (click)="run(api.suspend(d.sponsorship.id), 'أُوقفت الكفالة.')" data-testid="spn-sp-suspend">إيقاف مؤقت</ams-button>
+          }
+          <span [class.apart]="!inPage()"><ams-button variant="danger" (click)="closeSponsorship(d.sponsorship.id)" data-testid="spn-sp-close">إغلاق البرنامج</ams-button></span>
+        }
+      }
+    </ng-template>
+    <ng-template #pills>
+      @if (detail(); as d) {
+        <ams-pill [variant]="statusVariant(d.sponsorship.status)">{{ label('spnSponsorshipStatus', d.sponsorship.status) }}</ams-pill>
+        <ams-pill variant="neutral">{{ label('spnSponsorshipType', d.sponsorship.type) }}</ams-pill>
+      }
+    </ng-template>
+
     @if (inPage()) {
+      <ams-record-top [heading]="detail()?.sponsorship?.nameAr ?? ''" backLabel="كل الكفالات" backLink="/sponsorships" [backQuery]="{ tab: 'sponsorships' }">
+        <span recordStatus class="btnrow"><ng-container [ngTemplateOutlet]="pills" /></span>
+        <span recordMeta>كفالة رقم <bdi dir="ltr">{{ detail()?.sponsorship?.number ?? '—' }}</bdi>@if (detail()?.sponsorship?.sponsorsAr; as names) { ، {{ names }} }</span>
+        @if (hasMain()) {
+          <span recordMain><ng-container [ngTemplateOutlet]="mainAct" /></span>
+        }
+        <ng-container recordActions [ngTemplateOutlet]="otherActs" />
+      </ams-record-top>
       <ng-container [ngTemplateOutlet]="body" />
     } @else {
       <ams-dialog [(open)]="open" [title]="heading()" size="lg" [showSave]="false" cancelLabel="إغلاق" [pageLink]="pageLink()" testId="spn-sponsorship-window">
         <ng-container [ngTemplateOutlet]="body" />
+        <span amsDialogFooter class="foot">
+          <ng-container [ngTemplateOutlet]="mainAct" />
+          <ng-container [ngTemplateOutlet]="otherActs" />
+        </span>
       </ams-dialog>
     }
 
     <ng-template #body>
       @if (detail(); as d) {
-       <div class="sp-body" [class.sp-body--page]="inPage()" data-testid="spn-sponsorship-body">
-        @if (inPage()) {
-          <header class="sp-phead">
-            <h1>{{ d.sponsorship.nameAr }}</h1>
-            <p class="muted">كفالة رقم <span dir="ltr">{{ d.sponsorship.number }}</span>@if (d.sponsorship.sponsorsAr) { ، {{ d.sponsorship.sponsorsAr }} }</p>
-          </header>
+       <div class="sp-body ams-table-list even" [class.sp-body--page]="inPage()" data-testid="spn-sponsorship-body">
+        @if (!inPage()) {
+          <div class="btnrow"><ng-container [ngTemplateOutlet]="pills" /></div>
         }
-        <div class="sec sp-head">
-          <ams-pill [variant]="statusVariant(d.sponsorship.status)">{{ label('spnSponsorshipStatus', d.sponsorship.status) }}</ams-pill>
-          <ams-pill variant="neutral">{{ label('spnSponsorshipType', d.sponsorship.type) }}</ams-pill>
-          <span class="spacer"></span>
-          <div class="btnrow">
-            @if (canManage() && d.sponsorship.status !== 'Closed') {
-              <ams-button variant="ghost" size="sm" (click)="edit.emit(d.sponsorship.id)" data-testid="spn-sp-edit">تعديل</ams-button>
-            }
-            @if (canManage() && d.sponsorship.status === 'Draft') {
-              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.activate(d.sponsorship.id), 'فُعّلت الكفالة.')" data-testid="spn-sp-activate">تفعيل</ams-button>
-            }
-            @if (canManage() && d.sponsorship.status === 'Active') {
-              <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="run(api.suspend(d.sponsorship.id), 'أُوقفت الكفالة.')" data-testid="spn-sp-suspend">إيقاف مؤقت</ams-button>
-            }
-            @if (canManage() && d.sponsorship.status === 'Suspended') {
-              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.resume(d.sponsorship.id), 'استُؤنفت الكفالة.')" data-testid="spn-sp-resume">استئناف</ams-button>
-            }
-            @if (canManage() && d.sponsorship.status !== 'Closed') {
-              <ams-button variant="danger" size="sm" (click)="closeSponsorship(d.sponsorship.id)" data-testid="spn-sp-close">إغلاق البرنامج</ams-button>
-            }
-          </div>
-        </div>
-
         <div class="sp-col sp-col--side">
         <section class="sp-sec sp-sec--summary">
         @if (inPage()) { <h2 class="sec">البيانات</h2> }
         <dl class="review">
-          
           <dt>المدة</dt><dd><ams-date [value]="d.sponsorship.startDate" />@if (d.sponsorship.endDate) { حتى <ams-date [value]="d.sponsorship.endDate" /> } @else { — مفتوحة }</dd>
           <dt>الأسر</dt><dd>{{ d.sponsorship.activeFamilies }}@if (d.sponsorship.targetFamilies) { من {{ d.sponsorship.targetFamilies }} مستهدفة }</dd>
           <dt>الاحتياجات النشطة</dt><dd>{{ d.sponsorship.activeNeeds }}</dd>
@@ -130,7 +152,7 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
             <div class="btnrow">
               <span class="muted">تقرير الكفالة:</span>
               @for (f of formats; track f.id) {
-                <ams-button variant="ghost" size="sm" [disabled]="exporting()" (click)="exportAs(f.id)" [attr.data-testid]="'spn-sp-export-' + f.id"><span dir="ltr">{{ f.label }}</span></ams-button>
+                <ams-button variant="ghost" [disabled]="exporting()" (click)="exportAs(f.id)" [attr.data-testid]="'spn-sp-export-' + f.id"><span dir="ltr">{{ f.label }}</span></ams-button>
               }
             </div>
           }
@@ -143,49 +165,39 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
           الأعضاء
           <span class="spacer"></span>
           @if (canManage() && d.sponsorship.type === 'Batch' && d.sponsorship.status !== 'Closed') {
-            <ams-button variant="ghost" size="sm" (click)="openMember(null)" data-testid="spn-sp-member-add">إضافة عضو</ams-button>
+            <ams-button variant="secondary" (click)="openMember(null)" data-testid="spn-sp-member-add">إضافة عضو</ams-button>
           }
         </h3>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="الأعضاء">
-          <table class="sp-table" data-testid="spn-sp-members">
-            <thead><tr><th>الكفيل</th><th>المشاركة</th><th>يدفع</th><th>المبلغ</th><th>المطلوب</th><th>المدفوع</th><th>المتأخر</th><th>مقدمًا</th><th>الحالة</th><th></th></tr></thead>
-            <tbody>
-              @for (m of d.members; track m.id) {
-                @let mm = memberMoney(m.id);
-                <tr>
-                  <td>{{ m.supplierNameAr ?? '—' }}@if (m.phone) { <span class="muted" dir="ltr">{{ m.phone }}</span> }</td>
-                  <td>{{ label('spnShare', m.share) }}</td>
-                  <td>{{ label('spnPaysIn', m.paysIn) }}</td>
-                  <td class="num">@if (m.currentAmount !== null) { {{ money(m.currentAmount) }} / {{ m.durationNameAr }} } @else { — }</td>
-                  <td class="num">{{ mm ? money(mm.required) : '—' }}</td>
-                  <td class="num">{{ mm ? money(mm.paid) : '—' }}@if (mm && mm.pending > 0) { <span class="muted">(معلق {{ money(mm.pending) }})</span> }</td>
-                  <td class="num" [class.warn]="!!mm && mm.late > 0">{{ mm ? money(mm.late) : '—' }}</td>
-                  <td class="num">{{ mm ? money(mm.advance) : '—' }}</td>
-                  <td><ams-pill [variant]="m.status === 'Active' ? 'success' : 'archived'">{{ label('spnMemberStatus', m.status) }}</ams-pill></td>
-                  <td class="actions">
-                    <ams-button variant="ghost" size="sm" (click)="openStatement(m)">كشف</ams-button>
-                    @if (m.status === 'Active' && d.sponsorship.status !== 'Closed') {
-                      @if (canRecord()) {
-                        <ams-button variant="ghost" size="sm" (click)="openPayment(m.id)">دفعة</ams-button>
-                      }
-                      @if (canManage()) {
-                        <ams-button variant="ghost" size="sm" (click)="openMember(m)">تعديل</ams-button>
-                        @if (m.share === 'Fixed') {
-                          <ams-button variant="ghost" size="sm" (click)="openAmount(m)">تغيير المبلغ</ams-button>
-                        }
-                        @if (d.sponsorship.type === 'Batch') {
-                          <ams-button variant="ghost" size="sm" (click)="ending.set({ kind: 'member', id: m.id, name: m.supplierNameAr ?? '' })">إنهاء</ams-button>
-                        }
-                      }
+        @if (d.members.length) {
+          <ams-table data-testid="spn-sp-members" label="الأعضاء" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="membersTable.columns" [cellText]="membersTable.cellText" [rows]="d.members" [rowId]="byId">
+            <ng-template amsCellTemplate="sponsor" let-row><span class="ams-row__name" [title]="row.supplierNameAr ?? ''">{{ row.supplierNameAr ?? '—' }}</span>@if (row.phone) { <span class="ams-row__sub"><bdi dir="ltr">{{ row.phone }}</bdi></span> }</ng-template>
+            <ng-template amsCellTemplate="share" let-row><span class="ams-cell">{{ label('spnShare', row.share) }}</span><span class="ams-row__sub">{{ label('spnPaysIn', row.paysIn) }}</span></ng-template>
+            <ng-template amsCellTemplate="paid" let-row>@let mm = memberMoney(row.id);{{ mm ? money(mm.paid) : '—' }}@if (mm && mm.pending > 0) { <span class="ams-row__sub">(معلق {{ money(mm.pending) }})</span> }</ng-template>
+            <ng-template amsCellTemplate="late" let-row>@let mm = memberMoney(row.id);<span [class.late-value]="!!mm && mm.late > 0">{{ mm ? money(mm.late) : '—' }}</span></ng-template>
+            <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="row.status === 'Active' ? 'success' : 'archived'">{{ label('spnMemberStatus', row.status) }}</ams-pill></ng-template>
+            <ng-template amsCellTemplate="actions" let-row>
+              <span class="cell-actions">
+                <ams-button variant="ghost" size="sm" (click)="openStatement(row)">كشف</ams-button>
+                @if (row.status === 'Active' && d.sponsorship.status !== 'Closed') {
+                  @if (canRecord()) {
+                    <ams-button variant="ghost" size="sm" (click)="openPayment(row.id)">دفعة</ams-button>
+                  }
+                  @if (canManage()) {
+                    <ams-button variant="ghost" size="sm" (click)="openMember(row)">تعديل</ams-button>
+                    @if (row.share === 'Fixed') {
+                      <ams-button variant="ghost" size="sm" (click)="openAmount(row)">تغيير المبلغ</ams-button>
                     }
-                  </td>
-                </tr>
-              } @empty {
-                <tr><td colspan="10" class="muted">لا أعضاء بعد.</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
+                    @if (d.sponsorship.type === 'Batch') {
+                      <ams-button variant="ghost" size="sm" (click)="ending.set({ kind: 'member', id: row.id, name: row.supplierNameAr ?? '' })">إنهاء</ams-button>
+                    }
+                  }
+                }
+              </span>
+            </ng-template>
+          </ams-table>
+        } @else {
+          <p class="muted">لا أعضاء بعد.</p>
+        }
         @if (moneyView(); as m) {
           @if (d.sponsorship.type === 'Batch') {
             <p class="muted">مستحق على رصيد الكفالة (الاحتياجات غير المسندة لمسؤول): {{ money(m.poolDue) }}</p>
@@ -198,38 +210,27 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
           الاحتياجات المكفولة
           <span class="spacer"></span>
           @if (canManage() && d.sponsorship.status !== 'Closed') {
-            <ams-button variant="ghost" size="sm" (click)="openAssign()" data-testid="spn-sp-assign">إسناد احتياج</ams-button>
+            <ams-button variant="secondary" (click)="openAssign()" data-testid="spn-sp-assign">إسناد احتياج</ams-button>
           }
         </h3>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="الاحتياجات">
-          <table class="sp-table" data-testid="spn-sp-assignments">
-            <thead><tr><th>الاحتياج</th><th>المستفيد</th><th>الفرد</th><th>الطبيعة</th><th>على</th><th>التكلفة</th><th>من</th><th>إلى</th><th></th></tr></thead>
-            <tbody>
-              @for (a of d.assignments; track a.id) {
-                <tr [class.muted]="a.status === 'Ended'">
-                  <td><a routerLink="/sponsorships" [queryParams]="{ tab: 'needs', open: a.needId }" dir="ltr">{{ a.needNumber }}</a> {{ a.titleAr }}</td>
-                  <td><a [routerLink]="recipientLink(a.recipient)">{{ recipientText(a.recipient) }}</a></td>
-                  <td>{{ a.beneficiaryNameAr ?? '—' }}</td>
-                  <td>{{ label('spnNature', a.nature) }}</td>
-                  <td>{{ a.memberNameAr ?? 'رصيد الكفالة' }}</td>
-                  <td class="num">{{ a.currentAmount === null ? '—' : money(a.currentAmount) }}</td>
-                  <td><ams-date [value]="a.fromDate" /></td>
-                  <td>@if (a.toDate) { <ams-date [value]="a.toDate" /> } @else { — }</td>
-                  <td class="actions">
-                    @if (canManage() && a.status === 'Active' && d.sponsorship.status !== 'Closed') {
-                      @if (d.sponsorship.type === 'Batch') {
-                        <ams-button variant="ghost" size="sm" (click)="openReassign(a)">نقل</ams-button>
-                      }
-                      <ams-button variant="ghost" size="sm" (click)="ending.set({ kind: 'assignment', id: a.id, name: a.titleAr })">إنهاء</ams-button>
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr><td colspan="9" class="muted">لم يُسند احتياج بعد.</td></tr>
+        @if (d.assignments.length) {
+          <ams-table data-testid="spn-sp-assignments" label="الاحتياجات المكفولة" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="assignmentsTable.columns" [cellText]="assignmentsTable.cellText" [rows]="d.assignments" [rowId]="byId">
+            <ng-template amsCellTemplate="need" let-row><span class="ams-row__name" [title]="row.titleAr">{{ row.titleAr }}</span><span class="ams-row__sub"><a routerLink="/sponsorships" [queryParams]="{ tab: 'needs', open: row.needId }" dir="ltr">{{ row.needNumber }}</a></span></ng-template>
+            <ng-template amsCellTemplate="recipient" let-row><a [routerLink]="recipientLink(row.recipient)" [title]="recipientText(row.recipient)">{{ recipientText(row.recipient) }}</a></ng-template>
+            <ng-template amsCellTemplate="actions" let-row>
+              @if (canManage() && row.status === 'Active' && d.sponsorship.status !== 'Closed') {
+                <span class="cell-actions">
+                  @if (d.sponsorship.type === 'Batch') {
+                    <ams-button variant="ghost" size="sm" (click)="openReassign(row)">نقل</ams-button>
+                  }
+                  <ams-button variant="ghost" size="sm" (click)="ending.set({ kind: 'assignment', id: row.id, name: row.titleAr })">إنهاء</ams-button>
+                </span>
               }
-            </tbody>
-          </table>
-        </div>
+            </ng-template>
+          </ams-table>
+        } @else {
+          <p class="muted">لم يُسند احتياج بعد.</p>
+        }
         </section>
 
         <section class="sp-sec sp-sec--payments">
@@ -237,43 +238,32 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
           الدفعات
           <span class="spacer"></span>
           @if (canRecord() && d.sponsorship.status !== 'Closed' && d.members.length) {
-            <ams-button variant="ghost" size="sm" (click)="openPayment(null)" data-testid="spn-sp-payment">تسجيل دفعة</ams-button>
+            <ams-button variant="secondary" (click)="openPayment(null)" data-testid="spn-sp-payment">تسجيل دفعة</ams-button>
           }
         </h3>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="الدفعات">
-          <table class="sp-table" data-testid="spn-sp-payments">
-            <thead><tr><th>الرقم</th><th>الكفيل</th><th>المبلغ</th><th>التاريخ</th><th>المرجع</th><th>الحالة</th><th></th></tr></thead>
-            <tbody>
-              @for (p of payments(); track p.id) {
-                <tr>
-                  <td dir="ltr">{{ p.number }}</td>
-                  <td>{{ p.supplierNameAr ?? '—' }}</td>
-                  <td class="num">{{ money(p.amount) }}</td>
-                  <td><ams-date [value]="p.paidOn" /></td>
-                  <td>{{ p.reference ?? '—' }}</td>
-                  <td><ams-pill [variant]="paymentVariant(p.status)">{{ label('spnPaymentStatus', p.status) }}</ams-pill></td>
-                  <td class="actions">
-                    @if (p.status === 'Pending' && canRecord()) {
-                      <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.confirmPayment(p.id), 'أُكّدت الدفعة.')">تأكيد</ams-button>
-                    }
-                    @if (p.status === 'Pending' && canRecord()) {
-                      <ams-button variant="ghost" size="sm" (click)="cancelling.set(p)">إلغاء</ams-button>
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr><td colspan="7" class="muted">لا دفعات.</td></tr>
+        @if (payments().length) {
+          <ams-table data-testid="spn-sp-payments" label="الدفعات" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="paymentsTable.columns" [cellText]="paymentsTable.cellText" [rows]="payments()" [rowId]="byId">
+            <ng-template amsCellTemplate="number" let-row><bdi dir="ltr">{{ row.number }}</bdi></ng-template>
+            <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="paymentVariant(row.status)">{{ label('spnPaymentStatus', row.status) }}</ams-pill></ng-template>
+            <ng-template amsCellTemplate="actions" let-row>
+              @if (row.status === 'Pending' && canRecord()) {
+                <span class="cell-actions">
+                  <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.confirmPayment(row.id), 'أُكّدت الدفعة.')">تأكيد</ams-button>
+                  <ams-button variant="ghost" size="sm" (click)="cancelling.set(row)">إلغاء</ams-button>
+                </span>
               }
-            </tbody>
-          </table>
-        </div>
+            </ng-template>
+          </ams-table>
+        } @else {
+          <p class="muted">لا دفعات.</p>
+        }
         </section>
         </div>
        </div>
       } @else if (loadError()) {
-        <p class="error" role="alert">{{ loadError() }} <button class="linkbtn" (click)="load()">إعادة المحاولة</button></p>
+        <ams-load-error [message]="loadError()" hint="" (retried)="load()" />
       } @else {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading />
       }
     </ng-template>
 
@@ -314,46 +304,29 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
       <div class="toolbar">
         <ams-field kind="date" label="من" [(value)]="statementFrom" />
         <ams-field kind="date" label="إلى" [(value)]="statementTo" />
-        <ams-button variant="ghost" (click)="loadStatement()">عرض</ams-button>
+        <span class="ams-field-line"><ams-button variant="secondary" (click)="loadStatement()">عرض</ams-button></span>
       </div>
       @if (statement(); as s) {
+        <div class="ams-table-list even">
         <p>المطلوب {{ money(s.member.required) }} — المدفوع {{ money(s.member.paid) }} — المتأخر {{ money(s.member.late) }} — مقدمًا {{ money(s.member.advance) }}</p>
         <h3 class="sec">الاستحقاقات</h3>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="الاستحقاقات">
-          <table class="sp-table">
-            <thead><tr><th>اليوم</th><th>البند</th><th>المبلغ</th><th>المغطى</th><th></th></tr></thead>
-            <tbody>
-              @for (r of s.dues; track $index) {
-                <tr>
-                  <td><ams-date [value]="r.day" /></td>
-                  <td>@if (r.needNumber) { <span dir="ltr">{{ r.needNumber }}</span> } {{ r.titleAr }}</td>
-                  <td class="num">{{ money(r.amount) }}</td>
-                  <td class="num">{{ money(r.covered) }}</td>
-                  <td>@if (r.isLate) { <ams-pill variant="danger">متأخر</ams-pill> }</td>
-                </tr>
-              } @empty {
-                <tr><td colspan="5" class="muted">لا استحقاقات في الفترة.</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        @if (s.dues.length) {
+          <ams-table label="الاستحقاقات" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="duesTable.columns" [cellText]="duesTable.cellText" [rows]="s.dues" [rowId]="byRow">
+            <ng-template amsCellTemplate="need" let-row><span class="ams-row__name" [title]="row.titleAr">{{ row.titleAr }}</span>@if (row.needNumber) { <span class="ams-row__sub"><bdi dir="ltr">{{ row.needNumber }}</bdi></span> }</ng-template>
+            <ng-template amsCellTemplate="late" let-row>@if (row.isLate) { <ams-pill variant="danger">متأخر</ams-pill> }</ng-template>
+          </ams-table>
+        } @else {
+          <p class="muted">لا استحقاقات في الفترة.</p>
+        }
         <h3 class="sec">الدفعات</h3>
-        <div class="table-wrap" tabindex="0" role="region" aria-label="دفعات العضو">
-          <table class="sp-table">
-            <thead><tr><th>الرقم</th><th>التاريخ</th><th>المبلغ</th><th>الحالة</th></tr></thead>
-            <tbody>
-              @for (p of s.payments; track p.id) {
-                <tr>
-                  <td dir="ltr">{{ p.number }}</td>
-                  <td><ams-date [value]="p.paidOn" /></td>
-                  <td class="num">{{ money(p.amount) }}</td>
-                  <td><ams-pill [variant]="paymentVariant(p.status)">{{ label('spnPaymentStatus', p.status) }}</ams-pill></td>
-                </tr>
-              } @empty {
-                <tr><td colspan="4" class="muted">لا دفعات في الفترة.</td></tr>
-              }
-            </tbody>
-          </table>
+        @if (s.payments.length) {
+          <ams-table label="الدفعات" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="memberPaymentsTable.columns" [cellText]="memberPaymentsTable.cellText" [rows]="s.payments" [rowId]="byId">
+            <ng-template amsCellTemplate="number" let-row><bdi dir="ltr">{{ row.number }}</bdi></ng-template>
+            <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="paymentVariant(row.status)">{{ label('spnPaymentStatus', row.status) }}</ams-pill></ng-template>
+          </ams-table>
+        } @else {
+          <p class="muted">لا دفعات في الفترة.</p>
+        }
         </div>
       } @else if (dialogError()) {
         <p class="error" role="alert">{{ dialogError() }}</p>
@@ -399,6 +372,61 @@ export class SpnSponsorshipWindow {
   protected readonly canRecord = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorPayments.Record));
 
   protected readonly detail = signal<SpnSponsorshipDetail | null>(null);
+  /** One main button at a time, and none while the sponsorship runs or is closed. */
+  protected readonly hasMain = computed(() => this.canManage() && ['Draft', 'Suspended'].includes(this.detail()?.sponsorship.status ?? ''));
+
+  protected readonly byId = (r: { readonly id: string }): string => r.id;
+  private readonly rowIds = new WeakMap<object, string>();
+  private lastRow = 0;
+  /** A due has no id of its own. */
+  protected readonly byRow = (r: object): string => {
+    if (!this.rowIds.has(r)) this.rowIds.set(r, String(++this.lastRow));
+    return this.rowIds.get(r)!;
+  };
+  protected readonly membersTable = spnTable<SpnMemberItem>([
+    { key: 'sponsor', label: 'الكفيل', stackRole: 'main', text: (m) => m.supplierNameAr ?? '—' },
+    { key: 'share', label: 'المشاركة', text: (m) => spnLabel('spnShare', m.share) },
+    { key: 'amount', label: 'المبلغ', numeric: true, text: (m) => (m.currentAmount === null ? '—' : `${money(m.currentAmount)} / ${m.durationNameAr}`) },
+    { key: 'required', label: 'المطلوب', numeric: true, text: (m) => this.memberFigure(m.id, 'required') },
+    { key: 'paid', label: 'المدفوع', numeric: true, text: (m) => this.memberFigure(m.id, 'paid') },
+    { key: 'late', label: 'المتأخر', numeric: true, text: (m) => this.memberFigure(m.id, 'late') },
+    { key: 'advance', label: 'مقدمًا', numeric: true, text: (m) => this.memberFigure(m.id, 'advance') },
+    { key: 'status', label: 'الحالة', stackRole: 'end', text: (m) => spnLabel('spnMemberStatus', m.status) },
+    { key: 'actions', label: 'إجراءات', stackRole: 'action', text: () => '' },
+  ]);
+  protected readonly assignmentsTable = spnTable<SpnAssignmentItem>([
+    { key: 'need', label: 'الاحتياج', stackRole: 'main', text: (a) => a.titleAr },
+    { key: 'recipient', label: 'المستفيد', text: (a) => recipientText(a.recipient) },
+    { key: 'person', label: 'الفرد', text: (a) => a.beneficiaryNameAr ?? '—' },
+    { key: 'nature', label: 'الطبيعة', text: (a) => spnLabel('spnNature', a.nature) },
+    { key: 'member', label: 'على', text: (a) => a.memberNameAr ?? 'رصيد الكفالة' },
+    { key: 'amount', label: 'التكلفة', numeric: true, text: (a) => (a.currentAmount === null ? '—' : money(a.currentAmount)) },
+    { key: 'from', label: 'من', text: (a) => formatDateOnly(a.fromDate) },
+    { key: 'to', label: 'إلى', text: (a) => (a.toDate ? formatDateOnly(a.toDate) : '—') },
+    { key: 'actions', label: 'إجراءات', stackRole: 'action', text: () => '' },
+  ]);
+  protected readonly paymentsTable = spnTable<SpnPaymentItem>([
+    { key: 'number', label: 'الرقم', text: (p) => p.number },
+    { key: 'sponsor', label: 'الكفيل', stackRole: 'main', text: (p) => p.supplierNameAr ?? '—' },
+    { key: 'amount', label: 'المبلغ', numeric: true, text: (p) => money(p.amount) },
+    { key: 'paidOn', label: 'التاريخ', text: (p) => formatDateOnly(p.paidOn) },
+    { key: 'reference', label: 'المرجع', text: (p) => p.reference ?? '—' },
+    { key: 'status', label: 'الحالة', stackRole: 'end', text: (p) => spnLabel('spnPaymentStatus', p.status) },
+    { key: 'actions', label: 'إجراءات', stackRole: 'action', text: () => '' },
+  ]);
+  protected readonly duesTable = spnTable<SpnMemberStatement['dues'][number]>([
+    { key: 'day', label: 'اليوم', text: (r) => formatDateOnly(r.day) },
+    { key: 'need', label: 'البند', stackRole: 'main', text: (r) => r.titleAr },
+    { key: 'amount', label: 'المبلغ', numeric: true, text: (r) => money(r.amount) },
+    { key: 'covered', label: 'المغطى', numeric: true, text: (r) => money(r.covered) },
+    { key: 'late', label: 'الحالة', stackRole: 'end', text: (r) => (r.isLate ? 'متأخر' : '') },
+  ]);
+  protected readonly memberPaymentsTable = spnTable<SpnMemberStatement['payments'][number]>([
+    { key: 'number', label: 'الرقم', stackRole: 'main', text: (p) => p.number },
+    { key: 'paidOn', label: 'التاريخ', text: (p) => formatDateOnly(p.paidOn) },
+    { key: 'amount', label: 'المبلغ', numeric: true, text: (p) => money(p.amount) },
+    { key: 'status', label: 'الحالة', stackRole: 'end', text: (p) => spnLabel('spnPaymentStatus', p.status) },
+  ]);
   protected readonly moneyView = signal<SpnSponsorshipMoney | null>(null);
   protected readonly payments = signal<readonly SpnPaymentItem[]>([]);
   protected readonly loadError = signal('');
@@ -496,6 +524,11 @@ export class SpnSponsorshipWindow {
 
   protected memberMoney(memberId: string) {
     return this.moneyView()?.members.find((m) => m.memberId === memberId) ?? null;
+  }
+
+  private memberFigure(memberId: string, figure: 'required' | 'paid' | 'late' | 'advance'): string {
+    const m = this.memberMoney(memberId);
+    return m ? money(m[figure]) : '—';
   }
 
   async load(): Promise<void> {

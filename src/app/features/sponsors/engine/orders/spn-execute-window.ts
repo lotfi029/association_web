@@ -6,6 +6,7 @@ import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import type { FundCheck } from '@data/finance/models/fund-check.model';
 import type { SpnExecuteCheck } from '@data/sponsors/models/spn.model';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
+import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
@@ -21,7 +22,7 @@ import { httpError } from '../spn-shared';
  */
 @Component({
   selector: 'app-spn-execute-window',
-  imports: [AmsDialog, AmsField, AmsFundNote, AmsFundOffer],
+  imports: [AmsLoading, AmsDialog, AmsField, AmsFundNote, AmsFundOffer],
   template: `
     <ams-dialog
       [open]="orderId() !== null"
@@ -49,7 +50,7 @@ import { httpError } from '../spn-shared';
         @if (!c.canPost) {
           <p class="exec-note" data-testid="spn-execute-waits">لا يخرج المال الآن: يبقى الأمر «بانتظار الترحيل» حتى يرحّله من يملك صلاحية الترحيل في المالية.</p>
         } @else if (c.accounts.length > 0) {
-          <ams-field label="الصرف من حساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="setAccount($any($event) ?? '')" data-testid="execute-account" />
+          <ams-field label="الصرف من حساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="setAccount($event ?? '')" data-testid="execute-account" />
         } @else {
           <p class="exec-error" role="alert" data-testid="spn-execute-no-account">لا حساب نشط يُصرف منه.</p>
         }
@@ -58,7 +59,7 @@ import { httpError } from '../spn-shared';
           <p class="exec-error" role="alert" data-testid="execute-error">{{ msg }}</p>
         }
       } @else {
-        <div class="loading">جارٍ التحميل…</div>
+        <ams-loading [compact]="true" />
       }
     </ams-dialog>
   `,

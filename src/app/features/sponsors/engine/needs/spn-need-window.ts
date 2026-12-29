@@ -11,41 +11,30 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
-import { todayCairo } from '@util/date';
+import { AmsCellTemplateDirective, AmsTable } from '@ui/table/table';
+import { formatDateOnly, todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { SpnEndDialog, type SpnEndInput } from '../spn-end-dialog';
 import { SpnEvents } from '../spn-events';
 import { httpError, needStatusVariant, options, recipientLink, recipientText, spnLabel } from '../spn-shared';
+import { spnTable } from '../spn-table';
 
 /** SPN: one need in a floating window - its data, costs (propose, apply, withdraw), «تفعيل», assignments and history. */
 @Component({
   selector: 'app-spn-need-window',
-  imports: [RouterLink, AmsButton, AmsDate, AmsDialog, AmsField, AmsPill, AmsReasonDialog, SpnEndDialog, SpnEvents],
+  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsLoadError, AmsLoading, AmsPill, AmsReasonDialog, AmsTable, SpnEndDialog, SpnEvents],
   template: `
     <ams-dialog [(open)]="open" [title]="heading()" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="spn-need-window">
       @if (detail(); as d) {
-        <div class="sec">
+        <div class="ams-table-list even sp-body">
+        <div class="btnrow">
           <ams-pill [variant]="statusVariant(d.need.status)">{{ label('spnNeedStatus', d.need.status) }}</ams-pill>
           @if (d.need.hasPendingCost) {
             <ams-pill variant="warning">تكلفة مقترحة لم تُطبّق</ams-pill>
           }
-          <span class="spacer"></span>
-          <div class="btnrow">
-            @if (canManage() && d.need.status === 'Draft') {
-              <ams-button variant="ghost" size="sm" (click)="edit.emit(d.need.id)" data-testid="spn-need-edit">تعديل</ams-button>
-              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.submitNeed(d.need.id), 'فُعّل الاحتياج.')" data-testid="spn-need-submit">تفعيل</ams-button>
-            }
-            @if (canManage() && d.need.status === 'PendingApproval') {
-              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.submitNeed(d.need.id), 'فُعّل الاحتياج.')" data-testid="spn-need-approve">تفعيل</ams-button>
-              <ams-button variant="ghost" size="sm" (click)="returnOpen.set(true)" data-testid="spn-need-return">إرجاع</ams-button>
-            }
-            @if (canManage() && (d.need.status === 'Approved' || d.need.status === 'Sponsored')) {
-              <ams-button variant="ghost" size="sm" (click)="openPropose()" data-testid="spn-need-propose">تغيير التكلفة</ams-button>
-              <ams-button variant="danger" size="sm" (click)="endOpen.set(true)" data-testid="spn-need-end">إنهاء</ams-button>
-            }
-          </div>
         </div>
 
         <dl class="review">
@@ -75,60 +64,58 @@ import { httpError, needStatusVariant, options, recipientLink, recipientText, sp
         </dl>
 
         <h3 class="sec">التكاليف</h3>
-        <div class="table-wrap">
-          <table class="sp-table" data-testid="spn-need-costs">
-            <thead><tr><th>النوع</th><th>الكمية</th><th>سعر الوحدة</th><th>المبلغ</th><th>من</th><th>الحالة</th><th>السبب</th><th></th></tr></thead>
-            <tbody>
-              @for (c of d.costs; track c.id) {
-                <tr>
-                  <td>{{ label('spnCostKind', c.kind) }}</td>
-                  <td class="num">{{ c.quantity ?? '—' }}</td>
-                  <td class="num">{{ c.unitPrice === null ? '—' : money(c.unitPrice) }}</td>
-                  <td class="num">{{ money(c.amount) }}</td>
-                  <td><ams-date [value]="c.effectiveFrom" /></td>
-                  <td><ams-pill [variant]="costVariant(c)">{{ label('spnCostStatus', c.status) }}</ams-pill></td>
-                  <td>{{ c.decisionNote ?? c.reason ?? '—' }}</td>
-                  <td class="actions">
-                    @if (c.status === 'Proposed' && canManage() && d.need.status !== 'Draft' && d.need.status !== 'PendingApproval') {
-                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="run(api.applyCost(c.id), 'طُبّقت التكلفة.')">تطبيق</ams-button>
-                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="rejectCost.set(c.id)">سحب</ams-button>
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr><td colspan="8" class="muted">لا تكاليف.</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        @if (d.costs.length) {
+            <ams-table data-testid="spn-need-costs" label="التكاليف" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="costTable.columns" [cellText]="costTable.cellText" [rows]="d.costs" [rowId]="byId">
+                <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="costVariant(row)">{{ label('spnCostStatus', row.status) }}</ams-pill></ng-template>
+                <ng-template amsCellTemplate="actions" let-row>
+                  @if (row.status === 'Proposed' && canManage() && d.need.status !== 'Draft' && d.need.status !== 'PendingApproval') {
+                    <span class="cell-actions">
+                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="run(api.applyCost(row.id), 'طُبّقت التكلفة.')">تطبيق</ams-button>
+                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="rejectCost.set(row.id)">سحب</ams-button>
+                    </span>
+                  }
+                </ng-template>
+            </ams-table>
+        } @else {
+          <p class="muted">لا تكاليف.</p>
+        }
 
         <h3 class="sec">الكفالات المسندة</h3>
-        <div class="table-wrap">
-          <table class="sp-table">
-            <thead><tr><th>الكفالة</th><th>الكفيل</th><th>من</th><th>إلى</th><th>الحالة</th></tr></thead>
-            <tbody>
-              @for (a of d.assignments; track a.id) {
-                <tr>
-                  <td><a routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: a.sponsorshipId }" dir="ltr">{{ a.sponsorshipNumber }}</a></td>
-                  <td>{{ a.memberNameAr ?? 'رصيد الكفالة' }}</td>
-                  <td><ams-date [value]="a.fromDate" /></td>
-                  <td>@if (a.toDate) { <ams-date [value]="a.toDate" /> } @else { — }</td>
-                  <td><ams-pill [variant]="a.status === 'Active' ? 'success' : 'archived'">{{ a.status === 'Active' ? 'نشط' : 'منتهٍ' }}</ams-pill></td>
-                </tr>
-              } @empty {
-                <tr><td colspan="5" class="muted">لم يُسند لكفالة بعد.</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        @if (d.assignments.length) {
+            <ams-table label="الكفالات المسندة" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="assignmentTable.columns" [cellText]="assignmentTable.cellText" [rows]="d.assignments" [rowId]="byId">
+                <ng-template amsCellTemplate="sponsorship" let-row><a class="link" routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: row.sponsorshipId }" dir="ltr">{{ row.sponsorshipNumber }}</a></ng-template>
+                <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="row.status === 'Active' ? 'success' : 'archived'">{{ row.status === 'Active' ? 'نشط' : 'منتهٍ' }}</ams-pill></ng-template>
+            </ams-table>
+        } @else {
+          <p class="muted">لم يُسند لكفالة بعد.</p>
+        }
 
         <h3 class="sec">السجل</h3>
         <app-spn-events [events]="d.events" />
+        </div>
       } @else if (loadError()) {
-        <p class="error" role="alert">{{ loadError() }} <button class="linkbtn" (click)="load()">إعادة المحاولة</button></p>
+        <ams-load-error [message]="loadError()" hint="" (retried)="load()" />
       } @else {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading />
       }
+      <span amsDialogFooter class="foot">
+        @if (detail(); as d) {
+          @if (canManage()) {
+            @if (d.need.status === 'Draft') {
+              <ams-button variant="primary" [disabled]="busy()" (click)="run(api.submitNeed(d.need.id), 'فُعّل الاحتياج.')" data-testid="spn-need-submit">تفعيل</ams-button>
+              <ams-button variant="secondary" (click)="edit.emit(d.need.id)" data-testid="spn-need-edit">تعديل</ams-button>
+            }
+            @if (d.need.status === 'PendingApproval') {
+              <ams-button variant="primary" [disabled]="busy()" (click)="run(api.submitNeed(d.need.id), 'فُعّل الاحتياج.')" data-testid="spn-need-approve">تفعيل</ams-button>
+              <ams-button variant="secondary" (click)="returnOpen.set(true)" data-testid="spn-need-return">إرجاع</ams-button>
+            }
+            @if (d.need.status === 'Approved' || d.need.status === 'Sponsored') {
+              <ams-button variant="secondary" (click)="openPropose()" data-testid="spn-need-propose">تغيير التكلفة</ams-button>
+              <span class="apart"><ams-button variant="danger" (click)="endOpen.set(true)" data-testid="spn-need-end">إنهاء</ams-button></span>
+            }
+          }
+        }
+      </span>
     </ams-dialog>
 
     <ams-dialog [(open)]="proposeOpen" title="تغيير التكلفة" saveLabel="حفظ المقترح" [busy]="busy()" (saved)="propose()" testId="spn-cost-propose">
@@ -159,6 +146,24 @@ import { httpError, needStatusVariant, options, recipientLink, recipientText, sp
   styleUrl: '../spn.scss',
 })
 export class SpnNeedWindow {
+  protected readonly byId = (r: { readonly id: string }): string => r.id;
+  protected readonly costTable = spnTable<SpnCostItem>([
+    { key: 'kind', label: 'النوع', stackRole: 'main', text: (c) => spnLabel('spnCostKind', c.kind) },
+    { key: 'quantity', label: 'الكمية', numeric: true, text: (c) => String(c.quantity ?? '—') },
+    { key: 'unitPrice', label: 'سعر الوحدة', numeric: true, text: (c) => (c.unitPrice === null ? '—' : money(c.unitPrice)) },
+    { key: 'amount', label: 'المبلغ', numeric: true, text: (c) => money(c.amount) },
+    { key: 'from', label: 'من', text: (c) => formatDateOnly(c.effectiveFrom) },
+    { key: 'status', label: 'الحالة', stackRole: 'end', text: (c) => spnLabel('spnCostStatus', c.status) },
+    { key: 'reason', label: 'السبب', text: (c) => c.decisionNote ?? c.reason ?? '—' },
+    { key: 'actions', label: 'إجراءات', stackRole: 'action', text: () => '' },
+  ]);
+  protected readonly assignmentTable = spnTable<SpnNeedDetail['assignments'][number]>([
+    { key: 'sponsorship', label: 'الكفالة', stackRole: 'main', text: (a) => a.sponsorshipNumber },
+    { key: 'member', label: 'الكفيل', text: (a) => a.memberNameAr ?? 'رصيد الكفالة' },
+    { key: 'from', label: 'من', text: (a) => formatDateOnly(a.fromDate) },
+    { key: 'to', label: 'إلى', text: (a) => (a.toDate ? formatDateOnly(a.toDate) : '—') },
+    { key: 'status', label: 'الحالة', stackRole: 'end', text: (a) => (a.status === 'Active' ? 'نشط' : 'منتهٍ') },
+  ]);
   protected readonly recipientText = recipientText;
   protected readonly recipientLink = recipientLink;
   protected readonly api = inject(SpnApiService);

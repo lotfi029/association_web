@@ -4,6 +4,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import type { SpnPostOptions } from '@data/sponsors/models/spn.model';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
+import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { httpError } from '../spn-shared';
@@ -17,7 +18,7 @@ import { httpError } from '../spn-shared';
  */
 @Component({
   selector: 'app-spn-confirm-window',
-  imports: [AmsDialog, AmsField],
+  imports: [AmsLoading, AmsDialog, AmsField],
   template: `
     <ams-dialog
       [open]="paymentId() !== null"
@@ -34,7 +35,7 @@ import { httpError } from '../spn-shared';
         <p class="confirm-error" role="alert">{{ msg }}</p>
       } @else if (options(); as o) {
         @if (o.canPost && o.accounts.length > 0) {
-          <ams-field label="ترحيل مستند القبض الآن إلى الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="accountId.set($any($event) ?? '')" data-testid="confirm-account" />
+          <ams-field label="ترحيل مستند القبض الآن إلى الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="accountId.set($event ?? '')" data-testid="confirm-account" />
           <p class="confirm-note">بلا حساب: يصل مستند القبض إلى المالية مسودة «بانتظار الترحيل».</p>
         } @else {
           <p class="confirm-note">يصل مستند القبض إلى المالية مسودة «بانتظار الترحيل»، ويُرحَّل هناك.</p>
@@ -43,7 +44,7 @@ import { httpError } from '../spn-shared';
           <p class="confirm-error" role="alert" data-testid="confirm-error">{{ msg }}</p>
         }
       } @else {
-        <div class="loading">جارٍ التحميل…</div>
+        <ams-loading [compact]="true" />
       }
     </ams-dialog>
   `,

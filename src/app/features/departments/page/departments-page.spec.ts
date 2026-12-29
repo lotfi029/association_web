@@ -49,6 +49,33 @@ describe('DepartmentsPage', () => {
     expect(text()).not.toContain('تعذّر');
   });
 
+  it('a failed read says it in the words of the server when it sent some, with no hint of ours beside them', async () => {
+    const { el, settle, press, read, text } = open();
+    await settle();
+    read().flush({ type: 'x', title: 'Some.NewCode', status: 500, detail: 'تعذّر الوصول إلى قاعدة البيانات.' }, { status: 500, statusText: 'x' });
+    await settle();
+    expect(el.querySelector('ams-load-error')?.textContent).toContain('تعذّر الوصول إلى قاعدة البيانات.');
+    expect(text()).not.toContain('تعذّر تحميل القائمة.');
+    expect(text()).not.toContain('تحقق من الاتصال');
+    expect(text()).not.toContain('لا توجد أقسام.');
+    expect(el.querySelector('.org-root')).toBeNull();
+    press('إعادة المحاولة');
+    await settle();
+    read().flush([DEPARTMENT]);
+    await settle();
+    expect(el.querySelectorAll('.org-card')).toHaveLength(1);
+    expect(el.querySelector('ams-load-error')).toBeNull();
+  });
+
+  it('a failed read with no words of the server keeps our sentence and our hint', async () => {
+    const { settle, read, text } = open();
+    await settle();
+    read().flush(null, { status: 500, statusText: 'x' });
+    await settle();
+    expect(text()).toContain('تعذّر تحميل القائمة.');
+    expect(text()).toContain('تحقق من الاتصال');
+  });
+
   it('the cards stay in sight while they are read again after a change', async () => {
     const { el, http, settle, press, read } = open();
     await settle();

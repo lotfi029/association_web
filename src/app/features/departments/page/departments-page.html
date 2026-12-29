@@ -9,7 +9,13 @@
   }
 
   @if (departments.error() && !departments.isLoading()) {
-    <ams-card [flush]="true"><ams-load-error message="تعذّر تحميل القائمة." (retried)="departments.reload()" /></ams-card>
+    <ams-card [flush]="true">
+      @if (loadRefusal(); as said) {
+        <ams-load-error [message]="said" hint="" (retried)="departments.reload()" />
+      } @else {
+        <ams-load-error message="تعذّر تحميل القائمة." (retried)="departments.reload()" />
+      }
+    </ams-card>
   } @else {
     <section class="panel org-root" aria-label="الجذر التنظيمي">
       <span class="org-icon" aria-hidden="true"><ams-icon name="building" [size]="20" /></span>

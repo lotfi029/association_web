@@ -12,7 +12,7 @@
 </ng-template>
 <ng-template #changeNumber>
   @if (canIdentity()) {
-    <button type="button" class="rec-link" (click)="openStep('numbers')" data-opens="numbers" data-testid="emp-change-numbers">تغيير<span class="sr-only"> الرقم الوظيفي أو القومي</span></button>
+    <ams-opener (click)="openStep('numbers')" data-opens="numbers" testId="emp-change-numbers">تغيير<span class="sr-only"> الرقم الوظيفي أو القومي</span></ams-opener>
   }
 </ng-template>
 
@@ -160,9 +160,9 @@
                         }
                       </div>
                       @if (canChangeRoles() && role.mayGive) {
-                        <button type="button" class="rec-x" [disabled]="busy()" (click)="removal()?.ask(role)" [attr.aria-label]="'إزالة دور ' + roleName(role)" [attr.title]="'إزالة دور ' + roleName(role)">
+                        <ams-button class="rec-x" variant="ghost" [icon]="true" [disabled]="busy()" (click)="removal()?.ask(role)" [aria-label]="'إزالة دور ' + roleName(role)" [title]="'إزالة دور ' + roleName(role)">
                           <ams-icon name="x" [size]="18" />
-                        </button>
+                        </ams-button>
                       }
                     </li>
                   }

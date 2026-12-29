@@ -256,6 +256,18 @@ describe('what the person needs now, at the top of their window and page', () =>
     expect(document.activeElement?.getAttribute('role')).toBe('tab');
   });
 
+  it('on the page too the open tab takes the focus when the pressed button goes', async () => {
+    const locked = await open({ url: '/employees/e1', over: LOCKED });
+    await locked.press('فك القفل', locked.box()!);
+    await locked.answer();
+    expect(locked.needs()).toEqual([]);
+    expect(locked.clean(document.activeElement)).toBe('الملف');
+    TestBed.resetTestingModule();
+    const ending = await open({ url: '/employees/e1', ending: soon('e1') });
+    await ending.press('عرض', ending.box()!);
+    expect(ending.clean(document.activeElement)).toBe('الصلاحيات الخاصة');
+  });
+
   it('a refusal shows once, on the need it was pressed on', async () => {
     const o = await open({ over: LOCKED });
     await o.press('الدخول والأدوار');

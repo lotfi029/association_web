@@ -22,7 +22,7 @@ import { EmployeeStep } from './employee-step';
     } @else if (all().hasValue() && !givable().length) {
       <p class="step-note" role="status">لا يوجد دور آخر يمكنك إسناده.</p>
     } @else {
-      <ams-field label="الدور" kind="select" [hint]="chosen()?.description ?? ''" [options]="options()" [value]="roleId()" (valueChange)="choose($any($event) ?? '')" />
+      <ams-field label="الدور" kind="select" [hint]="chosen()?.description ?? ''" [options]="options()" [value]="roleId()" (valueChange)="choose($event)" />
     }
     @if (chosen()) {
       @if (effect.error()) {
@@ -71,9 +71,9 @@ export class EmployeeRoleStep extends EmployeeStep {
     return n ? `يزيد عنده ${countAr(n, 'صلاحية واحدة', 'صلاحيتان', 'صلاحيات', 'صلاحية')}.` : 'لا يزيد عنده شيء.';
   });
 
-  protected choose(id: string): void {
+  protected choose(id: string | null): void {
     this.error.set(null);
-    this.roleId.set(id);
+    this.roleId.set(id ?? '');
   }
 
   save(): void {

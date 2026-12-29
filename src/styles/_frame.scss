@@ -97,7 +97,8 @@
   gap: var(--s2);
 }
 
-.ams-frame :is(.ams-frame__own, .ams-frame__actions, .ams-frame__main, .ams-frame__figures):empty {
+.ams-frame :is(.ams-frame__own, .ams-frame__actions, .ams-frame__main, .ams-frame__figures):empty,
+.ams-frame__figures:has(> .ams-drawer__lead:empty:only-child) {
   display: none;
 }
 
@@ -172,6 +173,30 @@
   overflow: visible;
 }
 
+// Many ready lists on one line: whole lines of them would leave the rows no room. A mouse pulls the scrollbar.
+.ams-frame .ams-list__ready--wrap.ams-list__ready--wrap {
+  flex-wrap: nowrap;
+  scrollbar-width: thin;
+
+  @include bp.bp-phone {
+    scrollbar-width: none;
+  }
+}
+
+// A figure over a list has its note beside it, not on a line of its own.
+@media (min-width: 561px) {
+  .ams-frame ams-list-frame .ams-stat.ams-stat {
+    flex-flow: row wrap;
+    align-items: baseline;
+    align-content: center;
+    gap: var(--s1) var(--s2);
+
+    > .ams-stat__top {
+      flex: 1 0 100%;
+    }
+  }
+}
+
 // A list's or a report's table has only the button of its columns over it.
 .ams-frame :is(ams-table-group, .ams-table-list) .ams-table-shell__toolbar.ams-table-shell__toolbar:not(.ams-table-shell__toolbar--bare) {
   padding-block: var(--s1);
@@ -217,6 +242,33 @@
 
   .ams-frame .ams-kpi .ams-kpi__value.ams-kpi__value {
     font-size: clamp(var(--fs-label), 100cqi / (var(--letters, 17) * 0.56), var(--fs-card));
+  }
+
+  .ams-frame ams-list-frame .ams-stat.ams-stat {
+    gap: 0 var(--s2);
+    min-height: var(--ctl-h); // it is pressed
+    padding: var(--s1) var(--s3);
+
+    > .ams-stat__top {
+      flex: none;
+    }
+
+    > .ams-stat__value.ams-stat__value {
+      order: -1;
+
+      b {
+        font-size: clamp(var(--fs-label), 100cqi / (var(--letters, 17) * 0.56), var(--fs-card));
+      }
+    }
+  }
+
+  // The notice over a list.
+  .ams-frame.ams-frame ams-list-frame ams-attention-list {
+    margin-bottom: var(--s2);
+
+    .ams-attention--boxed .ams-attention__row.ams-attention__row {
+      padding-block: var(--s1);
+    }
   }
 
   .ams-frame .rshell__metrics .ams-metric .ams-metric__value.ams-metric__value {

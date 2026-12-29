@@ -11,6 +11,11 @@
   gap: var(--s3);
   margin-bottom: var(--s4);
 
+  // A small laptop, as in `styles/_frame.scss`.
+  @media (min-width: 901px) and (max-height: 768px) {
+    margin-bottom: var(--s2);
+  }
+
   @include bp.bp-phone {
     gap: var(--s2);
     margin-bottom: var(--s3);
@@ -30,10 +35,8 @@
 // What the person needs now, and its button beside it; under it and across the card on a phone.
 .need {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--s1) var(--s3);
-  padding-block: var(--s1);
+  gap: var(--s3);
 
   strong {
     color: var(--text-2);
@@ -45,7 +48,6 @@
   }
 
   p {
-    flex-basis: 100%;
     margin: 0;
     color: var(--danger);
     font-size: var(--fs-sm);
@@ -55,7 +57,16 @@
     display: grid;
     gap: var(--s2);
     width: 100%;
-    padding-block: 0;
+  }
+}
+
+// One width in every row, so the buttons beside it start at one line.
+.need__says {
+  flex: none;
+  width: 144px;
+
+  @include bp.bp-phone {
+    width: auto;
   }
 }
 
@@ -70,8 +81,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: var(--s7);
+  height: var(--s7);
   border: 1px solid var(--accent-bd);
   border-radius: var(--r-pill);
   background: var(--accent-bg);
@@ -81,24 +92,14 @@
 }
 
 .who__text {
-  display: grid;
-  justify-items: start;
   min-width: 0;
-  overflow-wrap: anywhere;
 
   a {
     color: var(--heading);
-    font-weight: 700;
     text-decoration: none;
 
     &:hover {
       color: var(--accent-fg);
     }
-  }
-
-  bdi {
-    font-weight: 400;
-    color: var(--text-3);
-    font-size: var(--fs-sm);
   }
 }

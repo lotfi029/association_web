@@ -9,12 +9,18 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { HrPermissions } from '@core/permissions/permissions';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
+import { checkedOf } from '@util/dom';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
+import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import type {
@@ -43,7 +49,7 @@ const EMPTY_FORM: DepartmentFormModel = { code: '', nameAr: '' };
  */
 @Component({
   selector: 'app-departments-page',
-  imports: [AmsQuickCreate, AmsButton, AmsDialog, AmsEmpty, AmsField, AmsIcon, AmsPill],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsIcon, AmsLoadError, AmsLoading, AmsOpener, AmsPageFrame, AmsPageHeader, AmsPill],
   templateUrl: './departments-page.html',
   styleUrl: './departments-page.scss',
 })
@@ -57,6 +63,7 @@ export class DepartmentsPage {
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly HrPermissions = HrPermissions;
+  protected readonly checkedOf = checkedOf;
 
   protected readonly includeInactive = signal(false);
   protected readonly departments = safeHttpResource<readonly DepartmentSummary[]>(() => ({
@@ -151,6 +158,10 @@ export class DepartmentsPage {
   // self-affecting 204, sign out deliberately instead of waiting for a stray request to do it.
   protected readonly managerPickerId = signal<string | null>(null);
   protected readonly selectedManagerId = signal<string>('');
+  /** The select says null for «بدون مدير». */
+  protected pickManager(id: string | null): void {
+    this.selectedManagerId.set(id ?? '');
+  }
   protected readonly assigningManager = signal(false);
   protected readonly managerError = signal<string | null>(null);
 

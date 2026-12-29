@@ -14,7 +14,7 @@
 <ng-template #save>
   @if (showSave()) {
     <span class="ams-dialog__primary" [class.ams-dialog__primary--danger]="danger()">
-      <ams-button [variant]="danger() ? 'danger' : quietSave() ? 'secondary' : 'primary'" [disabled]="busy()" (click)="onSave()" data-testid="dialog-save">
+      <ams-button [variant]="danger() ? 'danger' : quietSave() ? 'secondary' : 'primary'" [disabled]="busy() || saveDisabled()" (click)="onSave()" data-testid="dialog-save">
         {{ primaryLabel() }}
       </ams-button>
     </span>

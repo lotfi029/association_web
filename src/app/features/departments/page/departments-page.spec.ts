@@ -154,5 +154,72 @@ describe('DepartmentsPage', () => {
       await refuse('Department.SomethingNew');
       expect([under(el, 'مدير القسم'), atEnd(el)]).toEqual([undefined, ['رفض الخادم.']]);
     });
+
+    describe('the manager, when the people fail to be read', () => {
+      const MANAGED = { ...DEPARTMENT, managerId: 'e2', managerName: 'منى السيد' } as DepartmentSummary;
+      const PEOPLE = [
+        { id: 'e1', employeeNumber: 'EMP_0001', name: 'سارة محمود' },
+        { id: 'e2', employeeNumber: 'EMP_0002', name: 'منى السيد' },
+      ];
+      const CANDIDATES = '/api/departments/manager-candidates';
+      const save = (el: HTMLElement): HTMLButtonElement => [...window_(el).querySelectorAll('button')].find((b) => b.textContent?.trim() === 'حفظ')!;
+      const chosen = (el: HTMLElement): string | undefined => window_(el).querySelector('select')?.selectedOptions[0]?.textContent?.trim();
+      /** The window of a department that has a manager, its people not answered yet. */
+      const opened = async () => {
+        const o = open();
+        await o.settle();
+        o.read().flush([MANAGED]);
+        await o.settle();
+        o.press('تعيين مدير');
+        await o.settle();
+        return o;
+      };
+
+      it('says so with «إعادة المحاولة», offers no «بدون مدير» alone, and saves nothing', async () => {
+        const { el, http, settle } = await opened();
+        http.expectOne(CANDIDATES).flush(null, { status: 500, statusText: 'x' });
+        await settle();
+        expect(window_(el).querySelector('ams-load-error')?.textContent).toContain('تعذّر تحميل قائمة المرشحين.');
+        expect(window_(el).querySelector('ams-load-error button')?.textContent?.trim()).toBe('إعادة المحاولة');
+        expect(window_(el).querySelector('select')).toBeNull();
+        expect(save(el).disabled).toBe(true);
+        save(el).click();
+        await settle();
+        http.expectNone((r) => r.method === 'PUT');
+      });
+
+      it('read again and answered, the current manager is the one chosen and save sends them', async () => {
+        const { el, http, settle, press } = await opened();
+        http.expectOne(CANDIDATES).flush(null, { status: 500, statusText: 'x' });
+        await settle();
+        press('إعادة المحاولة');
+        await settle();
+        expect(save(el).disabled).toBe(true);
+        http.expectOne(CANDIDATES).flush(PEOPLE);
+        await settle();
+        expect(window_(el).querySelector('ams-load-error')).toBeNull();
+        expect(chosen(el)).toBe('منى السيد (EMP_0002)');
+        expect(save(el).disabled).toBe(false);
+        save(el).click();
+        await settle();
+        const put = http.expectOne((r) => r.method === 'PUT');
+        expect([put.request.url, put.request.body]).toEqual(['/api/departments/d1/manager', { managerId: 'e2' }]);
+      });
+
+      it("says the server's own sentence for a refusal", async () => {
+        const { el, http, settle } = await opened();
+        http.expectOne(CANDIDATES).flush({ type: 'x', title: 'Department.SomethingNew', status: 403, detail: 'رفض الخادم.' }, { status: 403, statusText: 'x' });
+        await settle();
+        expect(window_(el).querySelector('ams-load-error')?.textContent).toContain('رفض الخادم.');
+        expect(save(el).disabled).toBe(true);
+      });
+
+      it('a manager the people do not list is still the one chosen', async () => {
+        const { el, http, settle } = await opened();
+        http.expectOne(CANDIDATES).flush(PEOPLE.slice(0, 1));
+        await settle();
+        expect(chosen(el)).toBe('منى السيد');
+      });
+    });
   });
 });

@@ -36,7 +36,7 @@ const chosen = (all) => (all.some((x) => only.includes(x)) ? all.filter((x) => o
 const proof = new Proof('inv-walk');
 const RUN = Date.now().toString(36).toUpperCase();
 const MAIN_STOCK = '0193a000-0000-7000-8000-00000000c001'; // the category of the warehouses of the main stock
-const PLEDGE = { name: 'pledge.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% KPROOF pledge\n%%EOF\n') };
+const PLEDGE = { name: 'KPROOF-pledge.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% KPROOF pledge\n%%EOF\n') };
 const admin = (method, path, body) => must('Admin', method, path, body);
 const rowsOf = (data) => (Array.isArray(data) ? data : (data.items ?? []));
 

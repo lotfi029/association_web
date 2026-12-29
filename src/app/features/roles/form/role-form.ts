@@ -40,6 +40,11 @@ const REFUSED_FIELD: Readonly<Record<string, keyof RoleFields | undefined>> = {
   'Role.DefaultRoleCodeIsFixed': 'code',
 };
 const differs = (a: RoleFields, b: RoleFields): boolean => (Object.keys(a) as (keyof RoleFields)[]).some((k) => a[k] !== b[k]);
+/** `start` with the fields of `form` that are no longer as they were in `before`. */
+const typedOver = (start: RoleFields, form: RoleFields, before: RoleFields): RoleFields => ({
+  ...start,
+  ...Object.fromEntries((Object.keys(form) as (keyof RoleFields)[]).filter((k) => form[k] !== before[k]).map((k) => [k, form[k]])),
+});
 const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' ') === b.trim().replace(/\s+/g, ' ');
 
 /**
@@ -127,10 +132,10 @@ export class RoleForm {
     const r = this.role();
     return { nameAr: r?.nameAr ?? '', description: r?.description ?? '', code: r?.name ?? '', copy: '' };
   });
-  /** Another role starts over. The same one read again brings its new words only where nothing was typed. */
+  /** Another role starts over. The same one read again brings its new words into each field where nothing was typed. */
   protected readonly form = linkedSignal<{ readonly id: string | null; readonly start: RoleFields }, RoleFields>({
     source: () => ({ id: this.role()?.id ?? null, start: this.start() }),
-    computation: ({ id, start }, last) => (last && last.source.id === id && differs(last.value, last.source.start) ? last.value : start),
+    computation: ({ id, start }, last) => (last && last.source.id === id ? typedOver(start, last.value, last.source.start) : start),
   });
   /** Something was changed, so the window asks before it drops it. */
   readonly dirty = computed(() => differs(this.form(), this.start()));
@@ -197,7 +202,7 @@ export class RoleForm {
 
   /** The code goes back as it is: nobody changes it. */
   private async edit(role: RoleDetail, words: Pick<CreateRoleBody, 'nameAr' | 'description'>): Promise<void> {
-    const refusal = await this.writer.send(this.api.update(role.id, { name: role.name, ...words }), { roleId: role.id }, { done: 'حفظ الدور تم', said: 'حُفظ الدور.' });
+    const refusal = await this.writer.send(this.api.update(role, { name: role.name, ...words }), { roleId: role.id, named: words }, { done: 'حفظ الدور تم', said: 'حُفظ الدور.' });
     if (refusal) this.show(refusal);
     else if (!this.writer.gone) this.saved.emit();
   }
@@ -223,7 +228,11 @@ export class RoleForm {
   private async copyTo(id: string, source: RoleDetail): Promise<NonNullable<NewRole['copy']>> {
     const from = roleLabel(source.name, source.nameAr);
     try {
-      if (source.permissions.length) await firstValueFrom(this.api.setPermissions(id, source.permissions));
+      if (source.permissions.length) {
+        // Read for its version, which every save names.
+        const made = await firstValueFrom(this.api.get(id));
+        await firstValueFrom(this.api.setPermissions(made, source.permissions));
+      }
       return { from, reason: null };
     } catch (error: unknown) {
       return { from, reason: error instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(error) : 'حدث خطأ.' };

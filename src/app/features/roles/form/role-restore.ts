@@ -47,8 +47,9 @@ export class RoleRestore {
   private readonly writer = roleWriter();
 
   readonly role = input.required<RoleDetail>();
-  /** From the definition to the role as it is; restoring goes the other way. */
-  readonly change = input.required<PermissionDifference>();
+  /** From the definition to the role as it is; restoring goes the other way. Null when it does not differ, also under the open
+   * question: someone else may have restored it. */
+  readonly change = input.required<PermissionDifference | null>();
   /** Null while the members load, or when they did not. */
   readonly memberCount = input.required<number | null>();
   /** Changes to its permissions wait on the page. */
@@ -59,7 +60,7 @@ export class RoleRestore {
   readonly busy = signal(false);
   protected readonly refusal = signal<string | null>(null);
   protected readonly timing = CHANGE_TIMING;
-  protected readonly back = computed<PermissionDifference>(() => ({ added: this.change().removed, removed: this.change().added }));
+  protected readonly back = computed<PermissionDifference>(() => ({ added: this.change()?.removed ?? [], removed: this.change()?.added ?? [] }));
   protected readonly description = computed(() => `يعود دور «${roleLabel(this.role().name, this.role().nameAr)}» كما عُرّف في النظام. ${reachAr(this.memberCount())}`);
 
   ask(): void {
@@ -70,9 +71,9 @@ export class RoleRestore {
   protected async restore(): Promise<void> {
     this.busy.set(true);
     this.refusal.set(null);
-    const { id } = this.role();
+    const role = this.role();
     const words = { done: 'رجوع الدور إلى صلاحياته الافتراضية تم', said: 'عاد الدور إلى صلاحياته الافتراضية.' };
-    const refusal = await this.writer.send(this.api.restoreDefaults(id), { roleId: id, given: 'default' }, words);
+    const refusal = await this.writer.send(this.api.restoreDefaults(role), { roleId: role.id, given: 'default' }, words);
     if (this.writer.gone) return;
     this.busy.set(false);
     if (refusal) {

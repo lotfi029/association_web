@@ -65,8 +65,10 @@
     }
   </ams-dialog>
 
-  @if (change(); as c) {
-    <app-role-restore [role]="d" [change]="c" [memberCount]="members.value()?.length ?? null" [unsaved]="(editor()?.changeCount() ?? 0) > 0" (restored)="editor()?.discard()" />
+  <!-- Not only while it differs: the open question has to say it when someone else restored the role. In a block of its own, which is
+       drawn after the editor that `unsaved` reads. -->
+  @if (catalog.value()) {
+    <app-role-restore [role]="d" [change]="change()" [memberCount]="members.value()?.length ?? null" [unsaved]="(editor()?.changeCount() ?? 0) > 0" (restored)="editor()?.discard()" />
   }
   <app-role-delete [role]="d" [memberCount]="members.value()?.length ?? null" (deleted)="deleted.emit()" />
 } @else if (detail.missing()) {

@@ -39,7 +39,7 @@ const CATALOG: readonly PermissionCatalogEntry[] = [
   permission('Finance.Loans.View', 'عرض القروض'),
 ];
 const detail = (over: Partial<RoleDetail> = {}): RoleDetail => ({
-  id: 'r-fin', name: 'FinanceManager', nameAr: 'مدير مالي', description: 'كل صلاحيات المالية', isSystemRole: false, area: 'Finance', isDefault: true, matchesDefault: true, defaultPermissions: ['Finance.Funds.Manage', 'Beneficiaries.Sponsorships.View'],
+  id: 'r-fin', version: '0', name: 'FinanceManager', nameAr: 'مدير مالي', description: 'كل صلاحيات المالية', isSystemRole: false, area: 'Finance', isDefault: true, matchesDefault: true, defaultPermissions: ['Finance.Funds.Manage', 'Beneficiaries.Sponsorships.View'],
   permissions: ['Finance.Funds.Manage', 'Beneficiaries.Sponsorships.View'],
   effectivePermissions: ['Beneficiaries.Sponsorships.View', 'Finance.Funds.Manage', 'Finance.Funds.View'],
   ...over,
@@ -390,7 +390,52 @@ describe.each([
   });
 });
 
+describe.each(['/roles?open=r-fin', '/roles/r-fin'])('restoring a role that someone else changed meanwhile (%s)', (url) => {
+  const STALE = 'تغيّر هذا الدور بعد أن فتحته، فلم يُحفظ شيء. راجعه كما هو الآن ثم أعد المحاولة.';
+  const refusedOnce = async (now: RoleDetail) => {
+    const page = await open(ADMIN, url, { detail: { ...CHANGED, version: 'opened' } });
+    const { http, press, answer, keep, settle } = page;
+    await press('استعادة الصلاحيات الافتراضية');
+    await answer('استعادة');
+    const request = http.expectOne((r) => r.method === 'POST');
+    expect(request.request.headers.get('If-Match')).toBe('"opened"');
+    keep(now);
+    request.flush({ title: 'Role.Stale', status: 409, detail: STALE }, { status: 409, statusText: 'x' });
+    await settle();
+    return page;
+  };
+
+  it('says so in the server\'s words, lists what goes from the role as it is now, and can be sent again on it', async () => {
+    const { http, top, lines, answer } = await refusedOnce({ ...CHANGED, version: 'theirs', permissions: [...CHANGED.permissions, 'Settings.Settings.View'], effectivePermissions: [...CHANGED.effectivePermissions, 'Settings.Settings.View'] });
+    expect(top().textContent).toContain(STALE);
+    expect(lines('role-save-removed')).toEqual(['عرض الموظفين', 'عرض الإعدادات', 'عرض القروض']);
+    await answer('استعادة');
+    expect(http.expectOne((r) => r.method === 'POST').request.headers.get('If-Match')).toBe('"theirs"');
+  });
+
+  it('says so also when the other person restored it, and nothing is left to restore', async () => {
+    const { root, top, answer } = await refusedOnce(detail({ version: 'theirs' }));
+    expect(top()?.textContent).toContain(STALE);
+    expect(root.querySelector('[data-testid="drawer-head"], .ams-top')!.textContent).toContain('افتراضي');
+    await answer('رجوع');
+    expect(root.textContent).not.toContain(STALE);
+  });
+});
+
 describe('restoring a role', () => {
+  it('that someone else changed meanwhile keeps the changes that wait on its page', async () => {
+    const { http, root, press, answer, keep, settle, text } = await open(ADMIN, '/roles/r-fin', { detail: CHANGED });
+    await press('منح الكل في الحسابات');
+    await press('استعادة الصلاحيات الافتراضية');
+    await answer('استعادة');
+    keep({ ...CHANGED, version: 'theirs', permissions: [...CHANGED.permissions, 'Settings.Settings.View'], effectivePermissions: [...CHANGED.effectivePermissions, 'Settings.Settings.View'] });
+    http.expectOne((r) => r.method === 'POST').flush({ title: 'Role.Stale', status: 409, detail: 'x' }, { status: 409, statusText: 'x' });
+    await settle();
+    await answer('رجوع');
+    expect(root.querySelector('[data-testid="role-save-bar"]')!.textContent).toContain('تغيير واحد لم يُحفظ');
+    expect(text()).toContain('زادت 3 صلاحيات');
+  });
+
   it.each(['/roles?open=r-fin', '/roles/r-fin'])('with no answer may be done: it says so and the role is read again (%s)', async (url) => {
     const { http, press, settle, top, answer, keep, root } = await open(ADMIN, url, { detail: CHANGED });
     await press('استعادة الصلاحيات الافتراضية');

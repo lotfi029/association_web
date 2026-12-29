@@ -21,6 +21,8 @@ export const OIL = '0193a000-0000-7000-8000-0000000000b2';
 export const CHAIR = '0193a000-0000-7000-8000-0000000000b3';
 const KG = 'kg';
 export const BAG = 'bag';
+/** A category of items («قسم»). */
+export const FOOD = '0193a000-0000-7000-8000-0000000000c1';
 const PIECE = 'piece';
 
 const E = 'Inventory.StockEntries';
@@ -55,7 +57,7 @@ export function detail(header: Partial<DocumentSummary> = {}, over: Partial<Docu
 export const effectRow = (over: Partial<DocumentPreviewRow> = {}): DocumentPreviewRow => ({
   itemId: RICE, warehouseId: MAIN, qtyBefore: 120, qtyChange: -50, qtyAfter: 70, rateBefore: 10, rateAfter: 10, valueBefore: 1200, valueChange: -500, valueAfter: 700, ...over,
 });
-export const effect = (over: Partial<DocumentPreview> = {}): DocumentPreview => ({ canSubmit: true, rows: [effectRow()], problems: [], adjustmentValue: null, lineProblems: [], ...over });
+export const effect = (over: Partial<DocumentPreview> = {}): DocumentPreview => ({ canSubmit: true, rows: [effectRow()], problems: [], adjustmentValue: null, lineProblems: [], lineBalances: [], ...over });
 
 /** The API's refusal, as it sends it. */
 export const refusal = (title: string, detailAr: string, status = 409) => ({ body: { type: 'about:blank', title, status, detail: detailAr }, options: { status, statusText: 'x' } });
@@ -80,7 +82,7 @@ export function documentProviders(held: readonly string[]): Provider[] {
       provide: ReferenceStore,
       useValue: {
         warehouses: signal(warehouses), activeWarehouses: signal(warehouses), beneficiaries: signal(families), activeBeneficiaries: signal(families),
-        suppliers: signal(suppliers), units: signal(units), items: signal(items), activeItems: signal(items), categoryOptions: signal([]),
+        suppliers: signal(suppliers), units: signal(units), items: signal(items), activeItems: signal(items), categoryOptions: signal([{ value: FOOD, label: 'مواد غذائية' }]),
         canLookupSuppliers: signal(true), canNameBeneficiaries: signal(true), resolveItems: nothing, resolveSuppliers: nothing, resolveBeneficiaries: nothing,
         searchSuppliers: () => Promise.resolve([{ id: VENDOR, nameAr: 'مورد الحبوب', supplierType: 'Vendor', isActive: true }]),
       },

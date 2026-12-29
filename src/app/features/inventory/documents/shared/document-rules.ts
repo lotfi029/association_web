@@ -78,6 +78,9 @@ export const DOC_GATES: Readonly<Record<DocType, { readonly view: string; readon
   },
 };
 
+/** The heading of a document that is not saved yet. */
+export const newDocTitle = (type: DocType): string => `${DOC_META[type].title} ${type === 'StockAdjustment' ? 'جديدة' : 'جديد'}`;
+
 export const canViewDoc = (type: DocType, has: (p: string) => boolean): boolean => has(DOC_GATES[type].view);
 export const canCreateDoc = (type: DocType, has: (p: string) => boolean): boolean => has(DOC_GATES[type].create);
 
@@ -170,20 +173,6 @@ export function lineAmount(line: Pick<DocumentLine, 'qty' | 'rate'>): number | n
 export function linesTotal(lines: readonly Pick<DocumentLine, 'qty' | 'rate'>[]): number | null {
   const amounts = lines.map(lineAmount);
   return amounts.some((a) => a === null) ? null : amounts.reduce<number>((sum, a) => sum + (a ?? 0), 0);
-}
-
-/** The flow steps of a document (prototype `flowHtml`): two-step transfers pass «في الطريق». */
-export function flowSteps(twoStep: boolean): readonly { readonly status: DocStatus; readonly label: string }[] {
-  return twoStep
-    ? [
-        { status: 'Draft', label: 'مسودة' },
-        { status: 'InTransit', label: 'في الطريق' },
-        { status: 'Submitted', label: 'منفَّذ' },
-      ]
-    : [
-        { status: 'Draft', label: 'مسودة' },
-        { status: 'Submitted', label: 'منفَّذ' },
-      ];
 }
 
 /** The attachment kinds a document page offers (API `AttachmentKind`; Signature/Pledge belong to lending). */

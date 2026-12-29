@@ -13,6 +13,7 @@ import { FamilyPicker, ItemPicker } from '../shared/pickers';
 import { DocumentEffect } from '../window/document-effect';
 import { DraftDevices } from './draft-devices';
 import { DraftFiles } from './draft-files';
+import { ADJUSTMENT_REASONS } from '../shared/document-rules';
 import { type DraftLine, takesNumbers } from './draft-rules';
 import { DraftStore, operable } from './draft-store';
 
@@ -65,6 +66,13 @@ export class DraftFields {
     return (id && this.reference.warehouses().get(id)?.nameAr) || 'مخزنها';
   }
 
+  /** Who the goods of a return come back from, or go back to; none for what was used inside. */
+  protected readonly returnParty = computed(() => {
+    const { supplierId, familyId } = this.store.header();
+    const name = supplierId ? this.reference.suppliers().get(supplierId)?.nameAr : familyId ? this.reference.beneficiaries().get(familyId)?.fullNameAr : null;
+    return name ? `${this.store.type() === 'PurchaseReceipt' ? 'إلى' : 'من'} ${name}` : null;
+  });
+
   protected readonly donation = computed(() => this.store.header().receiptKind === 'Donation');
   protected readonly kinds: readonly SegmentOption[] = [
     { value: 'Purchase', label: 'شراء' },
@@ -89,12 +97,18 @@ export class DraftFields {
     this.store.patch({ issueTo: value as IssueTo, familyId: null, beneficiaryId: null, reason: null });
   }
 
+  /** A reason of an older count stays, though the list has it no more. */
+  protected readonly reasons = computed<readonly FieldOption[]>(() => {
+    const now = this.store.header().reason;
+    return [...ADJUSTMENT_REASONS, ...(now && !ADJUSTMENT_REASONS.includes(now) ? [now] : [])].map((r) => ({ value: r, label: r }));
+  });
+
   // ─── the items ───────────────────────────────────────────────────────────────────────────────────────────────────────
-  protected readonly hasPrice = computed(() => takesNumbers(this.store.type()));
+  protected readonly hasPrice = computed(() => takesNumbers(this.store.type()) && !this.store.isReturn());
   /** A «صنف عهدة» is lent, never issued, and it moves in one step only. */
   protected readonly takesDevices = computed(() => this.hasPrice() || (this.store.type() === 'StockTransfer' && !this.store.twoStep()));
-  /** An item opens its balance once. */
-  protected readonly excluded = computed(() => new Set(this.store.type() === 'OpeningBalance' ? this.store.lines().map((l) => l.itemId) : []));
+  /** An item opens its balance once, and is counted once. */
+  protected readonly excluded = computed(() => new Set(this.store.type() === 'OpeningBalance' || this.store.isCount() ? this.store.lines().map((l) => l.itemId) : []));
 
   protected readonly added = signal(0);
   /** The next thing to type is its quantity. */
@@ -120,11 +134,21 @@ export class DraftFields {
     return whole(this.reference.items().get(l.itemId)?.allowsFractions) || (l.uomId && whole(this.reference.units().get(l.uomId)?.allowsFractions)) ? 1 : 0.001;
   }
   /** Under the item's name: its unit, what is typed in it, and what the warehouse has. */
-  protected note(l: DraftLine): string {
+  protected note(l: DraftLine): string | null {
+    if (this.store.isCount()) return this.store.moved(l) ? `كان الرصيد ${this.inStock(l, this.store.savedBalance(l))} عند حفظ المسودة` : null;
     const unit = this.unitName(l.itemId);
     const typed = l.uomId ? this.store.stockQty(l) : null;
     const has = this.store.available(l);
-    return [typed === null ? unit : `= ${qty(typed, unit)}`, has === null ? null : `المتاح ${qty(has, unit)}`].filter(Boolean).join(' · ');
+    return [l.remaining === null ? null : `الباقي ${qty(l.remaining, unit)}`, typed === null ? (l.remaining === null ? unit : null) : `= ${qty(typed, unit)}`, has === null ? null : `المتاح ${qty(has, unit)}`].filter(Boolean).join(' · ');
+  }
+
+  /** `''` is every group. */
+  protected readonly groupId = signal('');
+  protected readonly groups = computed<readonly FieldOption[]>(() => [{ value: '', label: 'كل الأقسام' }, ...this.reference.categoryOptions()]);
+
+  /** A quantity in the item's stock unit; «—» while it is not known. */
+  protected inStock(l: DraftLine, value: number | null): string {
+    return qty(value, this.unitName(l.itemId));
   }
 
   /** The items of the effect, by name and stock unit. */

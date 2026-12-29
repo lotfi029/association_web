@@ -92,6 +92,9 @@ export interface DocumentLine {
   readonly isLendable: boolean;
   readonly notes: string | null;
   readonly updatePrice?: boolean;
+  /** association_docs#239, of a finished receipt or issue only: what a return may still take back of the line (stock unit); 0 of
+   * received devices, which leave by retirement. */
+  readonly leftToReturn?: number | null;
 }
 
 export interface DocumentAttachment {
@@ -147,6 +150,8 @@ export interface DocumentDetail {
   readonly allowedActions: readonly DocAction[];
   /** INV3-W AF-8: the row's version - sent back as `If-Match` on the next write. */
   readonly version: string | null;
+  /** association_docs#239: the copy that corrects this cancelled document, when there is one the reader may see. */
+  readonly amendedById?: string | null;
   /** NWF N3: the needs an issue was made for (a hidden one has no id or number). */
   readonly needs?: readonly { readonly id: string | null; readonly number: string | null; readonly hidden: boolean }[] | null;
 }
@@ -174,6 +179,8 @@ export interface DocumentPreview {
   readonly adjustmentValue: number | null;
   /** association_docs#238: the lines that cannot be done, each with its own reason; `rows` is then what the others do. */
   readonly lineProblems: readonly DocumentLineProblem[];
+  /** association_docs#239, of a count only: what the warehouse has now of the item of each line (stock unit), counted or not. */
+  readonly lineBalances: readonly { readonly lineNo: number; readonly qty: number }[];
 }
 
 export interface DocumentLineProblem {

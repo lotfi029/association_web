@@ -254,10 +254,9 @@ describe('DocumentsListPage: the stock documents', () => {
       expect(page.byId('draft-window')).toBeNull();
     });
 
-    it('a count still starts from its own first window, until its ticket', async () => {
+    it('a count is typed in the same window', async () => {
       await open(MANAGER, '?tab=sa&new=1&type=StockAdjustment');
-      expect(page.byId('document-quick-create')).not.toBeNull();
-      expect(page.byId('draft-window')).toBeNull();
+      expect(words(page.byId('draft-window'))).toContain('تسوية جديدة');
     });
   });
 

@@ -15,10 +15,26 @@
     </p>
   }
 
-  @if (store.type() === 'PurchaseReceipt') {
+  @if (store.isReturn()) {
+    <p class="note" data-testid="draft-return-of">
+      مرتجع
+      @if (returnParty(); as party) {
+        &ngsp;{{ party }}
+      }
+      @if (store.original(); as o) {
+        &ngsp;على المستند <bdi dir="ltr">{{ o.header.number }}</bdi>
+      }.
+      @if (h.sourceWarehouseId) {
+        تخرج الأصناف من {{ warehouse(h.sourceWarehouseId) }}.
+      } @else {
+        تعود الأصناف إلى {{ warehouse(h.targetWarehouseId) }}.
+      }
+    </p>
+  }
+  @if (store.type() === 'PurchaseReceipt' && !store.isReturn()) {
     <ams-segmented label="نوع الاستلام" [options]="kinds" [disabled]="store.onOrder()" [value]="h.receiptKind ?? ''" (valueChange)="setKind($event)" />
   }
-  @if (store.type() === 'StockIssue' && h.issueTo !== 'Sponsor') {
+  @if (store.type() === 'StockIssue' && h.issueTo !== 'Sponsor' && !store.isReturn()) {
     <ams-segmented label="الصرف إلى" [options]="issueTo" [disabled]="store.forNeed()" [value]="h.issueTo ?? ''" (valueChange)="setIssueTo($event)" />
   }
 
@@ -46,7 +62,7 @@
         (valueChange)="store.patch({ targetWarehouseId: $event || null })"
       />
     }
-    @if (store.type() === 'PurchaseReceipt') {
+    @if (store.type() === 'PurchaseReceipt' && !store.isReturn()) {
       <div>
         <ams-supplier-lookup-picker
           [label]="donation() ? 'المتبرع' : 'المورد'"
@@ -77,9 +93,15 @@
     @if (h.issueTo === 'Internal') {
       <ams-field label="سبب الصرف" placeholder="مثال: مستلزمات المكتب" [maxChars]="500" [error]="missing.reason ?? null" [value]="h.reason ?? ''" (valueChange)="store.patch({ reason: $event })" />
     }
+    @if (store.isCount()) {
+      <ams-field label="السبب" kind="select" [options]="reasons()" [error]="missing.reason ?? null" [value]="h.reason ?? ''" (valueChange)="store.patch({ reason: $event || null })" />
+    }
     <ams-field label="التاريخ" kind="date" [maxDate]="today" [error]="missing.postingDate ?? null" [value]="h.postingDate" (valueChange)="store.patch({ postingDate: $event })" />
     @if (store.type() === 'PurchaseReceipt') {
       <ams-field label="رقم الفاتورة (اختياري)" [maxChars]="100" [value]="h.referenceNumber ?? ''" (valueChange)="store.patch({ referenceNumber: $event })" />
+    }
+    @if (store.isReturn()) {
+      <ams-field label="سبب الإرجاع (اختياري)" [maxChars]="500" [value]="h.reason ?? ''" (valueChange)="store.patch({ reason: $event })" />
     }
     <ams-field label="ملاحظات (اختياري)" [maxChars]="2000" [value]="h.notes ?? ''" (valueChange)="store.patch({ notes: $event })" />
   </div>
@@ -93,16 +115,30 @@
     @if (donation()) {
       <p class="muted">التبرع العيني يُسجَّل بقيمته التقديرية، حتى لا يخفض متوسط التكلفة.</p>
     }
+    @if (store.original()) {
+      <p class="muted">اكتب ما عاد من كل صنف، واترك الباقي فارغًا.</p>
+      <span><ams-button data-testid="draft-return-all" [disabled]="store.busy()" (click)="store.returnAll()">إرجاع كل الباقي</ams-button></span>
+    }
+    @if (store.isCount()) {
+      <div class="load" data-testid="draft-load">
+        <ams-field label="أصناف قسم" kind="select" [options]="groups()" [value]="groupId()" (valueChange)="groupId.set($event ?? '')" />
+        <ams-button data-testid="draft-load-rows" [disabled]="store.busy()" (click)="store.loadRows(groupId() || null)">تحميل الأصناف</ams-button>
+      </div>
+    }
     <div>
       @for (l of store.lines(); track l.key) {
         @let units = unitOptions(l);
         @let picks = store.type() === 'StockTransfer' && store.isLendable(l);
         <div class="line" [attr.data-line]="l.key">
         <ams-entry-row [name]="itemName(l.itemId)" [note]="note(l)">
-          @if (!picks) {
+          @if (store.isCount()) {
+            <p class="figure"><span>الرصيد</span>&ngsp;<strong>{{ inStock(l, store.balance(l)) }}</strong></p>
+            <ams-field label="المعدود" kind="number" [minValue]="0" [step]="step(l)" [value]="l.counted" (valueChange)="store.edit(l.key, { counted: $event })" />
+            <p class="figure"><span>الفرق</span>&ngsp;<strong [class.in]="(store.difference(l) ?? 0) > 0" [class.out]="(store.difference(l) ?? 0) < 0">{{ inStock(l, store.difference(l)) }}</strong></p>
+          } @else if (!picks) {
             <ams-field label="الكمية" kind="number" [minValue]="0" [step]="step(l)" [disabled]="store.forNeed()" [value]="l.qty" (valueChange)="store.edit(l.key, { qty: $event })" />
           }
-          @if (units.length > 1 && !picks) {
+          @if (units.length > 1 && !picks && !store.isCount()) {
             <ams-field
               label="الوحدة"
               kind="select"
@@ -121,7 +157,7 @@
               <span>تحديث سعر الصنف؟</span>
             </label>
           }
-          @if (!store.forNeed()) {
+          @if (!store.forNeed() && !store.isReturn()) {
             <span class="off"><ams-button variant="ghost" (click)="store.remove(l.key)">إزالة</ams-button></span>
           }
         </ams-entry-row>
@@ -144,10 +180,10 @@
         </div>
       }
     </div>
-    @if (store.tried() && !store.lines().length) {
-      <p class="refusal" role="alert">أضف صنفًا واحدًا على الأقل.</p>
+    @if (store.noLines(); as why) {
+      <p class="refusal" role="alert">{{ why }}</p>
     }
-    @if (!store.forNeed()) {
+    @if (!store.forNeed() && !store.isReturn()) {
       <!-- A new search box after each item: the one before still holds its choice. -->
       @for (n of [added()]; track n) {
         <app-item-picker label="أضف صنفًا" [lendable]="takesDevices()" [exclude]="excluded()" (valueChange)="add($event)" />

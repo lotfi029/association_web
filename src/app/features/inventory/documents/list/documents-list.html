@@ -111,10 +111,5 @@
   </span>
 </ams-dialog>
 
-<!-- A count keeps the start it has until its own ticket (association_docs 239). -->
-@if (startType() === 'StockAdjustment') {
-  <app-document-quick-create [(open)]="startOpen" [type]="startType()" />
-} @else {
-  <app-draft-window [(open)]="startOpen" [type]="startType()" (done)="made($event)" (kept)="reload()" />
-}
+<app-draft-window [(open)]="startOpen" [type]="startType()" (done)="made($event)" (kept)="reload()" />
 <app-document-window [documentId]="openId()" [receive]="receiving() !== null && receiving() === openId()" (closed)="close()" (changed)="reload()" (deleted)="close()" />

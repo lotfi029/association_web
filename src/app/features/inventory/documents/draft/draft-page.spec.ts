@@ -4,8 +4,8 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leaveGuard } from '@core/router/leave-guard';
-import type { DocumentDetail } from '@data/inventory/models/document.model';
-import { DOC_ID, DOC_URL, FAMILY, KEEPER, MAIN, MANAGER, OIL, RICE, VENDOR, detail, documentProviders, effect, line, reader, screen, words } from '../document.fixture';
+import type { DocumentDetail, DocumentPreview } from '@data/inventory/models/document.model';
+import { DOC_ID, DOC_URL, FAMILY, KEEPER, MAIN, MANAGER, OIL, RICE, VENDOR, detail, documentProviders, effect, line, oil, reader, screen, words } from '../document.fixture';
 import { DocumentPage } from '../page/document-page';
 import { DraftPage } from './draft-page';
 
@@ -57,12 +57,12 @@ describe('DraftPage: a document that is typed, as a page', () => {
     http.match((r) => r.url.endsWith('/uoms')).forEach((r) => r.flush([]));
     await settle();
   };
-  const answerEffect = async (type: string) => {
+  const answerEffect = async (type: string, after: Partial<DocumentPreview> = {}) => {
     const asked = await vi.waitFor(async () => {
       await settle();
       return http.expectOne({ method: 'POST', url: `/api/inventory/${type}/preview` });
     }, { timeout: 10_000, interval: 50 });
-    asked.flush(effect());
+    asked.flush(effect(after));
     await settle();
     return asked;
   };
@@ -152,12 +152,42 @@ describe('DraftPage: a document that is typed, as a page', () => {
     expect(words(page.byId('draft-error'))).toBe('غيّر شخص آخر هذه المسودة، وهذا ما فيها الآن. راجعها ثم احفظ.');
   });
 
-  it.each([
-    ['a new count', `${NEW}?type=StockAdjustment`, undefined],
-    ['a draft return', `${PAGE}?edit=1`, detail({ isReturn: true, sourceWarehouseId: null, targetWarehouseId: MAIN }, { allowedActions: ['edit'] })],
-  ])('%s keeps the form it has, until its ticket', async (_name, address, d) => {
-    await open(address, MANAGER, d);
-    expect(root().querySelector('app-document-form-page')).not.toBeNull();
-    expect(page.byId('draft-page')).toBeNull();
+  describe('a count', () => {
+    const COUNTS = '/api/inventory/stock-adjustments';
+    const count = (over: Partial<DocumentDetail> = {}): DocumentDetail =>
+      detail(
+        { docType: 'StockAdjustment', number: 'SA-2026-0003', sourceWarehouseId: null, targetWarehouseId: MAIN, issueTo: null, familyId: null, reason: 'جرد سنوي' },
+        { lines: [oil({ systemQty: 14, countedQty: 12 })], allowedActions: ['edit', 'submit'], ...over },
+      );
+
+    it('a link brings its warehouse and its reason', async () => {
+      await open(`${NEW}?type=StockAdjustment&warehouseId=${MAIN}&reason=${encodeURIComponent('تالف')}`, MANAGER);
+      expect(words(page.byId('record-name'))).toBe('تسوية جديدة');
+      expect(page.field('المخزن').value).toBe(MAIN);
+      expect(page.field('السبب').value).toBe('تالف');
+    });
+
+    it('the balance moved since the draft was saved: the row says what it was, and finishing saves the new difference first', async () => {
+      await open(`${PAGE}?edit=1`, MANAGER, count());
+      expect(words(page.byId('record-name'))).toBe('تعديل تسوية');
+      expect(page.field('السبب').value).toBe('جرد سنوي');
+      expect(words(root().querySelector('ams-entry-row'))).toContain('الرصيد 14 كجم');
+      await answerEffect('stock-adjustments', { rows: [], lineBalances: [{ lineNo: 1, qty: 13 }] });
+      const row = words(root().querySelector('ams-entry-row'));
+      expect(row).toContain('الرصيد 13 كجم');
+      expect(row).toContain('الفرق -1 كجم');
+      expect(row).toContain('كان الرصيد 14 كجم عند حفظ المسودة');
+
+      await page.press('تسوية');
+      http.expectOne({ method: 'PUT', url: `${COUNTS}/${DOC_ID}` }).flush(null, { headers: { ETag: '"12"' } });
+      await settle();
+      http.expectOne({ method: 'PUT', url: `${COUNTS}/${DOC_ID}/lines` }).flush(null, { headers: { ETag: '"13"' } });
+      await settle();
+      http.expectOne({ method: 'GET', url: DOC_URL }).flush(count({ version: '13', lines: [oil({ systemQty: 13, countedQty: 12 })] }));
+      await settle();
+      http.expectOne(`${COUNTS}/${DOC_ID}/submit`).flush({ id: DOC_ID, number: 'SA-2026-0003', status: 'Submitted' });
+      await settle();
+      expect(url()).toBe(PAGE);
+    });
   });
 });

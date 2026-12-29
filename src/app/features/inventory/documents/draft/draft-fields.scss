@@ -19,6 +19,47 @@
   }
 }
 
+// The rows of a count, loaded by group: the button on the line of the box.
+.load {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s3);
+
+  ams-field {
+    flex: 1 1 200px;
+    max-width: 360px;
+  }
+}
+
+// A figure of a counted item: its name where the label of the box beside it is, its value on the line of that box.
+.figure {
+  display: grid;
+  margin: 0;
+  gap: var(--s1);
+
+  span {
+    color: var(--text-2);
+    font-size: var(--fs-label);
+    line-height: 20px;
+  }
+
+  strong {
+    display: flex;
+    align-items: center;
+    min-height: var(--ctl-h);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .in {
+    color: var(--success);
+  }
+
+  .out {
+    color: var(--danger);
+  }
+}
+
 // The last thing of a row, at its end and on the line of its boxes.
 .off {
   grid-column-end: -1;

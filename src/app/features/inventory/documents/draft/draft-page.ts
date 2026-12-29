@@ -14,12 +14,12 @@ import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsRecordTop } from '@ui/record-top/record-top';
-import { DocumentFormPage } from '../form/document-form-page';
-import { canCreateDoc, DOC_META, DOC_TABS, DOC_TYPES, isDocType, warehouseFields } from '../shared/document-rules';
+import { canCreateDoc, DOC_META, DOC_TABS, docTypeText, DOC_TYPES, isDocType, newDocTitle, warehouseFields } from '../shared/document-rules';
 import { DraftFields } from './draft-fields';
 import { DraftStore } from './draft-store';
 
-/** What a link knows of a new document: `?type=&receiptKind=&supplierId=&issueTo=&familyId=&warehouseId=&reason=&purchaseOrderId=&date=`. */
+/** What a link knows of a new document: `?returnOf=` starts the return of that document;
+ * else `?type=&receiptKind=&supplierId=&issueTo=&familyId=&warehouseId=&reason=&purchaseOrderId=&date=`. */
 function known(type: DocType, q: ParamMap): Partial<DocumentHeaderInput> {
   const fields = warehouseFields(type);
   const warehouse = q.get('warehouseId'); // the type's own warehouse
@@ -34,6 +34,7 @@ function known(type: DocType, q: ParamMap): Partial<DocumentHeaderInput> {
     ...(target ? { targetWarehouseId: target } : {}),
     ...(receipt && kind === 'Donation' ? { receiptKind: kind } : {}),
     ...(issue && issueTo === 'Internal' ? { issueTo, reason: q.get('reason') } : {}),
+    ...(type === 'StockAdjustment' && q.get('reason') ? { reason: q.get('reason') } : {}),
     supplierId: receipt ? q.get('supplierId') : null,
     familyId: issue && issueTo !== 'Internal' ? q.get('familyId') : null,
     purchaseOrderId: receipt ? q.get('purchaseOrderId') : null,
@@ -42,62 +43,58 @@ function known(type: DocType, q: ParamMap): Partial<DocumentHeaderInput> {
 
 /**
  * A document that is typed, as a page (association_docs#238): a new one (`/inventory/documents/new?type=`, with what its link knows)
- * and a saved draft (`/inventory/documents/<id>?edit=1`). It holds what its window holds. A count and a return keep the form they
- * have until association_docs#239 (`../form`).
+ * and a saved draft (`/inventory/documents/<id>?edit=1`). It holds what its window holds. A return is typed here only (`?returnOf=<id>`,
+ * association_docs#239): it starts from its original.
  */
 @Component({
   selector: 'app-draft-page',
-  imports: [AmsButton, AmsCard, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsNeedChips, AmsPageFrame, AmsRecordTop, DocumentFormPage, DraftFields],
+  imports: [AmsButton, AmsCard, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsNeedChips, AmsPageFrame, AmsRecordTop, DraftFields],
   providers: [DraftStore],
   template: `
-    @if (formBefore()) {
-      <app-document-form-page />
-    } @else {
-      <ams-page-frame data-testid="draft-page">
-        <ams-record-top frameTitle [heading]="heading()" backLabel="المستندات" backLink="/inventory/documents" [backQuery]="list()">
-          @if (store.doc(); as d) {
-            <span recordMeta><bdi dir="ltr">{{ d.header.number }}</bdi>&ngsp;<ams-need-chips [needs]="d.needs ?? []" /></span>
-          } @else {
-            <span recordMeta>{{ hint() }}</span>
+    <ams-page-frame data-testid="draft-page">
+      <ams-record-top frameTitle [heading]="heading()" backLabel="المستندات" backLink="/inventory/documents" [backQuery]="list()">
+        @if (store.doc(); as d) {
+          <span recordMeta><bdi dir="ltr">{{ d.header.number }}</bdi>&ngsp;<ams-need-chips [needs]="d.needs ?? []" /></span>
+        } @else {
+          <span recordMeta>{{ hint() }}</span>
+        }
+        @if (state() === 'ready') {
+          <ng-container recordMain>
+            @if (store.mayFinish()) {
+              <ams-button variant="primary" data-testid="draft-finish" [disabled]="store.busy() || store.waiting()" (click)="finish()">{{ store.verb() }}</ams-button>
+            } @else {
+              <ams-button variant="primary" data-testid="draft-save" [disabled]="store.busy()" (click)="keep()">حفظ كمسودة</ams-button>
+            }
+          </ng-container>
+        }
+        @if (state() === 'ready' && store.mayFinish()) {
+          <ams-button recordActions data-testid="draft-save" [disabled]="store.busy()" (click)="keep()">حفظ كمسودة</ams-button>
+        }
+        <ams-button recordActions variant="ghost" data-testid="draft-cancel" [disabled]="store.busy()" (click)="leave()">إلغاء</ams-button>
+      </ams-record-top>
+      <ams-card>
+        <div class="typed">
+        @switch (state()) {
+          @case ('ready') {
+            <app-draft-fields />
           }
-          @if (state() === 'ready') {
-            <ng-container recordMain>
-              @if (store.mayFinish()) {
-                <ams-button variant="primary" data-testid="draft-finish" [disabled]="store.busy() || store.waiting()" (click)="finish()">{{ store.verb() }}</ams-button>
-              } @else {
-                <ams-button variant="primary" data-testid="draft-save" [disabled]="store.busy()" (click)="keep()">حفظ كمسودة</ams-button>
-              }
-            </ng-container>
+          @case ('missing') {
+            <p class="muted" role="status" data-testid="document-missing">المستند غير موجود أو خارج صلاحياتك.</p>
           }
-          @if (state() === 'ready' && store.mayFinish()) {
-            <ams-button recordActions data-testid="draft-save" [disabled]="store.busy()" (click)="keep()">حفظ كمسودة</ams-button>
+          @case ('not-yours') {
+            <p class="muted" role="status" data-testid="draft-not-yours">ليست لديك صلاحية إنشاء هذا النوع من المستندات.</p>
           }
-          <ams-button recordActions variant="ghost" data-testid="draft-cancel" [disabled]="store.busy()" (click)="leave()">إلغاء</ams-button>
-        </ams-record-top>
-        <ams-card>
-          <div class="typed">
-          @switch (state()) {
-            @case ('ready') {
-              <app-draft-fields />
-            }
-            @case ('missing') {
-              <p class="muted" role="status" data-testid="document-missing">المستند غير موجود أو خارج صلاحياتك.</p>
-            }
-            @case ('not-yours') {
-              <p class="muted" role="status" data-testid="draft-not-yours">ليست لديك صلاحية إنشاء هذا النوع من المستندات.</p>
-            }
-            @case ('failed') {
-              <ams-load-error message="تعذّر تحميل المستند." (retried)="read(id())" />
-            }
-            @default {
-              <ams-loading />
-            }
+          @case ('failed') {
+            <ams-load-error message="تعذّر تحميل المستند." (retried)="read(id())" />
           }
-          </div>
-        </ams-card>
-      </ams-page-frame>
-      <ams-leave-confirm />
-    }
+          @default {
+            <ams-loading />
+          }
+        }
+        </div>
+      </ams-card>
+    </ams-page-frame>
+    <ams-leave-confirm />
   `,
   styles: `
     :host {
@@ -123,14 +120,18 @@ export class DraftPage implements AsksBeforeLeaving {
 
   /** Null on `/new`. */
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
+  /** The document a new return takes back from. */
+  private readonly returnOf = this.route.snapshot.queryParamMap.get('returnOf');
   protected readonly state = signal<'loading' | 'ready' | 'missing' | 'not-yours' | 'failed'>('loading');
-  protected readonly formBefore = signal(false);
 
   protected readonly heading = computed(() => {
-    const { title } = DOC_META[this.store.type()];
-    return this.id() ? `تعديل ${title}` : `${title} جديد`;
+    const type = this.store.type();
+    const back = this.store.isReturn();
+    const title = back ? docTypeText({ docType: type, isReturn: true, receiptKind: null }) : DOC_META[type].title;
+    if (this.id()) return `تعديل ${title}`;
+    return back ? `${title} جديد` : newDocTitle(type);
   });
-  protected readonly hint = computed(() => (this.id() ? '' : DOC_META[this.store.type()].hint));
+  protected readonly hint = computed(() => (this.id() || this.store.isReturn() ? '' : DOC_META[this.store.type()].hint));
   protected readonly list = computed(() => ({ tab: DOC_TABS[this.store.type()] }));
 
   constructor() {
@@ -141,15 +142,22 @@ export class DraftPage implements AsksBeforeLeaving {
   }
 
   protected async read(id: string | null): Promise<void> {
-    if (!id) return this.startNew();
+    const returnOf = id ? null : this.returnOf;
+    if (!id && !returnOf) return this.startNew();
     this.state.set('loading');
     try {
+      if (returnOf) {
+        const original = await firstValueFrom(this.api.getById(returnOf));
+        if (!original.allowedActions.includes('return')) return this.show(returnOf);
+        this.store.startReturn(original);
+        return this.state.set('ready');
+      }
+      if (!id) return;
       const doc = await firstValueFrom(this.api.getById(id));
       if (this.id() !== id) return;
       if (!doc.allowedActions.includes('edit')) return void this.show(id);
-      this.formBefore.set(doc.header.docType === 'StockAdjustment' || doc.header.isReturn);
-      this.store.load(doc);
-      this.state.set('ready');
+      await this.store.load(doc);
+      if (this.id() === id) this.state.set('ready');
     } catch (e) {
       if (this.id() === id) this.state.set(e instanceof HttpErrorResponse && [400, 403, 404].includes(e.status) ? 'missing' : 'failed');
     }
@@ -160,7 +168,6 @@ export class DraftPage implements AsksBeforeLeaving {
     const may = (type: DocType): boolean => canCreateDoc(type, (p) => this.permissions.has(p));
     // A link that names no type starts a receipt, or the first type the reader may create.
     const type = isDocType(asked) ? asked : may('PurchaseReceipt') ? 'PurchaseReceipt' : (DOC_TYPES.find(may) ?? 'PurchaseReceipt');
-    this.formBefore.set(type === 'StockAdjustment' && may(type));
     this.store.start(type, known(type, q));
     this.state.set(may(type) ? 'ready' : 'not-yours');
   }
@@ -176,7 +183,7 @@ export class DraftPage implements AsksBeforeLeaving {
     if (id) void this.router.navigate(['/inventory/documents', id], { queryParams: { edit: null }, replaceUrl: true });
   }
   protected leave(): void {
-    const id = this.id();
+    const id = this.id() ?? this.returnOf;
     if (id) void this.router.navigate(['/inventory/documents', id], { queryParams: { edit: null } });
     else void this.router.navigate(['/inventory/documents'], { queryParams: this.list() });
   }

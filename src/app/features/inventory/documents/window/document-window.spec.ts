@@ -242,16 +242,44 @@ describe('DocumentWindow: one stock document', () => {
       expect(words(page.byId('doc-status'))).toBe('ملغى');
     });
 
-    it.each([
-      ['إنشاء مرتجع', 'return', { status: 'Submitted' }],
-      ['تعديل في نسخة جديدة', 'amend', { status: 'Cancelled' }],
-    ] as const)('«%s» opens the form of the draft it makes', async (label, action, header) => {
-      await open(KEEPER, detail(header, { allowedActions: [action] }));
+    it('a reason longer than the server keeps is said before it is sent, and the server\'s refusal stays with the document', async () => {
+      await open(KEEPER, detail({ status: 'Submitted' }, { allowedActions: ['cancel', 'return'] }));
+      await page.press('إلغاء المستند');
+      await page.type(page.field('سبب الإلغاء'), 'س'.repeat(501));
+      await page.press('إلغاء المستند');
+      http.expectNone(`/api/inventory/stock-issues/${DOC_ID}/cancel`);
+      expect(words(page.byId('reason-window'))).toContain('السبب 500 حرف على الأكثر، وكتبت 501.');
+      await page.type(page.field('سبب الإلغاء'), 'صُرف مرتين');
+      await page.press('إلغاء المستند');
+      const why = refusal('Doc.HasReturns', 'يوجد مرتجع منفَّذ على هذا المستند؛ ألغِه أولًا.');
+      http.expectOne(`/api/inventory/stock-issues/${DOC_ID}/cancel`).flush(why.body, why.options);
+      await answer(detail({ status: 'Submitted' }, { allowedActions: ['cancel', 'return'] }));
+      expect(words(page.byId('doc-error'))).toBe('يوجد مرتجع منفَّذ على هذا المستند؛ ألغِه أولًا.');
+      expect(words(page.byId('doc-status'))).toBe('منفَّذ');
+    });
+
+    it('«إنشاء مرتجع» opens a return to type; nothing is made yet', async () => {
+      await open(KEEPER, detail({ status: 'Submitted' }, { allowedActions: ['return'] }));
       const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      await page.press(label);
-      http.expectOne(`/api/inventory/stock-issues/${DOC_ID}/${action}`).flush({ id: 'made', number: 'SI-2026-0009', status: 'Draft' });
+      await page.press('إنشاء مرتجع');
+      http.expectNone(`/api/inventory/stock-issues/${DOC_ID}/return`);
+      expect(go).toHaveBeenCalledWith(['/inventory/documents/new'], { queryParams: { returnOf: DOC_ID } });
+    });
+
+    it('«تعديل في نسخة جديدة» of a cancelled document opens the form of the copy it makes', async () => {
+      await open(KEEPER, detail({ status: 'Cancelled' }, { allowedActions: ['amend'] }));
+      const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await page.press('تعديل في نسخة جديدة');
+      http.expectOne(`/api/inventory/stock-issues/${DOC_ID}/amend`).flush({ id: 'made', number: 'SI-2026-0009', status: 'Draft' });
       await settle();
       expect(go).toHaveBeenCalledWith(['/inventory/documents', 'made'], { queryParams: { edit: '1' } });
+    });
+
+    it('a cancelled document that has its copy leads to it, and makes no second one', async () => {
+      await open(KEEPER, detail({ status: 'Cancelled' }, { cancelReason: 'صُرف مرتين', amendedById: 'made' }));
+      expect(facts()).toMatchObject({ 'صُحِّح في': 'فتح النسخة الجديدة' });
+      expect(page.all('[data-testid="doc-facts"] a').map((a) => a.getAttribute('href'))).toEqual(['/inventory/documents/made']);
+      expect(steps()).toEqual([]);
     });
 
     it('deleting a draft is asked once more, then its window is done', async () => {

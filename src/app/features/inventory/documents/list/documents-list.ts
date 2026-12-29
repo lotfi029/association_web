@@ -27,7 +27,6 @@ import { enumLabel, enumOptions } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { DraftWindow } from '../draft/draft-window';
-import { DocumentQuickCreate } from '../form/document-quick-create';
 import { DOC_META, DOC_TYPES, canCreateDoc, docStatusPill, docTypeOfTab, docTypeText, docWait, primaryWarehouse } from '../shared/document-rules';
 import { FamilyPicker } from '../shared/pickers';
 import { DocumentWindow } from '../window/document-window';
@@ -71,7 +70,7 @@ function itemsText(n: number): string {
   selector: 'app-documents-list-page',
   imports: [
     AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsFacetChips, AmsField, AmsListFrame, AmsPagedTable, AmsPageFrame, AmsPill,
-    AmsSupplierLookupPicker, DocumentQuickCreate, DocumentWindow, DraftWindow, FamilyPicker,
+    AmsSupplierLookupPicker, DocumentWindow, DraftWindow, FamilyPicker,
   ],
   templateUrl: './documents-list.html',
   styleUrl: './documents-list.scss',

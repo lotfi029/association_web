@@ -6,6 +6,5 @@
 
 # Inventory and suppliers. _j.scss is the inventory's own smaller sizes: it goes when those pages move.
 nothing src/app/features/inventory/dashboard
-nothing src/app/features/inventory/documents/form
 nothing src/app/features/suppliers/catalogue
 first-rules src/styles/_j.scss

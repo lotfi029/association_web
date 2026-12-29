@@ -109,11 +109,13 @@ describe('DocumentPage: a stock document as a page', () => {
     });
 
     it('a return has none to type: its total is not 0', async () => {
-      const back = detail({ ...receipt, isReturn: true }, { allowedActions: ['edit'], lines: [oil()] });
+      const back = detail({ ...receipt, isReturn: true, returnAgainstId: 'first', sourceWarehouseId: MAIN, targetWarehouseId: null }, { allowedActions: ['edit'], lines: [oil()] });
       await open(`${PAGE}?edit=1`, back);
-      await answer(back); // a return keeps the form from before, which reads it itself
-      expect(page.byId('doc-save')).not.toBeNull();
-      expect(words(root().querySelector('.stickybar__totals'))).toBe('');
+      http.expectOne('/api/inventory/documents/first').flush(detail({ ...receipt, id: 'first' }, { lines: [oil({ leftToReturn: 12 })] }));
+      await settle();
+      expect(page.buttons()).toContain('حفظ كمسودة');
+      expect(words(root())).not.toContain('سعر الوحدة');
+      expect(page.byId('draft-total')).toBeNull();
     });
   });
 

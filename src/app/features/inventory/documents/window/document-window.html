@@ -186,6 +186,7 @@
     description="يعود الرصيد كما كان قبل المستند، ويبقى المستند ملغى مع سببه."
     fieldLabel="سبب الإلغاء"
     confirmLabel="إلغاء المستند"
+    [maxLength]="500"
     (confirmed)="cancel(d, $event)"
   />
   <ams-confirm-dialog

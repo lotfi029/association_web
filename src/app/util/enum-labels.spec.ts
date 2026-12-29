@@ -38,6 +38,13 @@ describe('enum-labels registry (W0)', () => {
   });
 });
 
+describe('the lending words (twin of the API\'s LendingEnums.cs)', () => {
+  it('the receiver of a loan is the family (ticket 243), also on the documents of a need', () => {
+    expect(enumLabel('lendingStatus', 'Active')).toBe('لدى الأسرة');
+    expect(enumLabel('needDocStatus', 'Active')).toBe('لدى الأسرة');
+  });
+});
+
 describe('the finance words (twin of the API\'s FinanceEnumLabels.cs)', () => {
   it('are exactly the API\'s, letter for letter', () => {
     // «مُرحّل» by code point: another order or choice of its marks looks the same and is not the API's word.

@@ -1,0 +1,171 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// One loan, in its window and on its page. Tokens only.
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.head,
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.head {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.foot {
+  width: 100%;
+}
+
+.record {
+  display: grid;
+  gap: var(--s5);
+  min-width: 0;
+
+  section {
+    display: grid;
+    gap: var(--s3);
+    min-width: 0;
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--heading);
+    font-size: var(--fs-body);
+    font-weight: 700;
+  }
+}
+
+.note {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warning-bd);
+  border-radius: var(--r-btn);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.note--late {
+  border-color: var(--danger-bd);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.need {
+  margin: 0;
+}
+
+.log {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-inline-start: var(--s3);
+    border-inline-start: 3px solid var(--border);
+  }
+}
+
+.refusal {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+.muted,
+.under {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+.under {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+  margin: 0;
+
+  dt {
+    color: var(--text-3);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.tel {
+  white-space: nowrap;
+}
+
+.wa {
+  margin-inline-start: var(--s3);
+}
+
+.lines {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--s2);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  thead th {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+
+  tbody th {
+    font-weight: 500;
+  }
+}
+
+.rows {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2) var(--s3);
+    padding-bottom: var(--s3);
+    border-bottom: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+}
+
+// A link in a text is a finger high on a narrow screen; the margins take it back.
+@include bp.bp-narrow {
+  .facts a,
+  .lines a {
+    display: inline-block;
+    padding-block: var(--s3);
+    margin-block: calc(-1 * var(--s3));
+  }
+}

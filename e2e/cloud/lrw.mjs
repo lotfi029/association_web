@@ -3,7 +3,7 @@
 // a fresh KPROOF-LR tag per run); the browser then drives the real screens:
 //   1. «الأجهزة»: the received units listed by number, no GUID, Arabic only;
 //   2. «إعارة جديدة» (M6): household → unit → period (default from the setting) → signed pledge → «حفظ وتسليم»;
-//      the lending page shows «لدى المستفيد», psql shows the unit OnLoan and the stock down by one;
+//      the lending page shows «لدى الأسرة», psql shows the unit OnLoan and the stock down by one;
 //   3. «استلام مرتجع» (M1): the lending is «مُعاد», the unit Available, the stock back;
 //   4. «طلبات التكهين»: request as Admin («طلبته أنت — يعتمده شخص آخر»), approve as InventoryManager;
 //   5. the product drawer's «جعله قابلًا للإعارة»;
@@ -79,7 +79,7 @@ try {
   await page.getByTestId('wizard-save').click();
   await page.getByTestId('lnd-lending-page').waitFor({ timeout: 20000 });
   const pageText = plainText(await page.getByTestId('lnd-lending-page').innerText());
-  check('2.3 lending page shows «لدى المستفيد» after «حفظ وتسليم»', pageText.includes('لدى المستفيد'));
+  check('2.3 lending page shows «لدى الأسرة» after «حفظ وتسليم»', pageText.includes('لدى الأسرة'));
   const lendingId = new URL(page.url()).searchParams.get('open');
   check('2.4 psql: unit OnLoan, lending Active, stock −1',
     lr.sql1(`select "Status" from inv."LendableUnits" where "Id"='${unit.id}'`) === '2'

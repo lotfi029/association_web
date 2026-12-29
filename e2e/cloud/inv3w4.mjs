@@ -128,6 +128,8 @@ try {
 
   // 6 — the reconcile card (InventoryManager holds Stock.ViewAllWarehouses)
   await visit(page, '/inventory/lending?tab=dash');
+  // association_docs#243: a button of «المطلوب الآن» opens the check in the side window.
+  await page.getByTestId('lnd-reconcile-open').locator('button').click();
   await page.getByTestId('lnd-reconcile').waitFor({ timeout: 15000 });
   await settle(page);
   proof.check('the reconcile card says the balances match the units', (await page.getByTestId('lnd-reconcile-ok').count()) === 1);
@@ -144,7 +146,7 @@ const sk = await login(browser, 'Storekeeper');
 try {
   await visit(sk.page, '/inventory/lending?tab=dash');
   await settle(sk.page);
-  proof.check('Storekeeper: no reconcile card (no Stock.ViewAllWarehouses)', (await sk.page.getByTestId('lnd-reconcile').count()) === 0);
+  proof.check('Storekeeper: no reconcile button (no Stock.ViewAllWarehouses)', (await sk.page.getByTestId('lnd-reconcile-open').count()) === 0);
   for (const path of ['/inventory/lending?tab=units', '/inventory/lending?tab=lendings', '/inventory/lending?tab=retirement', `/inventory/items/${ids.bed}?section=lending`]) {
     await visit(sk.page, path);
     await settle(sk.page);

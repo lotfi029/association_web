@@ -1,0 +1,49 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  margin: 0;
+  padding: var(--s2) var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+}
+
+// The figure over its name; a screen reader still says the name first.
+.ams-figures__one {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 0;
+
+  dt {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--heading);
+    font-size: var(--fs-search);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.is-warning dd {
+    color: var(--warning);
+  }
+
+  &.is-danger dd {
+    color: var(--danger);
+  }
+}
+
+@include bp.bp-phone {
+  .ams-figures {
+    justify-content: flex-start;
+    gap: var(--s2) var(--s5);
+  }
+}

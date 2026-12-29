@@ -6,7 +6,7 @@ import type { Permission } from '@core/permissions/permissions';
 import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
 import { IA_GROUPS, IaPage, tabAnyOf } from '@core/nav/ia';
-import { RECORD_PAGES, RecordPageKind } from '@core/nav/record-pages';
+import { RECORD_PAGES, recordPageAnyOf, RecordPageKind } from '@core/nav/record-pages';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { runInItsLine } from '@features/kitchen/lines/run-address';
 import type { KitchenReportGroup } from '@features/kitchen/reports/report-registry';
@@ -85,7 +85,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
   lend: {
     dash: () =>
-      import('@features/inventory/lending/lending-dashboard').then((m) => m.LendingDashboardTab),
+      import('@features/inventory/lending/now-tab').then((m) => m.LendingNowTab),
     lendings: () =>
       import('@features/inventory/lending/lendings-tab').then((m) => m.LendingLendingsTab),
     units: () => import('@features/inventory/lending/units-tab').then((m) => m.LendingUnitsTab),
@@ -688,6 +688,14 @@ export function detailRoutes(): Route[] {
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard([...DOCUMENT_READ])],
       loadComponent: DOCUMENT_PAGE,
+    },
+    // association_docs#243: a loan's page, /inventory/lending/<guid>, guarded like the loans list.
+    {
+      matcher: idMatcher(RECORD_PAGES.lending.prefix),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard([...recordPageAnyOf('lending')])],
+      loadComponent: () => import('@features/inventory/lending/lending-page').then((m) => m.LendingPage),
+      data: { pageId: RECORD_PAGES.lending.pageId, tabId: RECORD_PAGES.lending.tabId },
     },
     { path: 'inventory/stock-entries/new', redirectTo: '/inventory/documents' },
     { path: 'inventory/stock-entries/:id/edit', redirectTo: '/inventory/documents' },

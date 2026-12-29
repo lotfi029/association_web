@@ -363,7 +363,7 @@ export const ENUM_LABELS = {
     Submitted: 'مُرحّل',
     InTransit: 'في الطريق',
     Cancelled: 'ملغى',
-    Active: 'لدى المستفيد',
+    Active: 'لدى الأسرة',
     PartiallyReturned: 'مُعاد جزئيًا',
     Returned: 'مُعاد',
     InProgress: 'قيد التنفيذ',
@@ -529,7 +529,7 @@ export const ENUM_LABELS = {
   unitCondition: { New: 'جديد', Good: 'جيد', Fair: 'مقبول', Poor: 'ضعيف', Damaged: 'تالف' },
   lendingStatus: {
     Draft: 'مسودة',
-    Active: 'لدى المستفيد',
+    Active: 'لدى الأسرة',
     PartiallyReturned: 'مُعاد جزئيًا',
     Returned: 'مُعاد',
     Cancelled: 'ملغاة',

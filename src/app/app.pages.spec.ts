@@ -30,6 +30,9 @@ import '@features/inventory/items/groups/groups-tab';
 import '@features/inventory/items/list/items-list';
 import '@features/inventory/items/uoms/uoms-tab';
 import '@features/inventory/lending/lendings-tab';
+import '@features/inventory/lending/now-tab';
+import '@features/inventory/lending/retirement-tab';
+import '@features/inventory/lending/units-tab';
 import '@features/inventory/reports/report-registry';
 import '@features/inventory/reports/reports-page';
 import '@features/inventory/warehouses/drawer/warehouse-drawer';
@@ -506,6 +509,23 @@ describe('the inventory routes', () => {
     return /reports\/stock-(balance|ledger)/.test(url) ? { rows: [] } : [];
   };
 
+  it.each([
+    ['/inventory/lending', 'app-lending-now'],
+    ['/inventory/lending?tab=dash', 'app-lending-now'],
+    ['/inventory/lending?tab=lendings', 'app-lending-lendings'],
+    ['/inventory/lending?tab=units', 'app-lending-units'],
+    ['/inventory/lending?tab=retirement', 'app-lending-retirement'],
+  ])('ticket 243: %s opens %s', async (url, screen) => {
+    const { harness, el } = await start(url);
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        expect(el.querySelector(screen)).not.toBeNull();
+      },
+      { timeout: 6000, interval: 20 },
+    );
+  });
+
   it('windows open at the side on the seven pages and every record\'s page', () => {
     const pages = hubRoutes().filter((r) => /^(inventory|suppliers)(\/|$)/.test(r.path!));
     expect(pages.map((r) => [r.path, side(r)])).toEqual([
@@ -517,7 +537,7 @@ describe('the inventory routes', () => {
       ['suppliers', true],
       ['inventory/setup', true],
     ]);
-    const records = ['inventory/purchase-orders', 'suppliers', 'inventory/warehouses', 'inventory/items', 'inventory/documents'];
+    const records = ['inventory/purchase-orders', 'suppliers', 'inventory/warehouses', 'inventory/items', 'inventory/documents', 'inventory/lending'];
     expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
     expect(side(detailRoutes().find((r) => r.path === 'inventory/documents/new'))).toBe(true);
   });

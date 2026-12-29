@@ -98,6 +98,20 @@ export interface LendingSummary {
   readonly handedOverAtUtc: string | null;
   readonly createdByEmployeeId?: string | null;
   readonly createdAtUtc?: string | null;
+  /** #243: null for who may not read the families (`Inventory.Beneficiaries.View`). */
+  readonly familyNumber: string | null;
+  readonly familyNameAr: string | null;
+  readonly familyPhone: string | null;
+  /** The member the loan names; null when it names none. */
+  readonly memberNameAr: string | null;
+  /** What did not come back yet, or waits in the draft; empty when all came back. */
+  readonly devices: readonly LendingDevice[];
+}
+
+/** The devices of one item on a loan. */
+export interface LendingDevice {
+  readonly nameAr: string;
+  readonly count: number;
 }
 
 export interface LendingItemDetail {
@@ -293,6 +307,10 @@ export interface LendingDashboard {
   readonly overdueList: readonly LendingDashboardRow[];
   readonly dueSoonList: readonly LendingDashboardRow[];
   readonly openFollowUpList: readonly LendingDashboardRow[];
+  /** #243: loans, where `overdue` and `dueSoon` count devices. */
+  readonly overdueLoans: number;
+  readonly dueSoonLoans: number;
+  readonly openFollowUpLoans: number;
 }
 
 export interface SupplierLendingUnits {

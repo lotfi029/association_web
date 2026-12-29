@@ -14,6 +14,7 @@ export const RECORD_PAGES = {
   supplier: { prefix: 'suppliers', pageId: 'sups', tabId: 'list' },
   warehouse: { prefix: 'inventory/warehouses', pageId: 'invsetup', tabId: 'warehouses' },
   poInventory: { prefix: 'inventory/purchase-orders', pageId: 'invpo', tabId: 'purchase-orders' },
+  lending: { prefix: 'inventory/lending', pageId: 'lend', tabId: 'lendings' },
 } as const;
 
 export type RecordPageKind = keyof typeof RECORD_PAGES;

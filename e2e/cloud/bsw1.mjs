@@ -128,9 +128,9 @@ try {
   }
   const settingsText = await ad.page.locator('body').innerText();
   // INV3-W: V3 retired `Inventory.ExpiryWarningDays` (no expiry, D12), so «أيام التنبيه قبل الانتهاء» is gone too; the page
-  // is proved by a V3 setting that stays («حد اعتماد التسويات»), and by both retired rows being absent.
-  proof.check('inventory settings: no «بداية فترة الاستحقاق» / «أيام التنبيه قبل الانتهاء» row, «حد اعتماد التسويات» shown',
-    !settingsText.includes('بداية فترة الاستحقاق') && !settingsText.includes('أيام التنبيه قبل الانتهاء') && settingsText.includes('حد اعتماد التسويات'), '');
+  // is proved by a V3 setting that stays («فحص حد الطلب كل (دقيقة)»), and by both retired rows being absent.
+  proof.check('inventory settings: no «بداية فترة الاستحقاق» / «أيام التنبيه قبل الانتهاء» row, «فحص حد الطلب كل (دقيقة)» shown',
+    !settingsText.includes('بداية فترة الاستحقاق') && !settingsText.includes('أيام التنبيه قبل الانتهاء') && settingsText.includes('فحص حد الطلب كل (دقيقة)'), '');
   await ad.context.close();
 
   // --- 3. the Storekeeper confirms with no body ---------------------------------------------------------------------------

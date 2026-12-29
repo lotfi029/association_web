@@ -242,8 +242,8 @@ try {
   proof.check('the API refuses a 6th level (Category.TooDeep)', sixth.status === 409 || sixth.status === 400, `${sixth.status} ${sixth.data?.title}`);
   await visit(im.page, '/inventory/items?tab=groups');
   await settle(im.page);
-  const lvl4 = im.page.locator(`[data-group-id="${chain[3]}"]`);
-  const lvl5 = im.page.locator(`[data-group-id="${chain[4]}"]`);
+  const lvl4 = im.page.locator(`[data-row-id="${chain[3]}"]`);
+  const lvl5 = im.page.locator(`[data-row-id="${chain[4]}"]`);
   const lvl4Add = await lvl4.getByRole('button', { name: '+ قسم فرعي' }).count();
   const lvl5Add = await lvl5.getByRole('button', { name: '+ قسم فرعي' }).count();
   proof.check('level 4 offers «+ قسم فرعي», level 5 does not', lvl4Add === 1 && lvl5Add === 0, `${lvl4Add} / ${lvl5Add}`);
@@ -253,8 +253,8 @@ try {
   await visit(im.page, '/inventory/products?tab=units');
   await settle(im.page);
   const u1 = new URL(im.page.url());
-  // J5 (D-5): the units moved to «إعداد المخزون».
-  proof.check('/inventory/products?tab=units → /inventory/items, «الوحدات والتحويل»', u1.pathname === '/inventory/items' && (await im.page.locator('.pagehead h1').first().innerText()).includes('الوحدات والتحويل'), u1.pathname + u1.search);
+  // association_docs#234, #247: the units are a section of the inventory's «الإعدادات».
+  proof.check('/inventory/products?tab=units → «الإعدادات», «الوحدات والتحويل»', u1.pathname + u1.search === '/inventory/setup?tab=uoms' && (await im.page.getByTestId('uoms-units').count()) === 1, u1.pathname + u1.search);
 
   // 10 — Arabic only, no GUID, zero 403
   for (const path of ['/inventory/items', `/inventory/items/${seed.items.rice}`, '/inventory/items?tab=attributes', '/inventory/items?tab=uoms']) {
@@ -276,7 +276,7 @@ try {
   await visit(admin.page, '/settings?s=contribution-kinds');
   await settle(admin.page);
   const settingsText = await text(admin.page.locator('main'));
-  proof.check('/settings?s=contribution-kinds → the inventory settings, no «أنواع المساهمات»', settingsText.includes('حد اعتماد التسويات') && !settingsText.includes('أنواع المساهمات') && !settingsText.includes('أيام التنبيه قبل الانتهاء'), settingsText.slice(0, 100));
+  proof.check('/settings?s=contribution-kinds → the inventory settings, no «أنواع المساهمات»', settingsText.includes('فحص حد الطلب كل (دقيقة)') && !settingsText.includes('حد اعتماد التسويات') && !settingsText.includes('أنواع المساهمات') && !settingsText.includes('أيام التنبيه قبل الانتهاء'), settingsText.slice(0, 100));
   await admin.page.screenshot({ path: `${SHOTS}w3-settings.png` });
 } catch (e) {
   proof.fail(`Admin: ${e.message.split('\n')[0]}`);

@@ -1,0 +1,47 @@
+@use '../../inventory/settings/section';
+
+.rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: var(--s3);
+}
+
+.rule {
+  min-width: 0;
+  margin: 0;
+  padding: var(--s2) var(--s3) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+
+  legend {
+    padding: 0 var(--s1);
+    font-weight: 700;
+  }
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s4);
+}
+
+.rule__actions {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
+.numbers {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: var(--s1) var(--s2);
+    border-radius: var(--r-sm);
+    background: var(--subsurface);
+    font-variant-numeric: tabular-nums;
+  }
+}

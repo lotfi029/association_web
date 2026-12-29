@@ -483,7 +483,8 @@ try {
       await row.locator('select').waitFor({ timeout: 15000 });
       await settle(set.page);
       await row.locator('select').selectOption(id);
-      await row.getByRole('button', { name: 'حفظ' }).click();
+      // association_docs#247: the inventory's settings are saved a card at a time, the finance ones a row at a time.
+      await (key === WH_KEY ? set.page.getByRole('button', { name: 'حفظ إعدادات المخزون' }) : row.getByRole('button', { name: 'حفظ' })).click();
       await settle(set.page);
       await visit(set.page, path);
       await row.locator('select').waitFor({ timeout: 15000 });

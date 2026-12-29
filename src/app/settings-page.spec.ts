@@ -498,7 +498,7 @@ describe('«الإعدادات»', () => {
       ]);
       const inventory = text(root().querySelector('[data-module="invsetup"]'));
       expect(inventory).toContain('الإعدادات');
-      expect(inventory).not.toContain('المخازن وأمناؤها');
+      expect(inventory).not.toContain('المخازن');
     });
 
     it('RR: the app-wide settings permission alone opens no module, and the section says so', async () => {

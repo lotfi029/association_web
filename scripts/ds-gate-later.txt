@@ -7,11 +7,14 @@
 # Inventory and suppliers. _j.scss is the inventory's own smaller sizes: it goes when those pages move.
 nothing src/app/features/inventory/dashboard
 nothing src/app/features/inventory/documents
-nothing src/app/features/inventory/items
+nothing src/app/features/inventory/items/item-create-dialog.ts
+nothing src/app/features/inventory/items/list
+nothing src/app/features/inventory/items/page
+nothing src/app/features/inventory/items/variants
 nothing src/app/features/inventory/lending
-nothing src/app/features/inventory/settings
-nothing src/app/features/inventory/warehouses
-nothing src/app/features/suppliers
+nothing src/app/features/suppliers/catalogue
+nothing src/app/features/suppliers/drawer
+nothing src/app/features/suppliers/list
 first-rules src/styles/_j.scss
 
 # Employees, departments, roles and permissions

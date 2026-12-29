@@ -1,23 +1,35 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { ItemGroupsApiService } from '@data/inventory/item-groups-api.service';
 import type { CategorySummary } from '@data/reference/models/master-data.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsIcon } from '@ui/icon/icon';
-import { AmsPill } from '@ui/pill/pill';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
+import { AmsPill } from '@ui/pill/pill';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { CATEGORY_MAX_DEPTH, CategoryRow, categoryRows, parentChoices } from '@util/category-tree';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
+
+type GroupRow = CategoryRow<CategorySummary>;
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'name', label: 'القسم', stackRole: 'main' },
+  { key: 'order', label: 'الترتيب', numeric: true },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+const ACTIONS: TableColumn = { key: 'actions', label: 'إجراءات', stackRole: 'action' };
 
 interface CategoryForm {
   /** null = a new category. */
@@ -32,11 +44,11 @@ interface CategoryForm {
  * `Inventory.Categories.*` (the INV2 strings, D8). */
 @Component({
   selector: 'app-item-groups-tab',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsQuickCreate, AmsField, AmsIcon, AmsPill, AmsOrderCell],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsField, AmsLeaveConfirm, AmsListFrame, AmsOpener, AmsOrderCell, AmsPageFrame, AmsPill, AmsQuickCreate, AmsTable],
   templateUrl: './groups-tab.html',
   styleUrl: './groups-tab.scss',
 })
-export class ItemGroupsTab {
+export class ItemGroupsTab implements AsksBeforeLeaving {
   private readonly api = inject(ItemGroupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -44,6 +56,10 @@ export class ItemGroupsTab {
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly maxDepth = CATEGORY_MAX_DEPTH;
+  protected readonly canEdit = computed(() => this.permissions.has(InventoryPermissions.Categories.Update));
+  protected readonly columns = computed(() => (this.canEdit() || this.permissions.has(InventoryPermissions.Categories.Create) ? [...COLUMNS, ACTIONS] : COLUMNS));
+  protected readonly rowId = (r: GroupRow): string => r.category.id;
+  protected readonly cellText = (r: GroupRow, key: string): string => (key === 'order' ? String(r.category.sortOrder ?? '—') : r.category.nameAr);
 
   protected readonly categories = safeRxResource({ stream: () => this.api.list(true) });
   protected readonly items = computed(() => this.categories.value() ?? []);
@@ -82,10 +98,7 @@ export class ItemGroupsTab {
     return f.nameAr !== i.nameAr || f.parentCategoryId !== i.parentCategoryId;
   });
 
-  protected readonly parentOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'بدون (قسم رئيسي)' },
-    ...parentChoices(this.items(), this.form().id).map((r) => ({ value: r.category.id, label: r.pathAr })),
-  ]);
+  protected readonly parentOptions = computed<readonly FieldOption[]>(() => parentChoices(this.items(), this.form().id).map((r) => ({ value: r.category.id, label: r.pathAr })));
 
   /** FW: a sub-category opens the window in its detailed view, so its parent shows. */
   protected readonly createDetailed = signal(false);
@@ -178,6 +191,13 @@ export class ItemGroupsTab {
     } finally {
       this.togglingId.set(null);
     }
+  }
+
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+
+  /** The route's `leaveGuard` asks here, about the open window. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.saving(), changed: this.formOpen() && this.dirty() });
   }
 
   private refresh(): void {

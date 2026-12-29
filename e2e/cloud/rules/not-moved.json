@@ -14,7 +14,6 @@
   "lend.lendings",
   "lend.units",
   "lend.retirement",
-  "items.items",
   "sups.list",
   "invsetup.warehouses",
   "invsetup.categories",
@@ -27,7 +26,6 @@
   "role",
   "purchase-order",
   "warehouse",
-  "item",
   "document",
   "new-document"
 ]

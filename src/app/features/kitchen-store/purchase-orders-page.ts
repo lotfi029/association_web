@@ -78,6 +78,13 @@ export class PurchaseOrdersPage {
 
   /** NOAPP: no finance approval - the list opens on every status. */
   protected readonly status = signal('');
+  /** `?itemId=`: the orders of one item, opened from the item (association_docs#235). */
+  private readonly itemParam = drawerParam('itemId');
+  protected readonly itemId = this.itemParam.id;
+  protected readonly itemName = computed(() => this.referenceStore.items().get(this.itemId() ?? '')?.nameAr ?? '—');
+  protected allItems(): void {
+    this.itemParam.close();
+  }
 
   protected readonly version = signal(0);
   protected readonly noAccess = computed(() => !this.permissions.has(InventoryPermissions.PurchaseOrders.View));
@@ -86,6 +93,8 @@ export class PurchaseOrdersPage {
     if (this.noAccess()) return undefined;
     const params = new URLSearchParams({ kind: 'All' });
     if (this.status()) params.set('status', this.status());
+    const item = this.itemId();
+    if (item) params.set('itemId', item);
     return `/api/inventory/purchase-orders?${params.toString()}`;
   });
   protected readonly rows = computed(() =>
@@ -94,7 +103,7 @@ export class PurchaseOrdersPage {
 
   /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
   protected readonly paging = new PagingQuery(
-    () => [this.status()],
+    () => [this.status(), this.itemId()],
     {
       total: (): number => this.rows().length,
     },

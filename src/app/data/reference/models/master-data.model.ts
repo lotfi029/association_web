@@ -33,6 +33,8 @@ export interface ItemSummary {
   readonly defaultLoanDays: number | null;
   readonly description: string | null;
   readonly isActive: boolean;
+  /** How many variants a template has, stopped ones too (association_docs#235). */
+  readonly variantCount?: number;
 }
 
 /** INV3 (API `ItemGroupSummary`): an item group «قسم», a tree of ≤ 5 levels. The web maps it onto `CategorySummary`

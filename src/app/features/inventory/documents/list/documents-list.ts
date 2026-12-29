@@ -114,7 +114,11 @@ export class DocumentsListPage {
    * removable chip. */
   protected readonly supplierId = signal<string>(this.initial.get('supplierId') ?? '');
   protected readonly familyId = signal<string>(this.initial.get('familyId') ?? '');
+  /** association_docs#235: an item's documents, opened from its «الحركات» (`?itemId=`), in the same chip. */
+  protected readonly itemId = signal<string>(this.initial.get('itemId') ?? '');
   protected readonly partyChip = computed(() => {
+    const i = this.itemId();
+    if (i) return `الصنف: ${this.reference.items().get(i)?.nameAr ?? '—'}`;
     const s = this.supplierId();
     if (s) return `المورد أو المتبرع: ${this.reference.suppliers().get(s)?.nameAr ?? '—'}`;
     const f = this.familyId();
@@ -132,6 +136,7 @@ export class DocumentsListPage {
     warehouseId: this.scopeStore.selectedWarehouseId(),
     supplierId: this.supplierId(),
     familyId: this.familyId(),
+    itemId: this.itemId(),
   }));
 
   /** API pages are 0-based (`OptionalPaging`); the total is `X-Total-Count`. */
@@ -152,6 +157,7 @@ export class DocumentsListPage {
     if (f.warehouseId) params['warehouseId'] = f.warehouseId;
     if (f.supplierId) params['supplierId'] = f.supplierId;
     if (f.familyId) params['familyId'] = f.familyId;
+    if (f.itemId) params['itemId'] = f.itemId;
     return {
       url: f.type ? `/api/inventory/${DOCUMENT_ROUTES[f.type]}` : '/api/inventory/documents',
       params,
@@ -165,7 +171,9 @@ export class DocumentsListPage {
   private readonly resolveParty = effect(() => {
     const s = this.supplierId();
     const f = this.familyId();
+    const i = this.itemId();
     untracked(() => {
+      if (i) this.reference.resolveItems([i]);
       if (s) this.reference.resolveSuppliers([s]);
       if (f) this.reference.resolveBeneficiaries([f]);
     });
@@ -174,8 +182,9 @@ export class DocumentsListPage {
   protected clearParty(): void {
     this.supplierId.set('');
     this.familyId.set('');
+    this.itemId.set('');
     void this.router.navigate([], {
-      queryParams: { supplierId: null, familyId: null },
+      queryParams: { supplierId: null, familyId: null, itemId: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

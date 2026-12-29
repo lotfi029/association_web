@@ -7,6 +7,7 @@ import type { CreateSupplierCommand, SupplierSummary } from '@data/suppliers/mod
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { showFirstProblem } from '@util/dom';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 
@@ -32,6 +33,9 @@ const REFUSALS: Readonly<Record<string, FormField>> = {
   NameAr: 'nameAr', Phone: 'phone', ContactPerson: 'contactPerson', Email: 'email', Address: 'address', TaxNumber: 'taxNumber', Notes: 'notes', SupplierType: 'supplierType',
   'Supplier.HasSponsorships': 'supplierType', 'Supplier.SystemLocked': 'supplierType', 'SupplierType.Inactive': 'supplierType', 'SupplierType.NotFound': 'supplierType',
 };
+
+/** The type is drawn only in an edit: what is refused about it in a new supplier is said under the form. */
+const NEW_REFUSALS: Readonly<Record<string, FormField>> = Object.fromEntries(Object.entries(REFUSALS).filter(([, field]) => field !== 'supplierType'));
 
 /** The one form of a supplier (association_docs#246): «مورد جديد», and with `supplier` «تعديل المورد». What is wrong stands beside its field, in the server's words. */
 @Component({
@@ -114,9 +118,13 @@ export class SupplierForm {
     this.wrong.update((all) => Object.fromEntries(Object.entries(all).filter(([field]) => !(field in change))));
   }
 
-  /** The first field that is wrong may be out of sight: it takes the focus, which brings it into view. */
+  /** What is wrong may be out of sight. The first wrong field takes the focus, which brings it into view; else what is said under the form is shown. */
   private goToWrong(): void {
-    afterNextRender(() => this.host.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), { injector: this.injector });
+    afterNextRender(() => {
+      const field = this.host.querySelector<HTMLElement>('[aria-invalid="true"]');
+      if (field) field.focus();
+      else showFirstProblem(this.host);
+    }, { injector: this.injector });
   }
 
   protected async save(): Promise<void> {
@@ -144,7 +152,7 @@ export class SupplierForm {
         this.created.emit(id);
       }
     } catch (e: unknown) {
-      const { wrong, refusal } = fieldRefusals(e, this.errors, REFUSALS);
+      const { wrong, refusal } = fieldRefusals(e, this.errors, s ? REFUSALS : NEW_REFUSALS);
       this.wrong.set(wrong);
       this.refusal.set(refusal);
       if (wrong.email || wrong.taxNumber || wrong.address || wrong.notes) this.detailed.set(true);

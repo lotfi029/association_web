@@ -3,6 +3,7 @@ import type { Provider } from '@angular/core';
 import { type Observable, of, throwError } from 'rxjs';
 import { PURCHASE_ORDER_WINDOW, type PurchaseOfShortagesOptions, type PurchaseShortage } from '@core/kitchen/purchase-order-window';
 import { PermissionService } from '@core/permissions/permission.service';
+import type { SupplierProductItem } from '@data/suppliers/models/supplier.model';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 /** The records of the items specs, behind the app's real stores and HTTP client: only the wire is faked. */
@@ -88,7 +89,7 @@ export function itemsWorld() {
     links: [
       { id: 'l1', supplierId: 's1', productId: 'rice', supplierSku: 'R-1', lastKnownUnitValue: 12.5, isPreferred: false, notes: null, isActive: true },
       { id: 'l2', supplierId: 's2', productId: 'rice', supplierSku: null, lastKnownUnitValue: null, isPreferred: true, notes: null, isActive: true },
-    ],
+    ] as SupplierProductItem[],
     /** The attributes of the setup; two of them name a unit of measure. */
     attributes: [
       { id: 'size', nameAr: 'المقاس', isActive: true, isUnit: false, values: [{ id: 'v-l', value: 'كبير', code: 'L', sortOrder: 1, isActive: true }, { id: 'v-m', value: 'وسط', code: 'M', sortOrder: 2, isActive: true }] },

@@ -23,6 +23,14 @@ section {
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
+
+  p {
+    margin: 0;
+  }
+}
+
+.code {
+  white-space: nowrap;
 }
 
 .note {

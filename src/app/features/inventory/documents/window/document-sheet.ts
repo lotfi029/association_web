@@ -3,7 +3,7 @@ import { formatDateOnly } from '@core/date/date';
 import { money, number, qty } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
-import type { DocumentDetail } from '@data/inventory/models/document.model';
+import type { DocumentDetail, DocumentLine } from '@data/inventory/models/document.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { isolate } from '@util/date';
@@ -84,6 +84,15 @@ import { docTypeText, lineAmount, linesTotal, primaryWarehouse } from '../shared
                   }
                 }
               </tr>
+              @if (serials(l); as numbers) {
+                <tr class="serials">
+                  <td></td>
+                  <td [attr.colspan]="columns() - 1">
+                    الأرقام التسلسلية:
+                    @for (n of numbers; track $index; let last = $last) {<bdi dir="ltr">{{ n }}</bdi>{{ last ? '' : '، ' }}}
+                  </td>
+                </tr>
+              }
             }
           </tbody>
           @if (hasPrices()) {
@@ -95,6 +104,9 @@ import { docTypeText, lineAmount, linesTotal, primaryWarehouse } from '../shared
             </tfoot>
           }
         </table>
+        @if (d.notes) {
+          <p class="notes" data-testid="sheet-notes"><strong>ملاحظات:</strong>&ngsp;{{ d.notes }}</p>
+        }
       </div>
     </ams-print-page>
   `,
@@ -128,6 +140,22 @@ import { docTypeText, lineAmount, linesTotal, primaryWarehouse } from '../shared
     .stock {
       display: block;
     }
+    /* A long list goes on to the next page, under the column titles; its first lines stay with the item. */
+    .serials {
+      break-before: avoid;
+      break-inside: auto;
+      overflow-wrap: anywhere;
+    }
+    /* A number is whole on one line, unless it is longer than the line. */
+    .serials bdi {
+      display: inline-block;
+      max-width: 100%;
+    }
+    .notes {
+      margin: var(--s3) 0 0;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class DocumentSheet {
@@ -152,8 +180,16 @@ export class DocumentSheet {
     return h.docType === 'PurchaseReceipt' && !h.isReturn && this.permissions.has(InventoryPermissions.Reports.View);
   });
   protected readonly total = computed(() => linesTotal(this.doc().lines));
+  /** Of a sheet that is not a count: no device is ever on one. */
+  protected readonly columns = computed(() => 3 + (this.wasReceived() ? 1 : 0) + (this.hasPrices() ? 2 : 0));
 
-  /** What else the two sides sign for. The notes stay in the office. */
+  /** The numbers of a lending item's devices: typed on a receipt, the devices' own on a transfer; null when it has none. */
+  protected serials(l: DocumentLine): readonly string[] | null {
+    const numbers = l.serialNumbers ?? l.unitSerials;
+    return l.isLendable && numbers?.length ? numbers : null;
+  }
+
+  /** What else the two sides sign for. */
   protected readonly facts = computed(() => {
     const d = this.doc();
     return [

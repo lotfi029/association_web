@@ -104,6 +104,15 @@ describe('«شراء» from an item', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('the item says «مطلوب شراء» with the figure the order suggests, whole for a unit that takes no fractions', async () => {
+    world.low = [{ ...world.low[1], minQty: 2.5 }];
+    world.levels['rice'] = world.levels['rice'].map((l) => (l.warehouseId === 'w2' ? { ...l, minimum: 2.5, onOrder: 1 } : { ...l, minimum: 0, belowMinimum: false }));
+    await open();
+    expect(words(page().querySelector('[data-testid="item-balances"]'))).toContain('مخزن الفرعمطلوب شراء 3');
+    await buy();
+    expect(lines()[0][1]).toBe('3');
+  });
+
   it('when what is on order covers the shortage the quantity is empty, and the window says so', async () => {
     world.low = [{ ...world.low[0], onOrder: 7 }];
     await open();

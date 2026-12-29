@@ -201,7 +201,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'dashboard',
         path: '/inventory',
         tabParam: 'tab',
-        tabs: [tab('overview', 'نظرة عامة', ['Inventory.Dashboard.View'], null)],
+        // association_docs#248: the header's warehouse narrows the lists its figures and sections open, so it is offered here too.
+        tabs: [tab('overview', 'نظرة عامة', ['Inventory.Dashboard.View'], 'warehouse')],
       },
       {
         // INV3-W2 (web V3 plan WD1, prototype nav «المستندات»): the five V3 documents. One list per tab - «الكل» (every type the

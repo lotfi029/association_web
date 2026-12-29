@@ -1,5 +1,5 @@
 import { HttpBackend, HttpErrorResponse, HttpHeaders, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
-import type { Type } from '@angular/core';
+import type { Provider, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -45,7 +45,7 @@ export class Rows {
 }
 
 /** A lending screen over its own services, router and HTTP client; only the wire is faked. */
-export async function openScreen(screen: Type<unknown>, options: { readonly held?: readonly string[]; readonly query?: string; readonly answer: Answer; readonly path?: string }) {
+export async function openScreen(screen: Type<unknown>, options: { readonly held?: readonly string[]; readonly query?: string; readonly answer: Answer; readonly path?: string; readonly providers?: readonly Provider[]; readonly mine?: object }) {
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
   const held = options.held ?? [View, Manage];
   const calls: HttpRequest<unknown>[] = [];
@@ -53,7 +53,7 @@ export async function openScreen(screen: Type<unknown>, options: { readonly held
     calls.push(req);
     if (req.url === '/api/inventory/warehouses/mine') {
       const warehouse = { id: 'w1', code: null, nameAr: 'المخزن الرئيسي', isActive: true, canOperate: true, isKitchenStore: false };
-      return of(new HttpResponse({ body: { hasAll: false, canOperateAll: false, warehouses: [warehouse, { ...warehouse, id: 'w2', nameAr: 'مخزن الفرع' }] } }));
+      return of(new HttpResponse({ body: options.mine ?? { hasAll: false, canOperateAll: false, warehouses: [warehouse, { ...warehouse, id: 'w2', nameAr: 'مخزن الفرع' }] } }));
     }
     const said = options.answer(req);
     if (said === undefined) return NEVER;
@@ -64,11 +64,12 @@ export async function openScreen(screen: Type<unknown>, options: { readonly held
   };
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([{ path: options.path ?? 'inventory/lending', component: screen }]),
+      provideRouter([{ path: options.path ?? 'inventory/lending', component: screen }, { path: '**', children: [] }]),
       provideHttpClient(),
       { provide: HttpBackend, useValue: { handle } },
       { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), hasAny: (ps: readonly string[]) => ps.some((p) => held.includes(p)), employeeId: () => 'e1' } },
       { provide: AMS_WINDOW_PLACEMENT, useValue: 'side' },
+      ...(options.providers ?? []),
     ],
   });
   const harness = await RouterTestingHarness.create();

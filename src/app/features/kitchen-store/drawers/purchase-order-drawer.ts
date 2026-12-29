@@ -67,7 +67,7 @@ import { AmsReceiveRows, type ReceiveEntry, type ReceiveRow } from '@ui/receive-
 import { AmsStatusFlow, docStatusPill, type DocStatusInfo } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
-import { DRAFT_LATE, draftIsLate, orderIsLate } from '../order-step';
+import { DRAFT_LATE, draftIsLate, orderIsLate } from '@data/inventory/order-step';
 import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
 import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { storeProductPicker, uomOptions } from './store-product-search';

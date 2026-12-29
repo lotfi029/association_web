@@ -61,6 +61,10 @@
   font-size: var(--fs-sm);
   color: var(--text-2);
   overflow-wrap: anywhere;
+
+  &--late {
+    color: var(--danger);
+  }
 }
 
 .ams-attention__pill {

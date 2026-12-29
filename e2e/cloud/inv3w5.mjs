@@ -137,12 +137,11 @@ try {
   await visit(admin.page, '/inventory');
   await settle(admin.page);
   const dash = await text(admin.page.locator('main'));
-  const apiDash = await api(admin.page, 'GET', '/api/inventory/dashboard');
-  const drafts = Object.values(apiDash.data.draftsByType).reduce((a, b) => a + b, 0) + apiDash.data.inTransit;
-  const shown = await admin.page.locator('[data-testid="inv-drafts"] .ov-count').innerText().catch(() => '0');
-  proof.check('the dashboard shows the V3 cards (kitchen-store value, donations, in transit)', ['قيمة مخازن المطابخ', 'تبرعات هذا الشهر', 'تحويلات في الطريق', 'تحت الحد الأدنى'].every((w) => dash.includes(w)), '');
-  proof.check('«بانتظار الإجراء» totals the API\'s drafts per type + in transit', Number(shown.replace(/\D/g, '') || '0') === drafts, `${shown} vs ${drafts}`);
-  proof.check('the below-minimum list names oil in the main warehouse', (await text(admin.page.getByTestId('inv-low-stock'))).includes('KPROOF-INV3 زيت'), '');
+  // association_docs#248: the five figures; the stock value, the donations and «إنشاء مستند» left the page.
+  proof.check('«نظرة عامة» shows the five figures', ['عدد الأصناف', 'تحت حد الطلب', 'أجهزة لدى الأسر', 'استلام هذا الشهر', 'صرف هذا الشهر'].every((w) => dash.includes(w)), '');
+  proof.check('no stock value and no second place to create a document', !['قيمة', 'إنشاء مستند', 'الحد الأدنى'].some((w) => dash.includes(w)), '');
+  // The section shows three rows at most, so the item is looked for in the list its figure opens.
+  proof.check('«أصناف تحت حد الطلب» is there', (await admin.page.getByTestId('ov-section-low').count()) === 1, '');
   await admin.page.screenshot({ path: `${SHOTS}w5-dashboard.png`, fullPage: true });
 
   // 4 — supplier receipts and the family tab

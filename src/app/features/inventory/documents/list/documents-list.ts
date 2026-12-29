@@ -27,7 +27,7 @@ import { enumLabel, enumOptions } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { DraftWindow } from '../draft/draft-window';
-import { DOC_META, DOC_TYPES, canCreateDoc, docStatusPill, docTypeOfTab, docTypeText, docWait, primaryWarehouse } from '../shared/document-rules';
+import { DOC_META, DOC_TYPES, canCreateDoc, docStatusPill, docTitle, docTypeOfTab, docWait, itemsText, primaryWarehouse } from '../shared/document-rules';
 import { FamilyPicker } from '../shared/pickers';
 import { DocumentWindow } from '../window/document-window';
 import { addressOf, type DocumentFilters, type DocumentList, NO_FILTERS, onList, readFilters, wireOf } from './document-filters';
@@ -46,13 +46,6 @@ interface Chosen {
   readonly key: Exclude<keyof DocumentFilters, 'list' | 'q'>;
   readonly label: string;
   readonly text: string;
-}
-
-function itemsText(n: number): string {
-  if (n === 0) return 'بلا أصناف';
-  if (n === 1) return 'صنف واحد';
-  if (n === 2) return 'صنفان';
-  return n % 100 >= 3 && n % 100 <= 10 ? `${n} أصناف` : `${n} صنفًا`;
 }
 
 /**
@@ -271,17 +264,8 @@ export class DocumentsListPage {
   private familyName(id: string): string {
     return this.reference.beneficiaries().get(id)?.fullNameAr ?? '—';
   }
-  /** Who or what it is with: the supplier, the family, the other warehouse, the reason. */
-  private party(d: DocumentSummary): string | null {
-    if (d.docType === 'StockTransfer') return this.warehouseName(d.targetWarehouseId);
-    if (d.supplierId) return this.supplierName(d.supplierId);
-    if (d.familyId) return this.familyName(d.familyId);
-    if (d.issueTo === 'Internal') return d.reason || 'استخدام داخلي';
-    return d.reason;
-  }
   protected title(d: DocumentSummary): string {
-    const party = this.party(d);
-    return party ? `${docTypeText(d)}: ${party}` : docTypeText(d);
+    return docTitle(d, { warehouse: (id) => this.warehouseName(id), supplier: (id) => this.supplierName(id), family: (id) => this.familyName(id) });
   }
 
   protected readonly rowId = (d: DocumentSummary): string => d.id;

@@ -12,11 +12,12 @@ const OPTIONS: CheckListOption[] = [
 
 @Component({
   imports: [AmsCheckList],
-  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [showErrors]="tried()" [(value)]="value" />`,
+  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [first]="first()" [showErrors]="tried()" [(value)]="value" />`,
 })
 class Host {
   readonly options = signal<readonly CheckListOption[]>(OPTIONS);
   readonly max = signal(2);
+  readonly first = signal<number | null>(null);
   readonly tried = signal(false);
   readonly value = signal<readonly string[]>([]);
 }
@@ -119,5 +120,27 @@ describe('ams-check-list (BS-W2)', () => {
     const rows = [...el.querySelectorAll('.ams-checks__row')];
     expect(rows[0].textContent).toMatch(/عكس حركة\s*الحسابات\s*حساسة/);
     expect(rows[1].textContent).not.toContain('حساسة');
+  });
+
+  it('the numbers of an option come first in its second line, each read left to right and in one piece', () => {
+    const { el, host, fixture } = setup();
+    host.options.set([{ value: 'a', label: 'كرسي متحرك', codes: ['AST_000001', 'SN-7'], note: 'جيد' }]);
+    fixture.detectChanges();
+    const row = el.querySelector('.ams-checks__row')!;
+    expect([...row.querySelectorAll('bdi[dir="ltr"]')].map((b) => b.textContent)).toEqual(['AST_000001', 'SN-7']);
+    expect(row.textContent!.replace(/\s+/g, ' ').trim()).toBe('كرسي متحركAST_000001 · SN-7 · جيد');
+  });
+
+  it('in a window that scrolls it shows the first options, and the rest when they are asked for', () => {
+    const { el, host, fixture, boxes } = setup();
+    host.first.set(2);
+    fixture.detectChanges();
+    expect(boxes()).toHaveLength(2);
+    const more = el.querySelector<HTMLButtonElement>('button')!;
+    expect(more.textContent).toContain('عرض المزيد');
+    more.click();
+    fixture.detectChanges();
+    expect(boxes()).toHaveLength(4);
+    expect(el.querySelector('button')).toBeNull();
   });
 });

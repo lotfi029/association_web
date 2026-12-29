@@ -6,6 +6,7 @@ import type {
   LendingSummary,
   UnitStatus,
 } from '@data/inventory/models/lending.model';
+import type { ScopeStore } from '@data/reference/scope.store';
 
 /** LR: the status pill colours (local - `STATUS_MAP` stays untouched, the R2W rule). */
 export function unitStatusVariant(status: UnitStatus): PillVariant {
@@ -49,6 +50,14 @@ export function dueBadge(
   return row.periodType === 'Open'
     ? { label: 'مفتوحة', variant: 'accent' }
     : { label: 'في الموعد', variant: 'success' };
+}
+
+/** The warehouses this person may lend from and take back into: active, not the kitchen's, and one they work in. */
+export function lendingWarehouses(scope: ScopeStore): readonly FieldOption[] {
+  return scope
+    .warehouseScope()
+    .warehouses.filter((w) => w.isActive && !w.isKitchenStore && scope.canOperateWarehouse(w.id))
+    .map((w) => ({ value: w.id, label: w.nameAr }));
 }
 
 export const CONDITION_OPTIONS: readonly FieldOption[] = enumOptions('unitCondition');

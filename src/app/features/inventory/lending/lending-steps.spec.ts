@@ -8,6 +8,7 @@ import { ToastBus } from '@util/toast-bus';
 import { day, detail, device, LENDINGS, loan, Manage, openScreen, Refusal, View, type Answer } from './lending.fixture';
 import { LendingPage } from './lending-page';
 import { LendingNowTab } from './now-tab';
+import { watchScrollIntoView } from '@util/scroll-seen.fixture';
 
 const LATE = loan(1);
 const SOON = loan(2, { expectedReturnDate: day(3), isOverdue: false, isDueSoon: true });
@@ -191,16 +192,10 @@ describe('«إرجاع»', () => {
   });
 
   it('no answer at all says that it may be done, and the sentence comes into sight', async () => {
-    const seen: string[] = [];
-    Element.prototype.scrollIntoView = function (this: Element) {
-      seen.push(this.textContent!.trim());
-    };
-    const { press, dialog, settle } = await pressed(TWO, 'إرجاع', () => new Refusal(0, 'x'));
+    const seen = watchScrollIntoView();
+    const { press, dialog } = await pressed(TWO, 'إرجاع', () => new Refusal(0, 'x'));
     seen.length = 0;
     await press('إرجاع', dialog());
-    // The sentence is brought into sight after the render that follows the failed call: on a slow machine that render can come
-    // later than the turns one press waits, so wait for it and not for a number of turns.
-    for (let i = 0; i < 50 && !seen.length; i++) await settle();
     expect(seen).toEqual(['انقطع الاتصال قبل وصول الرد، وقد يكون الإجراء تم. راجع حالته قبل المحاولة مرة أخرى.']);
   });
 

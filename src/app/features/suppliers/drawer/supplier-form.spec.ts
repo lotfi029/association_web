@@ -4,6 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SuppliersListPage } from '../list/suppliers-list';
 import { MANAGER, refuse, screen, STOREKEEPER, suppliersWorld, type SuppliersWorld, words } from '../supplier.fixture';
+import { watchScrollIntoView } from '@util/scroll-seen.fixture';
 
 /** «مورد جديد» and «تعديل» through the real page; only the wire is faked. */
 describe("a supplier's form", () => {
@@ -85,19 +86,14 @@ describe("a supplier's form", () => {
   });
 
   it('what is said under the form is brought into sight', async () => {
-    const shown: string[] = [];
-    Element.prototype.scrollIntoView = function (this: Element) { shown.push(words(this)); };
-    try {
-      await open(MANAGER);
-      await press('مورد جديد');
-      world.answer = (req) => (req.method === 'POST' ? refuse(409, 'SupplierType.Inactive', 'نوع المورد غير نشط.') : null);
-      await type('اسم المورد', 'شركة جديدة');
-      await press('المزيد من التفاصيل', form());
-      await press('حفظ', form());
-      expect(shown).toContain('نوع المورد غير نشط.');
-    } finally {
-      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
-    }
+    const shown = watchScrollIntoView(words);
+    await open(MANAGER);
+    await press('مورد جديد');
+    world.answer = (req) => (req.method === 'POST' ? refuse(409, 'SupplierType.Inactive', 'نوع المورد غير نشط.') : null);
+    await type('اسم المورد', 'شركة جديدة');
+    await press('المزيد من التفاصيل', form());
+    await press('حفظ', form());
+    expect(shown).toContain('نوع المورد غير نشط.');
   });
 
   it('an edit starts from what the supplier has, sends every field, and says what the server refuses beside its field', async () => {

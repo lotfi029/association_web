@@ -7,6 +7,7 @@ import { dateInputText, plainText } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { day, detail, LENDINGS, loan, Manage, openScreen, Refusal, Rows, View, type Answer } from './lending.fixture';
 import { LendingLendingsTab } from './lendings-tab';
+import { watchScrollIntoView } from '@util/scroll-seen.fixture';
 
 const FAMILY = { id: 'f1', familyNumber: 'BEN_001', nameAr: 'أسرة خالد', status: 'Active', statusAr: 'نشطة', phone: '01000000001', head: { id: 'm1', fullNameAr: 'خالد أحمد' } };
 const MEMBERS = [
@@ -278,16 +279,11 @@ describe('«إعارة جديدة»', () => {
   });
 
   it('on a phone: what is missing comes into sight, and the receiver’s number has the keys of a phone', async () => {
-    const seen: string[] = [];
-    Element.prototype.scrollIntoView = function (this: Element) {
-      seen.push(this.textContent!.trim());
-    };
-    const { field, press, dialog, settle } = await opened();
+    const seen = watchScrollIntoView();
+    const { field, press, dialog } = await opened();
     expect(field('هاتف المستلم').getAttribute('type')).toBe('tel');
     seen.length = 0;
     await press('تسليم', dialog());
-    // It comes into sight after the next render, which a slow machine can give later than the turns one press waits.
-    for (let i = 0; i < 50 && !seen.length; i++) await settle();
     expect(seen).toEqual(['اختر الأسرة.']);
   });
 

@@ -11,6 +11,7 @@ import { ToastBus } from '@util/toast-bus';
 import type { PermissionCatalogEntry, PermissionSource } from '../models/permission.model';
 import { EmployeeExceptions } from './employee-exceptions';
 import { ExceptionForm } from './exception-form';
+import { watchScrollIntoView } from '@util/scroll-seen.fixture';
 
 const entry = (permission: string, labelAr: string, over: Partial<PermissionCatalogEntry> = {}): PermissionCatalogEntry => {
   const [module, entity, action] = permission.split('.');
@@ -355,24 +356,16 @@ describe('«الصلاحيات الخاصة»', () => {
     });
 
     it('a save that is refused brings the first thing that is wrong into sight, from anywhere in the list', async () => {
-      const shown: string[] = [];
-      const { scrollIntoView } = HTMLElement.prototype;
       const o = await openNew({});
-      HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-        shown.push(o.clean(this));
-      };
-      try {
-        await o.press('منح');
-        expect(shown.at(-1)).toContain('اكتب السبب.');
-        await fill(o, 'السبب', 'سبب');
-        await o.press('منح');
-        expect(shown.at(-1)).toBe('اختر صلاحية واحدة على الأقل.');
-        await tick(o, 'عرض الأسر');
-        await saveWith(o, 'منح', 'رفض الخادم.');
-        expect(shown.at(-1)).toBe('رفض الخادم.');
-      } finally {
-        HTMLElement.prototype.scrollIntoView = scrollIntoView;
-      }
+      const shown = watchScrollIntoView((el) => o.clean(el));
+      await o.press('منح');
+      expect(shown.at(-1)).toContain('اكتب السبب.');
+      await fill(o, 'السبب', 'سبب');
+      await o.press('منح');
+      expect(shown.at(-1)).toBe('اختر صلاحية واحدة على الأقل.');
+      await tick(o, 'عرض الأسر');
+      await saveWith(o, 'منح', 'رفض الخادم.');
+      expect(shown.at(-1)).toBe('رفض الخادم.');
     });
 
     it('what is wrong with the permissions stands under their list: that none was chosen, and a refusal of the server', async () => {

@@ -208,6 +208,18 @@
     margin-block-start: calc(var(--s1) * -1);
   }
 
+  // Never more than a part of the window, so the body keeps its room on a small phone.
+  &__lead {
+    flex: none;
+    max-height: 40dvh;
+    overflow-y: auto;
+    padding: var(--s4) var(--s5) var(--s2);
+
+    &:empty {
+      display: none;
+    }
+  }
+
   // The strip of tabs, on the window's own ground from edge to edge.
   > ams-tabs {
     flex: none;
@@ -403,6 +415,10 @@
   }
 
   min-width: 0;
+
+  > .ams-drawer__lead {
+    max-height: none;
+  }
 
   > .ams-drawer__body {
     --page-end: inherit; // the page's own

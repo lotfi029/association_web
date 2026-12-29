@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
@@ -23,4 +23,10 @@ export class EmployeeProfilePage {
   private readonly route = inject(ActivatedRoute);
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
   protected readonly tab = toSignal(this.route.queryParamMap.pipe(map((p) => p.get('tab'))), { initialValue: this.route.snapshot.queryParamMap.get('tab') });
+  private readonly record = viewChild.required(EmployeeRecord);
+
+  /** The route's `leaveGuard` asks here. */
+  mayLeave(): boolean {
+    return this.record().mayLeave();
+  }
 }

@@ -53,19 +53,21 @@
   }
 </ams-list-frame>
 
-<!-- FW: «دور جديد» is a floating window - the role key; its Arabic name and description under «المزيد». -->
-<ams-quick-create [(open)]="showCreateForm" title="دور جديد" saveLabel="إنشاء الدور" [busy]="creating()" testId="role-create" (saved)="submitCreate()">
-  <div class="create">
-    <ams-field label="رمز الدور (معرّف فريد)" [value]="createForm().name" (valueChange)="updateCreateField('name', $any($event))" />
-    <p class="hint">تستطيع تعديل الصلاحيات بعد الإنشاء، ثم إسناد الدور للموظفين من ملفاتهم.</p>
-    @if (createError(); as msg) {
-      <p class="error" role="alert">{{ msg }}</p>
-    }
-  </div>
-  <div qcDetails class="create">
-    <ams-field label="اسم الدور (اختياري)" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-    <ams-field label="الوصف (اختياري)" [value]="createForm().description" (valueChange)="updateCreateField('description', $any($event))" />
-  </div>
+<ams-quick-create
+  [(open)]="showCreateForm"
+  title="دور جديد"
+  saveLabel="حفظ الدور"
+  formKey="role"
+  [fullOnPhone]="true"
+  [showMore]="false"
+  [busy]="roleForm()?.busy() ?? false"
+  [dirty]="roleForm()?.dirty() ?? false"
+  testId="role-create"
+  (saved)="roleForm()?.submit()"
+>
+  @if (showCreateForm()) {
+    <app-role-form [roles]="roles.value() ?? []" (created)="onCreated($event)" />
+  }
 </ams-quick-create>
 
 <app-role-record [roleId]="opened.id()" (closed)="opened.close()" />

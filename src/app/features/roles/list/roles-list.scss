@@ -31,23 +31,3 @@
   background: var(--accent-bg);
   color: var(--accent-fg);
 }
-
-.create {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s4);
-}
-
-.hint,
-.error {
-  margin: 0;
-  font-size: var(--fs-sm);
-}
-
-.hint {
-  color: var(--text-2);
-}
-
-.error {
-  color: var(--danger);
-}

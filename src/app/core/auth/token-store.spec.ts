@@ -85,6 +85,21 @@ describe('TokenStore + authGuard (SEC-3, C-2, WEB-8)', () => {
     expect(store.changedElsewhere()).toBe(true);
   });
 
+  it('a session the user ended here stays on screen whatever another tab does, until this tab signs out', async () => {
+    const store = TestBed.inject(TokenStore);
+    store.set(session('emp-1', 'A'));
+    store.endHere();
+    other.postMessage({ type: 'signed-out' } satisfies AuthMessage);
+    other.postMessage({ type: 'tokens', tokens: session('emp-2', 'B') } satisfies AuthMessage);
+    await tick();
+    expect(store.changedElsewhere()).toBe(false);
+    expect(store.accessToken()).toBe(session('emp-1', 'A').accessToken);
+    store.clear();
+    other.postMessage({ type: 'tokens', tokens: session('emp-1', 'C') } satisfies AuthMessage);
+    await tick();
+    expect(store.accessToken()).toBe(session('emp-1', 'C').accessToken);
+  });
+
   it('authGuard: a live session passes; one past its work-day end is cleared and sent to /login', () => {
     const store = TestBed.inject(TokenStore);
     const run = () => TestBed.runInInjectionContext(() => authGuard({} as never, [], {} as never));

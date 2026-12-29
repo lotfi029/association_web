@@ -45,8 +45,8 @@ const person = (id: string) => ({
 });
 
 /** «الموظفون» through the app's own routes; `server.soon` is what ends soon now. A number is a failure with that status. */
-async function open(soon: readonly ExpiringOverride[] | number, { held = ADMIN, catalog = CATALOG as readonly unknown[] | number, url = '/employees' } = {}) {
-  const server = { soon, catalog };
+async function open(soon: readonly ExpiringOverride[] | number, { held = ADMIN, catalog = CATALOG as readonly unknown[] | number, url = '/employees', days = null as number | null, rows = [] as readonly object[] } = {}) {
+  const server = { soon, catalog, rows };
   // jsdom lays nothing out, so the focus trap is told what can take the focus.
   const focusable = (el: HTMLElement): boolean => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0;
   TestBed.configureTestingModule({
@@ -72,7 +72,7 @@ async function open(soon: readonly ExpiringOverride[] | number, { held = ADMIN, 
     });
   };
   const answer = (url: string): unknown => {
-    if (url === '/api/employees') return { items: [], totalCount: 0 };
+    if (url === '/api/employees') return { items: server.rows, totalCount: server.rows.length, exceptionNoticeDays: days };
     if (url === EXPIRING) return server.soon;
     if (url === '/api/permissions/catalog') return server.catalog;
     const [, id, rest] = /^\/api\/employees\/([^/]+)(\/permissions\/map)?$/.exec(url) ?? [];
@@ -170,6 +170,22 @@ describe('the notice of the exceptions that end soon, above «الموظفون»
     expect(windows()).toHaveLength(0);
   });
 
+  it.each([
+    [1, 7, 'استثناء واحد ينتهي خلال 7 أيام'],
+    [2, 1, 'استثناءان ينتهيان خلال يوم'],
+    [3, 2, '3 استثناءات تنتهي خلال يومين'],
+    [11, 14, '11 استثناءً ينتهي خلال 14 يومًا'],
+  ])('says the notice period once the list gives it: %i within %i', async (n, days, said) => {
+    const { notice } = await open(many(n), { days });
+    expect(notice()).toBe(`${said} عرض`);
+  });
+
+  it('its window says the period too, and what comes after the last day', async () => {
+    const o = await open([GIVEN], { days: 7 });
+    await o.press('عرض');
+    expect(o.clean(o.windows()[0].querySelector('[data-testid="drawer-meta"]'))).toBe('خلال 7 أيام. بعدها يعود الموظف إلى صلاحيات أدواره.');
+  });
+
   it('is not there when none ends soon', async () => {
     const { notice, asked } = await open([]);
     expect(asked()).toBe(1);
@@ -238,11 +254,12 @@ describe('the notice of the exceptions that end soon, above «الموظفون»
       await o.press('رانيا كمال');
       await o.press('إلغاء الاستثناء: عرض الصناديق');
       await o.press('إلغاء الاستثناء');
-      expect(o.asked()).toBe(1);
+      // The notice, and the window of the person for what they need now.
+      expect(o.asked()).toBe(2);
       o.server.soon = [DENIED];
       o.http.expectOne({ method: 'DELETE', url: `/api/employees/${RANIA}/permissions/Finance.Funds.View` }).flush(null);
       await o.settle();
-      expect(o.asked()).toBe(2);
+      expect(o.asked()).toBe(4);
       expect(o.notice()).toContain('استثناء واحد ينتهي قريبًا');
       expect(o.rows()).toEqual(['هاني فؤاد ممنوعة عرض الأرصدة ينتهي 02/01/2027']);
       await o.escape();
@@ -262,11 +279,12 @@ describe('the notice of the exceptions that end soon, above «الموظفون»
       reason.dispatchEvent(new Event('input'));
       await o.settle();
       await o.press('منح');
-      expect(o.asked()).toBe(1);
+      // The notice, and the window of the person for what they need now.
+      expect(o.asked()).toBe(2);
       o.server.soon = [GIVEN, { ...DENIED, employeeId: RANIA, employeeNameAr: 'رانيا كمال', isGranted: true, reason: 'جرد آخر السنة' }];
       o.http.expectOne({ method: 'POST', url: `/api/employees/${RANIA}/permissions/batch` }).flush(null);
       await o.settle();
-      expect(o.asked()).toBe(2);
+      expect(o.asked()).toBe(4);
       expect(o.notice()).toContain('استثناءان ينتهيان قريبًا');
       expect(o.rows()[1]).toContain('عرض الأرصدة · جرد آخر السنة');
     });
@@ -285,6 +303,31 @@ describe('the notice of the exceptions that end soon, above «الموظفون»
       expect(o.titles()).toEqual([TITLE]);
       expect(o.clean(o.windows()[0])).toContain('لا استثناءات تنتهي قريبًا.');
     });
+  });
+
+  it('the row of the person says it too, and no more once the exception is cancelled; so does the top of their window', async () => {
+    const row = {
+      id: RANIA, employeeNumber: 'EMP_0009', fullNameAr: 'رانيا كمال', departmentNameAr: 'الكفالات', employmentStatus: 'Active', hasSystemAccess: true,
+      hasRole: true, roleNamesAr: ['مسؤول الكفالات'], lockoutEnd: null, mustChangePassword: false, exceptionEndsAt: GIVEN.expiresAt as string | null, mayManage: true,
+    };
+    const o = await open([GIVEN], { rows: [row], days: 7, held: ADMIN.filter((p) => p !== 'HR.Employees.AssignRoles') });
+    const need = (): string => o.clean(o.root.querySelector('tbody td:last-child'));
+    expect(need()).toBe('استثناء ينتهي 30/12 عرض');
+    await o.press('عرض: رانيا كمال');
+    await o.find('إلغاء الاستثناء: عرض الصناديق');
+    await o.press('الملف');
+    const top = (): string => o.clean(o.windows()[0].querySelector('[data-testid="employee-needs"]'));
+    expect(top()).toBe('استثناء «عرض الصناديق» ينتهي 30/12/2026 عرض');
+    await o.press('الصلاحيات الخاصة');
+    await o.press('إلغاء الاستثناء: عرض الصناديق');
+    await o.press('إلغاء الاستثناء');
+    o.server.soon = [];
+    o.server.rows = [{ ...row, exceptionEndsAt: null }];
+    o.http.expectOne({ method: 'DELETE', url: `/api/employees/${RANIA}/permissions/Finance.Funds.View` }).flush(null);
+    await o.settle();
+    await o.press('الملف');
+    expect(top()).toBe('');
+    expect(need()).toBe('');
   });
 
   it('a person opened from an address starts at «الملف», as before', async () => {

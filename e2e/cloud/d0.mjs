@@ -21,7 +21,7 @@ const browser = await launch();
 
 const COMPONENTS = [
   'ams-button', 'ams-card', 'ams-pill', 'ams-icon', 'ams-field', 'ams-metric', 'ams-meter', 'ams-empty',
-  'ams-permission-matrix', 'ams-paged-table', 'ams-entity-picker', 'ams-reason-dialog',
+  'ams-paged-table', 'ams-entity-picker', 'ams-reason-dialog',
   'ams-status-flow', 'ams-file-drop', 'ams-use-by',
   // v2 additions
   'ams-tabs', 'ams-page-header', 'ams-stat-card', 'ams-attention-list', 'ams-stepper',

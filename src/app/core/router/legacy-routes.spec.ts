@@ -430,6 +430,13 @@ describe('legacy routes (D1)', () => {
     expect(resolveTab(page, 'permissions', () => true)?.id).toBe('list');
   });
 
+  it('the kitchen-staff tab of «الموظفون» opens the kitchen, and the removed sections of «الإعدادات» open Home', () => {
+    expect(legacyUrl('/employees?tab=kitchen-staff')).toBe('/kitchen');
+    for (const section of ['password', 'hr-lookups', 'leave-policy']) expect(legacyUrl(`/settings?s=${section}`), section).toBe('/home');
+    // These two are still there.
+    for (const section of ['password-policy', 'audit']) expect(legacyUrl(`/settings?s=${section}`), section).toBe(`/settings?s=${section}`);
+  });
+
   it('leaves current URLs alone', () => {
     for (const page of IA_PAGES) {
       if (page.requiresTab) continue;

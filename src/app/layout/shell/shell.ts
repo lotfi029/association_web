@@ -10,6 +10,7 @@ import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageForPath, pageInMenu, pageLink,
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { waitingLink, waitingTotal, waitingUnknown, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
+import { mayLeavePage } from '@core/router/leave-guard';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { PinStore } from '@data/reference/pin.store';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -59,7 +60,7 @@ const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'
         [pinned]="pinned()"
         [width]="sidebarChosen()"
         (widthChanged)="setSidebarWidth($event)"
-        (signedOut)="signOut()"
+        (signedOut)="askToSignOut()"
         (navigated)="drawerOpen.set(false)"
         (collapseToggled)="toggleCollapsed()"
         (closed)="closeMenu()"
@@ -130,6 +131,7 @@ export class Shell {
   private readonly sidebarWidth = inject(AMS_WINDOW_SIDEBAR) as WritableSignal<number>;
   private readonly sidebarEl = viewChild(AppSidebar, { read: ElementRef });
   private readonly topbar = viewChild.required(AppTopbar);
+  private readonly outlet = viewChild.required(RouterOutlet);
 
   /** «m:ss» left before the idle sign-out, or null while no warning is due. */
   protected readonly idleWarning = computed(() => {
@@ -326,9 +328,17 @@ export class Shell {
     writeJson(COLLAPSED_KEY, this.collapsed());
   }
 
+  /** «تسجيل الخروج»: the page on screen asks first about what is not saved, before anything of the session ends. */
+  protected async askToSignOut(): Promise<void> {
+    // The phone's menu lies over the page, and so over its question.
+    this.drawerOpen.set(false);
+    const outlet = this.outlet();
+    if (await mayLeavePage(outlet.isActivated ? outlet.component : null)) await this.signOut();
+  }
+
   /** M9 F3/R4: the scope/reference/badge reset happens here, the one `layout` call site that reaches all three, right
    * after the server-side logout and before the next employee could sign in on this same tab. */
-  protected async signOut(): Promise<void> {
+  private async signOut(): Promise<void> {
     this.idle.stop();
     await firstValueFrom(this.authService.logout());
     this.scopeStore.reset();

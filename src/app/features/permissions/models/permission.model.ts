@@ -10,9 +10,7 @@ export interface PermissionCatalogEntry {
   readonly impliedBy: string | null;
 }
 
-/** The three values `PermissionSource.overrideState`/`PermissionExplanation.overrideState` come
- * back as. Read-only vocabulary — see `PermissionWriteState` for the batch/grant/deny vocabulary,
- * which is deliberately a disjoint type (C1). */
+/** What a read says; what a write takes is `PermissionWriteState`. */
 export type PermissionOverrideState = 'Inherited' | 'Granted' | 'Denied';
 
 export interface PermissionSource {
@@ -20,6 +18,8 @@ export interface PermissionSource {
   readonly isGranted: boolean;
   readonly overrideState: PermissionOverrideState;
   readonly grantingRoles: readonly string[];
+  /** The same roles in Arabic, in the same order. */
+  readonly grantingRoleNamesAr: readonly string[];
   readonly expiresAt: string | null;
   /** The exception has ended: it no longer counts, and keeps its state, reason and author. */
   readonly isLapsed: boolean;
@@ -35,29 +35,6 @@ export interface PermissionMap {
   readonly permissions: readonly PermissionSource[];
 }
 
-export type PermissionExplanationKey =
-  | 'PermissionExplanation_ExplicitlyGranted'
-  | 'PermissionExplanation_ExplicitlyDenied'
-  | 'PermissionExplanation_Lapsed'
-  | 'PermissionExplanation_RoleGranted'
-  | 'PermissionExplanation_NotGranted';
-
-export interface PermissionExplanation {
-  readonly permission: string;
-  readonly isGranted: boolean;
-  readonly overrideState: PermissionOverrideState;
-  readonly isLapsed: boolean;
-  readonly grantingRoles: readonly string[];
-  readonly explanationKey: PermissionExplanationKey;
-}
-
-export interface EmployeePickerEntry {
-  readonly employeeId: string;
-  readonly employeeNumber: string;
-  readonly firstNameAr: string;
-  readonly lastNameAr: string;
-}
-
 export interface ExpiringOverride {
   readonly employeeId: string;
   readonly permission: string;
@@ -67,16 +44,8 @@ export interface ExpiringOverride {
   readonly reason: string | null;
 }
 
-/** The three values `grant`/`deny`/`batch` accept for a batch item's `state` — deliberately a
- * type disjoint from `PermissionOverrideState` on the one member that differs ("Reset" vs
- * "Inherited") so a raw read-to-write pass-through is a compile error, not a 400 discovered live
- * (C1: `ApplyOverrideBatchValidator` accepts exactly `"Granted" | "Denied" | "Reset"`; sending
- * `"Inherited"` is rejected). */
+/** What the batch call takes: it refuses `Inherited` (`ApplyOverrideBatchValidator`). */
 export type PermissionWriteState = 'Granted' | 'Denied' | 'Reset';
-
-export function toWriteState(state: PermissionOverrideState): PermissionWriteState {
-  return state === 'Inherited' ? 'Reset' : state;
-}
 
 export interface OverrideBatchItem {
   readonly permission: string;

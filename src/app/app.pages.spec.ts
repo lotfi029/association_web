@@ -150,6 +150,17 @@ describe('hubRoutes: leaving an unsaved card', () => {
     expect(route('reports').canDeactivate).toBeUndefined();
     expect(missingLoaders()).toEqual([]);
   });
+
+  it('is asked on a role\'s page', () => {
+    expect(recordRoute('roles')!.canDeactivate).toEqual([leaveGuard]);
+  });
+
+  it('is asked on «الموظفون», also when only the open person changes, and on an employee\'s page', () => {
+    const list = hubRoutes().find((r) => r.path === 'employees')!;
+    expect(list.canDeactivate).toEqual([leaveGuard]);
+    expect(list.runGuardsAndResolvers).toBe('paramsOrQueryParamsChange');
+    expect(recordRoute('employees')!.canDeactivate).toEqual([leaveGuard]);
+  });
 });
 
 /** A route that opens the forms, confirmations and reasons of its screens at the side. */
@@ -352,7 +363,7 @@ describe('a role\'s page', () => {
 describe('«الموظفون» without the permissions tab', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('the list and the profile bring the exceptions of a person, not the old matrix', async () => {
+  it('the list and the profile bring the exceptions of a person', async () => {
     const segments = ['employees', ID].map((p) => new UrlSegment(p, {}));
     const profile = detailRoutes().find((r) => r.matcher?.(segments, {} as never, {} as never));
     const list = hubRoutes().find((r) => r.path === 'employees');
@@ -380,7 +391,6 @@ describe('«الموظفون» without the permissions tab', () => {
       },
       { timeout: 4000, interval: 20 },
     );
-    expect(el.querySelector('app-permissions-page')).toBeNull();
     expect(el.querySelector('[role="tab"]')).toBeNull();
   });
 });

@@ -43,7 +43,7 @@ async function walk(s, role, view, api) {
   const wrong = api.roles.filter((r) => {
     const row = rows[r.id] ?? '';
     const kind = !r.isDefault ? 'أضافته الجمعية' : r.matchesDefault ? 'افتراضي' : 'معدّل';
-    return ![r.nameAr, r.description, kind].every((w) => row.includes(w)) || ![r.memberCount, r.permissionCount].every((n) => row.match(/\d+/g)?.includes(String(n)));
+    return ![r.nameAr, r.description ?? 'لا يوجد وصف', kind].every((w) => row.includes(w)) || ![r.memberCount, r.permissionCount].every((n) => row.match(/\d+/g)?.includes(String(n)));
   });
   check('every role shows its description, kind and the API\'s two counts', wrong.length === 0 && Object.keys(rows).length === api.roles.length, wrong.map((r) => `${r.name}: ${rows[r.id]}`).join(' | '));
   const count = (f) => String(api.roles.filter(f).length);
@@ -82,7 +82,10 @@ async function walk(s, role, view, api) {
   check('its members, each with a department', people.length === members.length && members.every((m) => people.some((p) => p.includes(`${m.firstNameAr} ${m.lastNameAr}`) && p.includes(m.departmentNameAr))), people.join(' | '));
   const links = await window.locator('[data-testid="role-members"] a').count();
   check('the names that open are the ones the API lets this reader open', links === members.filter((m) => m.mayOpen).length, `${links} of ${members.length}`);
-  check('one button, to the page', same((await words(window, '[data-testid="role-open-page"] button')), [mayEdit ? 'تعديل الصلاحيات' : 'عرض الصلاحيات']));
+  // The role is a default one: the Admin edits its name too, and nobody deletes it.
+  const foot = await words(window, '.ams-drawer__foot button');
+  check('its buttons: to the page, the name for who may edit it, and restoring only a changed one', same(foot, mayEdit ? ['تعديل الصلاحيات', 'تعديل الاسم والوصف', ...(one.matchesDefault ? [] : ['استعادة الصلاحيات الافتراضية'])] : ['عرض الصلاحيات']), foot.join(' | '));
+  check('it says how it differs from its definition only when it does', (await window.locator('[data-testid="role-changed"]').count()) === (one.matchesDefault ? 0 : 1));
   const box = await window.boundingBox();
   check(phone ? 'the window fills the screen' : 'the window is at the side', phone ? box.x === 0 && box.y === 0 && box.width === 390 && box.height === 844 : box.x < 40 && box.width < 700, JSON.stringify(box));
   await pg.waitForTimeout(300);
@@ -93,15 +96,15 @@ async function walk(s, role, view, api) {
   await window.locator('[data-testid="drawer-page-link"]').click();
   await pg.waitForURL(new RegExp(`/roles/${one.id}$`));
   const page = pg.locator('app-role-page');
-  await page.locator('.ams-pm').waitFor();
+  await page.locator('[data-testid="role-module"]').first().waitFor();
   await page.locator('[data-testid="role-members"]').waitFor();
   await settled(pg);
   check('the full-page icon opens the page, with the same facts and members', (await window.count()) === 0 && same(await words(page, '.facts > div'), facts) && same(await words(page, '[data-testid="role-members"] li'), people));
-  await page.getByRole('button', { name: 'فتح الكل' }).click();
-  await settled(pg);
-  check('the permissions have their Arabic names', (await page.locator('.ams-pm').innerText()).includes(api.label), api.label);
-  const outside = (await page.locator('button').evaluateAll((els) => els.filter((e) => e.offsetParent && !e.closest('.ams-pm')).map((e) => e.innerText.trim()))).filter((b) => EDITS.test(b));
-  const free = await page.locator('.ams-pm__row button:not([disabled])').count();
+  // The page opens on the module the role has most of: for the HR role its own, where this permission is.
+  check('the permissions have their Arabic names', (await page.locator('app-role-permissions').innerText()).includes(api.label), api.label);
+  check(phone ? 'the modules stand one under the other' : 'the modules stand at the side, one shown', (await page.locator('[data-testid="role-rail"]').count()) === (phone ? 0 : 1) && (await page.locator('[data-testid="role-module"]').count()) > 1 === phone);
+  const outside = (await page.locator('button').evaluateAll((els) => els.filter((e) => e.offsetParent && !e.closest('app-role-permissions')).map((e) => e.innerText.trim()))).filter((b) => EDITS.test(b));
+  const free = await page.locator('[data-testid^="permission-row-"] input:not([disabled])').count();
   check('who only reads: a line that says so, and nothing to edit', (await page.locator('[data-testid="role-read-only"]').count()) === (mayEdit ? 0 : 1) && same(outside, mayEdit ? ['تعديل الاسم والوصف'] : []) && free > 0 === mayEdit, `${outside.join(' | ')}; ${free} free rows`);
   await pg.screenshot({ path: picture(`${role}-${view}-page`) });
   await proof.axe(s, `the page, ${view}`);

@@ -2,51 +2,46 @@
   @if (kind(); as k) {
     <ams-pill recordStatus [variant]="k.tone">{{ k.label }}</ams-pill>
   }
-  @if (detail.value(); as d) {
+  @if (role(); as d) {
     <span recordMeta>{{ description(d) }}</span>
   }
-  @if (detail.hasValue() && canUpdate()) {
+  @if (role() && canUpdate()) {
     <ams-button recordActions variant="secondary" data-testid="role-edit" (click)="startEditInfo()">تعديل الاسم والوصف</ams-button>
   }
+  @if (canRestore()) {
+    <ams-button recordActions variant="secondary" data-testid="role-restore" (click)="restoring()?.ask()">استعادة الصلاحيات الافتراضية</ams-button>
+  }
   @if (canDelete()) {
-    <ams-button recordActions variant="danger" data-testid="role-delete" (click)="deleteError.set(null); confirmDelete.set(true)">حذف الدور</ams-button>
+    <ams-button recordActions variant="danger" data-testid="role-delete" (click)="removal()?.ask()">حذف الدور</ams-button>
   }
 </ams-record-top>
 
-@if (detail.value(); as d) {
+@if (role(); as d) {
   <div class="rd" data-testid="role-detail">
     @if (!canUpdate()) {
       <p class="rd-only-reads" role="note" data-testid="role-read-only">للعرض فقط. تعديل الأدوار لمدير النظام.</p>
     }
+    @if (detail.failure(); as why) {
+      <ams-load-error [compact]="true" [message]="why" (retried)="detail.reload()" />
+    }
+    @if (change(); as c) {
+      <app-role-changed [change]="c" />
+    }
+    <app-role-copy-failed [role]="d" />
     <ams-card heading="بيانات الدور">
       <app-role-facts [role]="d" [memberCount]="members.value()?.length ?? null" />
     </ams-card>
 
-    <ams-card heading="الصلاحيات" subheading="ما يستطيع أعضاء هذا الدور فعله.">
-      @if (catalogResource.hasValue()) {
-        <ams-permission-matrix
-          mode="boolean"
-          [catalog]="catalog()"
-          [rows]="permissionRows()"
-          [readOnly]="!canUpdate()"
-          (stateChanged)="onPermissionChanged($event)"
-        />
-      } @else if (catalogResource.error()) {
-        <ams-load-error [compact]="true" message="تعذّر تحميل الصلاحيات." (retried)="catalogResource.reload()" />
+    <section class="rd-permissions" aria-label="الصلاحيات">
+      <h2>الصلاحيات</h2>
+      @if (catalog.value(); as entries) {
+        <app-role-permissions [role]="d" [catalog]="entries" [members]="members.value() ?? null" />
+      } @else if (catalog.error()) {
+        <ams-load-error [compact]="true" message="تعذّر تحميل الصلاحيات." (retried)="catalog.reload()" />
       } @else {
         <ams-loading [compact]="true" />
       }
-      @if (permissionsError(); as msg) {
-        <p class="rd-error">{{ msg }}</p>
-      }
-      @if (permissionsDirty() && canUpdate()) {
-        <div class="rd-save">
-          <span>لديك تغييرات غير محفوظة.</span>
-          <ams-button variant="primary" size="sm" [disabled]="savingPermissions()" (click)="askSavePermissions()">حفظ التغييرات</ams-button>
-          <ams-button variant="ghost" size="sm" (click)="resetPermissions()">تراجع</ams-button>
-        </div>
-      }
-    </ams-card>
+    </section>
 
     <!-- Read-only: roles are assigned from the employee's own profile (HR.Employees.AssignRoles). -->
     <ams-card heading="الأعضاء" subheading="يُسنَد الدور من ملف الموظف نفسه.">
@@ -54,70 +49,32 @@
     </ams-card>
   </div>
 
-  <!--
-    C5: a system role's `name` is locked (Role.SystemRoleCannotBeRenamed) but nameAr and description stay editable;
-    the disabled name input still sends its unchanged value (UpdateRoleCommand requires Name).
-  -->
   <ams-dialog
-    [open]="editingInfo()"
-    (openChange)="!$event && editingInfo.set(false)"
-    title="تعديل الدور"
+    [(open)]="editingInfo"
+    title="تعديل الاسم والوصف"
     [subtitle]="roleLabel(d.name, d.nameAr)"
-    saveLabel="حفظ"
-    [busy]="savingInfo()"
+    saveLabel="حفظ الدور"
+    [fullOnPhone]="true"
+    [busy]="roleForm()?.busy() ?? false"
+    [dirty]="roleForm()?.dirty() ?? false"
     testId="role-info"
-    (saved)="saveInfo()"
+    (saved)="roleForm()?.submit()"
   >
-    <div class="rd-form">
-      <ams-field label="رمز الدور (معرّف فريد)" [value]="infoForm().name" [disabled]="d.isSystemRole" (valueChange)="updateInfoField('name', $any($event))" />
-      <ams-field label="اسم الدور" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-      <ams-field label="الوصف" [value]="infoForm().description" (valueChange)="updateInfoField('description', $any($event))" />
-      @if (infoError(); as msg) {
-        <p class="rd-error">{{ msg }}</p>
-      }
-    </div>
+    @if (editingInfo()) {
+      <app-role-form [role]="d" (saved)="editingInfo.set(false)" />
+    }
   </ams-dialog>
 
-  <!-- FIX-I1: the permission save is confirmed with what changes and who it reaches. -->
-  <ams-confirm-dialog
-    [(open)]="confirmSave"
-    title="حفظ صلاحيات الدور"
-    [description]="'يسري التغيير على ' + (members.hasValue() ? memberCount() + ' عضو' : 'كل أعضاء الدور') + ' في الدور «' + roleLabel(d.name, d.nameAr) + '» من دخولهم التالي.'"
-    confirmLabel="حفظ"
-    [danger]="changeLines().removed.length > 0"
-    [busy]="savingPermissions()"
-    (confirmed)="savePermissions()"
-  >
-    @if (changeLines().added.length > 0) {
-      <h3 class="rd-change-title">تُضاف ({{ changeLines().added.length }})</h3>
-      <ul class="rd-change-list" data-testid="role-save-added">
-        @for (p of changeLines().added; track p.permission) {
-          <li>{{ p.label }}</li>
-        }
-      </ul>
-    }
-    @if (changeLines().removed.length > 0) {
-      <h3 class="rd-change-title">تُزال ({{ changeLines().removed.length }})</h3>
-      <ul class="rd-change-list" data-testid="role-save-removed">
-        @for (p of changeLines().removed; track p.permission) {
-          <li>{{ p.label }}</li>
-        }
-      </ul>
-    }
-  </ams-confirm-dialog>
-
-  <ams-confirm-dialog
-    [(open)]="confirmDelete"
-    title="حذف الدور"
-    [description]="deleteError() ?? 'سيُحذف الدور «' + roleLabel(d.name, d.nameAr) + '». لا يمكن التراجع عن ذلك.'"
-    confirmLabel="حذف"
-    [busy]="deleting()"
-    (confirmed)="deleteRole()"
-  />
-} @else if (missing()) {
+  @if (change(); as c) {
+    <app-role-restore [role]="d" [change]="c" [memberCount]="members.value()?.length ?? null" [unsaved]="(editor()?.changeCount() ?? 0) > 0" (restored)="editor()?.discard()" />
+  }
+  <app-role-delete [role]="d" [memberCount]="members.value()?.length ?? null" (deleted)="deleted.emit()" />
+} @else if (detail.missing()) {
   <p class="rd-state" role="status" data-testid="role-missing">هذا الدور غير موجود.</p>
-} @else if (detail.error()) {
+} @else if (detail.failure()) {
   <ams-load-error message="تعذّر تحميل بيانات الدور." (retried)="detail.reload()" />
 } @else {
   <ams-loading />
 }
+
+<ams-leave-confirm />

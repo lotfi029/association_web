@@ -1,0 +1,280 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+
+  &__search {
+    flex: 1 1 260px;
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s4);
+
+  @include bp.bp-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rail,
+.module {
+  overflow: clip;
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.rail {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--s4));
+
+  button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s2);
+    width: 100%;
+    padding: var(--s3) var(--s4);
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    & + button {
+      border-top: 1px solid var(--border);
+    }
+
+    &:hover {
+      background: var(--hover);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--accent-bg);
+      font-weight: 700;
+    }
+  }
+}
+
+.rail button:focus-visible,
+.module h3 button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.count {
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  font-weight: 500;
+}
+
+.bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--muted);
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+}
+
+.modules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.module {
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    min-height: 56px;
+    padding-inline: var(--s4) var(--s2);
+  }
+
+  h3 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--heading);
+    font-size: var(--fs-search);
+    font-weight: 700;
+  }
+
+  h3 button {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    width: 100%;
+    min-height: var(--ctl-h-touch);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--s4);
+  padding: var(--s4) var(--s2);
+  border-top: 1px solid var(--border);
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 var(--s3) var(--s1);
+  color: var(--heading);
+  font-weight: 700;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--ctl-h-touch);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: inherit;
+  }
+
+  &--locked {
+    cursor: default;
+
+    &:hover {
+      background: none;
+    }
+  }
+
+  &--changed,
+  &--changed:hover {
+    background: var(--warning-bg);
+  }
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    small {
+      display: block;
+      color: var(--text-2);
+      font-size: var(--fs-sm);
+    }
+  }
+
+  &__change {
+    color: var(--accent-fg);
+    font-size: var(--fs-sm);
+
+    &--removed {
+      color: var(--danger);
+    }
+  }
+}
+
+.none {
+  margin: 0;
+  padding: var(--s6) var(--s4);
+  color: var(--text-2);
+  text-align: center;
+}
+
+// In sight while the permissions scroll; where the phone frame's module bar is (57px), above it.
+.save {
+  position: sticky;
+  bottom: var(--s4);
+  z-index: var(--z-bar);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-modal);
+
+  @include bp.bp-narrow {
+    bottom: calc(57px + env(safe-area-inset-bottom) + var(--s2));
+  }
+
+  &__text {
+    display: grid;
+    flex: 1 1 260px;
+    gap: var(--s1);
+
+    span {
+      color: var(--text-2);
+      font-size: var(--fs-sm);
+    }
+  }
+
+  &__buttons {
+    display: flex;
+    gap: var(--s2);
+  }
+
+  @include bp.bp-phone {
+    &__buttons {
+      display: grid;
+      flex: 1 1 100%;
+      grid-template-columns: 2fr 1fr;
+    }
+  }
+}
+
+.refused,
+.save__text .refused {
+  margin: 0;
+  color: var(--danger);
+}

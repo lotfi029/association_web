@@ -8,12 +8,14 @@ import { HrPermissions, IdentityPermissions } from '@core/permissions/permission
 import { PermissionService } from '@core/permissions/permission.service';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
+import { ExceptionWrites } from '@data/hr/exception-writes';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
 import type { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsField } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { FocusReturn } from '@ui/overlay/focus-return';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
@@ -22,6 +24,8 @@ import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/
 import { countAr } from '@util/date';
 import { safeHttpResource } from '@util/safe-resource';
 import { EmployeeCreateForm } from '../create/employee-create-form';
+import { employeeNeeds, isLocked, type EmployeeNeed } from '../employee-needs';
+import { EmployeeUnlock } from '../employee-unlock';
 import { EmployeeRecord } from '../record/employee-record';
 import {
   DepartmentSummary,
@@ -64,13 +68,14 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'roles', label: 'الأدوار' },
   { key: 'access', label: 'الدخول' },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
+  { key: 'need', label: 'المطلوب الآن', stackRole: 'action' },
 ];
 
 const STATUS_TONES: Record<EmploymentStatus, PillVariant> = { Active: 'success', Inactive: 'info', Suspended: 'warning', Terminated: 'archived' };
 
 /**
  * «الموظفون» (association_docs#173): three counts that filter, the departments with their people, a search and «تصفية», then
- * the employees in a table with their roles, sign-in and status (cards on a phone). A row opens the person
+ * the employees in a table with their roles, sign-in, status and what each needs now (cards on a phone). A row opens the person
  * in the side window (`?open=<id>`), whose full-page icon opens `/employees/:id`. The roles show only to who may read a
  * person's roles: the API sends them to nobody else.
  */
@@ -93,6 +98,7 @@ const STATUS_TONES: Record<EmploymentStatus, PillVariant> = { Active: 'success',
     EmployeeRecord,
     NgComponentOutlet,
   ],
+  providers: [EmployeeUnlock],
   templateUrl: './employees-list.html',
   styleUrl: './employees-list.scss',
 })
@@ -145,6 +151,7 @@ export class EmployeesListPage {
   });
   protected readonly items = computed(() => this.page()?.items ?? []);
   protected readonly totalCount = computed(() => this.page()?.totalCount ?? 0);
+  protected readonly noticeDays = computed(() => this.page()?.exceptionNoticeDays ?? null);
 
   // ---- the counts: a page-of-one read each (only the total is used), over everyone the user may see ----
   private readonly everyone = this.countOf({});
@@ -196,6 +203,9 @@ export class EmployeesListPage {
       .pipe(debounceTime(300), takeUntilDestroyed())
       .subscribe((text) => this.search.set(text.trim()));
 
+    // The end of an exception stands in its row.
+    inject(ExceptionWrites).onEach(() => this.employees.reload());
+
     openOnNewParam(() => this.canCreate(), () => true, () => this.showCreateForm.set(true));
   }
 
@@ -212,9 +222,39 @@ export class EmployeesListPage {
     for (const count of [this.everyone, ...this.tiles.map((t) => t.count)]) count.reload();
   }
 
-  /** The person whose window opens past «الملف»: just added, at «الدخول والأدوار» to go on with the sign-in, or picked in the
-   * notice, at «الصلاحيات الخاصة». */
-  protected readonly startAt = signal<{ readonly id: string; readonly tab: 'access' | 'exceptions' } | null>(null);
+  /** The person whose window opens past «الملف»: just added, at «الدخول والأدوار» to go on with the sign-in, picked in the
+   * notice, at «الصلاحيات الخاصة», or opened by the button of what they need. */
+  private readonly startAt = signal<{ readonly id: string; readonly tab: 'access' | 'exceptions'; readonly step?: 'role' } | null>(null);
+  protected readonly start = computed(() => (this.startAt()?.id === this.opened.id() ? this.startAt() : null));
+
+  // ---- «المطلوب الآن»: the first need of each row, with its button ----
+  protected readonly unlocking = inject(EmployeeUnlock);
+  private readonly focusReturn = inject(FocusReturn);
+  private readonly needs = computed(
+    () =>
+      new Map(
+        this.items().map((e) => [e.id, employeeNeeds(e, this.permissions)[0]]),
+      ),
+  );
+  protected needOf(e: EmployeeListItem): EmployeeNeed | undefined {
+    return this.needs().get(e.id);
+  }
+
+  protected act(e: EmployeeListItem, need: EmployeeNeed): void {
+    if (need.kind === 'locked') void this.unlock(e);
+    else if (need.kind === 'exception') this.openExceptions(e.id);
+    else if (need.kind === 'noRole') {
+      this.startAt.set({ id: e.id, tab: 'access', step: 'role' });
+      this.opened.open(e.id);
+    }
+  }
+
+  private async unlock(e: EmployeeListItem): Promise<void> {
+    if (!(await this.unlocking.unlock(e.id, `فُك قفل حساب ${e.fullNameAr}.`))) return;
+    // The pressed button goes with the new rows, so its row takes the focus.
+    this.focusReturn.closed(e.id);
+    this.employees.reload();
+  }
 
   protected onEmployeeCreated(id: string): void {
     this.showCreateForm.set(false);
@@ -227,6 +267,12 @@ export class EmployeesListPage {
     this.startAt.set({ id, tab: 'exceptions' });
     this.opened.open(id);
   };
+
+  private readonly record = viewChild(EmployeeRecord);
+  /** The route's `leaveGuard` asks here, through the hub. */
+  mayLeave(): boolean {
+    return this.record()?.mayLeave() ?? true;
+  }
 
   protected closePerson(): void {
     this.startAt.set(null);
@@ -271,6 +317,7 @@ export class EmployeesListPage {
       case 'roles':
         return e.roleNamesAr?.join('، ') || '—';
       case 'access':
+        if (isLocked(e)) return 'مقفل';
         return e.hasSystemAccess ? 'لديه دخول' : 'بلا دخول';
       case 'status':
         return EMPLOYMENT_STATUS_LABELS_AR[e.employmentStatus as EmploymentStatus] ?? '—';
@@ -281,6 +328,11 @@ export class EmployeesListPage {
 
   protected statusTone(e: EmployeeListItem): PillVariant {
     return STATUS_TONES[e.employmentStatus as EmploymentStatus] ?? 'neutral';
+  }
+
+  protected accessTone(e: EmployeeListItem): PillVariant {
+    if (isLocked(e)) return 'danger';
+    return e.hasSystemAccess ? 'success' : 'neutral';
   }
 
   protected initials(name: string): string {

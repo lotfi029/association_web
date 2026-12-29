@@ -8,7 +8,15 @@ import { failedCalls, latinWords, launch, log, login, Proof, ROLES, settled, vis
 
 ROLES.Manager = 'kproof.manager@local';
 const VIEWS = { desktop: {}, phone: { viewport: { width: 390, height: 844 }, touch: true } };
-const ALL = ['الموظف', 'القسم', 'الأدوار', 'الدخول', 'الحالة'];
+const NEED = 'المطلوب الآن';
+const ALL = ['الموظف', 'القسم', 'الأدوار', 'الدخول', 'الحالة', NEED];
+/** What a row of the API needs first, as the start of its words («استثناء ينتهي» goes on with the day). */
+function needOf(e) {
+  if (e.hasSystemAccess && e.lockoutEnd && new Date(e.lockoutEnd) > new Date()) return 'الحساب مقفل';
+  if (e.hasSystemAccess && e.hasRole === false) return 'دخول بلا دور';
+  if (e.exceptionEndsAt) return 'استثناء ينتهي';
+  return e.hasSystemAccess && e.mustChangePassword ? 'كلمة مرور مؤقتة' : '';
+}
 const NATIONAL_IDS = ['29002020199311', '29002020199321'];
 const proof = new Proof('emps');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -49,9 +57,18 @@ async function walk(s, role, view) {
   await pg.locator(first).first().waitFor();
   await settled(pg);
 
-  const want = role === 'Manager' ? ALL.filter((c) => c !== 'الأدوار') : ALL;
+  // A card has the need in its foot, with no title over it.
+  const want = ALL.filter((c) => (role !== 'Manager' || c !== 'الأدوار') && (!phone || c !== NEED));
   const heads = phone ? ['الموظف', ...(await words(`${first}:first-child dt`)), 'الحالة'] : await words('[data-testid="employees-table"] thead th');
   check('the columns', same([...heads].sort(), [...want].sort()), heads.join(' | '));
+  const listed = await must(role, 'GET', '/api/employees?page=0&pageSize=20');
+  const needs = await pg.$$eval(first, (els) => els.map((e) => [e.dataset.rowId, e.querySelector('.need strong')?.innerText.trim() ?? '']));
+  const wrong = listed.items.filter((e) => {
+    const said = needs.find(([id]) => id === e.id)?.[1];
+    return said === undefined || (needOf(e) ? !said.startsWith(needOf(e)) : said !== '');
+  });
+  check('each row says what the person needs first = the API', wrong.length === 0, wrong.map((e) => `${e.employeeNumber}: ${needOf(e) || '-'}`).join(' | '));
+  if (role === 'Manager') check('and nothing of exceptions for a department manager', listed.exceptionNoticeDays === null && listed.items.every((e) => e.exceptionEndsAt === null));
   check('«موظف جديد» only for who may add', (await pg.getByRole('button', { name: 'موظف جديد' }).count()) === (role === 'Manager' ? 0 : 1));
 
   const figures = await words('ams-stat-card b');

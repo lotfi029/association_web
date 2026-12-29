@@ -35,7 +35,6 @@ import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { type ActionTile, AmsActionTiles } from '@ui/action-tiles/action-tiles';
 import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { AmsPermissionMatrix, PermissionMatrixEntry, PermissionMatrixRow } from '@ui/permission-matrix/permission-matrix';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsUseBy } from '@ui/use-by/use-by';
@@ -88,7 +87,6 @@ interface PagedTableDemoRow {
     AmsTabs,
     AmsAttentionList,
     AmsPagedTable,
-    AmsPermissionMatrix,
     AmsPill,
     AmsStatusFlow,
     AmsUseBy,
@@ -355,22 +353,6 @@ interface PagedTableDemoRow {
         </div>
       </ams-card>
 
-      <ams-card heading="مصفوفة الصلاحيات">
-        <p class="ds__note">وضع ثلاثي الحالة (H5):</p>
-        <ams-permission-matrix
-          [catalog]="permissionMatrixDemoCatalog"
-          [rows]="permissionMatrixDemoRows"
-          mode="tri"
-          [explainable]="true"
-        />
-        <p class="ds__note">وضع منطقي (H4):</p>
-        <ams-permission-matrix
-          [catalog]="permissionMatrixDemoCatalog"
-          [rows]="permissionMatrixDemoRows"
-          mode="boolean"
-        />
-      </ams-card>
-
       <ams-card heading="الأيقونات">
         <div class="ds__row">
           @for (icon of icons; track icon) {
@@ -538,23 +520,6 @@ export class DesignSystemPage {
   ];
   protected readonly selectDemoValue = signal('');
 
-  /** A handful of entries across two modules/entities — enough to exercise grouping, the
-   * dangerous marker and the implication link without needing the real 38-row catalog. */
-  protected readonly permissionMatrixDemoCatalog: readonly PermissionMatrixEntry[] = [
-    { permission: 'Settings.View', module: 'HR', entity: 'Settings', action: 'View', labelAr: 'عرض الإعدادات', isDangerous: false },
-    { permission: 'Settings.Update', module: 'HR', entity: 'Settings', action: 'Update', labelAr: 'تعديل الإعدادات', isDangerous: false, impliedBy: 'Settings.View' },
-    { permission: 'Identity.Roles.Delete', module: 'Identity', entity: 'Roles', action: 'Delete', labelAr: 'حذف دور', isDangerous: true },
-    { permission: 'HR.Employees.AssignPermissions', module: 'HR', entity: 'Employees', action: 'AssignPermissions', labelAr: 'إسناد الصلاحيات', isDangerous: true },
-  ];
-  protected readonly permissionMatrixDemoRows: ReadonlyMap<string, PermissionMatrixRow> = new Map([
-    ['Settings.View', { state: 'inherited', note: 'عبر: HR' }],
-    ['Settings.Update', { state: 'granted', dirty: true }],
-    ['Identity.Roles.Delete', { state: 'denied' }],
-    [
-      'HR.Employees.AssignPermissions',
-      { state: 'inherited', grantLocked: true, lockedReason: 'لا تملك هذه الصلاحية بنفسك.' },
-    ],
-  ]);
   protected readonly icons = Object.keys(ICON_PATHS) as IconName[];
 
   // ─── M0 demo state — ams-paged-table ────────────────────────────────────────────────────────

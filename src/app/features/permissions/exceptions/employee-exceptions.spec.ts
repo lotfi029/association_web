@@ -31,6 +31,7 @@ const source = (permission: string, over: Over = {}): PermissionSource => ({
   isGranted: false,
   overrideState: 'Inherited',
   grantingRoles: [],
+  grantingRoleNamesAr: [],
   expiresAt: null,
   isLapsed: false,
   reason: null,

@@ -9,7 +9,7 @@ const INSIDE = {
   AmsCalendar: 'ams-field (date) and ams-date-range',
   AmsDateInput: 'ams-field (date)',
   AmsFitRows: 'ams-list-frame',
-  AmsRovingRadio: 'ams-segmented and ams-permission-matrix',
+  AmsRovingRadio: 'ams-segmented',
   AmsTableGroup: 'ams-report-shell',
   AmsWholeRows: 'ams-list-frame',
 };

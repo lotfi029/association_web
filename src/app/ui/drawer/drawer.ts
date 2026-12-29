@@ -56,12 +56,15 @@ export interface DrawerChip {
     <ng-template #figure><ng-content select="[amsDrawerFigure]" /></ng-template>
     <ng-template #foot><ng-content select="[amsDrawerFoot]" /></ng-template>
     <ng-template #sub><ng-content select="[amsDrawerSub]" /></ng-template>
+    <!-- What the record asks for now, above its tabs. -->
+    <ng-template #lead><ng-content select="[amsDrawerLead]" /></ng-template>
     <!-- On a page frame these two stay in the frame's top, and only the content scrolls. -->
     <ng-template #tabStrip><ams-tabs label="أقسام الملف" [tabs]="pageTabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" /></ng-template>
     <ng-template #ends><div class="ams-drawer__foot ams-drawer__foot--frame ams-main"><ng-container [ngTemplateOutlet]="foot" /></div></ng-template>
     @if (page) {
       @if (open()) {
         <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
+          <div class="ams-drawer__lead"><ng-container [ngTemplateOutlet]="lead" /></div>
           @if (pageTabs().length > 1 && !frame) {
             <ng-container [ngTemplateOutlet]="tabStrip" />
           }
@@ -152,6 +155,7 @@ export interface DrawerChip {
               <ams-segmented label="ارتفاع النافذة" [options]="heightOptions" [value]="heightValue()" (valueChange)="onHeightPick($event)" />
             </div>
           }
+          <div class="ams-drawer__lead"><ng-container [ngTemplateOutlet]="lead" /></div>
 
           @if (tabs().length) {
             <!-- The prefix: the page under the window may have tabs of the same names. -->

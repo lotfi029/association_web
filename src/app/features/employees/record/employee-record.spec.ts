@@ -17,6 +17,9 @@ class ExceptionsStub {
   readonly employee = input<string | null>(null);
   readonly personName = input('');
   readonly readOnly = input(false);
+  readonly signsIn = input(true);
+  readonly showAll = input<(() => void) | null>(null);
+  readonly asOf = input(0);
 }
 
 /** The list, as far as the window is concerned: the open person is in the address. */
@@ -49,6 +52,8 @@ const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   lockoutEnd: null,
   address: 'سنورس',
   mayManage: true,
+  hasRole: true,
+  roleNamesAr: ['موظف'],
   canHoldRoles: true,
   ...over,
 });
@@ -103,7 +108,7 @@ async function open(held: readonly string[], { url = '/employees?open=e1', me = 
   return { harness, http, root, settle, press, buttons, facts, tabs, text: () => (root.textContent ?? '').replace(/\s+/g, ' '), why: () => root.querySelector('[data-testid="employee-why"]')?.textContent?.trim() ?? null };
 }
 
-const ACCOUNT = ['تغيير الحالة', 'إعادة تعيين كلمة المرور', 'إلغاء صلاحية الدخول', 'إسناد دور', 'إزالة دور محاسب'];
+const ACCOUNT = ['تغيير الحالة', 'إعادة تعيين كلمة المرور', 'إلغاء الدخول', 'إسناد دور', 'إزالة دور محاسب'];
 
 describe('EmployeeRecord', () => {
   beforeEach(() => {
@@ -159,7 +164,7 @@ describe('EmployeeRecord', () => {
     TestBed.resetTestingModule();
     const locked = await open(HR, { people: { e1: person({ mayManage: false, lockoutEnd: '2999-01-01T00:00:00Z' }) } });
     await locked.press('الدخول والأدوار');
-    expect(locked.buttons()).not.toContain('إلغاء القفل');
+    expect(locked.buttons()).not.toContain('فك القفل');
     TestBed.resetTestingModule();
     const without = await open(HR, { people: { e1: person({ mayManage: false, hasSystemAccess: false }) } });
     await without.press('الدخول والأدوار');

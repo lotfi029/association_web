@@ -3,7 +3,6 @@ import { Component, computed, effect, inject, input, signal, untracked, viewChil
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { IdentityPermissions } from '@core/permissions/permissions';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
@@ -12,10 +11,11 @@ import { cairoDateOf, formatDateOnly } from '@util/date';
 import { permissionModuleAr } from '@util/permission-modules';
 import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
+import { EmployeeReach } from '../everything/employee-reach';
 import type { PermissionCatalogEntry, PermissionMap, PermissionSource } from '../models/permission.model';
 import { PermissionApiService } from '../services/permission-api.service';
 import { ExceptionForm } from './exception-form';
-import { ExceptionRules, type PersonPermission } from './exception-rules';
+import { exceptionRules, type PersonPermission } from './exception-rules';
 
 interface ExceptionRow {
   readonly permission: string;
@@ -36,7 +36,7 @@ interface ExceptionRow {
  */
 @Component({
   selector: 'app-employee-exceptions',
-  imports: [AmsButton, AmsConfirmDialog, AmsPill, AmsQuickCreate, ExceptionForm],
+  imports: [AmsButton, AmsConfirmDialog, AmsPill, AmsQuickCreate, EmployeeReach, ExceptionForm],
   templateUrl: './employee-exceptions.html',
   styleUrl: './employee-exceptions.scss',
 })
@@ -49,6 +49,12 @@ export class EmployeeExceptions {
   readonly employee = input.required<string>();
   readonly personName = input('');
   readonly readOnly = input(false);
+  /** False: what the person holds does not work, as they have no sign-in. */
+  readonly signsIn = input(true);
+  /** Opens «كل ما يستطيع فعله» in the record around this tab (association_docs#181). */
+  readonly showAll = input<(() => void) | null>(null);
+  /** Goes up when the person's roles may have changed: what they can do is then read again. */
+  readonly asOf = input(0);
 
   private readonly catalog = safeHttpResource<readonly PermissionCatalogEntry[]>(() => '/api/permissions/catalog');
   private readonly map = safeHttpResource<PermissionMap>(() => `/api/employees/${this.employee()}/permissions/map`);
@@ -58,20 +64,8 @@ export class EmployeeExceptions {
     return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'تعذّر تحميل الصلاحيات الخاصة.';
   });
 
-  /** Null until both reads are here. Joined by name: the map comes in an order of its own. */
-  protected readonly rules = computed(() => {
-    const [catalog, map] = [this.catalog.value(), this.map.value()];
-    if (!catalog || !map) return null;
-    const sources = new Map(map.permissions.map((s) => [s.permission, s]));
-    return new ExceptionRules(
-      catalog.flatMap((entry) => {
-        const source = sources.get(entry.permission);
-        return source ? [{ entry, source }] : [];
-      }),
-      (permission) => this.permissions.has(permission),
-      this.permissions.has(IdentityPermissions.Roles.AssignPermissions),
-    );
-  });
+  /** Null until both reads are here. */
+  protected readonly rules = computed(() => exceptionRules(this.catalog.value(), this.map.value(), (p) => this.permissions.has(p)));
 
   protected readonly canChange = computed(() => !this.readOnly() && this.permissions.employeeId() !== this.employee());
 
@@ -111,6 +105,9 @@ export class EmployeeExceptions {
         this.adding.set(false);
         this.cancelling.set(null);
       });
+    });
+    effect(() => {
+      if (this.asOf()) untracked(() => this.map.reload());
     });
   }
 

@@ -61,14 +61,6 @@
     order: 2;
   }
 
-  /* The permission matrix's card: no frame on a phone - its rows run the page's width. */
-  :root .pm-card .ams-card.ams-card {
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: transparent;
-  }
-
   /* A department card: «تعديل» and «إلغاء التفعيل» share its last row. */
   :root .org-card__foot .ams-btn.ams-btn {
     flex: 1 1 0;

@@ -43,7 +43,9 @@ export const LEGACY_ROUTES: Route[] = LEGACY_RULES.map((rule): Route => {
       const router = inject(Router);
       const path = rule.from.replace(/:([^/]+)/g, (_, name: string) => String(params[name] ?? ''));
       const target = legacyTarget(path, stringQuery(queryParams))!;
-      return router.createUrlTree([target.path], { queryParams: target.query });
+      const { otherwise } = rule;
+      const own = !otherwise || inject(PermissionService).hasAny(otherwise.lacks);
+      return router.createUrlTree([target.path], { queryParams: own ? target.query : { ...target.query, ...otherwise.query } });
     },
   };
 });

@@ -34,7 +34,7 @@ export function orderProviders(held: readonly string[]) {
     {
       provide: ReferenceStore,
       useValue: {
-        warehouses: names(), suppliers: names([['s1', { nameAr: 'مورد الحبوب' }]]), items: names(), activeItems: names(),
+        warehouses: names(), suppliers: names([['s1', { nameAr: 'مورد الحبوب' }]]), items: names([['i1', { nameAr: 'زيت' }]]), activeItems: names(),
         units: names([['kg', { nameAr: 'كجم', allowsFractions: true }]]),
         searchSuppliers: () => Promise.resolve([{ id: 's1', nameAr: 'مورد الحبوب', supplierType: 'Vendor', isActive: true }]),
         resolveSuppliers: () => undefined, resolveItems: () => undefined,
@@ -50,20 +50,21 @@ export interface OrderWindow {
   settle(): Promise<void>;
 }
 
-/** The order's window on one side, its order read. `order: null` opens it for a new order. */
+/** The order's window on one side, its order read. */
 export async function openOrderWindow(options: {
   readonly side: 'kitchen' | 'inventory';
   readonly held: readonly string[];
-  readonly order: ReturnType<typeof order> | null;
+  readonly order: ReturnType<typeof order>;
   readonly stores?: readonly { readonly id: string; readonly nameAr: string }[];
 }): Promise<OrderWindow> {
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
-  const placement: WindowPlacement = options.side === 'kitchen' ? 'side' : 'centre';
+  // The routes of both sides open their windows at the side (`app.pages.ts`).
+  const placement: WindowPlacement = 'side';
   TestBed.configureTestingModule({ providers: [provideRouter([]), ...orderProviders(options.held), { provide: AMS_WINDOW_PLACEMENT, useValue: placement }] });
   const fixture = TestBed.createComponent(PurchaseOrderDrawer);
   fixture.componentRef.setInput('side', options.side);
   fixture.componentRef.setInput('storeOptions', options.stores ?? []);
-  fixture.componentRef.setInput('poId', options.order ? ORDER_ID : null);
+  fixture.componentRef.setInput('poId', ORDER_ID);
   fixture.componentRef.setInput('open', true);
   const http = TestBed.inject(HttpTestingController);
   const settle = async (): Promise<void> => {
@@ -72,13 +73,18 @@ export async function openOrderWindow(options: {
     fixture.detectChanges();
   };
   fixture.detectChanges();
-  if (options.order) http.expectOne(ORDER_URL).flush(options.order);
+  http.expectOne(ORDER_URL).flush(options.order);
   await settle();
   return { fixture, http, settle };
 }
 
 const visible = (root: ParentNode, text: string): HTMLButtonElement | undefined =>
   [...root.querySelectorAll('button')].find((b) => b.textContent!.trim() === text);
+
+/** The window open on top of the order's own (a confirmation, a reason, a receipt), or null. */
+export function onTop(): HTMLElement | null {
+  return [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].slice(1).at(-1) ?? null;
+}
 
 /** The button that reads `text` in the topmost window that has one. */
 export function button(text: string): HTMLButtonElement | null {

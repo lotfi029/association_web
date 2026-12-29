@@ -179,7 +179,7 @@
             @for (p of u.byProduct; track p.productId) {
               <p class="line">
                 <a [routerLink]="['/inventory/lending']" [queryParams]="{ tab: 'units' }">{{ p.productNameAr }}</a>
-                — {{ p.units }} وحدة · معارة {{ p.onLoan }} · مُكهّنة {{ p.retired }} · أُعيرت {{ p.timesLent }} مرة
+                — الأجهزة {{ p.units }} · معارة {{ p.onLoan }} · مُكهّنة {{ p.retired }} · أُعيرت {{ p.timesLent }} مرة
               </p>
             } @empty {
               <p class="muted">لا أجهزة قابلة للإعارة من هذا المتبرع.</p>

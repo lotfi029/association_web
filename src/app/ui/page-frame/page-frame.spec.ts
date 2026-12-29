@@ -145,6 +145,44 @@ describe('AmsPageFrame', () => {
   });
 });
 
+describe('the main button that comes late', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('gets its room under the content when it appears, though nothing else on the page changes its size', async () => {
+    @Component({
+      imports: [AmsPageFrame],
+      template: `<ams-page-frame><ng-container frameMain>@if (offered()) {<button type="button">شراء</button>}</ng-container><p>المحتوى</p></ams-page-frame>`,
+    })
+    class Late {
+      readonly offered = signal(false);
+    }
+    // A phone: the frame ends at 800, and a main button that is there is fixed from 740 on. An empty place is not fixed (`_frame.scss`).
+    const box = (top: number, bottom: number): DOMRect => ({ top, bottom, height: bottom - top, left: 0, right: 390, width: 390, x: 0, y: top }) as DOMRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('ams-main') ? box(740, 800) : box(0, 800);
+    });
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(() => [box(0, 800)] as unknown as DOMRectList);
+    const styleOf = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((e) => {
+      const style = styleOf(e);
+      if (!e.classList.contains('ams-main') || e.childElementCount === 0) return style;
+      return new Proxy(style, { get: (of, name) => (name === 'position' ? 'fixed' : (Reflect.get(of, name) as unknown)) });
+    });
+    const drawn = () => new Promise((r) => requestAnimationFrame(() => r(null)));
+    const fixture = TestBed.createComponent(Late);
+    fixture.detectChanges();
+    await drawn();
+    fixture.detectChanges();
+    const under = (): string => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('ams-page-frame')!.style.getPropertyValue('--frame-under');
+    expect(under()).toBe('0px');
+    fixture.componentInstance.offered.set(true);
+    fixture.detectChanges();
+    await drawn();
+    fixture.detectChanges();
+    expect(under()).toBe('60px');
+  });
+});
+
 describe('givesFrame: two parts for one place of the frame', () => {
   it('the second one gets the place when the first one leaves it', () => {
     @Component({ template: `<ng-template #part />` })

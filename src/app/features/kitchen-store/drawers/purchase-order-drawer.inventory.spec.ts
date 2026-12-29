@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastBus } from '@util/toast-bus';
-import { ORDER_ID, ORDER_URL, button, control, openOrderWindow, order, orderLine, type } from './order-window.fixture';
+import { ORDER_ID, ORDER_URL, button, control, onTop, openOrderWindow, order, orderLine, type } from './order-window.fixture';
 
 const MANAGE = 'Inventory.PurchaseOrders.Manage';
 const RECEIVE_ENTRY = 'Inventory.StockEntries.Create';
@@ -14,36 +14,24 @@ const MADE = 'انقطع الاتصال قبل وصول الرد، ثم تبيّ
 const MAYBE = 'انقطع الاتصال قبل وصول الرد، وقد يكون الاستلام سُجّل. راجع حالته قبل المحاولة مرة أخرى.';
 const ALREADY = [{ title: 'Kitchen.RequestAlreadySaved', detail: SAVED, status: 409 }, { status: 409, statusText: 'Conflict' }] as const;
 
-/** association_docs#97: the window is shared with the kitchen, whose steps moved into the rows. The inventory's did not. */
-describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
+/** association_docs#241: the window is shared with the kitchen; the inventory's also has the date the goods are needed by, the
+ * receipts, and the receipt of its own stock. */
+describe('PurchaseOrderDrawer on the inventory side', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  const actions = (): string[] => [...document.querySelectorAll('.doc-actions button')].map((b) => b.textContent!.trim());
+  const main = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const actions = (): string[] => [...main().querySelectorAll('.ams-drawer__foot button')].map((b) => b.textContent!.trim());
 
-  it('a new order is a draft without items: the store, the supplier and the notes', async () => {
-    const { http, settle } = await openOrderWindow({ side: 'inventory', held: [MANAGE], order: null, stores: [{ id: 'w1', nameAr: 'المخزن الرئيسي' }] });
-    expect(document.querySelector('[role="dialog"] h2')!.textContent).toBe('أمر شراء يدوي');
-    expect(actions()).toEqual(['إنشاء المسودة']);
-    type(control('ملاحظات (اختياري)'), 'عاجل');
-    button('إنشاء المسودة')!.click();
-    const sent = http.expectOne('/api/inventory/purchase-orders');
-    expect(sent.request.body).toEqual({ warehouseId: 'w1', supplierId: null, notes: 'عاجل' });
-    sent.flush({ id: ORDER_ID });
-    await settle();
-    http.expectOne(ORDER_URL);
-  });
 
-  it('a draft starts only after its confirmation, in a centred window', async () => {
+  it('is named by its supplier, and a draft is confirmed in one press with no window on top', async () => {
     const { http, settle } = await openOrderWindow({ side: 'inventory', held: [MANAGE], order: order() });
-    expect(document.querySelector('[role="dialog"] h2')!.textContent).toBe('PO_000042 · أمر شراء');
-    expect(actions()).toEqual(['بدء التنفيذ', 'طباعة التقرير', 'إلغاء']);
-    button('بدء التنفيذ')!.click();
-    await settle();
-    http.expectNone(`${ORDER_URL}/send`);
-    const confirm = document.querySelector('.ams-dialog')!;
-    expect(confirm.textContent).toContain('مورد الحبوب');
-    button('بدء التنفيذ')!.click();
+    expect(main().querySelector('h2')!.textContent).toBe('شراء من مورد الحبوب');
+    expect(main().querySelector('[data-testid="drawer-head"]')!.textContent).toContain('PO_000042');
+    expect(actions()).toEqual(['تأكيد الأمر', 'طباعة التقرير', 'إلغاء الأمر']);
+    button('تأكيد الأمر')!.click();
     expect(http.expectOne(`${ORDER_URL}/send`).request.method).toBe('PUT');
+    await settle();
+    expect(onTop()).toBeNull();
   });
 
   it('a draft takes and loses items', async () => {
@@ -57,9 +45,9 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
 
   it('receiving into the store is the purchase receipt\'s page', async () => {
     await openOrderWindow({ side: 'inventory', held: [MANAGE, RECEIVE_ENTRY], order: order({ status: 'InProgress', toKitchen: false }) });
-    expect(actions()).toEqual(['استلام في المخزن', 'طباعة التقرير', 'إلغاء']);
+    expect(actions()).toEqual(['استلام', 'طباعة التقرير', 'إلغاء الأمر']);
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    button('استلام في المخزن')!.click();
+    button('استلام')!.click();
     expect(go).toHaveBeenCalledWith(['/inventory/documents/new'], { queryParams: { type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId: ORDER_ID } });
   });
 
@@ -67,11 +55,11 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
     const { http, settle } = await openOrderWindow({
       side: 'inventory', held: [MANAGE, KITCHEN_RECEIVE], order: order({ status: 'InProgress', lines: [orderLine({ receivedQuantity: 1, estimatedUnitCost: 30 })] }),
     });
-    expect(actions()).toEqual(['استلام في المطبخ', 'طباعة التقرير', 'إلغاء']);
+    expect(actions()).toEqual(['استلام في المطبخ', 'طباعة التقرير', 'إلغاء الأمر']);
     expect(document.querySelector('input[type="number"]')).toBeNull();
     button('استلام في المطبخ')!.click();
     await settle();
-    const dialog = document.querySelector('.ams-dialog')!;
+    const dialog = onTop()!;
     expect(control('كمية أرز', dialog).value).toBe('4');
     expect(control('سعر أرز', dialog).value).toBe('30');
     button('تأكيد الاستلام')!.click();
@@ -105,7 +93,7 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
       await start();
       return { ...shown, start, receive, reread };
     };
-    const dialog = () => document.querySelector('.ams-dialog');
+    const dialog = onTop;
     const alert = () => dialog()?.querySelector('[role="alert"]')?.textContent?.trim();
 
     it('is kept after a lost answer, and is new when the window is opened again', async () => {
@@ -175,7 +163,7 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
     });
     button('استلام في المطبخ')!.click();
     await settle();
-    const dialog = document.querySelector('.ams-dialog')!;
+    const dialog = onTop()!;
     const total = () => [...dialog.querySelectorAll('p')].find((p) => p.textContent!.includes('إجمالي الفاتورة'))!.querySelector('strong')!.textContent!.trim();
     expect(total()).toBe('—');
     type(control('كمية زيت', dialog), '0');
@@ -189,12 +177,108 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
 
   it('closing short and cancelling ask for a reason', async () => {
     const { http, settle } = await openOrderWindow({ side: 'inventory', held: [MANAGE], order: order({ status: 'PartiallyReceived' }) });
-    expect(actions()).toEqual(['إغلاق بما استُلم', 'طباعة التقرير']);
+    expect(actions()).toEqual(['طباعة التقرير', 'إغلاق بما استُلم']);
     button('إغلاق بما استُلم')!.click();
     await settle();
-    type(document.querySelector('.ams-reason-dialog textarea')!, 'المورد توقف');
+    type(onTop()!.querySelector('textarea')!, 'المورد توقف');
     button('إغلاق')!.click();
     await settle();
     expect(http.expectOne(`${ORDER_URL}/close-short`).request.body).toEqual({ reason: 'المورد توقف' });
+  });
+
+  /** What the window says of the order, by its label. */
+  const fact = (label: string): string | undefined =>
+    [...main().querySelectorAll('.deflist dt')].find((dt) => dt.textContent!.trim() === label)?.nextElementSibling?.textContent?.replace(/[\u2066-\u2069]/g, '').trim();
+  const opened = (held: readonly string[], over: Record<string, unknown> = {}) => openOrderWindow({ side: 'inventory', held, order: order({ toKitchen: false, ...over }) });
+
+  it('says when the goods are needed by, and that the day has passed while they are still to come', async () => {
+    await opened([MANAGE], { status: 'InProgress', requestedDeliveryDate: '2026-01-05' });
+    expect(fact('مطلوب قبل')).toBe('05/01/2026');
+    expect(main().querySelector('[data-testid="po-late"]')!.textContent!.replace(/[\u2066-\u2069]/g, '')).toContain('مضى موعد التوريد: 05/01/2026');
+    TestBed.resetTestingModule();
+    await opened([MANAGE], { status: 'Received', requestedDeliveryDate: '2026-01-05' });
+    expect(main().querySelector('[data-testid="po-late"]')).toBeNull();
+    TestBed.resetTestingModule();
+    await opened([MANAGE], { status: 'InProgress' });
+    expect(fact('مطلوب قبل')).toBe('—');
+  });
+
+  it('a draft whose day has passed says beside the date that it was not confirmed, not in red', async () => {
+    await opened([MANAGE], { status: 'Draft', requestedDeliveryDate: '2026-01-05' });
+    expect(fact('مطلوب قبل')).toBe('05/01/2026 فات موعده ولم يُؤكَّد');
+    expect(main().querySelector('[data-testid="po-late"]')).toBeNull();
+    TestBed.resetTestingModule();
+    await opened([MANAGE], { status: 'Draft', requestedDeliveryDate: '2099-01-05' });
+    expect(fact('مطلوب قبل')).toBe('05/01/2099');
+  });
+
+  it('a draft\'s date is typed, changed and cleared with its supplier and notes', async () => {
+    const { http, settle } = await opened([MANAGE], { requestedDeliveryDate: '2027-01-05' });
+    const save = async (text: string) => {
+      button('تعديل البيانات')!.click();
+      await settle();
+      const date = control('مطلوب قبل (اختياري)');
+      const was = date.value;
+      type(date, text);
+      date.dispatchEvent(new Event('change'));
+      date.dispatchEvent(new Event('blur'));
+      await settle();
+      button('حفظ')!.click();
+      const sent = http.expectOne((r) => r.method === 'PUT' && r.url === ORDER_URL);
+      sent.flush(null);
+      await settle();
+      http.expectOne(ORDER_URL).flush(order({ toKitchen: false, requestedDeliveryDate: '2027-01-05' }));
+      await settle();
+      return [was, sent.request.body] as const;
+    };
+    expect(await save('20/01/2027')).toEqual(['05/01/2027', { warehouseId: 'w1', supplierId: 's1', notes: null, requestedDeliveryDate: '2027-01-20' }]);
+    expect((await save(''))[1]).toEqual({ warehouseId: 'w1', supplierId: 's1', notes: null, requestedDeliveryDate: null });
+  });
+
+  describe('its receipts', () => {
+    const READ = 'Inventory.StockEntries.View';
+    const LIST = '/api/inventory/purchase-receipts';
+    const receipt = (id: string, status: string, over: Record<string, unknown> = {}) => ({ id, number: `PR_${id}`, docType: 'PurchaseReceipt', status, postingDate: '2026-12-20', isReturn: false, ...over });
+    const listed = (): string[] =>
+      [...main().querySelectorAll('[data-testid="po-receipts"] [data-row-id]')].map((r) => [...r.querySelectorAll('td, th')].map((c) => c.textContent!.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()).join(' | '));
+
+    it('are listed with their date and state, each leading to its document, and read again with the order', async () => {
+      const { http, settle } = await opened([MANAGE, READ], { status: 'PartiallyReceived' });
+      const read = http.expectOne((r) => r.url === LIST);
+      expect([read.request.params.get('purchaseOrderId')]).toEqual([ORDER_ID]);
+      read.flush([receipt('1', 'Submitted'), receipt('2', 'Draft'), receipt('3', 'Submitted', { isReturn: true })]);
+      await settle();
+      expect(listed()).toEqual(['PR_1 | استلام | 20/12/2026 | منفَّذ', 'PR_2 | استلام | 20/12/2026 | مسودة', 'PR_3 | مرتجع للمورد | 20/12/2026 | منفَّذ']);
+      expect([...main().querySelectorAll('[data-testid="po-receipts"] a')].map((a) => a.getAttribute('href'))).toEqual(['/inventory/documents/1', '/inventory/documents/2', '/inventory/documents/3']);
+
+      button('إغلاق بما استُلم')!.click();
+      await settle();
+      type(onTop()!.querySelector('textarea')!, 'نفد');
+      button('إغلاق')!.click();
+      await settle();
+      http.expectOne(`${ORDER_URL}/close-short`).flush(null);
+      await settle();
+      http.expectOne(ORDER_URL).flush(order({ status: 'ClosedShort' }));
+      await settle();
+      http.expectOne((r) => r.url === LIST);
+    });
+  });
+
+  it('an order closed with what arrived says why, and one that was confirmed says when; nothing says that finance approved it', async () => {
+    await opened([MANAGE], { status: 'ClosedShort', cancelReason: 'نفد عند المورد', sentAtUtc: '2026-12-24T08:00:00Z' });
+    expect(main().textContent).toContain('أُغلق الأمر بما استُلم — لا يُنتظر المزيد. السبب: نفد عند المورد');
+    expect(fact('تاريخ التأكيد')).toBe('24/12/2026 10:00');
+    expect(main().textContent).not.toContain('المالية');
+  });
+
+  it('who may write a receipt receives, though the order itself is not theirs to change', async () => {
+    await opened([RECEIVE_ENTRY], { status: 'PartiallyReceived' });
+    expect(actions()).toEqual(['استلام', 'طباعة التقرير']);
+  });
+
+  it('a draft with no supplier says whose name it will be confirmed under', async () => {
+    await opened([MANAGE], { supplierId: null, supplierNameAr: null });
+    expect(main().querySelector('h2')!.textContent).toBe('أمر شراء بلا مورد');
+    expect(main().querySelector('[data-testid="po-no-supplier"]')!.textContent).toContain('«الجمعية»');
   });
 });

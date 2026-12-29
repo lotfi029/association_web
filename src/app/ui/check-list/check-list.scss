@@ -105,17 +105,23 @@
     }
   }
 
-  // Nothing scrolls here: what is around it does (`whole`).
-  &--whole &__list {
+  // Nothing scrolls here: what is around it does (`whole`, `first`, `atOnce`).
+  &--open &__list {
     max-height: none;
     overflow: clip; // its corners stay round
   }
 
-  &--whole &__hint {
+  &--whole &__chosen {
     position: sticky;
     bottom: calc(-1 * var(--page-end, 0px));
     padding-block: var(--s2);
     background: var(--surface);
+  }
+
+  // Whole on the next line before it is broken; longer than a line, it breaks.
+  &__code {
+    display: inline-block;
+    max-width: 100%;
   }
 
   &__text {

@@ -4,29 +4,21 @@ import { Observable, map } from 'rxjs';
 import { totalCount } from '@util/server-paging';
 import type {
   CreateLendingCommand,
-  FamilyLendingEvent,
-  FamilyLendingItem,
   FamilyLendingSummary,
-  FamilyPledge,
   LendableUnitDetail,
   LendableUnitSummary,
   LendingCreated,
-  LendingDashboard,
   LendingDetail,
-  LendingItemEvent,
   LendingItemOverview,
   LendingPeriodDefault,
-  LendingReconcileRow,
   LendingReturnCreated,
   LendingSummary,
   LendingTimelineItem,
-  ProductLendingHistoryRow,
   RetirementDetail,
   RetirementSummary,
   ReturnLineInput,
   SupplierLendingUnits,
   UnitEventItem,
-  UnitFacets,
 } from './models/lending.model';
 
 export interface Page<T> {
@@ -68,16 +60,11 @@ export class LendingApiService {
   units(p: Params): Observable<Page<LendableUnitSummary>> {
     return this.page('/api/inventory/lendable-units', p);
   }
-  unitFacets(p: Params): Observable<UnitFacets> {
-    return this.http.get<UnitFacets>('/api/inventory/lendable-units/facets', {
-      params: toParams(p),
-    });
-  }
   unit(id: string): Observable<LendableUnitDetail> {
     return this.http.get<LendableUnitDetail>(`/api/inventory/lendable-units/${id}`);
   }
-  unitHistory(id: string): Observable<Page<UnitEventItem>> {
-    return this.page(`/api/inventory/lendable-units/${id}/history`, { page: 0, pageSize: 200 });
+  unitHistory(id: string, page = 0, pageSize = 200): Observable<Page<UnitEventItem>> {
+    return this.page(`/api/inventory/lendable-units/${id}/history`, { page, pageSize });
   }
   registerUnits(body: {
     productId: string;
@@ -115,23 +102,6 @@ export class LendingApiService {
   itemOverview(itemId: string): Observable<LendingItemOverview> {
     return this.http.get<LendingItemOverview>(`/api/inventory/items/${itemId}/lending/overview`);
   }
-  itemUnits(itemId: string, p: Params): Observable<Page<LendableUnitSummary>> {
-    return this.page(`/api/inventory/items/${itemId}/lending/units`, p);
-  }
-  itemLendings(itemId: string, p: Params): Observable<Page<LendingSummary>> {
-    return this.page(`/api/inventory/items/${itemId}/lending/lendings`, p);
-  }
-  itemEvents(itemId: string, p: Params): Observable<Page<LendingItemEvent>> {
-    return this.page(`/api/inventory/items/${itemId}/lending/events`, p);
-  }
-  itemHistory(itemId: string, p: Params): Observable<Page<ProductLendingHistoryRow>> {
-    return this.page(`/api/inventory/items/${itemId}/lending/history`, p);
-  }
-  /** D18 (`Stock.ViewAllWarehouses`): empty while every lending item's balance equals its in-warehouse units. */
-  reconcile(): Observable<readonly LendingReconcileRow[]> {
-    return this.http.get<readonly LendingReconcileRow[]>('/api/inventory/lending/reconcile');
-  }
-
   // ─── lendings ───
   lendings(p: Params): Observable<Page<LendingSummary>> {
     return this.page('/api/inventory/lendings', p);
@@ -145,11 +115,6 @@ export class LendingApiService {
   periodDefault(productIds: readonly string[]): Observable<LendingPeriodDefault> {
     return this.http.get<LendingPeriodDefault>('/api/inventory/lendings/period-default', {
       params: toParams({ productIds: productIds.join(',') }),
-    });
-  }
-  dashboard(p: Params): Observable<LendingDashboard> {
-    return this.http.get<LendingDashboard>('/api/inventory/lendings/dashboard', {
-      params: toParams(p),
     });
   }
   supplierUnits(supplierId: string): Observable<SupplierLendingUnits> {
@@ -203,11 +168,11 @@ export class LendingApiService {
       body,
     );
   }
-  /** Photos or minutes of a retirement request (plan §5). */
+  /** A photo of a retirement request, or its minutes: `Other`, the API has no kind of their own for them. */
   uploadRetirementFile(
     id: string,
     file: File,
-    kind: 'Photo' | 'Minutes',
+    kind: 'Photo' | 'Other',
   ): Observable<{ id: string }> {
     const form = new FormData();
     form.append('file', file, file.name);
@@ -274,20 +239,6 @@ export class LendingApiService {
   // ─── the beneficiary pages (B1) ───
   familySummary(familyId: string): Observable<FamilyLendingSummary> {
     return this.http.get<FamilyLendingSummary>(`/api/families/${familyId}/lendings/summary`);
-  }
-  familyItems(familyId: string, p: Params): Observable<Page<FamilyLendingItem>> {
-    return this.page(`/api/families/${familyId}/lendings`, p);
-  }
-  familyEvents(familyId: string, p: Params): Observable<Page<FamilyLendingEvent>> {
-    return this.page(`/api/families/${familyId}/lendings/events`, p);
-  }
-  familyPledges(familyId: string): Observable<readonly FamilyPledge[]> {
-    return this.http.get<readonly FamilyPledge[]>(`/api/families/${familyId}/lendings/attachments`);
-  }
-  familyMemberCounts(familyId: string): Observable<Readonly<Record<string, number>>> {
-    return this.http.get<Readonly<Record<string, number>>>(
-      `/api/families/${familyId}/lendings/member-counts`,
-    );
   }
 }
 

@@ -6,7 +6,8 @@ import { money } from '@core/format/format';
 import { injectRecordOpener } from '@core/nav/record-window';
 import type { TransactionPage } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
-import { AmsLoadError } from '@ui/load-state/load-state';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { AmsTableCards } from '@ui/table/table-cards';
@@ -22,7 +23,7 @@ const VARIANT: Readonly<Record<string, PillVariant>> = { Approved: 'success', Pe
  */
 @Component({
   selector: 'app-supplier-money',
-  imports: [AmsTableCards, AmsLoadError, AmsPager, AmsPill],
+  imports: [AmsTableCards, AmsLoadError, AmsLoading, AmsOpener, AmsPager, AmsPill],
   template: `
     @if (documents.error()) {
       <ams-load-error [compact]="true" [message]="message()" (retried)="documents.reload()" />
@@ -43,7 +44,7 @@ const VARIANT: Readonly<Record<string, PillVariant>> = { Approved: 'success', Pe
                 <tr [attr.data-row-id]="r.row.id">
                   <td>
                     @if (r.open; as open) {
-                      <button type="button" class="sm-open" data-testid="supplier-money-open" (click)="open()">{{ r.row.notes || r.row.categoryNameAr || r.kind }}</button>
+                      <ams-opener look="name" testId="supplier-money-open" (click)="open()">{{ r.row.notes || r.row.categoryNameAr || r.kind }}</ams-opener>
                     } @else {
                       <b>{{ r.row.notes || r.row.categoryNameAr || r.kind }}</b>
                     }
@@ -62,17 +63,16 @@ const VARIANT: Readonly<Record<string, PillVariant>> = { Approved: 'success', Pe
       }
       <ams-pager [page]="page()" [pageSize]="pageSize()" [totalCount]="documents.value().totalCount" label="صفحات المستندات المالية" (pageChanged)="setPage($event)" />
     } @else {
-      <div class="sm-empty">جارٍ التحميل…</div>
+      <ams-loading />
     }
   `,
   styles: `
     :host { display: block; width: 100%; min-width: 0; }
     .sm-wrap { overflow-x: auto; max-width: 100%; }
-    .sm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .sm-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
     .sm-table th, .sm-table td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); text-align: start; }
-    .sm-table th { color: var(--text-2); font-weight: 600; }
+    .sm-table th { color: var(--text-2); font-weight: 500; }
     .sm-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .sm-open { min-height: var(--ctl-h-auto); padding: 0; border: 0; background: none; color: var(--accent-fg); font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
     .sm-sub { display: block; color: var(--text-2); }
     .sm-empty { text-align: center; color: var(--text-2); padding: var(--s4) 0; }
   `,

@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
-import { DocumentQuickCreate } from './documents/list/document-quick-create';
+import { documentProviders } from './documents/document.fixture';
+import { DraftWindow } from './documents/draft/draft-window';
 import { DocumentsListPage } from './documents/list/documents-list';
 import { LendingLendingsTab } from './lending/lendings-tab';
 
@@ -78,11 +79,14 @@ describe('the create window of a stock document', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: ReferenceStore, useValue: { searchSuppliers: async () => [], suppliers: () => new Map(), activeWarehouses: () => new Map(), warehouses: () => new Map() } },
-        { provide: ScopeStore, useValue: { warehouseScope: () => ({ warehouses: [] }), selectedWarehouseId: () => null, ensureWarehouseScopeLoaded: () => undefined, warehouseScopeError: failed } },
+        ...documentProviders(['Inventory.StockEntries.Create']),
+        {
+          provide: ScopeStore,
+          useValue: { warehouseScope: () => ({ warehouses: [] }), selectedWarehouseId: () => null, ensureWarehouseScopeLoaded: () => undefined, warehouseScopeLoaded: () => !failed(), warehouseScopeError: failed },
+        },
       ],
     });
-    const fixture = TestBed.createComponent(DocumentQuickCreate);
+    const fixture = TestBed.createComponent(DraftWindow);
     fixture.componentRef.setInput('type', 'StockIssue');
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();

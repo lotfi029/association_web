@@ -13,10 +13,10 @@ import { ToastBus } from '@util/toast-bus';
 import '@features/finance/accounts/account-drawer';
 import '@features/finance/funds/fund-drawer';
 import '@features/finance/transactions/transaction-drawer';
-import '@features/inventory/documents/list/document-record-window';
+import '@features/inventory/documents/window/document-window';
 import '@features/kitchen/lines/line-window';
 import '@features/kitchen/meals-out/meal-batch-window';
-import '@features/suppliers/drawer/supplier-drawer';
+import '@features/suppliers/drawer/supplier-window';
 import { recordWindow } from './record-window';
 
 @Component({ template: '' })

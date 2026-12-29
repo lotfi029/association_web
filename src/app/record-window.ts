@@ -7,7 +7,6 @@ import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import type { RecordRef, RecordWindow } from '@core/nav/record-window';
 import { DocumentsApiService } from '@data/inventory/documents-api.service';
 import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
-import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { ToastBus } from '@util/toast-bus';
 import { windowHost } from './window-host';
@@ -20,10 +19,11 @@ interface PlainWindow {
   readonly openOther?: OutputRef<string>;
 }
 
-const PLAIN: Readonly<Record<'transaction' | 'account' | 'fund', { readonly input: string; readonly load: () => Promise<Type<PlainWindow>> }>> = {
+const PLAIN: Readonly<Record<'transaction' | 'account' | 'fund' | 'supplier', { readonly input: string; readonly load: () => Promise<Type<PlainWindow>> }>> = {
   transaction: { input: 'transactionId', load: () => import('@features/finance/transactions/transaction-drawer').then((m) => m.TransactionDrawer) },
   account: { input: 'accountId', load: () => import('@features/finance/accounts/account-drawer').then((m) => m.AccountDrawer) },
   fund: { input: 'fundId', load: () => import('@features/finance/funds/fund-drawer').then((m) => m.FundDrawer) },
+  supplier: { input: 'supplierId', load: () => import('@features/suppliers/drawer/supplier-window').then((m) => m.SupplierWindow) },
 };
 
 /**
@@ -49,7 +49,8 @@ export function recordWindow(): RecordWindow {
     switch (ref.kind) {
       case 'transaction':
       case 'account':
-      case 'fund': {
+      case 'fund':
+      case 'supplier': {
         const { input, load } = PLAIN[ref.kind];
         const type = await load();
         if (left()) return;
@@ -91,28 +92,19 @@ export function recordWindow(): RecordWindow {
         await router.navigate(['/inventory/items', id]);
         return;
       case 'document': {
-        const [{ DocumentRecordWindow }, { header }] = await Promise.all([
-          import('@features/inventory/documents/list/document-record-window'),
+        // Read first: one that is not there says so in the server's words, and no window opens.
+        const [{ DocumentWindow }] = await Promise.all([
+          import('@features/inventory/documents/window/document-window'),
           firstValueFrom(environmentInjector.get(DocumentsApiService).getById(id)),
         ]);
         if (left()) return;
-        const { instance } = show(DocumentRecordWindow, { row: header, open: true });
-        instance.open.subscribe((stays) => {
-          if (!stays) close();
-        });
+        const { instance } = show(DocumentWindow, { documentId: id });
+        instance.closed.subscribe(close);
         instance.changed.subscribe(changed);
+        instance.deleted.subscribe(close);
         return;
       }
-      // Neither has a read of one record: the window takes its row from the list, and again after a save.
-      case 'supplier': {
-        const read = async () => (await firstValueFrom(environmentInjector.get(SuppliersApiService).list(true))).find((s) => s.id === id) ?? null;
-        const [{ SupplierDrawer }, supplier] = await Promise.all([import('@features/suppliers/drawer/supplier-drawer'), read()]);
-        if (left()) return;
-        const window = show(SupplierDrawer, { supplierId: id, supplier });
-        window.instance.closed.subscribe(close);
-        window.instance.saved.subscribe(() => refresh(window, 'supplier', read, changed));
-        return;
-      }
+      // It has no read of one record: the window takes its row from the list, and again after a save.
       case 'warehouse': {
         const read = async () => (await firstValueFrom(environmentInjector.get(WarehousesApiService).list(true, 'All'))).find((w) => w.id === id) ?? null;
         const [{ WarehouseDrawer }, warehouse] = await Promise.all([import('@features/inventory/warehouses/drawer/warehouse-drawer'), read()]);

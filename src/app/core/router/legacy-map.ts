@@ -5,7 +5,7 @@
 // (`e2e/cloud/*.mjs`, through Node's type stripping) read it to follow an old URL to where it now lives.
 //
 // Query parameters are always carried over (`open`, `fromRequestId`, report filters, …); a rule adds the tab that
-// hosts the old screen. Old paths that are also new paths (`/employees`, `/inventory/stock`, `/kitchen/production`, …)
+// hosts the old screen. Old paths that are also new paths (`/employees`, `/inventory/items`, `/kitchen/production`, …)
 // need no rule: the new page opens on the same screen as its first tab.
 
 export interface LegacyRule {
@@ -20,6 +20,9 @@ export interface LegacyRule {
   /** The `tab` of `query` is only the first choice: a person who may not open it lands on the page's first tab they may
    * (`legacy-routes.ts`; without it the page would refuse them the tab the redirect named). */
   readonly orFirstAllowedTab?: true;
+  /** Two screens shared the old bare address and the person got the first that was theirs: one who holds none of `lacks`
+   * gets this query over `query` (`legacy-routes.ts`). */
+  readonly otherwise?: { readonly lacks: readonly string[]; readonly query: Readonly<Record<string, string>> };
   /** Incoming query parameters that named the old screen and mean nothing on the new one (RD2: the old `s` section). */
   readonly drop?: readonly string[];
 }
@@ -30,7 +33,11 @@ const KITCHEN_PRODUCTION_TABS: readonly string[] = ['lines', 'meals', 'requests'
 /** association_docs#88: the setup page's tabs that are «الوجبات والوصفات» of «الإنتاج» now (KLF: the destinations landed there). */
 const MEALS_SETUP_TABS: readonly string[] = ['meals', 'destinations'];
 
-/** INV3-W5 (WD6): INV2 report key → V3 report key (+ a pre-set filter). `supplier-catalogue` → the suppliers' catalogue tab. */
+/** The tabs of the older items pages that meant the item groups, and the ones that meant the units. */
+const GROUPS_TABS: readonly string[] = ['groups', 'categories', 'categories-units'];
+const UNITS_TABS: readonly string[] = ['uoms', 'units'];
+
+/** INV3-W5 (WD6): INV2 report key → V3 report key (+ a pre-set filter). `supplier-catalogue` → the items. */
 const OLD_INVENTORY_REPORTS: readonly (readonly [
   string,
   string,
@@ -160,22 +167,35 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
     to: '/inventory/purchase-orders',
     when: (q) => q['tab'] === 'kitchen-stores' || q['tab'] === 'purchase-orders',
   },
-  // INV3-W0: API V3 has no batches (`Inventory.Batches.*` left the catalog); the old batches page lands on the balances.
-  { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'balance' } },
-  { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'ledger' } },
-  { from: '/inventory/categories-units', to: '/inventory/items', query: { tab: 'groups' } },
+  // association_docs#234: «الأرصدة والحركات» left the menu: it was two reports, and each address opens the one it showed, with
+  // its filters. INV3-W0: the old batches page means the balances.
+  { from: '/inventory/stock', to: '/reports', query: { m: 'inventory', r: 'stock-ledger' }, when: (q) => q['tab'] === 'ledger' || q['tab'] === 'transactions', drop: ['tab', 'part'] },
+  { from: '/inventory/stock', to: '/reports', query: { m: 'inventory', r: 'stock-balance' }, when: (q) => !!q['tab'], drop: ['tab', 'part'] },
+  {
+    from: '/inventory/stock',
+    to: '/reports',
+    query: { m: 'inventory', r: 'stock-balance' },
+    otherwise: { lacks: ['Inventory.Reports.View', 'Inventory.Stock.View'], query: { r: 'stock-ledger' } },
+  },
+  { from: '/inventory/batches', to: '/reports', query: { m: 'inventory', r: 'stock-balance' } },
+  { from: '/inventory/transactions', to: '/reports', query: { m: 'inventory', r: 'stock-ledger' } },
+  { from: '/inventory/categories-units', to: '/inventory/setup', query: { tab: 'groups' } },
   // INV3-W3: the INV2 products page is «الأصناف» V3; its tab ids map through the page's aliases. An old `?open=` was an
   // INV2 product id, gone with the INV3 reset (WD4) - the list opens, never a record.
-  // ITEM-ATTR: the INV2 units / categories tabs land on the «الأصناف» tabs again.
-  { from: '/inventory/products', to: '/inventory/items', query: { tab: 'uoms' }, when: (q) => q['tab'] === 'units' || q['tab'] === 'uoms', drop: ['tab', 'open'] },
-  { from: '/inventory/products', to: '/inventory/items', query: { tab: 'groups' }, when: (q) => ['categories', 'categories-units', 'groups'].includes(q['tab']), drop: ['tab', 'open'] },
+  { from: '/inventory/products', to: '/inventory/setup', query: { tab: 'uoms' }, when: (q) => UNITS_TABS.includes(q['tab']), drop: ['tab', 'open'] },
+  { from: '/inventory/products', to: '/inventory/setup', query: { tab: 'groups' }, when: (q) => GROUPS_TABS.includes(q['tab']), drop: ['tab', 'open'] },
   { from: '/inventory/products', to: '/inventory/items', drop: ['open'] },
+  // association_docs#234: «الأصناف» is the list only; its other tabs are sections of the inventory's «الإعدادات».
+  { from: '/inventory/items', to: '/inventory/setup', query: { tab: 'attributes' }, when: (q) => q['tab'] === 'attributes' },
+  { from: '/inventory/items', to: '/inventory/setup', query: { tab: 'groups' }, when: (q) => GROUPS_TABS.includes(q['tab']) },
+  { from: '/inventory/items', to: '/inventory/setup', query: { tab: 'uoms' }, when: (q) => UNITS_TABS.includes(q['tab']) },
   // INV3-W5: an old INV2 report path straight to its V3 report (a second remap in the same navigation never runs).
   ...OLD_INVENTORY_REPORTS.map(([oldKey, newKey, extra]): LegacyRule => ({
     from: `/inventory/reports/${oldKey}`,
     to: '/reports',
     query: { m: 'inventory', r: newKey, ...extra },
   })),
+  { from: '/inventory/reports/supplier-catalogue', to: '/inventory/items' },
   { from: '/inventory/reports/:key', to: '/reports', query: { m: 'inventory', r: ':key' } },
   // INV3-W4: «سجل إعارات الصنف» left the reports hub - it is the «العُهدة» section of the item page now. A link that named
   // the item lands on that item's section (a `?name` segment is filled from the query); without one, on the items list.
@@ -201,25 +221,23 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   })),
   {
     from: '/reports',
-    to: '/suppliers',
+    to: '/inventory/items',
     when: (q) => q['r'] === 'supplier-catalogue',
     drop: ['m', 'r', 'page', 'pageSize'],
-    query: { tab: 'catalogue' },
   },
-  // J5 (D-5): inventory setup moved out of the Settings hub and the items page into «إعداد المخزون».
+  // J5 (D-5): inventory setup moved out of the Settings hub into the inventory's own setup page.
   { from: '/inventory/warehouses', to: '/inventory/setup', query: { tab: 'warehouses' } },
   { from: '/inventory/contribution-kinds', to: '/inventory/setup', query: { tab: 'settings' } },
   { from: '/inventory/settings', to: '/inventory/setup', query: { tab: 'settings' } },
   { from: '/settings', to: '/inventory/setup', query: { tab: 'warehouses' }, when: (q) => q['s'] === 'warehouses', drop: ['s'] },
   { from: '/settings', to: '/inventory/setup', query: { tab: 'settings' }, when: (q) => q['s'] === 'inventory' || q['s'] === 'contribution-kinds', drop: ['s'] },
-  // ITEM-ATTR (owner, 2026-11-18): groups, units and attributes are «الأصناف» tabs again; a J5-era setup link lands there.
-  { from: '/inventory/setup', to: '/inventory/items', query: { tab: 'groups' }, when: (q) => q['tab'] === 'groups', drop: ['tab'] },
-  { from: '/inventory/setup', to: '/inventory/items', query: { tab: 'uoms' }, when: (q) => q['tab'] === 'uoms', drop: ['tab'] },
-  { from: '/inventory/setup', to: '/inventory/items', query: { tab: 'attributes' }, when: (q) => q['tab'] === 'attributes', drop: ['tab'] },
 
   // Suppliers & beneficiaries
   { from: '/suppliers/list', to: '/suppliers' },
-  { from: '/suppliers/catalogue', to: '/suppliers', query: { tab: 'catalogue' } },
+  // association_docs#234: «حسب الصنف» is gone, its address opens the items; the types are inventory setup.
+  { from: '/suppliers/catalogue', to: '/inventory/items' },
+  { from: '/suppliers', to: '/inventory/items', when: (q) => q['tab'] === 'catalogue', drop: ['tab'] },
+  { from: '/suppliers', to: '/inventory/setup', query: { tab: 'supplier-types' }, when: (q) => q['tab'] === 'types' },
   // RD2 (P10): the FC-era /families URLs land on the families list. BRD: the waiting list is one of its ready lists, the
   // sponsors a tab of «الكفالات». Query parameters are kept.
   { from: '/families', to: '/beneficiaries', query: { 'f.onWaitingList': 'yes' }, when: (q) => q['tab'] === 'waiting', drop: ['tab'] },

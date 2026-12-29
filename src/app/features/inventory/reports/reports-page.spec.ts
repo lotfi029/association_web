@@ -20,6 +20,8 @@ describe('InventoryReportsPage', () => {
   let answer: (req: HttpRequest<unknown>) => Reply | null;
   let calls: HttpRequest<unknown>[];
   let denied: readonly string[];
+  /** The one or few permissions the person holds; null: all but `denied`. */
+  let only: readonly string[] | null;
   let opened: RecordRef[];
   let print: ReturnType<typeof vi.spyOn>;
 
@@ -27,6 +29,7 @@ describe('InventoryReportsPage', () => {
     answer = () => null;
     calls = [];
     denied = [];
+    only = null;
     opened = [];
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
@@ -35,7 +38,7 @@ describe('InventoryReportsPage', () => {
       if (req.url === '/api/inventory/warehouses/mine') return of(new HttpResponse({ body: { hasAll: false, canOperateAll: false, warehouses: [] } }));
       return answer(req) ?? NEVER;
     };
-    const has = (p: string) => !denied.includes(p);
+    const has = (p: string) => (only ? only.includes(p) : !denied.includes(p));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'reports', component: InventoryReportsPage }]),
@@ -61,6 +64,78 @@ describe('InventoryReportsPage', () => {
     return { harness, el, settle, button };
   };
   const address = () => TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams;
+
+  it.each([
+    ['issues-by-family', 'Inventory.Stock.View'],
+    ['receipts-by-supplier', 'Inventory.Transactions.View'],
+    ['stock-ledger', 'Inventory.Stock.View'],
+    ['stock-balance', 'Inventory.Transactions.View'],
+    ['lendings', 'Inventory.Stock.View'],
+  ])('ticket 234: %s is refused in words to a holder of %s only, and nothing is asked for', async (report, held) => {
+    only = [held];
+    const { el } = await open(`r=${report}`);
+    expect(el.textContent).toContain('هذا التقرير لمن يملك صلاحية عرضه.');
+    expect(el.querySelector('[data-filter]')).toBeNull();
+    expect(calls.map((c) => c.url)).toEqual([]);
+  });
+
+  it.each([
+    ['stock-balance', 'Inventory.Stock.View', '/api/inventory/reports/stock-balance'],
+    ['low-stock', 'Inventory.Stock.View', '/api/inventory/reports/low-stock'],
+    ['stock-ledger', 'Inventory.Transactions.View', '/api/inventory/reports/stock-ledger'],
+  ])('ticket 234: %s runs for a holder of %s only', async (report, held, url) => {
+    only = [held];
+    const { el } = await open(`r=${report}&pageSize=20`);
+    expect(calls.map((c) => c.url)).toContain(url);
+    expect(el.textContent).not.toContain('لمن يملك صلاحية عرضه');
+  });
+
+  describe('ticket 249: a reader the API sends no values to', () => {
+    const titles = (el: HTMLElement) => [...el.querySelectorAll('thead th')].map((th) => th.textContent!.replace(/[↕↑↓]/, '').trim());
+    const tiles = (el: HTMLElement) => el.querySelector('.rshell__metrics')?.textContent ?? '';
+    const balance = (value: number | null) => ({ rows: [{ id: 'i1', code: null, nameAr: 'عدس', qty: 5, value, rate: value, minQty: null, belowMinimum: false }], totalCount: 1, totalValue: value });
+    const move = { id: 'm1', postingDate: '2026-12-01', voucherNo: 'K-1', voucherType: 'KitchenUse', voucherTypeAr: 'استهلاك', itemNameAr: 'عدس', warehouseNameAr: 'مخزن', qty: 2, qtyAfter: 7 };
+    const ledger = (value: number | null) => ({ rows: [{ ...move, incomingRate: value, valuationRate: value, valueDifference: value, valueAfter: value }], totalCount: 1, openingQty: 5, openingValue: value });
+    const send = (value: number | null) => (req: HttpRequest<unknown>) => {
+      if (req.url.endsWith('/stock-balance')) return ok(balance(value), 1);
+      if (req.url.endsWith('/stock-ledger')) return ok(ledger(value), 1);
+      if (req.url === '/api/inventory/retirement-requests') return ok([{ number: 'RTR-1', warehouseId: 'w1', reasonAr: 'تالف', disposalMethodAr: null, lines: 1, totalValue: value, requestedAtUtc: '2026-12-01T08:00:00Z', status: 'Pending', statusAr: 'قيد الانتظار' }], 1);
+      return null;
+    };
+
+    const HELD = ['Inventory.Stock.View', 'Inventory.Transactions.View', 'Inventory.Lending.View', 'Inventory.Reports.Export'];
+    const REPORTS: readonly (readonly [string, readonly string[], readonly string[]])[] = [
+      ['stock-balance', ['الاسم', 'الرصيد', 'الوحدة', 'حد الطلب', 'تحت الحد'], ['متوسط التكلفة', 'القيمة']],
+      ['stock-ledger', ['الحركة', 'التاريخ', 'الصنف', 'المخزن', 'الكمية', 'الرصيد بعدها'], ['التكلفة', 'تغير القيمة', 'القيمة بعدها']],
+      ['retirements', ['المخزن', 'السبب', 'التصرف', 'البنود', 'تاريخ الطلب', 'الحالة'], ['القيمة']],
+    ];
+
+    it.each(REPORTS)('%s has its other columns and no column or figure of value', async (report, others) => {
+      answer = send(null);
+      only = HELD;
+      const { el, settle } = await open(`r=${report}&pageSize=20&f.from=2026-12-01`);
+      await settle();
+      expect(titles(el)).toEqual(others);
+      expect(tiles(el)).not.toContain('القيمة');
+    });
+
+    it.each(REPORTS)('%s keeps them for who holds Inventory.Reports.View', async (report, others, priced) => {
+      answer = send(40);
+      only = [...HELD, 'Inventory.Reports.View'];
+      const { el, settle } = await open(`r=${report}&pageSize=20&f.from=2026-12-01`);
+      await settle();
+      expect(titles(el)).toHaveLength(others.length + priced.length);
+      expect(titles(el).filter((title) => !others.includes(title))).toEqual(priced);
+      expect(el.querySelector('tbody')!.textContent).toContain('40.00 ج.م.');
+    });
+
+    it('a saved address that sorts by a value is not sent on', async () => {
+      answer = send(null);
+      only = ['Inventory.Stock.View'];
+      await open('r=stock-balance&pageSize=20&sort=value');
+      expect(calls.filter((c) => c.url.endsWith('/stock-balance')).map((c) => c.params.get('sort'))).toEqual([null]);
+    });
+  });
 
   it('every report opens with exactly its own filters in the row, required first', async () => {
     const { harness, el, settle } = await open('r=stock-balance');
@@ -147,6 +222,12 @@ describe('InventoryReportsPage', () => {
     });
   });
 
+  it('ticket 250: calls the level «حد الطلب» everywhere, in the list of the reports and in each report', () => {
+    const said = INVENTORY_REPORTS.flatMap((r) => [r.label, r.description, ...r.columns.map((c) => c.label), ...r.filters.map((f) => f.label)]);
+    expect(said.filter((words) => words.includes('الحد الأدنى'))).toEqual([]);
+    expect(said).toContain('أصناف تحت حد الطلب');
+  });
+
   describe('the columns', () => {
     const titles = (el: HTMLElement) => [...el.querySelectorAll('th')].map((h) => h.textContent!.replace(/[↕↑↓]/, '').trim());
     const first = (el: HTMLElement) => [...el.querySelectorAll('tbody td:first-child')].map((c) => c.textContent!.trim());
@@ -161,10 +242,10 @@ describe('InventoryReportsPage', () => {
         [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes(label))!.click();
         await settle();
       };
-      await press('الوحدات');
+      await press('الأجهزة');
       expect(first(el)).toEqual(['ب', 'غير منسوب', 'أ']);
       expect(address()).toEqual({ m: 'inventory', r: 'lending-by-donor', sort: 'units' });
-      await press('الوحدات');
+      await press('الأجهزة');
       expect(first(el)).toEqual(['أ', 'غير منسوب', 'ب']);
       expect(address()['sort']).toBe('-units');
       expect(calls.filter((c) => c.url.endsWith('/by-donor')).length).toBe(1);
@@ -183,7 +264,7 @@ describe('InventoryReportsPage', () => {
           : null;
       const { el, settle } = await open('r=low-stock&page=2&pageSize=20');
       await settle();
-      expect(sorting(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'الحد الأدنى', 'العجز', 'الحالة']);
+      expect(sorting(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'حد الطلب', 'العجز', 'الحالة']);
       expect(first(el)).toEqual(served['']);
       const press = async () => {
         [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes('الرصيد'))!.click();

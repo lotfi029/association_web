@@ -1,4 +1,4 @@
-// «المطبخ», the kitchen's home (association_docs#103): its live proof, through the real /login. Nothing is saved: «بدء التنفيذ» is
+// «المطبخ», the kitchen's home (association_docs#103): its live proof, through the real /login. Nothing is saved: «تأكيد الأمر» is
 // never pressed, and what is postponed lives in this browser's own storage.
 //   As Admin, KitchenManager and Cook, on desktop and phone:
 //   1. The quick buttons are the ones the role may use, then what waits, then the figures; on a phone the buttons are two by two.
@@ -28,7 +28,7 @@ const QUICK = {
   order: ['Kitchen.Purchases.Manage'],
   waste: ['Kitchen.MealWaste.Create', 'Kitchen.MealWaste.View'],
 };
-const START = 'بدء التنفيذ';
+const START = 'تأكيد الأمر';
 const LATER = 'تأجيل للغد';
 
 /** A read with the page's own session. */

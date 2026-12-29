@@ -1,6 +1,11 @@
-/**
- * INV3-W5: `GET /api/inventory/dashboard` is the V3 shape - `InventoryDashboardV3` in `stock-report.model.ts` (stock value in
- * the main warehouses and the kitchen stores, item × warehouse keys below their minimum, drafts per document type,
- * transfers in transit, donations this month). Kept as an alias so older imports read one name.
- */
-export type { InventoryDashboardV3 as InventoryDashboard } from './stock-report.model';
+/** `GET /api/inventory/dashboard` (`Inventory.Dashboard.View`), API `StockReportContracts.cs`: the five figures of «نظرة عامة»
+ * (association_docs#248), each the number of rows of the list it opens. */
+export interface InventoryDashboard {
+  readonly itemCount: number;
+  /** An item once, however many warehouses or variants. */
+  readonly belowMinimum: number;
+  readonly devicesWithFamilies: number;
+  /** Finished this month up to today, returns too. */
+  readonly receiptsThisMonth: number;
+  readonly issuesThisMonth: number;
+}

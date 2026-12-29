@@ -78,7 +78,7 @@ const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'
           (bellRetried)="retryCounts()"
           (menuToggled)="drawerOpen.set(!drawerOpen())"
         />
-        <main class="app-shell__content" id="main" [attr.data-density]="compact() ? 'compact' : null">
+        <main class="app-shell__content" id="main">
           <router-outlet />
         </main>
       </div>
@@ -172,14 +172,6 @@ export class Shell {
   });
 
   protected readonly activePage = computed<IaPage | null>(() => pageForPath(this.urlParts().path));
-
-  /** J (D-1, R9): the Inventory pages use the compact density (`styles/_j.scss`); every other module has the normal sizes. */
-  protected readonly compact = computed(() => {
-    const id = this.activePage()?.id;
-    if (!id) return false;
-    const group = IA_GROUPS.find((g) => g.pages.some((p) => p.id === id));
-    return group?.id === 'inv';
-  });
 
   private readonly narrow = mediaSignal(NARROW_QUERY);
 

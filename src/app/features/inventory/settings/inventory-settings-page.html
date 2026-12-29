@@ -1,43 +1,17 @@
-<div class="pagehead">
-  <div>
-    <h1>الإعدادات</h1>
-    <p>إعدادات النظام المُعرَّفة في الخادم. التعديل إعدادًا إعدادًا.</p>
-  </div>
-</div>
-
-<ams-card [flush]="true">
-  @if (settings.isLoading() && !settings.hasValue()) {
-    <div class="loading">جارٍ التحميل…</div>
-  } @else {
-    <div class="rows">
-      @for (item of items(); track item.key) {
-        <div class="row" [attr.data-setting]="item.key">
-          <div class="row__key">
-            <b>{{ textFor(item.key).label }}</b>
-            <span class="group">{{ textFor(item.key).group }}</span>
-            @if (textFor(item.key).description) {
-              <span class="meta">{{ textFor(item.key).description }}</span>
-            }
-          </div>
-          <div class="row__value">
-            @if (editorKindFor(item.key) === 'number') {
-              <ams-field [aria-label]="textFor(item.key).label" kind="number" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) + '')" />
-            } @else {
-              <ams-field [aria-label]="textFor(item.key).label" kind="select" [options]="optionsFor(item.key)" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
-            }
-          </div>
-          <div class="row__actions">
-            @if (permissions.has(InventoryPermissions.Settings.Manage)) {
-              <ams-button variant="secondary" size="sm" [disabled]="!isDirty(item) || savingKey() === item.key" (click)="save(item)">
-                حفظ
-              </ams-button>
-            }
-          </div>
-        </div>
-        @if (rowError().get(item.key); as msg) {
-          <p class="inline-error">{{ msg }}</p>
-        }
+<ams-page-frame>
+  @if (settings.value(); as items) {
+    @for (group of groups; track group.id) {
+      <!-- «مطابقة الأرصدة» stands before the kitchen's small card. -->
+      @if (group.id === 'kitchen' && canCheck) {
+        <app-inventory-balance-check />
       }
-    </div>
+      <app-inventory-setting-card [group]="group" [items]="items" (stored)="keep($event)" />
+    }
+  } @else if (settings.error()) {
+    <ams-card><ams-load-error message="تعذّر تحميل الإعدادات." (retried)="settings.reload()" /></ams-card>
+  } @else {
+    <ams-card><ams-loading /></ams-card>
   }
-</ams-card>
+</ams-page-frame>
+
+<ams-leave-confirm />

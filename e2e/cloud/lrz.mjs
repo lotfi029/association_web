@@ -79,7 +79,7 @@ try {
   await page.getByTestId('wizard-next').click();
   await page.getByTestId('wizard-save').click();
   await page.getByTestId('lnd-lending-page').waitFor({ timeout: 20000 });
-  const [pledgePdf] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.getByRole('button', { name: 'طباعة الإقرار للتوقيع' }).click()]);
+  const [pledgePdf] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.getByRole('button', { name: 'طباعة الإقرار' }).click()]);
   check('A2.1 draft from the need line; the pledge prints (PDF)', pledgePdf.suggestedFilename().endsWith('.pdf'), pledgePdf.suggestedFilename());
   await page.getByTestId('lnd-handover').click();
   await page.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: 'pledge-signed.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% KPROOF\n%%EOF\n') });
@@ -87,7 +87,7 @@ try {
   await page.waitForTimeout(1500);
   const lendingA = new URL(page.url()).searchParams.get('open');
   for (let i = 0; i < 30 && q(`select "Status" from ben."NeedLines" where "Id"='${line.lineId}'`) !== '4'; i++) await new Promise((r) => setTimeout(r, 500));
-  check('A2.2 handover: unit «لدى المستفيد», stock 2, need line «تم», a LendingOut ledger row',
+  check('A2.2 handover: unit «لدى الأسرة», stock 2, need line «تم», a LendingOut ledger row',
     q(`select "Status" from inv."LendableUnits" where "Id"='${wheelchairs[0].id}'`) === '2' && w.stock(ids.wheelchair, ids.w1) === 2
       && q(`select "Status" from ben."NeedLines" where "Id"='${line.lineId}'`) === '4'
       // INV3-W: the V3 ledger - VoucherType 6 = LendingOut.
@@ -145,8 +145,8 @@ try {
   await visit(page, '/inventory/lending?tab=dash');
   await page.getByText(lb.number).first().waitFor({ timeout: 15000 });
   const dash = await text(page.locator('main'));
-  check('A3.1 dashboard «متأخرة» lists the loan with a call / WhatsApp link to the household\'s phone (LR-FIX-1: household first)',
-    dash.includes(lb.number) && (await page.locator('[data-testid="lnd-dash-overdue"] a[href*="1000000000"]').count()) > 0);
+  check('A3.1 «المطلوب الآن» lists the late loan with a call link to the receiver (association_docs#243)',
+    dash.includes(lb.number) && (await page.locator('tr', { hasText: lb.number }).locator('a[href="tel:01011112222"]').count()) > 0);
   await visit(page, `/beneficiaries/${ids.famB}`);
   await page.getByTestId('profile-lending-overdue').waitFor({ timeout: 15000 });
   check('A3.2 profile chip «متأخر 1»', (await text(page.getByTestId('profile-lending-overdue'))).includes('متأخر 1'));

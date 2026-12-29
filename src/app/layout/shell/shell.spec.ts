@@ -263,21 +263,40 @@ describe('app-shell: «المثبّتة»', () => {
 @Component({ template: '' })
 class Blank {}
 
-describe('app-shell: the compact size', () => {
+describe('app-shell: the sizes', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('is the Inventory pages\' own: the kitchen has the sizes of the design system, like every other module', async () => {
+  it('ticket 250: are those of the design system on every page of the menu: no module has smaller ones of its own', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: Blank }]), provideHttpClient(), provideHttpClientTesting()] });
     const fixture = TestBed.createComponent(Shell);
-    const densityAt = async (url: string) => {
+    for (const page of IA_GROUPS.flatMap((g) => g.pages)) {
+      await TestBed.inject(Router).navigateByUrl(page.path);
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-density]'), page.id).toBeNull();
+    }
+  });
+});
+
+describe('app-shell: the warehouse in the header', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('is offered on «نظرة عامة» of the inventory, for it narrows the lists its figures open; not on a page it does not touch', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', component: Blank }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, displayName: () => 'سارة', roles: () => [], employeeId: () => null } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Shell);
+    const offered = async (url: string): Promise<boolean> => {
       await TestBed.inject(Router).navigateByUrl(url);
       fixture.detectChanges();
-      return (fixture.nativeElement as HTMLElement).querySelector('#main')!.getAttribute('data-density');
+      return (fixture.nativeElement as HTMLElement).querySelector('#app-shell-warehouse-scope') !== null;
     };
-    for (const page of IA_GROUPS.find((g) => g.id === 'kit')!.pages) expect(await densityAt(page.path), page.id).toBeNull();
-    expect(await densityAt('/kitchen/lines/1')).toBeNull();
-    expect(await densityAt('/inventory/documents')).toBe('compact');
-    expect(await densityAt('/finance')).toBeNull();
+    expect(await offered('/inventory')).toBe(true);
+    expect(await offered('/inventory/items')).toBe(false);
   });
 });
 
@@ -339,6 +358,64 @@ describe('app-shell: the phone\'s bar of modules', () => {
       ['المخزون', '/inventory'],
       ['المطبخ', '/kitchen'],
     ]);
+  });
+});
+
+/** association_docs#234: the inventory's menu for its two default roles (`RoleCatalog.cs` of the API). */
+describe('app-shell: the inventory menu', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const STOREKEEPER = [
+    'Inventory.Categories.View',
+    'Inventory.ItemAttributes.View',
+    'Inventory.Lending.Manage',
+    'Inventory.Lending.View',
+    'Inventory.Products.View',
+    'Inventory.PurchaseOrders.Manage',
+    'Inventory.PurchaseOrders.View',
+    'Inventory.Retirement.Request',
+    'Inventory.Stock.View',
+    'Inventory.StockEntries.Create',
+    'Inventory.StockEntries.View',
+    'Inventory.SupplierProducts.View',
+    'Inventory.Suppliers.View',
+    'Inventory.Transactions.View',
+    'Inventory.Units.View',
+    'Inventory.Warehouses.View',
+  ];
+  const menu = (held: readonly string[]) => {
+    const { el } = openShell(held, {});
+    // `Inventory.Suppliers.View` also opens a page of another module (the sponsors), which is left out here.
+    const own = IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id);
+    return {
+      pages: [...el.querySelectorAll('[data-nav-id]')].map((a) => a.getAttribute('data-nav-id')!).filter((id) => own.includes(id)),
+      module: el.querySelector('[data-mod-tab="inv"]')?.getAttribute('href') ?? null,
+      reports: el.querySelector('[data-nav-id="reports"]') !== null,
+    };
+  };
+
+  it('«أمين المخزن» lands on «المستندات»: six pages, without «نظرة عامة», and the reports', () => {
+    expect(menu(STOREKEEPER)).toEqual({ pages: ['docs', 'invpo', 'lend', 'items', 'sups', 'invsetup'], module: '/inventory/documents', reports: true });
+  });
+
+  it('«مدير المخزون» has the seven and lands on «نظرة عامة»', () => {
+    expect(menu([...STOREKEEPER, 'Inventory.Dashboard.View', 'Inventory.Settings.Manage'])).toEqual({
+      pages: ['invov', 'docs', 'invpo', 'lend', 'items', 'sups', 'invsetup'],
+      module: '/inventory',
+      reports: true,
+    });
+  });
+
+  it.each([
+    ['Inventory.Dashboard.View', ['invov']],
+    ['Inventory.StockCounts.View', ['docs']],
+    ['Inventory.PurchaseOrders.View', ['invpo']],
+    ['Inventory.Retirement.Request', ['lend']],
+    ['Inventory.Settings.Manage', ['invsetup']],
+    ['Inventory.Units.View', ['invsetup']],
+    ['Inventory.Stock.View', []],
+  ])('a holder of %s only sees %j', (permission, pages) => {
+    expect(menu([permission]).pages).toEqual(pages);
   });
 });
 

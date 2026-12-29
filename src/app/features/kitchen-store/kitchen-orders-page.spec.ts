@@ -83,12 +83,12 @@ describe('KitchenOrdersPage', () => {
 
   it('gives each row its next button, by its status and what the person may do', async () => {
     await open(MANAGER);
-    expect(rows()).toEqual({ '4': 'استلام', '3': 'استلام', '2': 'بدء التنفيذ', '1': 'بدء التنفيذ' });
+    expect(rows()).toEqual({ '4': 'استلام', '3': 'استلام', '2': 'تأكيد الأمر', '1': 'تأكيد الأمر' });
   });
 
   it('the cook starts what the kitchen raised, receives, and writes no order by hand', async () => {
     await open(COOK);
-    expect(rows()).toEqual({ '4': 'استلام', '3': 'استلام', '2': 'بدء التنفيذ', '1': null });
+    expect(rows()).toEqual({ '4': 'استلام', '3': 'استلام', '2': 'تأكيد الأمر', '1': null });
     http.expectNone(STORES);
     expect(pageButton('أمر شراء جديد')).toBeUndefined();
   });
@@ -100,12 +100,12 @@ describe('KitchenOrdersPage', () => {
 
   it('starts from the row: one call, one sentence, and the list is read again', async () => {
     await open(MANAGER, { list: [row('1', 'Draft')] });
-    pageButton('بدء التنفيذ')!.click();
+    pageButton('تأكيد الأمر')!.click();
     await settle();
-    expect(pageButton('بدء التنفيذ')!.disabled).toBe(true);
+    expect(pageButton('تأكيد الأمر')!.disabled).toBe(true);
     http.expectOne(`${ORDERS}/1/send`).flush(null);
     await settle();
-    expect(said()).toEqual(['بدأ تنفيذ أمر الشراء PO_1.']);
+    expect(said()).toEqual(['تأكَّد أمر الشراء PO_1.']);
     expect(windows()).toEqual([]);
     http.expectOne(LIST).flush([row('1', 'InProgress')]);
     await settle();
@@ -114,14 +114,14 @@ describe('KitchenOrdersPage', () => {
 
   it('says the server\'s words when a start is refused, and the row stays', async () => {
     await open(MANAGER, { list: [row('1', 'Draft')] });
-    pageButton('بدء التنفيذ')!.click();
+    pageButton('تأكيد الأمر')!.click();
     http.expectOne(`${ORDERS}/1/send`).flush(...refusal('المخزن موقوف.'));
     await settle();
     expect(said()).toEqual(['المخزن موقوف.']);
     http.expectOne(LIST).flush([row('1', 'Draft')]);
     await settle();
-    expect(rows()).toEqual({ '1': 'بدء التنفيذ' });
-    expect(pageButton('بدء التنفيذ')!.disabled).toBe(false);
+    expect(rows()).toEqual({ '1': 'تأكيد الأمر' });
+    expect(pageButton('تأكيد الأمر')!.disabled).toBe(false);
   });
 
   it('«استلام» on a row opens the order\'s window on its rows', async () => {
@@ -197,11 +197,11 @@ describe('KitchenOrdersPage', () => {
     const created = () => http.expectOne((r) => r.method === 'POST' && r.url === ORDERS);
     const line = () => http.expectOne((r) => r.method === 'POST' && r.url === `${ORDER_URL}/lines`);
 
-    it('«إنشاء وبدء التنفيذ» writes the order, its items, starts it, and shows it ready to receive', async () => {
+    it('«تأكيد الأمر» writes the order, its items, starts it, and shows it ready to receive', async () => {
       await write();
       await add('p1', 'أرز', '5');
       await add('p2', 'زيت', '2');
-      button('إنشاء وبدء التنفيذ')!.click();
+      button('تأكيد الأمر')!.click();
       const header = created();
       expect(header.request.body).toEqual({ warehouseId: 'w1', supplierId: null, notes: null });
       header.flush({ id: ORDER_ID });
@@ -231,12 +231,12 @@ describe('KitchenOrdersPage', () => {
       http.expectNone(`${ORDER_URL}/send`);
       http.expectOne(ORDER_URL).flush(order({ lines: [] }));
       await settle();
-      expect(windows()[0].textContent).toContain('لم يبدأ التنفيذ بعد');
+      expect(windows()[0].textContent).toContain('لم يُؤكَّد الأمر بعد');
     });
 
     it('sends nothing while an item has no quantity, or a start has no items', async () => {
       await write();
-      button('إنشاء وبدء التنفيذ')!.click();
+      button('تأكيد الأمر')!.click();
       await settle();
       expect(windows()[0].querySelector('[role="alert"]')!.textContent).toContain('أضف صنفًا واحدًا على الأقل');
       await add('p1', 'أرز', '');
@@ -285,7 +285,7 @@ describe('KitchenOrdersPage', () => {
       await write();
       await add('p1', 'أرز', '5');
       await add('p2', 'زيت', '2');
-      button('إنشاء وبدء التنفيذ')!.click();
+      button('تأكيد الأمر')!.click();
       created().flush({ id: ORDER_ID });
       await settle();
       line().flush(...refusal('الصنف موقوف.'));
@@ -305,7 +305,7 @@ describe('KitchenOrdersPage', () => {
     it('a refused start leaves the draft, with the server\'s words', async () => {
       await write();
       await add('p1', 'أرز', '5');
-      button('إنشاء وبدء التنفيذ')!.click();
+      button('تأكيد الأمر')!.click();
       created().flush({ id: ORDER_ID });
       await settle();
       line().flush({ id: 'l1' });
@@ -342,7 +342,7 @@ describe('KitchenOrdersPage', () => {
     it('no answer to an item or to the start: what may have been done is said, and nothing is claimed', async () => {
       await write();
       await add('p1', 'أرز', '5');
-      button('إنشاء وبدء التنفيذ')!.click();
+      button('تأكيد الأمر')!.click();
       created().flush({ id: ORDER_ID });
       await settle();
       line().error(new ProgressEvent('error'));
@@ -356,7 +356,7 @@ describe('KitchenOrdersPage', () => {
       TestBed.resetTestingModule();
       await write();
       await add('p1', 'أرز', '5');
-      button('إنشاء وبدء التنفيذ')!.click();
+      button('تأكيد الأمر')!.click();
       created().flush({ id: ORDER_ID });
       await settle();
       line().flush({ id: 'l1' });
@@ -365,14 +365,14 @@ describe('KitchenOrdersPage', () => {
       await settle();
       http.expectOne(ORDER_URL).flush(order());
       await settle();
-      expect(notice()).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون تنفيذ الأمر بدأ. راجع حالته قبل المحاولة مرة أخرى.');
-      expect(notice()).not.toContain('لم يبدأ');
+      expect(notice()).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون الأمر تأكَّد. راجع حالته قبل المحاولة مرة أخرى.');
+      expect(notice()).not.toContain('لم يُؤكَّد');
     });
 
     it('`?new=1` opens it for who may write one, and does nothing for a cook', async () => {
       await open(MANAGER, { address: '/orders?new=1' });
       await settle();
-      expect(button('إنشاء وبدء التنفيذ')).not.toBeNull();
+      expect(button('تأكيد الأمر')).not.toBeNull();
       expect(TestBed.inject(Router).url).toBe('/orders');
       TestBed.resetTestingModule();
       await open(COOK, { address: '/orders?new=1' });

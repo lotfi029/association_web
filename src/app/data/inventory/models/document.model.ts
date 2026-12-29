@@ -24,15 +24,6 @@ export const DOCUMENT_ROUTES: Readonly<Record<DocType, string>> = {
   StockAdjustment: 'stock-adjustments',
 };
 
-/** The short code of each type (the prototype's OB / PR / SI / ST / SA, also the number prefix `OB-2026-0001`). */
-export const DOC_CODES: Readonly<Record<DocType, string>> = {
-  OpeningBalance: 'OB',
-  PurchaseReceipt: 'PR',
-  StockIssue: 'SI',
-  StockTransfer: 'ST',
-  StockAdjustment: 'SA',
-};
-
 export interface DocumentHeaderInput {
   readonly postingDate: string;
   readonly sourceWarehouseId: string | null;
@@ -62,6 +53,8 @@ export interface DocumentLineInput {
   readonly autoNumber: boolean;
   readonly unitIds: readonly string[] | null;
   readonly notes: string | null;
+  /** «تحديث سعر الصنف؟» of a purchase receipt: its price becomes the item's last price at this supplier. */
+  readonly updatePrice?: boolean;
 }
 
 export interface DocumentLine {
@@ -87,8 +80,14 @@ export interface DocumentLine {
   readonly purchaseOrderLineId: string | null;
   readonly serialNumbers: readonly string[] | null;
   readonly unitIds: readonly string[] | null;
+  /** association_docs#240, on one document only: the serial numbers of the devices in `unitIds`, without those that have none. */
+  readonly unitSerials?: readonly string[] | null;
   readonly isLendable: boolean;
   readonly notes: string | null;
+  readonly updatePrice?: boolean;
+  /** association_docs#239, of a finished receipt or issue only: what a return may still take back of the line (stock unit); 0 of
+   * received devices, which leave by retirement. */
+  readonly leftToReturn?: number | null;
 }
 
 export interface DocumentAttachment {
@@ -123,6 +122,10 @@ export interface DocumentSummary {
   readonly submittedAtUtc: string | null;
   /** INV3-W AF-5: an SA's or an internal SI's reason (the list's «الطرف / السبب»). */
   readonly reason: string | null;
+  /** association_docs#237, on the lists only: why a draft cannot be finished, in the words of its preview; null when it can. */
+  readonly blockedReason?: string | null;
+  /** On the lists only: the one step the caller may take now («edit» for a draft that cannot be finished yet), or null. */
+  readonly nextAction?: DocAction | null;
 }
 
 export interface DocumentDetail {
@@ -140,6 +143,8 @@ export interface DocumentDetail {
   readonly allowedActions: readonly DocAction[];
   /** INV3-W AF-8: the row's version - sent back as `If-Match` on the next write. */
   readonly version: string | null;
+  /** association_docs#239: the copy that corrects this cancelled document, when there is one the reader may see. */
+  readonly amendedById?: string | null;
   /** NWF N3: the needs an issue was made for (a hidden one has no id or number). */
   readonly needs?: readonly { readonly id: string | null; readonly number: string | null; readonly hidden: boolean }[] | null;
 }
@@ -151,11 +156,12 @@ export interface DocumentPreviewRow {
   readonly qtyBefore: number;
   readonly qtyChange: number;
   readonly qtyAfter: number;
-  readonly rateBefore: number;
-  readonly rateAfter: number;
-  readonly valueBefore: number;
-  readonly valueChange: number;
-  readonly valueAfter: number;
+  /** The rates and values are null for a reader without `Inventory.Reports.View` (association_docs#249). */
+  readonly rateBefore: number | null;
+  readonly rateAfter: number | null;
+  readonly valueBefore: number | null;
+  readonly valueChange: number | null;
+  readonly valueAfter: number | null;
 }
 
 export interface DocumentPreview {
@@ -164,6 +170,19 @@ export interface DocumentPreview {
   /** The API's Arabic sentences — shown as is. */
   readonly problems: readonly string[];
   readonly adjustmentValue: number | null;
+  /** association_docs#238: the lines that cannot be done, each with its own reason; `rows` is then what the others do. */
+  readonly lineProblems: readonly DocumentLineProblem[];
+  /** association_docs#239, of a count only: what the warehouse has now of the item of each line (stock unit), counted or not. */
+  readonly lineBalances: readonly { readonly lineNo: number; readonly qty: number }[];
+}
+
+export interface DocumentLineProblem {
+  /** From 1, in the order of the lines. */
+  readonly lineNo: number;
+  /** The API's Arabic sentence — shown as is. */
+  readonly message: string;
+  /** In the stock unit; only when the balance is short. */
+  readonly available: number | null;
 }
 
 export interface DocumentCreated {
@@ -174,6 +193,8 @@ export interface DocumentCreated {
 
 export interface DocumentListQuery {
   readonly status?: DocStatus;
+  /** association_docs#237: what waits for an action - drafts and transfers on their way. */
+  readonly waiting?: boolean;
   readonly warehouseId?: string;
   readonly from?: string;
   readonly to?: string;
@@ -208,7 +229,8 @@ export interface FamilyIssueItem {
   readonly beneficiaryId: string | null;
   readonly lineCount: number;
   readonly qty: number;
-  readonly value: number;
+  /** Null for a reader without `Inventory.Reports.View` (association_docs#249). */
+  readonly value: number | null;
   readonly hasProof: boolean;
   readonly notes: string | null;
   readonly createdByEmployeeId: string | null;

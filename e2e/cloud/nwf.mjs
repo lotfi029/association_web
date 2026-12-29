@@ -483,7 +483,8 @@ try {
       await row.locator('select').waitFor({ timeout: 15000 });
       await settle(set.page);
       await row.locator('select').selectOption(id);
-      await row.getByRole('button', { name: 'حفظ' }).click();
+      // association_docs#247: the inventory's settings are saved a card at a time, the finance ones a row at a time.
+      await (key === WH_KEY ? set.page.getByRole('button', { name: 'حفظ إعدادات المخزون' }) : row.getByRole('button', { name: 'حفظ' })).click();
       await settle(set.page);
       await visit(set.page, path);
       await row.locator('select').waitFor({ timeout: 15000 });
@@ -882,13 +883,17 @@ try {
       await must('Admin', 'PUT', PROOF_KEY, { value: wasProof });
     }
     const dr = await login(browser, 'Admin');
-    await visit(dr.page, `/inventory/documents/${draftId}`);
-    await dr.page.getByTestId('doc-need-locked').waitFor({ timeout: 15000 });
+    await visit(dr.page, `/inventory/documents/${draftId}?edit=1`);
+    await dr.page.getByTestId('draft-need-locked').waitFor({ timeout: 15000 });
     await settle(dr.page);
-    proof.check('Draft issue from a need: no add, remove, item or unit choice',
-      (await dr.page.locator('[data-testid="doc-add-line"], .lines__remove, .lines app-item-picker, [data-testid="doc-line-unit"]').count()) === 0);
+    // The item is there first: "none of these" says nothing of a form that shows nothing.
+    const needLine = dr.page.locator('app-draft-fields .line');
+    const units = needLine.getByLabel('الوحدة', { exact: true });
+    proof.check('Draft issue from a need: its item is there, with no add, remove or unit choice',
+      (await needLine.count()) === 1 && (await dr.page.locator('app-draft-fields app-item-picker').count()) === 0
+        && (await needLine.getByRole('button', { name: 'إزالة' }).count()) === 0 && (await units.count()) === (await units.and(dr.page.locator(':disabled')).count()));
     proof.check('Draft issue from a need: the quantity is disabled, the warehouse is not',
-      (await dr.page.locator('.lines input').first().isDisabled()) && (await dr.page.getByTestId('doc-source').locator('select, button, input').first().isEnabled()));
+      (await needLine.getByLabel('الكمية', { exact: true }).isDisabled()) && (await dr.page.getByTestId('draft-source').locator('select').isEnabled()));
     await proof.step(dr, 'locked stock issue');
     await proof.axe(dr, 'locked stock issue');
     await clean(dr, 'locked stock issue');

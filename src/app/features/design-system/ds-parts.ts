@@ -11,6 +11,7 @@ import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField } from '@ui/field/field';
+import { AmsFigureRow, type RowFigure } from '@ui/figure-row/figure-row';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
 import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
 import { AmsFundOffer, type FundOfferShort } from '@ui/fund-offer/fund-offer';
@@ -82,6 +83,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsFundNote,
     AmsFundOffer,
     AmsFundPicker,
+    AmsFigureRow,
     AmsKpiRow,
     AmsMenuButton,
     AmsNeedChips,
@@ -108,6 +110,10 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <ams-segmented label="العرض" [options]="segments" [(value)]="segment" />
       <ams-choice-cards label="طريقة الاستلام" [options]="ways" [(value)]="way" />
       <ams-check-list label="أيام التوزيع" [options]="days" [(value)]="chosenDays" />
+      <p>القائمة القصيرة في نافذة يظهر أولها، والباقي مع «عرض المزيد»، ورقم الجهاز لا ينقسم.</p>
+      <ams-check-list label="الأجهزة" [options]="devices" [first]="2" [(value)]="chosenDevices" />
+      <p>والتي قد تبلغ المئات يظهر منها عدد قليل مع ما اخترته، والبحث يصل إلى الباقي. والخيار المثبّت لا يُزال.</p>
+      <ams-check-list label="السمات" [options]="traits" [atOnce]="3" [(value)]="chosenTraits" />
       <p>قائمة طويلة في نافذة تظهر كلها والنافذة وحدها تتحرك، وما اخترته يبقى في أسفلها. والخطأ تحتها.</p>
       <ams-check-list label="الصلاحيات" [options]="powers" [whole]="true" error="اختر صلاحية واحدة على الأقل." [(value)]="chosenPowers" />
       <ams-field label="تاريخ الاستلام" kind="date" [value]="day()" (valueChange)="day.set('' + ($event ?? ''))" />
@@ -169,6 +175,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <h2>الأفعال والأثر</h2>
       <ams-action-tiles [tiles]="tiles" (picked)="toast.show('اخترت: ' + $event)" />
       <ams-kpi-row [items]="kpis" />
+      <ams-figure-row label="أرقام في سطر واحد" [figures]="rowFigures" />
 
       <ams-effect-box sentence="سيُصرف المبلغ من الخزينة." [figures]="effect" />
       <ams-fund-note [fund]="fund" [money]="asMoney" />
@@ -193,7 +200,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
 
     <section class="panel" data-testid="ds-print">
       <h2>صفحة الطباعة</h2>
-      <ams-print-page title="إذن صرف" subtitle="للتجربة" [signatures]="['المستلم']">
+      <ams-print-page title="إذن صرف" subtitle="للتجربة" [signatures]="['المستلم']" [signers]="['سلَّم', 'استلم']">
         <p>يظهر المحتوى هنا كما هو. الترويسة والتوقيعات تظهر على الورق فقط.</p>
       </ams-print-page>
     </section>
@@ -254,6 +261,20 @@ export class DsParts {
     { value: 'thu', label: 'الخميس' },
   ];
   protected readonly chosenDays = signal<readonly string[]>(['tue']);
+  protected readonly devices = [
+    { value: '1', label: 'كرسي متحرك', codes: ['AST_000001', 'SN-2041'], note: 'جيد' },
+    { value: '2', label: 'سرير طبي', codes: ['AST_000002'], note: 'تالف', disabled: true, mark: 'لا يُعار' },
+    { value: '3', label: 'عكاز', codes: ['AST_000003'], note: 'جديد' },
+  ];
+  protected readonly chosenDevices = signal<readonly string[]>(['1']);
+  protected readonly traits = [
+    { value: 'size', label: 'المقاس', note: 'تستخدمه أصناف فرعية', locked: true },
+    { value: 'color', label: 'اللون', note: '6 قيم' },
+    { value: 'cloth', label: 'القماش', note: '4 قيم' },
+    { value: 'season', label: 'الموسم', note: 'قيمتان' },
+    { value: 'age', label: 'العمر', note: '5 قيم' },
+  ];
+  protected readonly chosenTraits = signal<readonly string[]>(['size']);
   protected readonly powers = [
     { value: 'view', label: 'عرض الأرصدة', note: 'المخزون' },
     { value: 'reverse', label: 'عكس حركة', note: 'الحسابات', mark: 'حساسة' },
@@ -316,6 +337,12 @@ export class DsParts {
   protected readonly kpis: readonly KpiItem[] = [
     { key: 'items', label: 'الأصناف', value: '8' },
     { key: 'low', label: 'تحت الحد', value: '3', tone: 'warn' },
+  ];
+  protected readonly rowFigures: readonly RowFigure[] = [
+    { key: 'late', label: 'متأخرة', value: 3, tone: 'danger' },
+    { key: 'soon', label: 'قرب الموعد', value: 2, tone: 'warning' },
+    { key: 'out', label: 'لدى الأسر', value: 14 },
+    { key: 'unknown', label: 'في الصيانة', value: null },
   ];
   protected readonly effect = [
     { label: 'الرصيد الآن', value: '12,450.00' },

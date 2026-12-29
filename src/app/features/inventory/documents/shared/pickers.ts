@@ -95,7 +95,8 @@ export class FamilyPicker {
     const id = this.value();
     if (!id) return null;
     const family = this.reference.beneficiaries().get(id);
-    return family ? `${family.fullNameAr} (${family.number})` : '—';
+    // A word joiner beside each hyphen: the number stays on one line.
+    return family ? `${family.fullNameAr} (${family.number.replaceAll('-', '\u2060-\u2060')})` : '—';
   });
 
   protected readonly options = computed<readonly EntityPickerOption[]>(() => {

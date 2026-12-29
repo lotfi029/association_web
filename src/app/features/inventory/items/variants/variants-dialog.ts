@@ -6,6 +6,7 @@ import { ItemAttributesApiService } from '@data/inventory/item-attributes-api.se
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { ItemAttributeRef, VariantPreviewRow } from '@data/inventory/models/item.model';
 import { AmsDialog } from '@ui/dialog/dialog';
+import { countAr } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { variantSelection } from '../item-rules';
@@ -26,8 +27,9 @@ import { variantSelection } from '../item-rules';
       title="إنشاء متغيرات"
       [subtitle]="templateName()"
       size="lg"
-      [saveLabel]="'إنشاء ' + selectedNew().length + ' متغير'"
+      [saveLabel]="saveLabel()"
       [busy]="busy()"
+      [dirty]="picked().size > 0"
       testId="variants-dialog"
       (saved)="create()"
     >
@@ -78,7 +80,7 @@ import { variantSelection } from '../item-rules';
   styles: `
     .attr {
       border: 1px solid var(--border);
-      border-radius: var(--radius, 8px);
+      border-radius: var(--r-btn);
       padding: var(--s2) var(--s3);
       margin: 0 0 var(--s3);
     }
@@ -95,10 +97,11 @@ import { variantSelection } from '../item-rules';
       display: inline-flex;
       align-items: center;
       gap: var(--s1);
-      padding: 2px var(--s2);
+      min-height: var(--ctl-h-touch);
+      padding: 0 var(--s3);
       border: 1px solid var(--border);
       border-radius: 999px;
-      font-size: 13px;
+      font-size: var(--fs-sm);
       cursor: pointer;
     }
     .chip--on {
@@ -116,11 +119,12 @@ import { variantSelection } from '../item-rules';
       list-style: none;
       margin: 0;
       padding: 0;
-      max-height: 280px;
-      overflow: auto;
       li {
-        padding: var(--s1) 0;
-        font-size: 13px;
+        font-size: var(--fs-sm);
+      }
+      label {
+        min-height: var(--ctl-h-touch);
+        cursor: pointer;
       }
       label,
       .rows__head {
@@ -131,7 +135,7 @@ import { variantSelection } from '../item-rules';
       }
       .rows__head {
         color: var(--text-3);
-        font-size: 12px;
+        font-size: var(--fs-label);
         border-bottom: 1px solid var(--border);
       }
       .unit {
@@ -141,7 +145,7 @@ import { variantSelection } from '../item-rules';
     }
     .error {
       margin: var(--s2) 0 0;
-      font-size: 13px;
+      font-size: var(--fs-sm);
       color: var(--danger);
     }
   `,
@@ -174,6 +178,8 @@ export class VariantsDialog {
 
   protected readonly existingCount = computed(() => this.preview().filter((r) => r.exists).length);
   protected readonly selectedNew = computed(() => this.preview().filter((r) => !r.exists && this.chosen().has(r.variantKey)));
+  private readonly newText = (n: number): string => countAr(n, 'متغير واحد', 'متغيرين', 'متغيرات', 'متغيرًا');
+  protected readonly saveLabel = computed(() => (this.selectedNew().length ? `إنشاء ${this.newText(this.selectedNew().length)}` : 'إنشاء المتغيرات'));
 
   constructor() {
     effect(() => {
@@ -218,7 +224,7 @@ export class VariantsDialog {
     } catch (e: unknown) {
       if (seq !== this.seq) return;
       this.preview.set([]);
-      this.previewError.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'تعذّرت المعاينة.');
+      this.previewError.set(e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'تعذّرت المعاينة.');
     }
   }
 
@@ -232,11 +238,11 @@ export class VariantsDialog {
     this.error.set(null);
     try {
       await firstValueFrom(this.items.createVariants(this.templateId(), rows.map((r) => r.valueIds)));
-      this.toast.show(`أُنشئ ${rows.length} متغير.`, 'success');
+      this.toast.show(`تم إنشاء ${this.newText(rows.length)}.`, 'success');
       this.open.set(false);
       this.created.emit(rows.length);
     } catch (e: unknown) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'حدث خطأ.');
+      this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.');
     } finally {
       this.busy.set(false);
     }

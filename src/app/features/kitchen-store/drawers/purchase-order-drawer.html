@@ -3,45 +3,11 @@
   [title]="title()"
   [chips]="chips()"
   [meta]="meta()"
-  [tallOnPhone]="inKitchen()"
+  [tallOnPhone]="true"
   [tabs]="[]"
   (closed)="closed.emit()"
 >
-  @if (!currentId()) {
-    <p class="note">
-      أمر شراء يدوي: مسودة في المخزن المختار، ثم الأصناف، ثم «بدء التنفيذ». بلا أسعار حتى وحدة
-      الحسابات.
-    </p>
-    <div class="formgrid">
-      <ams-field
-        label="المخزن"
-        kind="select"
-        [options]="storeFieldOptions()"
-        [value]="newStoreId()"
-        (valueChange)="newStoreId.set($event)"
-      />
-      <ams-supplier-lookup-picker
-        label="المورد (اختياري حتى الإرسال)"
-        [search]="searchSuppliers"
-        [selectedLabel]="supplierLabel(newSupplierId())"
-        [value]="newSupplierId()"
-        (valueChange)="newSupplierId.set($event)"
-      />
-      <ams-field
-        label="ملاحظات (اختياري)"
-        [value]="newNotes()"
-        (valueChange)="newNotes.set($event)"
-      />
-    </div>
-    @if (error(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
-    <div class="doc-actions">
-      <ams-button variant="primary" [disabled]="busy() || !canManage()" (click)="createPo()"
-        >إنشاء المسودة</ams-button
-      >
-    </div>
-  } @else if (detail.error() && !detail.hasValue()) {
+  @if (detail.error() && !detail.hasValue()) {
     <p class="inline-error" role="status" data-testid="po-not-found">أمر الشراء غير موجود أو خارج صلاحياتك.</p>
   } @else if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
@@ -49,8 +15,14 @@
     @if (notice(); as said) {
       <p class="note note--danger no-print" role="status" data-testid="po-notice">{{ said }}</p>
     }
+    @if (late()) {
+      <p class="note note--danger no-print" data-testid="po-late">مضى موعد التوريد: {{ formatDateOnly(requestedDeliveryDate()) }}</p>
+    }
+    @if (!inKitchen() && isDraft() && !d.supplierId) {
+      <p class="note no-print" data-testid="po-no-supplier">لم يُختر مورد بعد. إذا أكّدت الأمر الآن سُجِّل باسم «الجمعية».</p>
+    }
     @if (inKitchen() && isDraft()) {
-      <p class="note no-print">لم يبدأ التنفيذ بعد. {{ canStart() ? 'ابدأه ليمكن الاستلام.' : '' }}</p>
+      <p class="note no-print">لم يُؤكَّد الأمر بعد. {{ canStart() ? 'أكِّده ليمكن الاستلام.' : '' }}</p>
     }
     @if (inKitchen() && canKitchenReceive()) {
       <section class="receive no-print" data-testid="po-receive-rows">
@@ -59,7 +31,7 @@
         <ams-receive-rows [rows]="rowsToReceive()" [number]="number" [money]="money" [disabled]="settling()" />
       </section>
     }
-    @if (inKitchen() && fundNote(); as f) {
+    @if (fundNote(); as f) {
       <ams-fund-note [fund]="f" [money]="money" />
     }
     <ams-print-page
@@ -70,7 +42,7 @@
       @if (d.status === 'Cancelled') {
         <p class="note note--danger">أمر ملغي: {{ d.cancelReason || '—' }}</p>
       } @else if (d.status === 'ClosedShort') {
-        <p class="note">أُغلق الأمر بما استُلم — لا يُنتظر المزيد.</p>
+        <p class="note">أُغلق الأمر بما استُلم — لا يُنتظر المزيد.@if (!inKitchen() && d.cancelReason) {&ngsp;السبب: {{ d.cancelReason }}}</p>
       } @else {
         <ams-status-flow
           [steps]="flowSteps()"
@@ -102,10 +74,13 @@
             </dd>
           }
           @if (d.sentAtUtc) {
-            <dt>اعتمدته المالية</dt>
+            <dt>تاريخ التأكيد</dt>
             <dd>{{ formatInstantCairo(d.sentAtUtc) }}</dd>
           }
-          @if (requestedDeliveryDate(); as rd) {
+          @if (!inKitchen()) {
+            <dt>مطلوب قبل</dt>
+            <dd>{{ formatDateOnly(requestedDeliveryDate()) }}@if (draftLate()) {&ngsp;<span class="draft-late" data-testid="po-draft-late">{{ DRAFT_LATE }}</span>}</dd>
+          } @else if (requestedDeliveryDate(); as rd) {
             <dt>التوريد المطلوب في</dt>
             <dd>{{ formatDateOnly(rd) }}</dd>
           }
@@ -117,9 +92,7 @@
           <dd>{{ docStatusPill(d.status).label }}</dd>
         </dl>
         @if (d.status === 'Draft' && canManage()) {
-          <ams-button class="no-print" variant="secondary" (click)="startEditHeader()"
-            >تعديل المورد والملاحظات</ams-button
-          >
+          <ams-button class="no-print" variant="secondary" (click)="startEditHeader()">{{ inKitchen() ? 'تعديل المورد والملاحظات' : 'تعديل البيانات' }}</ams-button>
         }
       } @else {
         <div class="formgrid no-print">
@@ -130,6 +103,9 @@
             [value]="headerSupplierId()"
             (valueChange)="headerSupplierId.set($event)"
           />
+          @if (!inKitchen()) {
+            <ams-field label="مطلوب قبل (اختياري)" kind="date" [value]="headerNeededBy()" (valueChange)="headerNeededBy.set($event ?? '')" />
+          }
           <ams-field
             label="ملاحظات"
             [value]="headerNotes()"
@@ -204,6 +180,21 @@
       </div>
     }
 
+    @if (listsReceipts()) {
+      <section class="no-print" data-testid="po-receipts">
+        <h3 class="sechead">الاستلامات</h3>
+        @if (orderReceipts.error()) {
+          <ams-load-error [compact]="true" message="تعذّر تحميل استلامات الأمر." (retried)="orderReceipts.reload()" />
+        } @else if (orderReceipts.value(); as rows) {
+          <ams-table [oneLine]="true" label="الاستلامات" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="receiptColumns" [rows]="rows" [rowId]="receiptId" [cellText]="receiptText">
+            <p amsTableEmpty class="empty">لم يُستلم شيء من هذا الأمر بعد.</p>
+            <ng-template amsCellTemplate="number" let-row><a dir="ltr" [routerLink]="['/inventory/documents', row.id]">{{ row.number }}</a></ng-template>
+            <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="receiptPill(row).variant">{{ receiptPill(row).label }}</ams-pill></ng-template>
+          </ams-table>
+        }
+      </section>
+    }
+
     @if (canSeeMoney() && moneyRes.value(); as m) {
       <h3 class="sechead">المال والمالية</h3>
       <dl class="deflist" data-testid="po-money">
@@ -230,7 +221,7 @@
       </dl>
       @if (m.exceedsBalance) {
         <p class="note note--danger" data-testid="po-money-warning">
-          المتبقي التقديري أكبر من رصيد الصندوق بعد مستندات الصرف المنتظرة — راجع المالية قبل التنفيذ.
+          المتبقي التقديري أكبر من رصيد الصندوق بعد مستندات الصرف المنتظرة — راجع المالية قبل التأكيد.
           @if (fund()?.missing; as missing) {
             <strong>ينقص الصندوق {{ money(missing) }}</strong>
           }
@@ -255,9 +246,6 @@
         <p class="note">لا مستندات مالية بعد — يُنشأ مستند مسودة في المالية عند كل استلام أو مرتجع.</p>
       }
     }
-    @if (!inKitchen() && error(); as msg) {
-      <p class="inline-error">{{ msg }}</p>
-    }
     @if (draftReceipts().length) {
       <div class="note note--danger draft-receipts no-print" data-testid="po-draft-receipts">
         <span>أذونات الاستلام المسودة لهذا الأمر:</span>
@@ -270,55 +258,22 @@
         }
       </div>
     }
-    @if (!inKitchen()) {
-      @if (fundNote(); as f) {
-        <ams-fund-note [fund]="f" [money]="money" />
-      }
-      <div class="doc-actions no-print">
-        @if (canStart()) {
-          <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy() || d.lines.length === 0" (click)="financeOpen.set(true)"
-            >بدء التنفيذ</ams-button
-          >
-        }
-        @if (canKitchenReceive()) {
-          <ams-button variant="primary" data-testid="po-kitchen-receive" [disabled]="busy()" (click)="startKitchenReceive()"
-            >استلام في المطبخ</ams-button
-          >
-        }
-        @if (canReceive()) {
-          <ams-button
-            [variant]="canKitchenReceive() ? 'secondary' : 'primary'"
-            data-testid="po-receive"
-            [disabled]="busy()"
-            (click)="receive()"
-            >استلام في المخزن</ams-button
-          >
-        }
-        @if (d.status === 'PartiallyReceived' && canManage()) {
-          <ams-button variant="secondary" [disabled]="busy()" (click)="closeShort()"
-            >إغلاق بما استُلم</ams-button
-          >
-        }
-        <ams-button variant="secondary" (click)="print()">طباعة التقرير</ams-button>
-        @if ((d.status === 'Draft' || d.status === 'InProgress') && canManage()) {
-          <ams-button variant="danger" [disabled]="busy()" (click)="cancel()">إلغاء</ams-button>
-        }
-      </div>
-    }
   }
-  @if (inKitchen() && detail.value(); as d) {
+  @if (detail.value(); as d) {
     <div amsDrawerFoot class="po-foot no-print">
       @if (error(); as msg) {
         <p class="inline-error" role="alert">{{ msg }}</p>
       }
       @if (canStart()) {
-        <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="settling() || d.lines.length === 0" (click)="financeApprove()">بدء التنفيذ</ams-button>
+        <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="settling() || d.lines.length === 0" (click)="confirmOrder()">تأكيد الأمر</ams-button>
       }
-      @if (canKitchenReceive()) {
+      @if (canKitchenReceive() && inKitchen()) {
         <ams-button variant="primary" data-testid="po-kitchen-receive" [disabled]="settling()" (click)="receiveInRows()">استلام</ams-button>
+      } @else if (canKitchenReceive()) {
+        <ams-button variant="primary" data-testid="po-kitchen-receive" [disabled]="settling()" (click)="startKitchenReceive()">استلام في المطبخ</ams-button>
       }
       @if (canReceive()) {
-        <ams-button [variant]="canKitchenReceive() ? 'secondary' : 'primary'" data-testid="po-receive" [disabled]="settling()" (click)="receive()">استلام في المخزن</ams-button>
+        <ams-button [variant]="canKitchenReceive() ? 'secondary' : 'primary'" data-testid="po-receive" [disabled]="settling()" (click)="receive()">{{ inKitchen() || canKitchenReceive() ? 'استلام في المخزن' : 'استلام' }}</ams-button>
       }
       <ams-button variant="secondary" (click)="print()">طباعة التقرير</ams-button>
       @if (d.status === 'PartiallyReceived' && canManage()) {
@@ -349,35 +304,6 @@
 />
 
 @if (!inKitchen() && detail.value(); as d) {
-  <ams-dialog
-    [(open)]="financeOpen"
-    title="بدء التنفيذ"
-    [subtitle]="d.number"
-    size="sm"
-    saveLabel="بدء التنفيذ"
-    testId="po-finance-approve-dialog"
-    [busy]="busy()"
-    (saved)="financeApprove()"
-  >
-    <dl class="deflist">
-      <dt>المورد</dt>
-      <dd>{{ d.supplierNameAr ?? supplierLabel(d.supplierId) ?? 'الجمعية' }}</dd>
-      <dt>عدد الأصناف</dt>
-      <dd>{{ d.lines.length }}</dd>
-      <dt>الإجمالي التقديري</dt>
-      <dd>{{ estimateTotal() === null ? '—' : money(estimateTotal()!) }}</dd>
-    </dl>
-    <p class="note">يبدأ تنفيذ الأمر الآن (قيد التنفيذ). بلا مورد يُسجَّل باسم «الجمعية». السعر الفعلي يُكتب عند الاستلام.</p>
-    @if (fund(); as f) {
-      <ams-fund-note [fund]="f" [money]="money" />
-    } @else if (canSeeMoney() && moneyRes.value()?.exceedsBalance) {
-      <p class="note note--danger">تنبيه: المتبقي التقديري أكبر من رصيد الصندوق بعد مستندات الصرف المنتظرة.</p>
-    }
-    @if (error(); as msg) {
-      <p class="inline-error" role="alert">{{ msg }}</p>
-    }
-  </ams-dialog>
-
   <ams-dialog
     [(open)]="receiveOpen"
     title="استلام في المطبخ"

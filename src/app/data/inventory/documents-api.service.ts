@@ -93,6 +93,21 @@ export class DocumentsApiService {
     return this.http.get<DocumentPreview>(`${this.base(type)}/${id}/preview`);
   }
 
+  /** association_docs#238: the same for a document that is only typed (the type's Create permission). Nothing is saved. A return
+   * names the document it takes back from (association_docs#239). */
+  previewDraft(
+    type: DocType,
+    header: DocumentHeaderInput,
+    lines: readonly DocumentLineInput[],
+    returnAgainstId: string | null = null,
+  ) {
+    return this.http.post<DocumentPreview>(`${this.base(type)}/preview`, {
+      header,
+      lines,
+      returnAgainstId,
+    });
+  }
+
   create(
     type: DocType,
     header: DocumentHeaderInput,
@@ -221,11 +236,5 @@ export class DocumentsApiService {
   /** For `downloadFile` (the page names the file; a refusal arrives as a Blob - `withParsedBlobError`). */
   attachmentUrl(type: DocType, id: string, attachmentId: string): string {
     return `${this.base(type)}/${id}/attachments/${attachmentId}/download`;
-  }
-
-  downloadAttachment(type: DocType, id: string, attachmentId: string) {
-    return this.http.get(`${this.base(type)}/${id}/attachments/${attachmentId}/download`, {
-      responseType: 'blob',
-    });
   }
 }

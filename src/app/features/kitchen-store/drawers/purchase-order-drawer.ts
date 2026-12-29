@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -29,6 +29,7 @@ import {
 } from '@core/permissions/permissions';
 import { fundCheck } from '@data/finance/fund-check';
 import { ItemsApiService } from '@data/inventory/items-api.service';
+import type { DocumentSummary } from '@data/inventory/models/document.model';
 import type { ResolvableUom } from '@data/inventory/models/item.model';
 import {
   OPEN_PURCHASE_ORDER_STATUSES,
@@ -42,6 +43,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { SupplierProductsApiService } from '@data/suppliers/supplier-products-api.service';
+import { todayCairo } from '@util/date';
 import { checkedOf } from '@util/dom';
 import { enumLabel } from '@util/enum-labels';
 import { quantityError, quantityRules } from '@util/quantity';
@@ -54,20 +56,23 @@ import { injectMayStartOrder, kitchenRaised } from '@data/kitchen/purchase-order
 import { PurchaseReceipts } from '@data/kitchen/purchase-receipts';
 import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
+import { AmsLoadError } from '@ui/load-state/load-state';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
+import { AmsPill } from '@ui/pill/pill';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsReceiveRows, type ReceiveEntry, type ReceiveRow } from '@ui/receive-rows/receive-rows';
-import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsStatusFlow, docStatusPill, type DocStatusInfo } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { DRAFT_LATE, draftIsLate, orderIsLate } from '@data/inventory/order-step';
 import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
 import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { storeProductPicker, uomOptions } from './store-product-search';
 import { Paper } from '@util/paper';
-import { safeHttpResource } from '@util/safe-resource';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 /** A store the new PO can be for. */
 export interface PoStoreOption {
@@ -75,24 +80,25 @@ export interface PoStoreOption {
   readonly nameAr: string;
 }
 
+const RECEIPT_COLUMNS: readonly TableColumn[] = [
+  { key: 'number', label: 'المستند', stackRole: 'main' },
+  { key: 'kind', label: 'النوع' },
+  { key: 'date', label: 'التاريخ' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+
 /** What may have happened when no answer came to a receipt. */
 const RECEIVED = 'الاستلام سُجّل';
 
 /**
- * W5 (KS-W2 W8, prototype v3.5 `pur` drawer) — one purchase order, from either module. New (`poId` null): store,
- * supplier (optional until sending), notes → Draft. Draft: header edit (supplier picker, the catalogue's preferred
- * suppliers for these products first when the caller may read the catalogue), lines add / edit / remove, «بدء
- * التنفيذ» (PO-6S: Draft → InProgress), «إلغاء» with a reason. InProgress / PartiallyReceived: «استلام في المخزن» — INV2-S8: opens the stock entry form
- * as a Purchase receipt against the PO (`?purchaseOrderId=` fills the remaining lines) — «إغلاق بما استُلم» from PartiallyReceived (FIX-1 A1:
- * ClosedShort «أُغلق بالمستلم»), «إلغاء» while nothing was received. «طباعة التقرير» prints the A4 order.
- * Estimates (SE-A3 `estimatedUnitCost`) show only when non-null. Every error arrives through `ErrorDisplay`
- * (`PurchaseOrder.SupplierRequired`, `.HasReceipts`, `.HasDraftReceipts`, `.NotPartiallyReceived`, `Receipt.PurchaseOrderMismatch`).
- * FU-1 (W-4): `.HasDraftReceipts` (close-short while a Draft receipt waits) also lists that PO's Draft receipts — Draft
- * Receipt stock entries (INV2-S8), each linking to its page. The list has no `purchaseOrderId` filter: store + supplier +
- * Draft, then this PO's rows.
- * association_docs#97: on the kitchen side the window is named by its supplier and every step happens in it: «بدء
- * التنفيذ» in one click, receiving in the order's rows (`ams-receive-rows`), and the actions in its foot. The inventory
- * side is as it was (`purchase-order-drawer.inventory.spec.ts`).
+ * One purchase order, from either module. Draft: the header and the items change, and «تأكيد الأمر» (Draft → InProgress) confirms it in one
+ * press. InProgress / PartiallyReceived: receiving, «إغلاق بما استُلم» once something arrived (ClosedShort «أُغلق بالمستلم»), «إلغاء الأمر» while
+ * nothing has; both ask for a reason in a window on top. «طباعة التقرير» prints the A4 order. Estimates (`estimatedUnitCost`) show only when
+ * non-null. Every error arrives through `ErrorDisplay`; `PurchaseOrder.HasDraftReceipts` (closing while a draft receipt waits) also lists those
+ * receipts, each linking to its page.
+ * - Kitchen (association_docs#97): it receives in the order's rows (`ams-receive-rows`).
+ * - Inventory (association_docs#241): «استلام» opens the purchase receipt filled with what is left (`?purchaseOrderId=`); the window also has the date
+ *   the goods are needed by, and the order's receipts. What goes to a kitchen store is received in a window of its own.
  */
 @Component({
   selector: 'app-purchase-order-drawer',
@@ -105,7 +111,9 @@ const RECEIVED = 'الاستلام سُجّل';
     AmsEntityPicker,
     AmsField,
     AmsFundNote,
+    AmsLoadError,
     AmsNeedChips,
+    AmsPill,
     AmsPrintPage,
     AmsReasonDialog,
     AmsReceiveRows,
@@ -150,28 +158,24 @@ export class PurchaseOrderDrawer {
   readonly open = input(false);
   readonly poId = input<string | null>(null);
   readonly side = input<StoreSide>('kitchen');
-  /** New PO: the stores it may be for; the first is chosen. */
+  /** The kitchen's stores, when the page behind knows them: an order for one of them is its own to manage. */
   readonly storeOptions = input<readonly PoStoreOption[]>([]);
   /** What the page behind has to say about this order: a new one that was made only in part. */
   readonly notice = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
-  /** The new PO's id, once created (the page puts it in `?open=`). */
-  readonly created = output<string>();
 
-  private readonly createdId = signal<string | null>(null);
-  protected readonly currentId = computed(() => this.poId() ?? this.createdId());
   protected readonly detail = safeHttpResource<PurchaseOrderDetail>(() => {
-    const id = this.currentId();
+    const id = this.poId();
     return this.open() && id ? `/api/inventory/purchase-orders/${id}` : undefined;
   });
 
   /** PO-6S: the Inventory side writes with `PurchaseOrders.Manage` on an operable warehouse; the Kitchen side writes with
    * `Kitchen.Purchases.Manage` on a kitchen warehouse («مخازن المطبخ»): the order says so itself (`toKitchen`), because the
-   * home and the order's own page pass no `storeOptions`; a new order picks from them. The API checks
+   * home and the order's own page pass no `storeOptions`. The API checks
    * the same rule (403 `PurchaseOrder.KitchenWarehouseOnly`). Before PO-6S the Kitchen side was read-only (history). */
   protected readonly canManage = computed(() => {
-    const warehouseId = this.detail.value()?.warehouseId ?? this.newStoreId();
+    const warehouseId = this.detail.value()?.warehouseId;
     if (!warehouseId) return false;
     if (this.side() === 'kitchen')
       return (
@@ -203,6 +207,17 @@ export class PurchaseOrderDrawer {
   protected readonly requestedDeliveryDate = computed(
     () => this.detail.value()?.requestedDeliveryDate ?? null,
   );
+  /** association_docs#241: said on the inventory's side; the kitchen's window is as it was. */
+  protected readonly late = computed(() => {
+    const d = this.detail.value();
+    return !!d && !this.inKitchen() && orderIsLate(d, todayCairo());
+  });
+  protected readonly DRAFT_LATE = DRAFT_LATE;
+  /** Said beside the date, in the colour of what waits for the person; red is for an order the supplier is late with. */
+  protected readonly draftLate = computed(() => {
+    const d = this.detail.value();
+    return !!d && !this.inKitchen() && draftIsLate(d, todayCairo());
+  });
   protected readonly hasEstimates = computed(() =>
     (this.detail.value()?.lines ?? []).some((l) => l.estimatedUnitCost != null),
   );
@@ -210,8 +225,8 @@ export class PurchaseOrderDrawer {
     ['InProgress', 'PartiallyReceived'].includes(this.detail.value()?.status ?? ''),
   );
 
-  /** What the window shows: an order, a new one, or nothing. An answer that comes after it changed is written nowhere. */
-  private readonly shown = computed(() => (this.open() ? (this.currentId() ?? 'new') : null));
+  /** What the window shows: an order or nothing. An answer that comes after it changed is written nowhere. */
+  private readonly shown = computed(() => (this.open() ? this.poId() : null));
   private readonly calls = new RecordCalls(this.shown);
   protected readonly busy = this.calls.busy;
   private readonly destroyed = inject(DestroyRef);
@@ -225,13 +240,13 @@ export class PurchaseOrderDrawer {
     this.permissions.has(InventoryPermissions.StockEntries.View),
   );
   /** INV3-W2b: «استلام في المخزن» opens a V3 purchase receipt against this PO (`?purchaseOrderId=` fills the vendor, the
-   * warehouse and the remaining lines), gated like creating one (`Inventory.StockEntries.Create`). */
-  protected readonly canReceive = computed(
-    () =>
-      this.isOpen() &&
-      this.canManage() &&
-      this.permissions.has(InventoryPermissions.StockEntries.Create),
-  );
+   * warehouse and the remaining lines), gated like creating one: `Inventory.StockEntries.Create` in a warehouse they operate.
+   * The kitchen's side offers it only beside managing the order. */
+  protected readonly canReceive = computed(() => {
+    const d = this.detail.value();
+    if (!d || !this.isOpen() || !this.permissions.has(InventoryPermissions.StockEntries.Create)) return false;
+    return this.inKitchen() ? this.canManage() : this.scopeStore.canOperateWarehouse(d.warehouseId);
+  });
 
   constructor() {
     useResolvedNames(
@@ -244,16 +259,7 @@ export class PurchaseOrderDrawer {
       }),
       'supplier',
     );
-    effect(() => {
-      if (!this.open()) {
-        this.createdId.set(null);
-        this.newStoreId.set(null);
-        this.newSupplierId.set(null);
-        this.newNotes.set('');
-      } else if (!this.poId() && !this.newStoreId()) {
-        this.newStoreId.set(this.storeOptions()[0]?.id ?? null);
-      }
-    });
+
     // Another order, or none: nothing typed, asked or refused in the one before follows it.
     effect(() => {
       this.shown();
@@ -263,7 +269,6 @@ export class PurchaseOrderDrawer {
         this.editingHeader.set(false);
         this.lineProductId.set(null);
         this.lineQty.set(null);
-        this.financeOpen.set(false);
         this.receiveOpen.set(false);
         this.startReceipt();
       });
@@ -283,44 +288,16 @@ export class PurchaseOrderDrawer {
     });
   }
 
-  // ─── new ──────────────────────────────────────────────────────────────────────────────────
-  protected readonly newStoreId = signal<string | null>(null);
-  protected readonly newSupplierId = signal<string | null>(null);
-  protected readonly newNotes = signal('');
-  protected readonly storeFieldOptions = computed<readonly FieldOption[]>(() =>
-    this.storeOptions().map((s) => ({ value: s.id, label: s.nameAr })),
-  );
   protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
   protected supplierLabel(id: string | null): string | null {
     return id ? (this.referenceStore.suppliers().get(id)?.nameAr ?? null) : null;
   }
 
-  protected async createPo(): Promise<void> {
-    const warehouseId = this.newStoreId();
-    if (!warehouseId) {
-      this.error.set('اختر المخزن.');
-      return;
-    }
-    await this.run(async (here) => {
-      const { id } = await firstValueFrom(
-        this.api.create({
-          warehouseId,
-          supplierId: this.newSupplierId(),
-          notes: this.newNotes().trim() || null,
-        }),
-      );
-      this.toast.show('أُنشئ أمر شراء مسودة — أضف الأصناف ثم ابدأ التنفيذ.', 'success');
-      if (here() && !this.destroyed.destroyed) {
-        this.createdId.set(id);
-        this.created.emit(id);
-      }
-      this.tellList();
-    });
-  }
 
   // ─── header (Draft) ───────────────────────────────────────────────────────────────────────
   protected readonly editingHeader = signal(false);
   protected readonly headerSupplierId = signal<string | null>(null);
+  protected readonly headerNeededBy = signal('');
   protected readonly headerNotes = signal('');
 
   /** The catalogue's links for this PO's products (`Inventory.SupplierProducts.View` only): preferred suppliers first. */
@@ -331,6 +308,7 @@ export class PurchaseOrderDrawer {
     const d = this.detail.value();
     if (!d) return;
     this.headerSupplierId.set(d.supplierId);
+    this.headerNeededBy.set(d.requestedDeliveryDate ?? '');
     this.headerNotes.set(d.notes ?? '');
     this.editingHeader.set(true);
     const here = this.calls.watch();
@@ -361,6 +339,8 @@ export class PurchaseOrderDrawer {
           warehouseId: d.warehouseId,
           supplierId: this.headerSupplierId(),
           notes: this.headerNotes().trim() || null,
+          // The kitchen's form has no date, so it sends none: the order keeps its own.
+          ...(this.inKitchen() ? {} : { requestedDeliveryDate: this.headerNeededBy() || null }),
         }),
       );
       if (here()) this.editingHeader.set(false);
@@ -514,7 +494,7 @@ export class PurchaseOrderDrawer {
   /** PO-6S: the BRD's statuses only - Draft → InProgress → PartiallyReceived → Received (+ Cancelled, ClosedShort). */
   protected readonly flowSteps = computed(() => ['Draft', 'InProgress', 'PartiallyReceived', 'Received']);
   protected readonly isDraft = computed(() => this.detail.value()?.status === 'Draft');
-  /** PO-6S: «بدء التنفيذ» - Draft → InProgress in one step. On the kitchen side by the one rule of its screens
+  /** PO-6S: «تأكيد الأمر» - Draft → InProgress in one step. On the kitchen side by the one rule of its screens
    * (`mayStartOrder`), for the kitchen's own orders: raised by it, delivered to it, or of a store the window was given;
    * any other is read only there. On the inventory side by whoever may manage this order (`canManage`). */
   private readonly startable = injectMayStartOrder(() => this.side() === 'kitchen');
@@ -529,7 +509,7 @@ export class PurchaseOrderDrawer {
   // ─── PO-6S (G2/G3): the order's money, for Finance readers ───────────────────────────────────
   protected readonly canSeeMoney = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
   protected readonly moneyRes = safeHttpResource<PurchaseOrderMoney>(() => {
-    const id = this.currentId();
+    const id = this.poId();
     return this.open() && id && this.canSeeMoney() ? `/api/inventory/purchase-orders/${id}/money` : undefined;
   });
   /** The order's money is read again each time the order was. */
@@ -557,21 +537,35 @@ export class PurchaseOrderDrawer {
     return type === 'Income' ? 'مرتجع مشتريات' : 'استلام';
   }
 
-  protected readonly financeOpen = signal(false);
-  protected readonly estimateTotal = computed(() => {
-    const d = this.detail.value();
-    if (!d || d.lines.some((l) => l.estimatedUnitCost == null)) return null;
-    return Math.round(d.lines.reduce((s, l) => s + (l.estimatedUnitCost ?? 0) * l.quantity, 0) * 100) / 100;
-  });
-  protected async financeApprove(): Promise<void> {
+  protected async confirmOrder(): Promise<void> {
     const d = this.detail.value();
     if (!d) return;
     await this.run(async (here) => {
       await firstValueFrom(this.api.send(d.id));
-      this.toast.show(`بدأ تنفيذ أمر الشراء ${d.number}.`, 'success');
-      if (here()) this.financeOpen.set(false);
+      this.toast.show(`تأكَّد أمر الشراء ${d.number}.`, 'success');
+
       this.reread(here);
     });
+  }
+
+  // ─── association_docs#241: what came of the order, and when (the inventory's side) ───────────
+  private readonly receivedOrder = computed(() => {
+    const d = this.detail.value();
+    return this.open() && d && d.status !== 'Draft' && !this.inKitchen() && this.canOpenReceipts() ? d : undefined;
+  });
+  protected readonly listsReceipts = computed(() => !!this.receivedOrder());
+  /** Read again each time the order was. */
+  protected readonly orderReceipts = safeRxResource({
+    params: () => this.receivedOrder(),
+    stream: ({ params }) => this.documentsApi.list('PurchaseReceipt', { purchaseOrderId: params.id }).pipe(map((res) => res.body ?? [])),
+  });
+  protected readonly receiptColumns = RECEIPT_COLUMNS;
+  protected readonly receiptId = (r: DocumentSummary): string => r.id;
+  protected readonly receiptText = (r: DocumentSummary, key: string): string =>
+    key === 'kind' ? (r.isReturn ? 'مرتجع للمورد' : 'استلام') : key === 'date' ? formatDateOnly(r.postingDate) : '';
+  protected receiptPill(r: DocumentSummary): DocStatusInfo {
+    // The words of a stock document (association_docs#237); the shared pill's «Submitted» is a request of the kitchen.
+    return { variant: r.status === 'Submitted' ? 'success' : docStatusPill(r.status).variant, label: enumLabel('stockDocStatus', r.status) };
   }
 
   // ─── KD-4: the kitchen receives its own PO into its store ───────────────────────────────────
@@ -687,20 +681,21 @@ export class PurchaseOrderDrawer {
   protected readonly inKitchen = computed(() => this.side() === 'kitchen');
   protected readonly title = computed(() => {
     const d = this.detail.value();
-    if (!this.currentId()) return 'أمر شراء يدوي';
+
     if (!d) return 'أمر شراء';
-    // With no supplier the order is recorded under «الجمعية».
-    return this.inKitchen() ? `شراء من ${d.supplierNameAr ?? this.supplierLabel(d.supplierId) ?? 'الجمعية'}` : `${d.number} · أمر شراء`;
+    if (!this.inKitchen() && !d.supplierId) return 'أمر شراء بلا مورد';
+    // With no supplier the order is recorded under «الجمعية» once it is confirmed.
+    return `شراء من ${d.supplierNameAr ?? this.supplierLabel(d.supplierId) ?? 'الجمعية'}`;
   });
   protected readonly chips = computed<readonly DrawerChip[]>(() => {
     const d = this.detail.value();
-    if (!d || !this.inKitchen()) return [];
+    if (!d) return [];
     const pill = docStatusPill(d.status);
     return [{ label: pill.label, tone: pill.variant }];
   });
   protected readonly meta = computed(() => {
     const d = this.detail.value();
-    return d && this.inKitchen() ? `${d.number} · ${this.storeName()}` : null;
+    return d ? `${d.number} · ${this.storeName()}` : null;
   });
   protected readonly rowsToReceive = computed<readonly ReceiveRow[]>(() => this.receipts.rows(this.detail.value()?.lines ?? []));
   /** While the order is read again its rows still show what was just received: nothing may be sent from them. */

@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal, type WritableSignal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild, type WritableSignal } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { ItemAttributesApiService } from '@data/inventory/item-attributes-api.service';
@@ -11,10 +12,27 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { checkedOf } from '@util/dom';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'value', label: 'القيمة', stackRole: 'main' },
+  { key: 'code', label: 'الرمز' },
+  { key: 'order', label: 'الترتيب', numeric: true },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+const UNIT: TableColumn = { key: 'unit', label: 'الوحدة' };
+const ACTIONS: TableColumn = { key: 'actions', label: 'إجراءات', stackRole: 'action' };
+
+/** Two forms of a window hold the same: nothing was typed. */
+const same = <T extends object>(a: T, b: T): boolean => (Object.keys(a) as (keyof T)[]).every((k) => a[k] === b[k]);
 
 interface AttributeForm {
   readonly id: string | null;
@@ -44,17 +62,24 @@ interface ValueForm {
  */
 @Component({
   selector: 'app-item-attributes-tab',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsOrderCell, AmsPill],
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDialog, AmsField, AmsLeaveConfirm, AmsListFrame, AmsOrderCell, AmsPageFrame, AmsPill, AmsTable],
   templateUrl: './attributes-tab.html',
   styleUrl: './attributes-tab.scss',
 })
-export class ItemAttributesTab {
+export class ItemAttributesTab implements AsksBeforeLeaving {
   private readonly api = inject(ItemAttributesApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly reference = inject(ReferenceStore);
-  protected readonly permissions = inject(PermissionService);
-  protected readonly P = InventoryPermissions;
+  private readonly permissions = inject(PermissionService);
+  protected readonly checkedOf = checkedOf;
+  protected readonly canCreate = computed(() => this.permissions.has(InventoryPermissions.ItemAttributes.Create));
+  protected readonly canEdit = computed(() => this.permissions.has(InventoryPermissions.ItemAttributes.Update));
+  protected readonly columns = computed(() => [...COLUMNS, ...(this.canEdit() ? [ACTIONS] : [])]);
+  /** «الوحدة» after the code, for an attribute whose values are units. */
+  protected readonly unitColumns = computed(() => this.columns().flatMap((c) => (c.key === 'code' ? [c, UNIT] : [c])));
+  protected readonly rowId = (v: ItemAttributeValueItem): string => v.id;
+  protected readonly cellText = (v: ItemAttributeValueItem, key: string): string => (key === 'order' ? String(v.sortOrder) : v.value);
 
   protected readonly res = safeRxResource({ stream: () => this.api.list(true) });
   protected readonly attributes = computed<readonly ItemAttributeSummary[]>(() => this.res.value() ?? []);
@@ -94,6 +119,8 @@ export class ItemAttributesTab {
   // ─── attribute ───
   protected readonly attrOpen = signal(false);
   protected readonly attr = signal<AttributeForm>({ id: null, nameAr: '', isActive: true, isUnit: false, hasValues: false });
+  private readonly attrAsOpened = signal(this.attr());
+  protected readonly attrTyped = computed(() => !same(this.attr(), this.attrAsOpened()));
   protected readonly attrError = signal<string | null>(null);
 
   protected openAttribute(a: ItemAttributeSummary | null): void {
@@ -102,6 +129,7 @@ export class ItemAttributesTab {
         ? { id: a.id, nameAr: a.nameAr, isActive: a.isActive, isUnit: !!a.isUnit, hasValues: a.values.length > 0 }
         : { id: null, nameAr: '', isActive: true, isUnit: false, hasValues: false },
     );
+    this.attrAsOpened.set(this.attr());
     this.attrError.set(null);
     this.attrOpen.set(true);
   }
@@ -124,6 +152,8 @@ export class ItemAttributesTab {
   // ─── value ───
   protected readonly valueOpen = signal(false);
   protected readonly val = signal<ValueForm>({ attributeId: '', id: null, value: '', code: '', sortOrder: null, isActive: true, uomId: '' });
+  private readonly valueAsOpened = signal(this.val());
+  protected readonly valueTyped = computed(() => !same(this.val(), this.valueAsOpened()));
   protected readonly valueError = signal<string | null>(null);
   private readonly valueAttribute = computed(() => this.attributes().find((a) => a.id === this.val().attributeId));
   protected readonly valueAttributeName = computed(() => this.valueAttribute()?.nameAr ?? '');
@@ -144,6 +174,7 @@ export class ItemAttributesTab {
         ? { attributeId: a.id, id: v.id, value: v.value, code: v.code, sortOrder: v.sortOrder, isActive: v.isActive, uomId: v.uomId ?? '' }
         : { attributeId: a.id, id: null, value: '', code: '', sortOrder: next, isActive: true, uomId: '' },
     );
+    this.valueAsOpened.set(this.val());
     this.valueError.set(null);
     this.valueOpen.set(true);
   }
@@ -174,6 +205,13 @@ export class ItemAttributesTab {
       this.toast.show(v.id ? 'تم حفظ القيمة.' : 'تمت إضافة القيمة.', 'success');
       this.valueOpen.set(false);
     });
+  }
+
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+
+  /** The route's `leaveGuard` asks here, about the open window. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.saving(), changed: (this.attrOpen() && this.attrTyped()) || (this.valueOpen() && this.valueTyped()) });
   }
 
   private async run(error: WritableSignal<string | null>, action: () => Promise<void>): Promise<void> {

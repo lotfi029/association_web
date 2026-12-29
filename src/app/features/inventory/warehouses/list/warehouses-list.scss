@@ -1,49 +1,21 @@
-.inline-error {
-  margin: 0 var(--s5) var(--s3);
-  font-size: 13px;
-  color: var(--danger);
-}
+@use '../../settings/section';
 
-.form-actions {
-  display: flex;
-  gap: var(--s2);
-  padding: 0 var(--s5) var(--s5);
-}
-
-.checkbox-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  font-size: 13px;
-  cursor: pointer;
-  margin: 0 var(--s5) var(--s4);
-}
-
-.toolbar-check {
-  padding: var(--s3) var(--s5) 0;
-  margin-bottom: 0;
-}
-
-.loading {
-  padding: var(--s8) var(--s5);
-  text-align: center;
-  color: var(--text-3);
-  font-size: 14px;
-}
-
-.toolbar {
+.find {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--s3) var(--s5);
-  padding: var(--s3) var(--s5) 0;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  margin-bottom: var(--s4);
 
   ams-field {
-    min-width: 180px;
+    flex: 0 1 280px;
   }
+}
 
-  .toolbar-check {
-    padding: 0;
-    margin: 0 0 var(--s2);
-  }
+.find__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--ctl-h-touch);
+  font-size: var(--fs-body);
 }

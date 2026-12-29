@@ -59,6 +59,9 @@ export interface ReportFilterDef {
 export interface ReportColumnDef<TRow> extends ReportColumn<TRow, ReportCtx, RecordRef> {
   /** M9 F11: CSV export's own value when it differs from the on-screen `value()` (the raw number). */
   csvValue?(row: TRow, ctx: ReportCtx): string | number | null;
+  /** A price or a value (association_docs#249): the API sends it only to who holds `Inventory.Reports.View`, so for anyone else the
+   * whole column is left out, on screen, on paper and in a file the browser builds. */
+  readonly priced?: boolean;
   /** The code's heading in a file the browser builds, where it keeps a column of its own before this one. */
   readonly codeLabel?: string;
 }
@@ -67,6 +70,8 @@ export interface ReportColumnDef<TRow> extends ReportColumn<TRow, ReportCtx, Rec
 export interface ReportMetricDef {
   readonly label: string;
   readonly value: string;
+  /** As a column's: left out for who the API sends no values to. */
+  readonly priced?: boolean;
 }
 
 /** The catalog's headings for these reports, in order. */
@@ -97,11 +102,10 @@ export interface ReportDef {
   readonly notPaged?: boolean;
   /** The most rows the endpoint gives in one page when it is not the usual 500; it refuses more. */
   readonly maxPageSize?: number;
-  /** LR: the report's own read permission when it is not `Inventory.Reports.View` (the catalog's `anyOf`). */
+  /** LR: the report's own read permission when it is not `Inventory.Reports.View`. */
   readonly permission?: string;
   /** INV3-W5 (AF-7): other permissions that also run it - the balance and low stock with `Stock.View`, the ledger with
-   * `Transactions.View` (the «الأرصدة والحركة» page embeds them for the Storekeeper). The hub still lists them under
-   * `Reports.View`. */
+   * `Transactions.View`. */
   readonly alsoAllowed?: readonly string[];
   /** INV3: the V3 report's server CSV (`?format=csv`, `Inventory.Reports.Export`) - the export downloads it as is. */
   readonly serverCsv?: string;
@@ -134,7 +138,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'stock-balance',
     label: 'أرصدة المخزون',
     description:
-      'الرصيد والقيمة لكل صنف أو قالب أو قسم أو مخزن، في تاريخ معيّن، مع الأصناف تحت الحد الأدنى.',
+      'الرصيد والقيمة لكل صنف أو قالب أو قسم أو مخزن، في تاريخ معيّن، مع الأصناف تحت حد الطلب.',
     group: 'الأرصدة والحركة',
     requires: [],
     alsoAllowed: ['Inventory.Stock.View'],
@@ -143,7 +147,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'groupBy', label: 'التجميع حسب', kind: 'groupBy' },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'groupId', label: 'القسم', kind: 'category' },
-      { param: 'belowMinimum', label: 'تحت الحد الأدنى فقط', kind: 'checkbox' },
+      { param: 'belowMinimum', label: 'تحت حد الطلب فقط', kind: 'checkbox' },
       { param: 'asOf', label: 'في تاريخ', kind: 'date' },
     ],
     serverSort: 'columns',
@@ -166,18 +170,20 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'rate',
         label: 'متوسط التكلفة',
+        priced: true,
         value: (r: StockBalanceRow) => money(r.rate),
         csvValue: (r: StockBalanceRow) => r.rate,
       },
       {
         key: 'value',
         label: 'القيمة',
+        priced: true,
         value: (r: StockBalanceRow) => money(r.value),
         csvValue: (r: StockBalanceRow) => r.value,
       },
       {
         key: 'min',
-        label: 'الحد الأدنى',
+        label: 'حد الطلب',
         value: (r: StockBalanceRow) => qty(r.minQty),
         csvValue: (r: StockBalanceRow) => r.minQty,
       },
@@ -189,7 +195,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       },
     ],
     fetch: (api, p) => api.stockBalance(p),
-    metrics: (m) => [{ label: 'إجمالي القيمة', value: money(m['totalValue']) }],
+    metrics: (m) => [{ label: 'إجمالي القيمة', value: money(m['totalValue']), priced: true }],
   },
   {
     key: 'stock-ledger',
@@ -232,12 +238,14 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'rate',
         label: 'التكلفة',
+        priced: true,
         value: (r: StockLedgerRow) => money(r.qty > 0 ? r.incomingRate : r.valuationRate),
         csvValue: (r: StockLedgerRow) => (r.qty > 0 ? r.incomingRate : r.valuationRate),
       },
       {
         key: 'diff',
         label: 'تغير القيمة',
+        priced: true,
         value: (r: StockLedgerRow) => money(r.valueDifference),
         csvValue: (r: StockLedgerRow) => r.valueDifference,
       },
@@ -250,6 +258,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'valueAfter',
         label: 'القيمة بعدها',
+        priced: true,
         value: (r: StockLedgerRow) => money(r.valueAfter),
         csvValue: (r: StockLedgerRow) => r.valueAfter,
       },
@@ -260,12 +269,12 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
         ? []
         : [
             { label: 'الرصيد الافتتاحي', value: number(m['openingQty']) },
-            { label: 'القيمة الافتتاحية', value: money(m['openingValue']) },
+            { label: 'القيمة الافتتاحية', value: money(m['openingValue']), priced: true },
           ],
   },
   {
     key: 'low-stock',
-    label: 'أصناف تحت الحد الأدنى',
+    label: 'أصناف تحت حد الطلب',
     description: 'الأصناف التي نزل رصيدها في مخزن عن حد الطلب، والعجز.',
     group: 'الأرصدة والحركة',
     requires: [],
@@ -285,7 +294,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       },
       {
         key: 'min',
-        label: 'الحد الأدنى',
+        label: 'حد الطلب',
         value: (r: LowStockRow) => number(r.minQty),
         csvValue: (r: LowStockRow) => r.minQty,
       },
@@ -459,7 +468,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'lending-utilisation',
     label: 'استخدام الأجهزة',
     description:
-      'لكل صنف قابل للإعارة: الوحدات، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
+      'لكل صنف قابل للإعارة: الأجهزة، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
     group: 'الإعارة والأجهزة',
     requires: [],
     permission: 'Inventory.Lending.View',
@@ -474,7 +483,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'product', label: 'الصنف', value: (r: LendingUtilisationRow) => r.productNameAr },
       {
         key: 'units',
-        label: 'الوحدات',
+        label: 'الأجهزة',
         value: (r: LendingUtilisationRow) => number(r.units),
         csvValue: (r: LendingUtilisationRow) => r.units,
       },
@@ -552,7 +561,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       },
       {
         key: 'units',
-        label: 'الوحدات',
+        label: 'الأجهزة',
         value: (r: LendingByDonorRow) => number(r.units),
         csvValue: (r: LendingByDonorRow) => r.units,
       },
@@ -626,6 +635,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'value',
         label: 'القيمة',
+        priced: true,
         value: (r: RetirementSummary) => money(r.totalValue),
         csvValue: (r: RetirementSummary) => r.totalValue,
       },
@@ -639,6 +649,11 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     fetch: (api, p) => api.retirementsReport(p),
   },
 ];
+
+/** Who may run a report, any one of these: the same list hides its card in «التقارير» and stops its call. */
+export function inventoryReportReaders(def: ReportDef): readonly string[] {
+  return def.permission ? [def.permission] : ['Inventory.Reports.View', ...(def.alsoAllowed ?? [])];
+}
 
 export function findInventoryReport(key: string): ReportDef | undefined {
   return INVENTORY_REPORTS.find((r) => r.key === key);

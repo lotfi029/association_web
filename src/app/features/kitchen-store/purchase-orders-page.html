@@ -1,67 +1,98 @@
-<div class="pagehead pagehead--spaced">
-  <div>
-    <h1>أوامر الشراء</h1>
-    <p>
-      أوامر شراء يدوية، أو أنشأها المطبخ لما ينقص بنود الإنتاج. مسودة ← قيد التنفيذ ← استلام (جزئي/كامل) في المخزن.
-    </p>
-  </div>
+<ams-page-frame>
+<ams-list-frame
+  heading="أوامر الشراء"
+  testId="orders"
+  searchLabel="ابحث عن أمر شراء"
+  searchPlaceholder="ابحث برقم الأمر أو المورد"
+  [searchMax]="100"
+  [search]="typed()"
+  [hasFilters]="true"
+  [filtersChosen]="chosen().length"
+  [lists]="lists()"
+  [loading]="!paging.sizeReady() || orders.isLoading()"
+  [failed]="!!orders.error()"
+  [rowCount]="rows().length"
+  errorMessage="تعذّر تحميل أوامر الشراء."
+  [emptyTitle]="emptyTitle()"
+  [canShowAll]="narrowed()"
+  (searchTyped)="onSearch($event)"
+  (filtersOpened)="filtersOpen.set(true)"
+  (allShown)="showAll()"
+  (listPicked)="pickList($event)"
+  (retried)="orders.reload()"
+  (fitRows)="paging.fitTo($event)"
+>
   @if (storeOptions().length > 0) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="openNew()">أمر شراء جديد</ams-button>
-    </div>
+    <ams-button listCreate variant="primary" data-testid="order-create" (click)="openNew()">أمر شراء جديد</ams-button>
   }
-</div>
 
-@if (noAccess()) {
-  <ams-card>
-    <ams-empty message="عرض أوامر الشراء يحتاج صلاحية أوامر الشراء في المخزون" />
-  </ams-card>
-} @else {
-  <ams-card>
-    <div class="filters">
-      <ams-field
-        label="الحالة"
-        kind="select"
-        [options]="statusOptions"
-        [value]="status()"
-        (valueChange)="status.set($event ?? '')"
-      />
-    </div>
-  </ams-card>
+  @if (chosen().length) {
+    <ams-facet-chips listChosen [groups]="chosenGroups()" [selected]="chosenSelection()" (selectedChange)="keepChosen($event)" />
+  }
 
-  <ams-card [flush]="true">
-    @if (orders.isLoading() && !orders.hasValue()) {
-      <div class="loading">جارٍ التحميل…</div>
-    } @else if (rows().length === 0) {
-      <ams-empty message="لا توجد أوامر شراء." />
-    } @else {
-      <ams-paged-table
-        [columns]="columns"
-        [rows]="pageRows().rows"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="pageRows().totalCount"
-        (pageChanged)="paging.changed($event)"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        (rowClicked)="drawer.open($event.id)"
-      >
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="docStatusPill(row.status).variant">{{
-            docStatusPill(row.status).label
-          }}</ams-pill>
-        </ng-template>
-      </ams-paged-table>
+  <ams-table label="أوامر الشراء" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ng-template amsCellTemplate="supplier" let-row>
+      <strong class="ams-row__name" [title]="cellText(row, 'supplier')">{{ cellText(row, 'supplier') }}</strong>
+      <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi> · {{ writtenOn(row) }}</span>
+    </ng-template>
+    <ng-template amsCellTemplate="items" let-row>
+      <span class="ams-cell">{{ cellText(row, 'items') }}</span>
+      @if (row.receivedQuantity > 0) {
+        <span class="ams-row__sub ams-row__sub--whole">{{ received(row) }}</span>
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="store" let-row>
+      <span class="ams-cell" [title]="cellText(row, 'store')">{{ cellText(row, 'store') }}</span>
+      <span class="ams-row__sub">{{ source(row) }}</span>
+    </ng-template>
+    <ng-template amsCellTemplate="needed" let-row>
+      <div data-testid="order-needed" [class.is-late]="isLate(row)">
+        <span class="ams-cell">{{ cellText(row, 'needed') }}</span>
+        @if (isLate(row)) {
+          <span class="ams-row__sub ams-row__sub--whole">مضى موعده</span>
+        }
+      </div>
+    </ng-template>
+    <ng-template amsCellTemplate="status" let-row>
+      <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+    </ng-template>
+    <ng-template amsCellTemplate="action" let-row>
+      @if (step(row); as next) {
+        @if (next.waitsFor) {
+          <span class="ams-row__now is-mine" [title]="next.waitsFor" data-testid="order-lacks">{{ next.waitsFor }}</span>
+        }
+        @if (next.do) {
+          <ams-button [variant]="next.do === 'complete' ? 'secondary' : 'primary'" size="sm" [disabled]="confirming() || orders.isLoading()" (click)="act(row, next)" [attr.data-testid]="'order-' + next.do + '-' + row.number">{{ next.label }}</ams-button>
+        }
+      }
+    </ng-template>
+  </ams-table>
+
+  <ams-pager
+    listPager
+    label="صفحات أوامر الشراء"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [totalCount]="total()"
+    [fitSize]="paging.fitSize()"
+    [fitting]="paging.fitting()"
+    (pageChanged)="paging.changed($event)"
+  />
+</ams-list-frame>
+</ams-page-frame>
+
+<ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="orders-filters">
+  <div class="fields">
+    <ams-field kind="select" label="يُستلم في" [optional]="true" emptyLabel="كل المخازن" [options]="warehouseOptions()" [value]="filters().warehouseId" (valueChange)="change({ warehouseId: $event ?? '' })" />
+    <ams-field kind="select" label="الحالة" [optional]="true" emptyLabel="كل الحالات" [options]="statusOptions" [value]="filters().status" (valueChange)="pickStatus($event ?? '')" />
+    <!-- Not first: the window's focus would open its list over the field below. -->
+    <ams-supplier-lookup-picker label="المورد" [search]="searchSuppliers" [selectedLabel]="supplierLabel()" [value]="filters().supplierId || null" (valueChange)="change({ supplierId: $event ?? '' })" />
+    <ams-date-range [from]="filters().from" [to]="filters().to" (fromChange)="change({ from: $event })" (toChange)="change({ to: $event })" />
+    @if (chosen().length) {
+      <div><ams-button variant="ghost" data-testid="orders-filters-clear" (click)="keepChosen({})">مسح التصفية</ams-button></div>
     }
-  </ams-card>
-}
+  </div>
+</ams-dialog>
 
-<app-purchase-order-drawer
-  [open]="(drawer.id() !== null && !noAccess()) || creating()"
-  [poId]="noAccess() ? null : drawer.id()"
-  side="inventory"
-  [storeOptions]="storeOptions()"
-  (closed)="onClosed()"
-  (changed)="refresh()"
-  (created)="onCreated($event)"
-/>
+<app-new-kitchen-order side="inventory" [open]="creating()" [stores]="storeOptions()" (unsure)="refresh()" (closed)="creating.set(false)" (created)="onCreated($event)" />
+<app-purchase-order-drawer side="inventory" [open]="drawer.id() !== null" [poId]="drawer.id()" [notice]="noticeShown()" (closed)="drawer.close()" (changed)="onChanged()" />

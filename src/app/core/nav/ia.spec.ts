@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as catalogModule from '@core/permissions/permissions';
-import { IA_GROUPS, IA_PAGES, MODULE_SETTINGS_PAGES, REPORT_CATEGORY_ICON, canOpen, pageAllowed, pageForPath, pageInMenu, pageLink, resolveTab, tabAllowed } from './ia';
+import { IA_GROUPS, IA_PAGES, type IaTab, MODULE_SETTINGS_PAGES, REPORT_CATEGORY_ICON, canOpen, pageAllowed, pageForPath, pageInMenu, pageLink, resolveTab, tabAllowed } from './ia';
 
 const holder = (...perms: string[]) => (p: string) => perms.includes(p);
 const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
@@ -8,12 +8,48 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 /** D1 (design v2): the IA table — the nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
   it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34; INV3-W2: − حركات المخزون − الجرد − طلبات المطابخ + المستندات = 32; KW0: − الإنتاج − المواد − الوجبات والوصفات + تخطيط الموسم + طلبات الإنتاج + بنود الإنتاج + التوريد والشراء + الوجبات والوصفات + سجل الحذف = 35; J5: + إعداد المخزون = 36; K-R1: kitchen 10 → 6 pages)', () => {
-    expect(IA_PAGES.length).toBe(29); // + الصناديق (fin). BRD: − قائمة الانتظار − الكفلاء والمتبرعون. NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
+    expect(IA_PAGES.length).toBe(28); // Ticket 234: − الأرصدة والحركات. + الصناديق (fin). BRD: − قائمة الانتظار − الكفلاء والمتبرعون. NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(29);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(28);
     expect(IA_GROUPS.find((g) => g.id === 'bensup')!.pages.map((p) => p.label)).toEqual(['الأسر', 'الاحتياجات', 'الكفالات', 'الإعدادات']);
-    expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'stock', 'items', 'invsetup', 'sups']);
+    expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'items', 'sups', 'invsetup']);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset']);
+  });
+
+  const inventoryMenu = (has: (p: string) => boolean) => IA_GROUPS.find((g) => g.id === 'inv')!.pages.filter((p) => pageInMenu(p, has));
+
+  it('ticket 234: the inventory menu is seven pages named after the work; the ids stay, a pin on the server holds them', () => {
+    expect(inventoryMenu(() => true).map((p) => [p.id, p.label, p.path])).toEqual([
+      ['invov', 'نظرة عامة', '/inventory'],
+      ['docs', 'المستندات', '/inventory/documents'],
+      ['invpo', 'أوامر الشراء', '/inventory/purchase-orders'],
+      ['lend', 'الإعارة', '/inventory/lending'],
+      ['items', 'الأصناف', '/inventory/items'],
+      ['sups', 'الموردون', '/suppliers'],
+      ['invsetup', 'الإعدادات', '/inventory/setup'],
+    ]);
+  });
+
+  it('ticket 234: «الإعدادات» holds all the setup, each section by the guard it had; «الأصناف» and «الموردون» are one list each', () => {
+    const tabs = (id: string) => page(id).tabs.map((t) => [t.id, t.label, t.anyOf.join()]);
+    // ticket 243: lending opens on what it needs now; the tab ids stay, so stored links do.
+    expect(tabs('lend')).toEqual([
+      ['dash', 'المطلوب الآن', 'Inventory.Lending.View'],
+      ['lendings', 'الإعارات', 'Inventory.Lending.View'],
+      ['units', 'الأجهزة', 'Inventory.Lending.View'],
+      ['retirement', 'التكهين', 'Inventory.Retirement.Request'],
+    ]);
+    expect(tabs('invsetup')).toEqual([
+      ['warehouses', 'المخازن', 'Inventory.Warehouses.View'],
+      ['categories', 'الفئات', 'Inventory.Warehouses.View'],
+      ['groups', 'الأقسام', 'Inventory.Categories.View'],
+      ['attributes', 'السمات', 'Inventory.ItemAttributes.View,Inventory.Products.View'],
+      ['uoms', 'الوحدات والتحويل', 'Inventory.Units.View'],
+      ['supplier-types', 'أنواع الموردين', 'Inventory.Suppliers.View'],
+      ['settings', 'الإعدادات', 'Inventory.Settings.Manage'],
+    ]);
+    expect(tabs('items')).toEqual([['items', 'الأصناف', 'Inventory.Products.View']]);
+    expect(tabs('sups')).toEqual([['list', 'الموردون', 'Inventory.Suppliers.View']]);
   });
 
   it('the finance pages and their tabs, in the order of the menu; the page ids stay, a pin and the saved views hold them', () => {
@@ -178,8 +214,8 @@ describe('IA (D1)', () => {
     expect(pageAllowed(page('home'), storekeeper)).toBe(true);
   });
 
-  it('keeps a stacked old guard: the catalogue tab needs Suppliers.View AND SupplierProducts.View', () => {
-    const tab = page('sups').tabs.find((t) => t.id === 'catalogue')!;
+  it('keeps a stacked guard: a tab with `allOf` needs one of its `anyOf` and all of those', () => {
+    const tab: IaTab = { id: 'x', label: 'x', anyOf: ['Inventory.Suppliers.View'], allOf: ['Inventory.SupplierProducts.View'], scope: null };
     expect(tabAllowed(tab, holder('Inventory.Suppliers.View'))).toBe(false);
     expect(tabAllowed(tab, holder('Inventory.SupplierProducts.View'))).toBe(false);
     expect(tabAllowed(tab, holder('Inventory.Suppliers.View', 'Inventory.SupplierProducts.View'))).toBe(true);
@@ -243,7 +279,7 @@ describe('IA (D1)', () => {
 /** D2 (design v2): the side-list hubs and the permission catalog (what Home can create: `create-types.spec.ts`). */
 describe('IA (D2)', () => {
   it('lays out Settings as a side list and Reports as a catalog (UIA-R); the modules\' own settings are one section of links (#67)', () => {
-    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['bset', 'ksetup', 'fset', 'settings']);
+    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['invsetup', 'bset', 'ksetup', 'fset', 'settings']);
     // RD2 (A4): the beneficiaries' settings moved out of the main hub into the module; «إعدادات الوحدات» links to them.
     expect(page('settings').tabs.map((t) => [t.id, t.label])).toEqual([
       ['letterhead', 'بيانات الجمعية'],

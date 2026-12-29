@@ -11,18 +11,18 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { AmsDate } from '@ui/date/date';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
+import { enumLabel } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 
 const PAGE_SIZE = 50;
 
-/** The document pages' words (`documents/shared/document-rules.ts docStatusPill` - a feature can't import another). */
-const STATUS_PILL: Readonly<
-  Record<string, { readonly variant: PillVariant; readonly label: string }>
-> = {
-  Submitted: { variant: 'success', label: 'معتمد' },
-  InTransit: { variant: 'warning', label: 'في الطريق' },
-  Cancelled: { variant: 'danger', label: 'ملغى' },
-  Draft: { variant: 'archived', label: 'مسودة' },
+/** The document pages' words and colours (`documents/shared/document-rules.ts docStatusPill` - a feature can't import another). */
+const status = (key: string, variant: PillVariant) => ({ variant, label: enumLabel('stockDocStatus', key) });
+const STATUS_PILL: Readonly<Record<string, { readonly variant: PillVariant; readonly label: string }>> = {
+  Submitted: status('Submitted', 'success'),
+  InTransit: status('InTransit', 'warning'),
+  Cancelled: status('Cancelled', 'danger'),
+  Draft: status('Draft', 'archived'),
 };
 
 /**
@@ -191,7 +191,8 @@ export class FamilyDistributionsTab {
   protected qty(v: number): string {
     return number(Math.abs(v));
   }
-  protected value(v: number): string {
-    return money(Math.abs(v));
+  /** «—» when the API holds the value back (association_docs#249). */
+  protected value(v: number | null): string {
+    return money(v === null ? null : Math.abs(v));
   }
 }

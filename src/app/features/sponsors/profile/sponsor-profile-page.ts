@@ -146,7 +146,7 @@ export class SponsorProfilePage {
     const u = this.lending.value();
     if (!u) return [];
     return [
-      { key: 'units', label: 'وحدات مُتبرَّع بها', value: String(u.units) },
+      { key: 'units', label: 'أجهزة مُتبرَّع بها', value: String(u.units) },
       { key: 'available', label: 'متاحة', value: String(u.available) },
       { key: 'onLoan', label: 'معارة الآن', value: String(u.onLoan), tone: 'accent' },
       { key: 'loans', label: 'مرات الإعارة', value: String(u.totalLoans) },

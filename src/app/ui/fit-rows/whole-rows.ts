@@ -31,7 +31,13 @@ export class AmsWholeRows {
       const size = new ResizeObserver(schedule);
       size.observe(around);
       size.observe(this.area); // what stands over it may grow
-      const rows = new MutationObserver(schedule);
+      // The column titles may turn from two lines to one after the rows came: neither the area nor what is in it changes then, only the table's height.
+      const tables = (): void => this.area.querySelectorAll('table').forEach((t) => size.observe(t));
+      tables();
+      const rows = new MutationObserver(() => {
+        tables();
+        schedule();
+      });
       rows.observe(this.area, { childList: true, subtree: true });
       destroyed.onDestroy(() => {
         cancelAnimationFrame(next);

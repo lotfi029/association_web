@@ -191,6 +191,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
     id: 'inv',
     label: 'المخزون',
     icon: 'package',
+    // association_docs#234 (spec #233): seven pages named after the work. The page ids and paths are the ones from before (pins
+    // and stored links hold them). «الأرصدة والحركات» left: its two tabs are the reports `stock-balance` and `stock-ledger`.
     pages: [
       {
         id: 'invov',
@@ -199,7 +201,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'dashboard',
         path: '/inventory',
         tabParam: 'tab',
-        tabs: [tab('overview', 'نظرة عامة', ['Inventory.Dashboard.View'], null)],
+        // association_docs#248: the header's warehouse narrows the lists its figures and sections open, so it is offered here too.
+        tabs: [tab('overview', 'نظرة عامة', ['Inventory.Dashboard.View'], 'warehouse')],
       },
       {
         // INV3-W2 (web V3 plan WD1, prototype nav «المستندات»): the five V3 documents. One list per tab - «الكل» (every type the
@@ -210,8 +213,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'docs',
         label: 'المستندات',
         title: 'المستندات',
-        // FIX-V1: a V3 document is submitted («إرسال», J), never «اعتماد» - the status words are Draft → Submitted → Cancelled.
-        subtitle: 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← مُرسل ← ملغى.',
+        subtitle: 'استلام وصرف وتحويل وتسوية ورصيد أول المدة. ابدأ بما ينتظر إجراء.',
         icon: 'list',
         path: '/inventory/documents',
         tabParam: 'tab',
@@ -299,10 +301,10 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        // LR (plan §11): lending & retirement «الإعارة والتكهين».
+        // association_docs#243: it opens on what lending needs now. The tab ids are the ones from before (`dash` was «لوحة الإعارة»), so
+        // stored links hold. A loan has its own page, /inventory/lending/<id>.
         id: 'lend',
         label: 'الإعارة',
-        title: 'الإعارة والتكهين',
         icon: 'repeat',
         path: '/inventory/lending',
         tabParam: 'tab',
@@ -310,76 +312,33 @@ export const IA_GROUPS: readonly IaGroup[] = [
           {
             id: 'lending',
             label: 'إعارة جديدة',
-            detail: 'أجهزة تُسلَّم لمستفيد وتعود',
+            detail: 'أجهزة تُسلَّم لأسرة وتعود',
             tab: 'lendings',
             permission: 'Inventory.Lending.Manage',
           },
         ],
         tabs: [
-          tab('dash', 'لوحة الإعارة', ['Inventory.Lending.View'], 'warehouse'),
+          tab('dash', 'المطلوب الآن', ['Inventory.Lending.View'], 'warehouse'),
           tab('lendings', 'الإعارات', ['Inventory.Lending.View'], 'warehouse'),
           tab('units', 'الأجهزة', ['Inventory.Lending.View'], 'warehouse'),
           tab(
             'retirement',
-            'طلبات التكهين',
+            'التكهين',
             ['Inventory.Retirement.Request'],
             'warehouse',
           ),
         ],
       },
       {
-        id: 'stock',
-        label: 'الأرصدة والحركات',
-        icon: 'layers',
-        path: '/inventory/stock',
-        tabParam: 'tab',
-        // INV3-W5: the two V3 reports embedded (AF-7 gates); the INV2 tab ids land on them.
-        tabAliases: { stock: 'balance', transactions: 'ledger', batches: 'balance' },
-        tabs: [
-          tab(
-            'balance',
-            'الأرصدة',
-            ['Inventory.Reports.View', 'Inventory.Stock.View'],
-            'warehouse',
-          ),
-          tab(
-            'ledger',
-            'دفتر الحركة',
-            ['Inventory.Reports.View', 'Inventory.Transactions.View'],
-            'warehouse',
-          ),
-        ],
-      },
-      {
-        // INV3-W3: the V3 masters - items (plain / template / variant), attributes, the item-group tree and the units
-        // with their global conversions. The INV2 tab ids land on their V3 tabs.
+        // The list only (association_docs#234): the attributes, groups and units are sections of `invsetup`; their old
+        // addresses redirect there (legacy-map.ts). The INV2 tab id `products` still means the list.
         id: 'items',
         label: 'الأصناف',
         icon: 'box',
         path: '/inventory/items',
         tabParam: 'tab',
-        // ITEM-ATTR (owner, 2026-11-18): attributes, groups and units are back here from «إعداد المخزون».
-        tabAliases: { products: 'items', categories: 'groups', 'categories-units': 'groups', units: 'uoms' },
-        tabs: [
-          tab('items', 'الأصناف', ['Inventory.Products.View'], null),
-          tab('attributes', 'السمات', ['Inventory.ItemAttributes.View', 'Inventory.Products.View'], null),
-          tab('groups', 'الأقسام', ['Inventory.Categories.View'], null),
-          tab('uoms', 'الوحدات والتحويل', ['Inventory.Units.View'], null),
-        ],
-      },
-      {
-        // J5 (design J, D-5): «إعداد المخزون» - the setup that lived in the Settings hub (warehouses, inventory settings).
-        // ITEM-ATTR: groups, units and attributes went back to «الأصناف»; their old setup tabs redirect (legacy-map.ts).
-        id: 'invsetup',
-        label: 'إعداد المخزون',
-        icon: 'settings',
-        path: '/inventory/setup',
-        tabParam: 'tab',
-        tabs: [
-          tab('warehouses', 'المخازن وأمناؤها', ['Inventory.Warehouses.View'], null),
-          tab('categories', 'الفئات', ['Inventory.Warehouses.View'], null),
-          tab('settings', 'الإعدادات', ['Inventory.Settings.Manage'], null),
-        ],
+        tabAliases: { products: 'items' },
+        tabs: [tab('items', 'الأصناف', ['Inventory.Products.View'], null)],
       },
       {
         // RD2 (A1): the vendor Suppliers page (outside the beneficiaries module) moved here from «الأسر والموردون».
@@ -390,11 +349,29 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/suppliers',
         tabParam: 'tab',
         tabs: [
+          // «حسب الصنف» is gone (its links are in the supplier's window), «أنواع الموردين» is a section of `invsetup`.
           tab('list', 'الموردون', ['Inventory.Suppliers.View'], null),
-          tab('catalogue', 'حسب الصنف', ['Inventory.Suppliers.View'], null, {
-            allOf: ['Inventory.SupplierProducts.View'],
-          }),
-          tab('types', 'أنواع الموردين', ['Inventory.Suppliers.View'], null),
+        ],
+      },
+      {
+        // association_docs#234: all the inventory setup, a section each by the guard its screen had. A section keeps its id
+        // when its screen is replaced, so its address stays.
+        id: 'invsetup',
+        label: 'الإعدادات',
+        title: 'إعدادات المخزون',
+        icon: 'settings',
+        path: '/inventory/setup',
+        ownsPaths: ['/inventory/warehouses'],
+        tabParam: 'tab',
+        layout: 'side',
+        tabs: [
+          tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null),
+          tab('categories', 'الفئات', ['Inventory.Warehouses.View'], null),
+          tab('groups', 'الأقسام', ['Inventory.Categories.View'], null),
+          tab('attributes', 'السمات', ['Inventory.ItemAttributes.View', 'Inventory.Products.View'], null),
+          tab('uoms', 'الوحدات والتحويل', ['Inventory.Units.View'], null),
+          tab('supplier-types', 'أنواع الموردين', ['Inventory.Suppliers.View'], null),
+          tab('settings', 'الإعدادات', ['Inventory.Settings.Manage'], null),
         ],
       },
     ],
@@ -750,7 +727,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'm',
         layout: 'catalog',
         tabs: [
-          tab('inventory', 'المخزون', ['Inventory.Reports.View'], 'warehouse'),
+          // Its readers of the balance and of the movements too (association_docs#234); each report has its own guard.
+          tab('inventory', 'المخزون', ['Inventory.Reports.View', 'Inventory.Stock.View', 'Inventory.Transactions.View'], 'warehouse'),
           // «ملخص المطبخ» takes the last two, the other kitchen reports the first: each report has its own guard (report-registry.ts).
           tab('kitchen', 'المطبخ', ['Kitchen.Reports.View', 'Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
           tab('finance', 'الحسابات', ['Finance.Reports.View'], 'fund'),
@@ -763,7 +741,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/settings',
         tabParam: 's',
         layout: 'side',
-        // J5: the inventory tabs moved to «إعداد المخزون» (legacy-map.ts redirects s=warehouses / inventory / contribution-kinds).
+        // J5: the inventory tabs moved to the inventory's «الإعدادات» (legacy-map.ts redirects s=warehouses / inventory / contribution-kinds).
         // HR-REDESIGN: the password-policy, HR lookups and leave-policy sections are gone (legacy-map.ts sends their
         // old links to Home).
         tabs: [

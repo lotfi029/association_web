@@ -105,6 +105,10 @@
   }
 }
 
+.draft-late {
+  color: var(--warning);
+}
+
 .note--danger {
   background: var(--danger-bg, var(--subsurface));
   color: var(--danger);

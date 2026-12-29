@@ -28,7 +28,7 @@ const LISTS = {
 const BUTTONS = {
   تفعيل: ['Kitchen.Production.Create'],
   'شراء المواد': ['Kitchen.MaterialRequests.Submit'],
-  'بدء التنفيذ': ['Kitchen.MaterialRequests.Submit', 'Inventory.PurchaseOrders.Manage', 'Kitchen.Purchases.Manage'],
+  'تأكيد الأمر': ['Kitchen.MaterialRequests.Submit', 'Inventory.PurchaseOrders.Manage', 'Kitchen.Purchases.Manage'],
   استلام: ['Kitchen.Purchases.Receive'],
   'بدء الإنتاج': ['Kitchen.Production.Produce'],
   'إنهاء الإنتاج': ['Kitchen.Production.Produce'],

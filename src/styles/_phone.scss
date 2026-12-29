@@ -1,8 +1,8 @@
 @use 'breakpoints' as bp;
 
 // PHONE (owner request 2026-11-19, `e2e/cloud/phone.mjs`): the phone layer. Applied only below bp-phone (560px), so
-// tablets and desktops keep their sizes. Component styles are encapsulated (an attribute selector each), and design J's
-// compact density doubles its classes; the rules below start at :root and double their class so they win over both.
+// tablets and desktops keep their sizes. Component styles are encapsulated (an attribute selector each); the rules
+// below start at :root and double their class so they win over them.
 // Tap targets are at least 44px; a field's text is 16px, the size under which iPhone Safari zooms into a focused input.
 
 @include bp.bp-phone {

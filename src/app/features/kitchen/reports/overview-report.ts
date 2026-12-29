@@ -365,7 +365,7 @@ const SECTIONS: readonly KitchenReportSectionDef[] = [
     metrics: (d: Overview) => [
       { label: 'بنود متأخرة عن موعدها', value: number(d.production.lateCount), detail: nowDetail },
       { label: 'بنود تنتظر المواد', value: number(d.home.linesByStatus.find((r) => r.status === 'AwaitingMaterials')?.count ?? 0), detail: 'من البنود المخططة في الفترة' },
-      { label: 'أوامر شراء مفتوحة', value: number(d.purchases.open), detail: lines(nowDetail, `بانتظار الإرسال: ${number(d.purchases.drafts)}`) },
+      { label: 'أوامر شراء مفتوحة', value: number(d.purchases.open), detail: lines(nowDetail, `بانتظار التأكيد: ${number(d.purchases.drafts)}`) },
       { label: 'أذون صرف لم تُسلَّم', value: number(d.meals.openDistributions), detail: nowDetail },
     ],
     notes: (d: Overview) => [

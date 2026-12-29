@@ -47,10 +47,27 @@ export const OTHER_PAGES = [
   record('purchase-order', '/inventory/purchase-orders', 'order'),
   record('supplier', '/suppliers', 'supplier'),
   record('warehouse', '/inventory/warehouses', 'warehouse'),
+  record('lending', '/inventory/lending', 'lending'),
+  record('device', '/inventory/lending/devices', 'unit'),
+  record('retirement', '/inventory/lending/retirement', 'request'),
   record('item', '/inventory/items', 'item'),
   record('document', '/inventory/documents', 'document'),
   record('kitchen-order', '/kitchen/supply/purchase-orders', 'order'),
+  // A document that is typed: as a page, over its list, refused, and a saved draft with its items.
   { id: 'new-document', record: true, path: '/inventory/documents/new?type=PurchaseReceipt' },
+  ...[['issue', 'StockIssue'], ['transfer', 'StockTransfer']].map(([name, type]) => ({ id: `new-document-${name}`, record: true, path: `/inventory/documents/new?type=${type}`, states: ['normal', 'much'] })),
+  { id: 'new-document-errors', record: true, path: '/inventory/documents/new?type=StockIssue', press: '[data-testid="draft-finish"] button', states: ['normal'] },
+  { id: 'new-document-window', path: '/inventory/documents?tab=pr&new=1&type=PurchaseReceipt', becomes: '/inventory/documents?tab=pr', states: ['normal', 'much'] },
+  { id: 'document-draft', record: true, path: `/inventory/documents/${guid('document', 0)}?edit=1`, states: ['normal', 'much'] },
+  // What corrects the stock (association_docs#239): a count, with three items and in its window, a return, and the reason of a cancelling.
+  { id: 'new-count', record: true, path: '/inventory/documents/new?type=StockAdjustment', states: ['normal'] },
+  {
+    id: 'new-count-rows', record: true, path: `/inventory/documents/new?type=StockAdjustment&warehouseId=${guid('warehouse', 0)}`, states: ['normal', 'much'],
+    press: Array.from({ length: 3 }, () => ['app-item-picker input', 'app-item-picker [role="option"]']).flat(),
+  },
+  { id: 'new-count-window', path: '/inventory/documents?tab=sa&new=1&type=StockAdjustment', becomes: '/inventory/documents?tab=sa', states: ['normal', 'much'] },
+  { id: 'new-return', record: true, path: `/inventory/documents/new?returnOf=${guid('document', 0)}`, states: ['much'] },
+  { id: 'document-cancel', record: true, path: `/inventory/documents/${guid('document', 0)}`, states: ['much'], press: '[data-testid="doc-cancel"] button' },
   { id: 'new-family', record: true, path: '/beneficiaries/new' },
   // A form with errors, and a window over a list.
   { id: 'new-family-errors', record: true, path: '/beneficiaries/new', press: '[data-testid="new-family-save"]', states: ['normal'] },
@@ -63,6 +80,29 @@ export const OTHER_PAGES = [
     ['status', '', '[data-testid="family-status-open"] button'],
     ['member-new', '/members', '[data-testid="member-add"] button'],
   ].map(([id, at, ...press]) => ({ id: `family-${id}`, path: `/beneficiaries/${guid('family', 0)}${at}`, record: true, states: ['nothing'], press })),
+  // The steps of a loan (association_docs#244), from the row of a loan that is out, and the other half of «إعارة جديدة».
+  ...['return', 'period'].map((step) => ({ id: `lending-${step}`, path: '/inventory/lending?tab=dash', states: ['normal', 'much'], press: `[data-testid="lnd-now-${step}"] button` })),
+  { id: 'lending-new-more', path: '/inventory/lending?tab=lendings&new=1', becomes: '/inventory/lending?tab=lendings', states: ['normal', 'much'], press: '[data-testid="quick-more"] button' },
+  {
+    id: 'lending-old', path: '/inventory/lending?tab=lendings&new=1', becomes: '/inventory/lending?tab=lendings', states: ['normal', 'much'],
+    press: ['[data-segment="old"]', '[data-testid="quick-more"] button', '[data-testid="dialog-save"] button'],
+  },
+  // The windows that change an item, each opened from its section.
+  ...[
+    ['edit', 'data', '[data-testid="item-edit"] button'],
+    ['attributes', 'data', '[data-testid="item-attributes-edit"] button'],
+    ['unit', 'data', '[data-testid="item-unit-add"] button'],
+    ['unit-refused', 'data', '[data-testid="item-unit-add"] button', '[data-testid="item-unit-dialog"] [data-testid="dialog-save"] button'],
+    ['levels', 'data', '[data-testid="item-levels-edit"] button'],
+  ].map(([id, at, ...press]) => ({ id: `item-${id}`, path: `/inventory/items/${guid('item', 0)}?section=${at}`, record: true, states: ['much'], press })),
+  // A supplier's sections (association_docs#246), and the windows opened from its list and its page.
+  ...['items', 'orders', 'receipts', 'money'].map((at) => ({ id: `supplier.${at}`, path: `/suppliers/${guid('supplier', 0)}?section=${at}`, record: true, section: true, states: ['much'] })),
+  { id: 'supplier-window', path: `/suppliers?tab=list&open=${guid('supplier', 0)}`, states: ['normal', 'much'] },
+  { id: 'supplier-new', path: '/suppliers?tab=list', states: ['normal'], press: ['[data-testid="supplier-new"] button', '[data-testid="quick-more"] button', '[data-testid="dialog-save"] button'] },
+  { id: 'supplier-edit', path: `/suppliers/${guid('supplier', 0)}`, record: true, states: ['much'], press: '[data-testid="supplier-edit"] button' },
+  { id: 'supplier-item-link', path: `/suppliers/${guid('supplier', 0)}?section=items`, record: true, states: ['much'], press: ['[data-testid="supplier-item-add"] button', '[data-testid="quick-more"] button'] },
+  // «شراء» of an item under «حد الطلب» (association_docs#242): the order it opens, already filled.
+  { id: 'item-buy', path: `/inventory/items/${guid('item', 0)}`, record: true, states: ['normal', 'much'], press: '[data-testid="item-buy"] button' },
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

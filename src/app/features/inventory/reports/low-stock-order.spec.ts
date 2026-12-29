@@ -128,7 +128,7 @@ describe('«أمر شراء» from the low-stock report', () => {
   it('opens a window with every row that matches, not only the page on screen, each ticked with its shortage', async () => {
     // 230 rows are read, in two pages; 180 are of a warehouse not ordered for, so counted and not drawn: drawing all takes seconds.
     rows = Array.from({ length: 230 }, (_, i) => row(`i${i}`, `صنف رقم ${i + 1}.`, i < 25 || i >= 205 ? MAIN : OTHERS, 1, i + 2));
-    const { el, press, dialog, tick, amount } = await open('r=low-stock&pageSize=20');
+    const { el, press, dialog, item, tick, amount } = await open('r=low-stock&pageSize=20');
     expect(el.querySelectorAll('tbody tr').length).toBe(20);
     await press('أمر شراء');
     expect(dialog()!.querySelectorAll('[data-order-item]').length).toBe(50);
@@ -136,6 +136,7 @@ describe('«أمر شراء» from the low-stock report', () => {
     expect([...dialog()!.querySelectorAll<HTMLInputElement>('[data-order-item] input[type="checkbox"]')].every((c) => c.checked)).toBe(true);
     expect(tick('صنف رقم 230.').checked).toBe(true);
     expect(amount('صنف رقم 230.').value).toBe('230');
+    expect(item('صنف رقم 230.').textContent!.replace(/\s+/g, ' ')).toContain('الرصيد 1 · حد الطلب 231');
   });
 
   describe('who may order', () => {

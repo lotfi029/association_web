@@ -882,7 +882,7 @@ try {
       await must('Admin', 'PUT', PROOF_KEY, { value: wasProof });
     }
     const dr = await login(browser, 'Admin');
-    await visit(dr.page, `/inventory/documents/${draftId}`);
+    await visit(dr.page, `/inventory/documents/${draftId}?edit=1`);
     await dr.page.getByTestId('doc-need-locked').waitFor({ timeout: 15000 });
     await settle(dr.page);
     proof.check('Draft issue from a need: no add, remove, item or unit choice',

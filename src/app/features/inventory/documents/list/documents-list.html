@@ -1,71 +1,37 @@
-<div class="pagehead">
-  <div>
-    <h1>{{ heading() }}</h1>
-    <p>{{ hint() }}</p>
-  </div>
-  @if (type(); as t) {
-    @if (newItems().length > 0) {
-      <div class="pagehead__actions">
-        <ams-button variant="primary" data-testid="document-new" (click)="openStart(t)"
-          ><ams-icon name="plus" [size]="16" /> {{ heading() }} جديد</ams-button
-        >
-      </div>
+<ams-page-frame>
+  <ams-list-frame
+    [heading]="heading()"
+    testId="docs"
+    searchLabel="ابحث في المستندات"
+    searchPlaceholder="ابحث برقم المستند أو رقمه المرجعي"
+    [searchMax]="100"
+    [search]="searchText()"
+    [hasFilters]="true"
+    [filtersChosen]="chosen().length"
+    [lists]="lists()"
+    [loading]="documents.isLoading() || !paging.sizeReady()"
+    [failed]="!!documents.error()"
+    [rowCount]="items().length"
+    errorMessage="تعذّر تحميل المستندات."
+    [emptyTitle]="empty()"
+    [canShowAll]="narrowed()"
+    (searchTyped)="onSearch($event)"
+    (filtersOpened)="filtersOpen.set(true)"
+    (listPicked)="pick($event)"
+    (retried)="documents.reload()"
+    (allShown)="showAll()"
+    (fitRows)="paging.fitTo($event)"
+  >
+    @if (chosen().length) {
+      <ams-facet-chips listChosen [groups]="chosenGroups()" [selected]="chosenSelection()" (selectedChange)="keepChosen($event)" />
     }
-  } @else if (newItems().length > 0) {
-    <div class="pagehead__actions">
-      <ams-menu-button
-        label="مستند جديد"
-        testId="document-new"
-        [items]="newItems()"
-        (selected)="openStart($event)"
-      />
-    </div>
-  }
-</div>
 
-<ams-card [flush]="true">
-  <div class="toolbar">
-    <div class="toolbar__filters">
-      <ams-phone-filters>
-      <ams-field
-        class="toolbar__select"
-        aria-label="الحالة"
-        kind="select"
-        [optional]="true"
-        emptyLabel="كل الحالات"
-        [options]="statusOptions"
-        [value]="status()"
-        (valueChange)="status.set($any($event) ?? '')"
-      />
-      <ams-date-range [(from)]="from" [(to)]="to" />
-      </ams-phone-filters>
-      <ams-field
-        class="toolbar__search"
-        aria-label="بحث بالرقم أو المرجع"
-        placeholder="بحث بالرقم أو المرجع…"
-        [value]="search()"
-        (valueChange)="onSearch($any($event) ?? '')"
-      />
-    </div>
-  </div>
-  @if (partyChip(); as chip) {
-    <div class="chip-row" data-testid="docs-party-chip">
-      <span class="chip">{{ chip }}</span>
-      <ams-button variant="ghost" size="sm" (click)="clearParty()">✕ كل المستندات</ams-button>
-    </div>
-  }
-
-  @if (documents.isLoading() && !documents.hasValue()) {
-    <div class="loading">جارٍ التحميل…</div>
-  } @else if (documents.error()) {
-    <p class="inline-error" role="alert">تعذّر تحميل المستندات.</p>
-  } @else if (total() === 0) {
-    <ams-empty message="لا توجد مستندات مطابقة." />
-  } @else {
     <ams-paged-table
       data-testid="documents-table"
-      label="المستندات"
+      [label]="heading()"
+      [asList]="true"
       [stack]="true"
+      [customizable]="false"
       [columns]="columns"
       [rows]="items()"
       [rowId]="rowId"
@@ -73,26 +39,77 @@
       [page]="paging.page()"
       [pageSize]="paging.pageSize()"
       [totalCount]="total()"
+      [fitSize]="paging.fitSize()"
+      [fitting]="paging.fitting()"
       (pageChanged)="paging.changed($event)"
-      (rowClicked)="open($event)"
+      (rowClicked)="open($event.id)"
     >
-      <ng-template amsCellTemplate="number" let-row>
-        <b class="num" dir="ltr">{{ row.number }}</b>
+      <ng-template amsCellTemplate="document" let-row>
+        @let name = title(row);
+        <strong class="ams-row__name" [title]="name">{{ name }}</strong>&ngsp;<span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
       </ng-template>
-      <ng-template amsCellTemplate="type" let-row>
-        <span class="typecell"
-          ><b class="code" dir="ltr">{{ typeCode(row) }}</b> {{ typeText(row) }}</span
-        >
+      <ng-template amsCellTemplate="warehouse" let-row>
+        <span class="ams-cell" [title]="cellText(row, 'warehouse')">{{ cellText(row, 'warehouse') }}</span>
       </ng-template>
       <ng-template amsCellTemplate="status" let-row>
-        <ams-pill [variant]="statusPill(row.status).variant">{{
-          statusPill(row.status).label
-        }}</ams-pill>
+        <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="wait" let-row>
+        @if (docWait(row); as wait) {
+          <span class="wait" data-testid="doc-wait">
+            @if (wait.step; as step) {
+              <ams-button size="sm" [variant]="step.action === 'edit' ? 'secondary' : 'primary'" [attr.data-testid]="'doc-step-' + row.number" (click)="start(row, step.action)">{{ step.label }}</ams-button>&ngsp;
+            }
+            @if (wait.text) {
+              <span class="ams-cell wait__text" [class.wait__text--why]="row.blockedReason" [title]="wait.text">{{ wait.text }}</span>
+            }
+          </span>
+        }
       </ng-template>
     </ams-paged-table>
+  </ams-list-frame>
+</ams-page-frame>
+
+<ams-dialog [(open)]="filtersOpen" title="تصفية المستندات" size="md" [showSave]="false" [closeLabel]="'عرض النتائج (' + total() + ')'" testId="docs-filters-window">
+  @if (filtersOpen()) {
+    <div class="filters" data-testid="docs-filters">
+      <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="filters().status" (valueChange)="setStatus($event)" />
+      @if (headerWarehouse(); as name) {
+        <p class="filters__wide filters__note" data-testid="docs-header-warehouse">المخزن: {{ name }}، كما هو مختار أعلى الصفحة.</p>
+      } @else {
+        <ams-field label="المخزن" kind="select" [options]="warehouseOptions()" [value]="filters().warehouseId" (valueChange)="change({ warehouseId: $event ?? '' })" />
+      }
+      <ams-date-range
+        class="filters__wide"
+        fromLabel="من تاريخ"
+        toLabel="إلى تاريخ"
+        [from]="filters().from"
+        [to]="filters().to"
+        (fromChange)="change({ from: $event ?? '' })"
+        (toChange)="change({ to: $event ?? '' })"
+      />
+      @if (hasSupplier()) {
+        <ams-supplier-lookup-picker
+          class="filters__wide"
+          label="المورد أو المتبرع"
+          placeholder="ابحث عن مورد أو متبرع…"
+          [search]="reference.searchSuppliers"
+          [selectedLabel]="filters().supplierId ? supplierName(filters().supplierId) : null"
+          [value]="filters().supplierId || null"
+          (valueChange)="change({ supplierId: $event ?? '' })"
+        />
+      }
+      @if (hasFamily()) {
+        <app-family-picker class="filters__wide" label="الأسرة" [value]="filters().familyId || null" (valueChange)="change({ familyId: $event ?? '' })" />
+      }
+    </div>
   }
-</ams-card>
+  <span amsDialogFooter>
+    @if (chosen().length) {
+      <ams-button variant="ghost" data-testid="docs-filters-clear" (click)="keepChosen({})">مسح التصفية</ams-button>
+    }
+  </span>
+</ams-dialog>
 
 <app-document-quick-create [(open)]="startOpen" [type]="startType()" />
-
-<app-document-record-window [(open)]="recordOpen" [row]="recordRow()" (changed)="documents.reload()" />
+<app-document-window [documentId]="openId()" [receive]="receiving() !== null && receiving() === openId()" (closed)="close()" (changed)="reload()" (deleted)="close()" />

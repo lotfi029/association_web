@@ -558,8 +558,8 @@ export class PurchaseOrderDrawer {
   protected readonly receiptText = (r: DocumentSummary, key: string): string =>
     key === 'kind' ? (r.isReturn ? 'مرتجع للمورد' : 'استلام') : key === 'date' ? formatDateOnly(r.postingDate) : '';
   protected receiptPill(r: DocumentSummary): DocStatusInfo {
-    // A document that moved stock is «منفَّذ»; the shared words of «Submitted» are the kitchen's requests.
-    return r.status === 'Submitted' ? { variant: 'success', label: 'منفَّذ' } : docStatusPill(r.status);
+    // The words of a stock document (association_docs#237); the shared pill's «Submitted» is a request of the kitchen.
+    return { variant: r.status === 'Submitted' ? 'success' : docStatusPill(r.status).variant, label: enumLabel('stockDocStatus', r.status) };
   }
 
   // ─── KD-4: the kitchen receives its own PO into its store ───────────────────────────────────

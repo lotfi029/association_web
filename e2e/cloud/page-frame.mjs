@@ -69,10 +69,9 @@ const card = (full) => ({
   oneServing: full ? times(40, material) : [], supply: [], runs: [], batches: [], timeline: moves(full ? 60 : 1), frozen: false, frozenAtUtc: null,
   cost: { totalPerServing: 18.5, perServingEstimated: true, totalCost: 925, estTotalPerServing: 18.5, estTotalCost: 925, parts: [] },
 });
-const loan = (i) => ({
-  id: id(700 + i), number: `LND_${i + 1}`, familyId: id(1000 + i), beneficiaryId: null, warehouseId: id(9), purpose: 'كرسي متحرك لمريض', periodType: 'Fixed', periodTypeAr: 'محددة',
-  lentOn: day(-20), expectedReturnDate: day(10), actualEndDate: null, status: 'Active', statusAr: 'سارية', unitCount: 1, openUnitCount: 1, isOverdue: false, isDueSoon: false, isOpenFollowUp: false,
-  daysOut: 20, isHistorical: false, receiverName: LONG, receiverPhone: null, handedOverAtUtc: at,
+const device = (i) => ({
+  id: id(700 + i), unitNumber: `UNT_${i + 1}`, productId: id(20), productNameAr: 'كرسي متحرك كهربائي قابل للطي', sourceDocumentId: null, supplierId: null, warehouseId: id(9), serialNumber: `SN-${i + 1}`,
+  status: 'Available', statusAr: 'متاح', condition: 'Good', conditionAr: 'جيدة', acquiredOn: day(-90), timesLent: 2, unitValue: 4500, holder: null,
 });
 const lookups = (n, name) => times(n, (i) => ({ id: id(9000 + i), nameAr: `${name} ${i + 1}`, isActive: true, rank: i }));
 
@@ -116,8 +115,8 @@ const answersOf = (full) => (path, q) => {
       return full ? { rows: times(20, (i) => line(true, i + 1)), total: 250 } : [];
     case '/api/kitchen/production-lines/facets':
       return { total: full ? 250 : 0, facets: { status: full ? { Ready: 250 } : {} } };
-    case '/api/inventory/lendings':
-      return page(full ? times(40, loan) : [], q);
+    case '/api/inventory/lendable-units':
+      return page(full ? times(40, device) : [], q);
     case '/api/inventory/warehouses/mine':
       return { hasAll: true, canOperateAll: true, warehouses: [] };
     case '/api/families/case-types':
@@ -139,7 +138,7 @@ const PAGES = [
   { name: 'the form «أسرة جديدة»', path: '/beneficiaries/new' },
 ];
 /** A page that has not moved: the whole page scrolls. */
-const NOT_MOVED = { name: 'the inventory\'s «الإعارات», which has not moved', path: '/inventory/lending?tab=lendings', ready: '#main table, #main .ams-table-card' };
+const NOT_MOVED = { name: 'the inventory\'s «الأجهزة», which has not moved', path: '/inventory/lending?tab=units', ready: '#main table, #main .ams-table-card' };
 
 const faults = [];
 const fail = (where, part, fault) => faults.push(`${where}: ${part}: ${fault}`);

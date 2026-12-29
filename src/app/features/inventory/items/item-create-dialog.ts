@@ -10,6 +10,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { checkedOf } from '@util/dom';
 import { ToastBus } from '@util/toast-bus';
 import { createItemProblem } from './item-rules';
 import { UomCreateDialog } from './uoms/uom-create-dialog';
@@ -48,14 +49,14 @@ const EMPTY: ItemForm = {
   template: `
     <ams-quick-create [(open)]="open" title="صنف جديد" [busy]="saving()" [dirty]="dirty()" testId="item-create-dialog" (saved)="save()">
       <div class="formgrid">
-        <ams-field label="الاسم بالعربية" data-testid="item-name" [value]="form().nameAr" (valueChange)="patch({ nameAr: $any($event) ?? '' })" />
+        <ams-field label="الاسم بالعربية" data-testid="item-name" [value]="form().nameAr" (valueChange)="patch({ nameAr: $event ?? '' })" />
         <ams-field
           label="القسم"
           kind="select"
           data-testid="item-group"
           [options]="groupOptions()"
           [value]="form().itemGroupId"
-          (valueChange)="patch({ itemGroupId: $any($event) ?? '' })"
+          (valueChange)="patch({ itemGroupId: $event ?? '' })"
         />
         <div class="unit-pick">
           <ams-field
@@ -65,14 +66,14 @@ const EMPTY: ItemForm = {
             [hint]="unitHint()"
             [options]="unitOptions()"
             [value]="form().stockUomId"
-            (valueChange)="patch({ stockUomId: $any($event) ?? '' })"
+            (valueChange)="patch({ stockUomId: $event ?? '' })"
           />
           @if (canCreateUnit()) {
-            <ams-button variant="ghost" size="sm" data-testid="item-new-uom" (click)="unitOpen.set(true)">+ وحدة جديدة</ams-button>
+            <ams-button variant="ghost" data-testid="item-new-uom" (click)="unitOpen.set(true)">+ وحدة جديدة</ams-button>
           }
         </div>
         <label class="span-all check">
-          <input type="checkbox" data-testid="item-lendable" [checked]="form().isLendable" (change)="patch({ isLendable: $any($event.target).checked })" />
+          <input type="checkbox" data-testid="item-lendable" [checked]="form().isLendable" (change)="patch({ isLendable: checkedOf($event) })" />
           <span>صنف إعارة (يُعار للمستفيدين ويُعاد — كل قطعة لها رقم)</span>
         </label>
         @if (form().isLendable) {
@@ -82,8 +83,8 @@ const EMPTY: ItemForm = {
             data-testid="item-loan-days"
             [step]="1"
             [minValue]="1"
-            [value]="$any(form().defaultLoanDays)"
-            (valueChange)="patch({ defaultLoanDays: $any($event) })"
+            [value]="form().defaultLoanDays"
+            (valueChange)="patch({ defaultLoanDays: $event })"
           />
         }
         @if (problem(); as p) {
@@ -97,9 +98,9 @@ const EMPTY: ItemForm = {
         }
       </div>
       <div qcDetails class="formgrid">
-        <ams-field label="الرمز (اختياري)" hint="يُولَّد تلقائيًا إن تُرك فارغًا" [value]="form().code" (valueChange)="patch({ code: $any($event) ?? '' })" />
+        <ams-field label="الرمز (اختياري)" hint="يُولَّد تلقائيًا إن تُرك فارغًا" [value]="form().code" (valueChange)="patch({ code: $event ?? '' })" />
         <div class="span-all">
-          <ams-field label="الوصف (اختياري)" [value]="form().description" (valueChange)="patch({ description: $any($event) ?? '' })" />
+          <ams-field label="الوصف (اختياري)" [value]="form().description" (valueChange)="patch({ description: $event ?? '' })" />
         </div>
       </div>
     </ams-quick-create>
@@ -107,28 +108,28 @@ const EMPTY: ItemForm = {
   `,
   styles: `
     .unit-pick {
-      display: flex;
-      align-items: flex-end;
+      display: grid;
+      justify-items: start;
       gap: var(--s2);
+    }
+    .unit-pick ams-field {
+      width: 100%;
     }
     .check {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: var(--s2);
-      font-size: 13px;
+      min-height: var(--ctl-h-touch);
       cursor: pointer;
-      input {
-        margin-top: 3px;
-      }
     }
     .hint {
       margin: 0;
-      font-size: 13px;
+      font-size: var(--fs-sm);
       color: var(--text-2);
     }
     .error {
       margin: 0;
-      font-size: 13px;
+      font-size: var(--fs-sm);
       color: var(--danger);
     }
   `,
@@ -143,6 +144,7 @@ export class ItemCreateDialog {
   readonly open = model(false);
   readonly created = output<string>();
 
+  protected readonly checkedOf = checkedOf;
   protected readonly form = signal<ItemForm>(EMPTY);
   private readonly initial = signal<ItemForm>(EMPTY);
   protected readonly saving = signal(false);

@@ -61,9 +61,11 @@ import { Component, computed, input } from '@angular/core';
       color: var(--text-2);
       font-size: var(--fs-sm);
     }
+    /* A quantity and its unit go to the next line together; only a unit longer than the line itself is broken. */
     .cp__unit {
       unicode-bidi: isolate;
-      white-space: nowrap;
+      max-width: 100%;
+      overflow-wrap: anywhere;
     }
     .cp__qty {
       font-weight: 700;

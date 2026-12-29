@@ -1,4 +1,4 @@
-import type { ItemKindFilter, ResolvableUom } from '@data/inventory/models/item.model';
+import type { ResolvableUom } from '@data/inventory/models/item.model';
 import type { ItemSummary } from '@data/inventory/models/item.model';
 
 /** INV3-W3. The item kinds as the screens say them (web-only: no API CSV carries them). */
@@ -16,35 +16,34 @@ export const UOM_SOURCE_LABELS: Readonly<Record<ResolvableUom['source'], string>
   Reverse: 'عكس تحويل عام',
 };
 
+/** The ready lists of «الأصناف», in the address as `?list=`. */
+export const ITEM_LISTS = ['all', 'low', 'lend', 'off'] as const;
+export type ItemListKey = (typeof ITEM_LISTS)[number];
+
 export interface ItemListFilters {
   readonly search: string;
   readonly groupId: string;
   readonly includeSubgroups: boolean;
-  readonly kind: 'all' | 'templates' | 'plain';
-  readonly includeInactive: boolean;
-  readonly templateId: string;
+  /** «له متغيرات» or «بلا متغيرات»; `''` = both. */
+  readonly kind: '' | 'templates' | 'plain';
 }
 
-/**
- * The list's query (without paging). A template's variants are listed by `templateId` alone (the kind segment is
- * ignored there); «القوالب ومتغيراتها» lists templates (a template row opens its variants), «أصناف عادية» plain items,
- * «الكل» every kind (the API has no "plain + templates" filter).
- */
-export function itemListParams(f: ItemListFilters): Record<string, string | boolean> {
-  const p: Record<string, string | boolean> = {};
-  if (f.search) p['search'] = f.search;
-  if (f.includeInactive) p['includeInactive'] = true;
-  if (f.templateId) {
-    p['templateId'] = f.templateId;
-    return p;
-  }
-  if (f.groupId) {
-    p['groupId'] = f.groupId;
-    p['includeSubgroups'] = f.includeSubgroups;
-  }
-  const kind: ItemKindFilter | undefined = f.kind === 'templates' ? 'Template' : f.kind === 'plain' ? 'Plain' : undefined;
-  if (kind) p['kind'] = kind;
-  return p;
+/** What each ready list asks for. The lending items take the stopped ones too: their devices may still be with families. */
+const LIST_PARAMS: Readonly<Record<ItemListKey, Readonly<Record<string, boolean>>>> = {
+  all: { active: true },
+  low: { active: true, belowMinimum: true },
+  lend: { lendable: true, includeInactive: true },
+  off: { active: false },
+};
+
+/** The query of one ready list (without paging). An item with variants is one row, never its variants (`kind=Main`). */
+export function itemListParams(list: ItemListKey, f: ItemListFilters): Record<string, string | boolean> {
+  return {
+    ...LIST_PARAMS[list],
+    kind: f.kind === 'templates' ? 'Template' : f.kind === 'plain' ? 'Plain' : 'Main',
+    ...(f.search ? { search: f.search } : {}),
+    ...(f.groupId ? { groupId: f.groupId, includeSubgroups: f.includeSubgroups } : {}),
+  };
 }
 
 /** The variants dialog's default selection: every combination that doesn't exist yet. */

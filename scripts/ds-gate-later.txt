@@ -6,9 +6,18 @@
 
 # Inventory and suppliers. _j.scss is the inventory's own smaller sizes: it goes when those pages move.
 nothing src/app/features/inventory/dashboard
-nothing src/app/features/inventory/documents
-nothing src/app/features/inventory/items
-nothing src/app/features/inventory/lending
+nothing src/app/features/inventory/documents/form
+nothing src/app/features/inventory/lending/lending-wizard.html
+nothing src/app/features/inventory/lending/lending-wizard.ts
+nothing src/app/features/inventory/lending/lending.scss
+nothing src/app/features/inventory/lending/opening-loan-dialog.ts
+nothing src/app/features/inventory/lending/retirement-tab.html
+nothing src/app/features/inventory/lending/retirement-tab.ts
+nothing src/app/features/inventory/lending/units-tab.html
+nothing src/app/features/inventory/lending/units-tab.ts
+nothing src/app/features/inventory/items/attributes
+nothing src/app/features/inventory/items/groups
+nothing src/app/features/inventory/items/uoms
 nothing src/app/features/inventory/settings
 nothing src/app/features/inventory/warehouses
 nothing src/app/features/suppliers

@@ -6,7 +6,7 @@ import type { Permission } from '@core/permissions/permissions';
 import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
 import { IA_GROUPS, IaPage, tabAnyOf } from '@core/nav/ia';
-import { RECORD_PAGES, RecordPageKind } from '@core/nav/record-pages';
+import { RECORD_PAGES, recordPageAnyOf, RecordPageKind } from '@core/nav/record-pages';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { runInItsLine } from '@features/kitchen/lines/run-address';
 import type { KitchenReportGroup } from '@features/kitchen/reports/report-registry';
@@ -85,7 +85,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
   lend: {
     dash: () =>
-      import('@features/inventory/lending/lending-dashboard').then((m) => m.LendingDashboardTab),
+      import('@features/inventory/lending/now-tab').then((m) => m.LendingNowTab),
     lendings: () =>
       import('@features/inventory/lending/lendings-tab').then((m) => m.LendingLendingsTab),
     units: () => import('@features/inventory/lending/units-tab').then((m) => m.LendingUnitsTab),
@@ -418,6 +418,8 @@ const FUND_MISSING = 'غير موجود أو خارج صناديقك.';
 const ITEM_PAGE = () => import('@features/inventory/items/page/item-page').then((m) => m.ItemPage);
 const DOCUMENT_PAGE = () =>
   import('@features/inventory/documents/page/document-page').then((m) => m.DocumentPage);
+const DOCUMENT_FORM = () =>
+  import('@features/inventory/documents/form/document-form-page').then((m) => m.DocumentFormPage);
 
 /** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions — or by
  * `data.anyOf` when the page needs a narrower guard than its list (SFW: the kitchen PO page). */
@@ -682,13 +684,21 @@ export function detailRoutes(): Route[] {
       path: 'inventory/documents/new',
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard([...DOCUMENT_WRITE])],
-      loadComponent: DOCUMENT_PAGE,
+      loadComponent: DOCUMENT_FORM,
     },
     {
       matcher: idMatcher('inventory/documents'),
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard([...DOCUMENT_READ])],
       loadComponent: DOCUMENT_PAGE,
+    },
+    // association_docs#243: a loan's page, /inventory/lending/<guid>, guarded like the loans list.
+    {
+      matcher: idMatcher(RECORD_PAGES.lending.prefix),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard([...recordPageAnyOf('lending')])],
+      loadComponent: () => import('@features/inventory/lending/lending-page').then((m) => m.LendingPage),
+      data: { pageId: RECORD_PAGES.lending.pageId, tabId: RECORD_PAGES.lending.tabId },
     },
     { path: 'inventory/stock-entries/new', redirectTo: '/inventory/documents' },
     { path: 'inventory/stock-entries/:id/edit', redirectTo: '/inventory/documents' },

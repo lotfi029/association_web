@@ -47,6 +47,7 @@ export const OTHER_PAGES = [
   record('purchase-order', '/inventory/purchase-orders', 'order'),
   record('supplier', '/suppliers', 'supplier'),
   record('warehouse', '/inventory/warehouses', 'warehouse'),
+  record('lending', '/inventory/lending', 'lending'),
   record('item', '/inventory/items', 'item'),
   record('document', '/inventory/documents', 'document'),
   record('kitchen-order', '/kitchen/supply/purchase-orders', 'order'),

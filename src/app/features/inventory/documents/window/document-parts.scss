@@ -1,0 +1,184 @@
+// The look of one stock document, in its window, on its page and in the parts its edit form shares. Tokens only.
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s5);
+}
+
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+}
+
+.section-h {
+  margin: 0;
+  color: var(--heading);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.notes {
+  display: grid;
+  gap: var(--s2);
+}
+
+.note {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warning-bd);
+  border-radius: var(--r-btn);
+  background: var(--warning-bg);
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}
+
+.note--danger {
+  border-color: var(--danger-bd);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.refusal {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  width: 100%;
+
+  // Deleting and cancelling come last, at the other end: never where the main button stands.
+  .last {
+    margin-inline-start: auto;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--s3) var(--s4);
+  margin: 0;
+
+  dt {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.lines {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--s2);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  thead th {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+
+  tbody th {
+    font-weight: 400;
+  }
+
+  .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .in {
+    color: var(--success);
+  }
+
+  .out {
+    color: var(--danger);
+  }
+
+  .was {
+    display: block;
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+  }
+}
+
+.details {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  font-size: var(--fs-sm);
+
+  dt {
+    font-weight: 500;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+
+  .codes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1) var(--s3);
+  }
+}
+
+.total {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.file__buttons {
+  display: flex;
+  gap: var(--s2);
+}

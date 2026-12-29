@@ -7,7 +7,7 @@
   [searchMax]="100"
   [search]="typed()"
   [hasFilters]="true"
-  [filtersChosen]="filtersChosen()"
+  [filtersChosen]="chosen().length"
   [lists]="lists()"
   [loading]="!paging.sizeReady() || orders.isLoading()"
   [failed]="!!orders.error()"
@@ -24,6 +24,10 @@
 >
   @if (storeOptions().length > 0) {
     <ams-button listCreate variant="primary" data-testid="order-create" (click)="openNew()">أمر شراء جديد</ams-button>
+  }
+
+  @if (chosen().length) {
+    <ams-facet-chips listChosen [groups]="chosenGroups()" [selected]="chosenSelection()" (selectedChange)="keepChosen($event)" />
   }
 
   <ams-table label="أوامر الشراء" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
@@ -79,13 +83,13 @@
 
 <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="orders-filters">
   <div class="fields">
-    <ams-field kind="select" label="يُستلم في" [optional]="true" emptyLabel="كل المخازن" [options]="warehouseOptions()" [value]="warehouseId()" (valueChange)="warehouseId.set($event ?? '')" />
-    <ams-field kind="select" label="الحالة" [optional]="true" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="pickStatus($event ?? '')" />
+    <ams-field kind="select" label="يُستلم في" [optional]="true" emptyLabel="كل المخازن" [options]="warehouseOptions()" [value]="filters().warehouseId" (valueChange)="change({ warehouseId: $event ?? '' })" />
+    <ams-field kind="select" label="الحالة" [optional]="true" emptyLabel="كل الحالات" [options]="statusOptions" [value]="filters().status" (valueChange)="pickStatus($event ?? '')" />
     <!-- Not first: the window's focus would open its list over the field below. -->
-    <ams-supplier-lookup-picker label="المورد" [search]="searchSuppliers" [selectedLabel]="supplierLabel()" [value]="supplierId()" (valueChange)="supplierId.set($event)" />
-    <ams-date-range [from]="from()" [to]="to()" (fromChange)="from.set($event)" (toChange)="to.set($event)" />
-    @if (filtersChosen() > 0) {
-      <div><ams-button variant="ghost" data-testid="orders-filters-clear" (click)="clearFilters()">مسح التصفية</ams-button></div>
+    <ams-supplier-lookup-picker label="المورد" [search]="searchSuppliers" [selectedLabel]="supplierLabel()" [value]="filters().supplierId || null" (valueChange)="change({ supplierId: $event ?? '' })" />
+    <ams-date-range [from]="filters().from" [to]="filters().to" (fromChange)="change({ from: $event })" (toChange)="change({ to: $event })" />
+    @if (chosen().length) {
+      <div><ams-button variant="ghost" data-testid="orders-filters-clear" (click)="keepChosen({})">مسح التصفية</ams-button></div>
     }
   </div>
 </ams-dialog>

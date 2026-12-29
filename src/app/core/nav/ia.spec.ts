@@ -32,6 +32,13 @@ describe('IA (D1)', () => {
 
   it('ticket 234: «الإعدادات» holds all the setup, each section by the guard it had; «الأصناف» and «الموردون» are one list each', () => {
     const tabs = (id: string) => page(id).tabs.map((t) => [t.id, t.label, t.anyOf.join()]);
+    // ticket 243: lending opens on what it needs now; the tab ids stay, so stored links do.
+    expect(tabs('lend')).toEqual([
+      ['dash', 'المطلوب الآن', 'Inventory.Lending.View'],
+      ['lendings', 'الإعارات', 'Inventory.Lending.View'],
+      ['units', 'الأجهزة', 'Inventory.Lending.View'],
+      ['retirement', 'التكهين', 'Inventory.Retirement.Request'],
+    ]);
     expect(tabs('invsetup')).toEqual([
       ['warehouses', 'المخازن وأمناؤها', 'Inventory.Warehouses.View'],
       ['categories', 'الفئات', 'Inventory.Warehouses.View'],

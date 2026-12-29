@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, formatInstantCairo, todayCairo } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
@@ -83,7 +83,8 @@ export class LendingUnitsTab {
 
   protected readonly status = signal('');
   protected readonly condition = signal('');
-  protected readonly productId = signal('');
+  /** `?productId=`: an item's devices, opened from the item (association_docs#235). */
+  protected readonly productId = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('productId') ?? '');
   protected readonly search = signal('');
 
   protected readonly paging: PagingQuery = new PagingQuery(
@@ -119,7 +120,7 @@ export class LendingUnitsTab {
 
   protected readonly productOptions = computed<readonly FieldOption[]>(() =>
     [...this.ref.items().values()]
-      .filter((p) => p.isActive)
+      .filter((p) => p.isActive || p.id === this.productId())
       .map((p) => ({ value: p.id, label: p.nameAr })),
   );
 

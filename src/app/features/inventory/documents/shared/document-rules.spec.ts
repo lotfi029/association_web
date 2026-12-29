@@ -7,6 +7,8 @@ import {
   docStatusPill,
   docTypeOfTab,
   docTypeText,
+  docVerb,
+  docWait,
   flowSteps,
   parseSerials,
   poRemaining,
@@ -15,6 +17,7 @@ import {
   serialsProblem,
   warehouseFields,
 } from './document-rules';
+import type { DocumentSummary } from '@data/inventory/models/document.model';
 import { INV3_BASELINE } from '@data/inventory/inv3-baseline';
 import * as catalog from '@core/permissions/permissions';
 
@@ -55,6 +58,63 @@ describe('INV3-W2 document rules', () => {
   it('knows exactly the API action words (inv3-baseline)', () => {
     expect([...INV3_BASELINE.documentActions].sort()).toEqual(['amend', 'cancel', 'delete', 'dispatch', 'edit', 'receive', 'return', 'submit']);
   });
+});
+
+describe('a finished document', () => {
+  it('is «منفَّذ», whichever way it got there', () => {
+    expect(docStatusPill('Submitted')).toEqual({ variant: 'success', label: 'منفَّذ' });
+    expect(flowSteps(true).map((s) => s.label)).toEqual(['مسودة', 'في الطريق', 'منفَّذ']);
+    expect(flowSteps(false).map((s) => s.label)).toEqual(['مسودة', 'منفَّذ']);
+  });
+});
+
+describe('what a document waits for', () => {
+  const doc = (over: Partial<DocumentSummary>): DocumentSummary =>
+    ({ docType: 'StockIssue', status: 'Draft', isReturn: false, blockedReason: null, nextAction: null, ...over }) as DocumentSummary;
+
+  it.each([
+    ['PurchaseReceipt', 'استلام'],
+    ['StockIssue', 'صرف'],
+    ['StockTransfer', 'تحويل'],
+    ['StockAdjustment', 'تسوية'],
+    ['OpeningBalance', 'تسجيل الرصيد'],
+  ] as const)('a ready draft (%s) has the button that names what will happen: %s', (docType, label) => {
+    expect(docWait(doc({ docType, nextAction: 'submit' }))).toEqual({ text: null, step: { action: 'submit', label } });
+  });
+
+  it('«إرسال» is only the first step of a two-step transfer', () => {
+    expect(docWait(doc({ docType: 'StockTransfer', nextAction: 'dispatch' }))?.step?.label).toBe('إرسال');
+    for (const docType of DOC_TYPES) for (const isReturn of [true, false]) expect(docVerb({ docType, isReturn })).not.toBe('إرسال');
+  });
+
+  it('a return says that a return is made', () => {
+    expect(docWait(doc({ docType: 'PurchaseReceipt', isReturn: true, nextAction: 'submit' }))?.step?.label).toBe('تنفيذ المرتجع');
+  });
+
+  it('a draft that cannot be finished says the reason of the server, with the way to complete it for who may', () => {
+    const blockedReason = 'المستند بلا بنود.';
+    expect(docWait(doc({ blockedReason, nextAction: 'edit' }))).toEqual({ text: blockedReason, step: { action: 'edit', label: 'إكمال البيانات' } });
+    expect(docWait(doc({ blockedReason }))).toEqual({ text: blockedReason, step: null });
+  });
+
+  it('a transfer on its way waits for its receipt', () => {
+    expect(docWait(doc({ docType: 'StockTransfer', status: 'InTransit', nextAction: 'receive' }))).toEqual({ text: null, step: { action: 'receive', label: 'استلام' } });
+  });
+
+  it('without a step of the reader it still says what it waits for', () => {
+    expect(docWait(doc({}))).toEqual({ text: 'ينتظر التنفيذ', step: null });
+    expect(docWait(doc({ docType: 'StockTransfer', status: 'InTransit' }))).toEqual({ text: 'ينتظر الاستلام', step: null });
+  });
+
+  it('a finished or a cancelled document waits for nothing', () => {
+    expect(docWait(doc({ status: 'Submitted' }))).toBeNull();
+    expect(docWait(doc({ status: 'Cancelled' }))).toBeNull();
+  });
+});
+
+it('a return is in the warehouse its goods leave, or come back to', () => {
+  expect(primaryWarehouse({ docType: 'PurchaseReceipt', sourceWarehouseId: 's', targetWarehouseId: null })).toBe('s');
+  expect(primaryWarehouse({ docType: 'StockIssue', sourceWarehouseId: null, targetWarehouseId: 't' })).toBe('t');
 });
 
 describe('W2b rules', () => {

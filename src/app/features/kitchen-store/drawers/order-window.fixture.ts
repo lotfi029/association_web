@@ -34,7 +34,7 @@ export function orderProviders(held: readonly string[]) {
     {
       provide: ReferenceStore,
       useValue: {
-        warehouses: names(), suppliers: names([['s1', { nameAr: 'مورد الحبوب' }]]), items: names(), activeItems: names(),
+        warehouses: names(), suppliers: names([['s1', { nameAr: 'مورد الحبوب' }]]), items: names([['i1', { nameAr: 'زيت' }]]), activeItems: names(),
         units: names([['kg', { nameAr: 'كجم', allowsFractions: true }]]),
         searchSuppliers: () => Promise.resolve([{ id: 's1', nameAr: 'مورد الحبوب', supplierType: 'Vendor', isActive: true }]),
         resolveSuppliers: () => undefined, resolveItems: () => undefined,

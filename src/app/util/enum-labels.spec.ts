@@ -38,6 +38,20 @@ describe('enum-labels registry (W0)', () => {
   });
 });
 
+describe('the lending words (twin of the API\'s LendingEnums.cs)', () => {
+  it('the receiver of a loan is the family (ticket 243), also on the documents of a need', () => {
+    expect(enumLabel('lendingStatus', 'Active')).toBe('لدى الأسرة');
+    expect(enumLabel('needDocStatus', 'Active')).toBe('لدى الأسرة');
+  });
+});
+
+describe('the word of a finished stock document', () => {
+  it('is «منفَّذ» wherever its status is named', () => {
+    const words = [ENUM_LABELS.needDocStatus.Submitted, ENUM_LABELS.spnIssueStatus.Submitted, ENUM_LABELS.kitchenTransferStatus.Submitted];
+    expect(words).toEqual(['منفَّذ', 'منفَّذ', 'منفَّذ']);
+  });
+});
+
 describe('the finance words (twin of the API\'s FinanceEnumLabels.cs)', () => {
   it('are exactly the API\'s, letter for letter', () => {
     // «مُرحّل» by code point: another order or choice of its marks looks the same and is not the API's word.
@@ -53,7 +67,7 @@ describe('the finance words (twin of the API\'s FinanceEnumLabels.cs)', () => {
     expect(ENUM_LABELS.ledgerEntryType).toMatchObject({ Income: 'قبض', Expense: 'صرف', AdjustmentIn: 'تسوية فرق (زيادة)', AdjustmentOut: 'تسوية فرق (عجز)' });
     expect(ENUM_LABELS.loanStatus.PayoutPending).toBe('بانتظار ترحيل الصرف');
     expect(ENUM_LABELS.financeState).toMatchObject({ Waiting: 'بانتظار الترحيل', Posted: posted });
-    expect(ENUM_LABELS.needDocStatus).toMatchObject({ Submitted: posted, PendingApproval: 'بانتظار الترحيل', Posted: posted, Approved: posted });
+    expect(ENUM_LABELS.needDocStatus).toMatchObject({ PendingApproval: 'بانتظار الترحيل', Posted: posted, Approved: posted });
     expect(ENUM_LABELS.familyPaymentSource).toEqual({ Direct: 'صرف مباشر', Need: 'احتياج', Sponsorship: 'كفالة', Loan: 'قرض حسن' });
     // A category's direction keeps its own words.
     expect(ENUM_LABELS.categoryDirection).toEqual({ Income: 'إيراد', Expense: 'مصروف' });

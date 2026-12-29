@@ -212,8 +212,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'docs',
         label: 'المستندات',
         title: 'المستندات',
-        // FIX-V1: a V3 document is submitted («إرسال», J), never «اعتماد» - the status words are Draft → Submitted → Cancelled.
-        subtitle: 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← مُرسل ← ملغى.',
+        subtitle: 'استلام وصرف وتحويل وتسوية ورصيد أول المدة. ابدأ بما ينتظر إجراء.',
         icon: 'list',
         path: '/inventory/documents',
         tabParam: 'tab',
@@ -301,10 +300,10 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        // LR (plan §11): lending & retirement «الإعارة والتكهين».
+        // association_docs#243: it opens on what lending needs now. The tab ids are the ones from before (`dash` was «لوحة الإعارة»), so
+        // stored links hold. A loan has its own page, /inventory/lending/<id>.
         id: 'lend',
         label: 'الإعارة',
-        title: 'الإعارة والتكهين',
         icon: 'repeat',
         path: '/inventory/lending',
         tabParam: 'tab',
@@ -312,18 +311,18 @@ export const IA_GROUPS: readonly IaGroup[] = [
           {
             id: 'lending',
             label: 'إعارة جديدة',
-            detail: 'أجهزة تُسلَّم لمستفيد وتعود',
+            detail: 'أجهزة تُسلَّم لأسرة وتعود',
             tab: 'lendings',
             permission: 'Inventory.Lending.Manage',
           },
         ],
         tabs: [
-          tab('dash', 'لوحة الإعارة', ['Inventory.Lending.View'], 'warehouse'),
+          tab('dash', 'المطلوب الآن', ['Inventory.Lending.View'], 'warehouse'),
           tab('lendings', 'الإعارات', ['Inventory.Lending.View'], 'warehouse'),
           tab('units', 'الأجهزة', ['Inventory.Lending.View'], 'warehouse'),
           tab(
             'retirement',
-            'طلبات التكهين',
+            'التكهين',
             ['Inventory.Retirement.Request'],
             'warehouse',
           ),

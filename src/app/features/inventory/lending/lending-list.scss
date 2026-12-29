@@ -1,0 +1,43 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// The lists of lending: «المطلوب الآن» and «الإعارات».
+.due {
+  color: var(--warning);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.due--late {
+  color: var(--danger);
+}
+
+// Nothing to do about it yet.
+.due--calm {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.one-family {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.tel {
+  display: inline-block;
+  white-space: nowrap;
+
+  // A finger's height, taken back by the margins: the row keeps its own.
+  @include bp.bp-narrow {
+    padding-block: var(--s3);
+    margin-block: calc(-1 * var(--s3));
+  }
+}
+
+.wa {
+  margin-inline-start: var(--s3);
+}
+
+.fields {
+  display: grid;
+  gap: var(--s3);
+}

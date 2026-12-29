@@ -56,7 +56,7 @@ describe('PurchaseOrdersPage: `?new=1`', () => {
         provideHttpClientTesting(),
         provideRouter([{ path: 'orders', component: PurchaseOrdersPage, data: { context: 'inventory' } }]),
         { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), hasAny: (list: string[]) => list.some((p) => held.includes(p)) } },
-        { provide: ReferenceStore, useValue: { suppliers: () => new Map(), searchSuppliers: () => Promise.resolve([]) } },
+        { provide: ReferenceStore, useValue: { suppliers: () => new Map(), items: () => new Map(), searchSuppliers: () => Promise.resolve([]) } },
         {
           provide: ScopeStore,
           useValue: { warehouseScope: () => ({ warehouses: loaded() ? [MAIN] : [] }), warehouseScopeLoaded: loaded, warehouseScopeError: failed, warehouseScopeSettled: () => loaded() || failed(), ensureWarehouseScopeLoaded: () => loads++, canOperateWarehouse: () => operable },

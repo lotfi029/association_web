@@ -126,6 +126,8 @@ export interface PurchaseOrderFilters {
   /** The Cairo days the order was written on (`YYYY-MM-DD`), both included. */
   readonly from?: string;
   readonly to?: string;
+  /** The orders with a line of this item or of one of its variants. */
+  readonly itemId?: string;
 }
 
 export interface CreatePurchaseOrderCommand {

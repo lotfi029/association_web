@@ -11,6 +11,7 @@ import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField } from '@ui/field/field';
+import { AmsFigureRow, type RowFigure } from '@ui/figure-row/figure-row';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
 import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
 import { AmsFundOffer, type FundOfferShort } from '@ui/fund-offer/fund-offer';
@@ -82,6 +83,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsFundNote,
     AmsFundOffer,
     AmsFundPicker,
+    AmsFigureRow,
     AmsKpiRow,
     AmsMenuButton,
     AmsNeedChips,
@@ -167,6 +169,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <h2>الأفعال والأثر</h2>
       <ams-action-tiles [tiles]="tiles" (picked)="toast.show('اخترت: ' + $event)" />
       <ams-kpi-row [items]="kpis" />
+      <ams-figure-row label="أرقام في سطر واحد" [figures]="rowFigures" />
 
       <ams-effect-box sentence="سيُصرف المبلغ من الخزينة." [figures]="effect" />
       <ams-fund-note [fund]="fund" [money]="asMoney" />
@@ -309,6 +312,12 @@ export class DsParts {
   protected readonly kpis: readonly KpiItem[] = [
     { key: 'items', label: 'الأصناف', value: '8' },
     { key: 'low', label: 'تحت الحد', value: '3', tone: 'warn' },
+  ];
+  protected readonly rowFigures: readonly RowFigure[] = [
+    { key: 'late', label: 'متأخرة', value: 3, tone: 'danger' },
+    { key: 'soon', label: 'قرب الموعد', value: 2, tone: 'warning' },
+    { key: 'out', label: 'لدى الأسر', value: 14 },
+    { key: 'unknown', label: 'في الصيانة', value: null },
   ];
   protected readonly effect = [
     { label: 'الرصيد الآن', value: '12,450.00' },

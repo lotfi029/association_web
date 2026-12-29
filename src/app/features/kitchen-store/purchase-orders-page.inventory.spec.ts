@@ -214,6 +214,22 @@ describe('PurchaseOrdersPage on the inventory side', () => {
     expect(shown()).toEqual(['2', '3']);
   });
 
+  it('opened from an item (`?itemId=`) it lists every order of that item, names it, and all orders come back at one press', async () => {
+    const asked = await open(KEEPER, { address: '/orders?tab=purchase-orders&itemId=i1' });
+    expect(asked.every((q) => q['itemId'] === 'i1')).toBe(true);
+    // The item counts its orders of every status, so all of them are listed.
+    expect(shown()).toEqual(['1', '2', '3', '4']);
+    expect(el().querySelector('.ams-list__pick.is-on')!.textContent).toContain('الكل');
+    const chip = el().querySelector('[data-testid="facet-chips"] .ams-chip')!;
+    expect(words(chip)).toContain('الصنف');
+    expect(words(chip)).toContain('زيت');
+    chip.querySelector('button')!.click();
+    await wait();
+    expect((await answer()).some((q) => 'itemId' in q)).toBe(false);
+    expect(el().querySelector('[data-testid="facet-chips"]')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/orders?tab=purchase-orders&list=all');
+  });
+
   describe('«تصفية»', () => {
     const windowOf = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
     const openFilters = async (): Promise<void> => {
@@ -249,17 +265,36 @@ describe('PurchaseOrdersPage on the inventory side', () => {
       const asked = await answer();
       expect(asked.at(-1)).toMatchObject({ warehouseId: 'w2', supplierId: 's1', from: '2026-12-01', to: '2026-12-20' });
       expect(words(el().querySelector('[data-testid="filters-open"] .ams-list__n'))).toBe('3');
+      expect(TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams).toEqual({ warehouseId: 'w2', supplierId: 's1', from: '2026-12-01', to: '2026-12-20', list: 'waiting' });
+      expect([...el().querySelectorAll('[data-testid="facet-chips"] .ams-chip')].map(words).join(' ')).toMatch(/مخزن الملابس.*مورد الحبوب.*01\/12\/2026 – 20\/12\/2026/);
 
       [...windowOf().querySelectorAll('button')].find((b) => words(b) === 'مسح التصفية')!.click();
       await wait();
       expect(Object.keys((await answer())[0]).sort()).toEqual(['awaitingReceipt', 'kind', 'page', 'pageSize']);
     });
 
+    it('a shortcut of the calendar sets both days at once', async () => {
+      await openFilters();
+      windowOf().querySelector<HTMLButtonElement>('ams-date-range button')!.click();
+      await wait();
+      [...document.querySelectorAll('button')].find((b) => words(b) === 'هذا الشهر')!.click();
+      await wait();
+      const asked = (await answer()).at(-1)!;
+      expect([asked['from']?.slice(-2), !!asked['to']]).toEqual(['01', true]);
+    });
+
+    it('is in the address: a link opens the list as it was left', async () => {
+      const asked = await open(KEEPER, { address: '/orders?warehouseId=w2&from=2026-12-20&to=2026-12-01&q=PO_&list=drafts' });
+      expect(asked.at(-1)).toMatchObject({ kind: 'All', warehouseId: 'w2', search: 'PO_', from: '2026-12-01', to: '2026-12-20' }); // the earlier day first
+      expect(shown()).toEqual(['1']);
+      expect(el().querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('PO_');
+    });
+
     it('one status is looked for in «الكل», and a ready list picked after it takes the status away', async () => {
       await openFilters();
       await choose('الحالة', 'ClosedShort');
       expect((await answer()).map((q) => [q['status'], q['awaitingReceipt']])).toContainEqual(['ClosedShort', undefined]);
-      expect(TestBed.inject(Router).url).toBe('/orders?list=all');
+      expect(TestBed.inject(Router).url).toBe('/orders?status=ClosedShort');
       pageButton('تنتظر الاستلام')!.click();
       await wait();
       expect((await answer()).some((q) => q['status'] === 'ClosedShort')).toBe(false);

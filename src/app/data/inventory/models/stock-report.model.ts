@@ -96,6 +96,8 @@ export interface LowStockRow {
   readonly qty: number;
   readonly minQty: number;
   readonly shortfall: number;
+  /** The item whose variant the row is about; null for the others (association_docs#235). */
+  readonly templateId?: string | null;
 }
 
 export interface IssuesByFamilyRow {

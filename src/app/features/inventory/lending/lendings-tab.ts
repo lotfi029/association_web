@@ -1,55 +1,39 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { openOnNewParam } from '@core/router/new-param';
-import { firstValueFrom } from 'rxjs';
-import { formatDateOnly, formatInstantCairo, todayCairo } from '@util/date';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
-import { drawerParam } from '@core/router/drawer-param';
-import { LendingApiService, openBlob } from '@data/inventory/lending-api.service';
-import type {
-  LendingDetail,
-  LendingSummary,
-  LendingTimelineItem,
-  ReturnOutcome,
-  UnitCondition,
-} from '@data/inventory/models/lending.model';
-import { ReferenceStore } from '@data/reference/reference-store';
+import { openOnNewParam } from '@core/router/new-param';
+import type { LendingSummary } from '@data/inventory/models/lending.model';
 import { ScopeStore } from '@data/reference/scope.store';
-import { totalCount } from '@util/server-paging';
-import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsFileDrop } from '@ui/file-drop/file-drop';
-import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { AmsNeedChips } from '@ui/need-chips/need-chips';
+import { AmsDateRange } from '@ui/field/date-range';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsOpener } from '@ui/opener/opener';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
+import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
-import {
-  CONDITION_OPTIONS,
-  LENDING_STATUS_OPTIONS,
-  RETURN_OUTCOME_OPTIONS,
-  dueBadge,
-  lendingStatusVariant,
-} from './lending-shared';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { formatDateOnly, todayCairo } from '@util/date';
+import { enumLabel, enumOptions } from '@util/enum-labels';
+import { safeHttpResource } from '@util/safe-resource';
+import { totalCount } from '@util/server-paging';
+import { lendingAddress } from './lending-address';
+import { devicesText, dueText } from './lending-now';
+import { LENDING_STATUS_OPTIONS, lendingStatusVariant } from './lending-shared';
+import { LendingWindow } from './lending-window';
 import { LendingWizard } from './lending-wizard';
 import { OpeningLoanDialog } from './opening-loan-dialog';
-import { safeHttpResource } from '@util/safe-resource';
 
-const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'رقم الإعارة' },
-  { key: 'family', label: 'المستفيد' },
-  { key: 'lentOn', label: 'تاريخ الإعارة' },
-  { key: 'period', label: 'المدة' },
-  { key: 'units', label: 'الأجهزة', hideAt: 'tablet' },
-  { key: 'due', label: 'الموعد' },
-  { key: 'status', label: 'الحالة' },
+const URL = '/api/inventory/lendings';
+
+type ListKey = 'out' | 'draft' | 'all';
+const LISTS: readonly { readonly key: ListKey; readonly label: string; readonly empty: string; readonly asks: Readonly<Record<string, string>> }[] = [
+  { key: 'out', label: 'لدى الأسر', empty: 'لا أجهزة لدى الأسر الآن.', asks: { open: 'true' } },
+  { key: 'draft', label: 'مسودات', empty: 'لا مسودات تنتظر التسليم.', asks: { status: 'Draft' } },
+  { key: 'all', label: 'الكل', empty: 'لا إعارات بعد.', asks: {} },
 ];
 
 const DUE_OPTIONS: readonly FieldOption[] = [
@@ -58,352 +42,204 @@ const DUE_OPTIONS: readonly FieldOption[] = [
   { value: 'openFollowUp', label: 'مفتوحة منذ مدة طويلة' },
 ];
 
-const PERIOD_CHANGE_OPTIONS: readonly FieldOption[] = [
-  { value: 'Extend', label: 'تمديد' },
-  { value: 'ToOpen', label: 'تحويل إلى مفتوحة حتى الإرجاع' },
-  { value: 'SetEndDate', label: 'تحديد تاريخ إرجاع' },
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'family', label: 'الأسرة', stackRole: 'main' },
+  { key: 'devices', label: 'الأجهزة', stackRole: 'wide', drops: 2 },
+  { key: 'lentOn', label: 'سُلِّمت', drops: 1 },
+  { key: 'due', label: 'الموعد' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
 ];
 
-type DialogKind = 'period' | 'return' | 'cancel' | 'handover' | null;
-
-interface ReturnRow {
-  readonly itemId: string;
-  readonly label: string;
-  included: boolean;
-  conditionIn: UnitCondition;
-  outcome: ReturnOutcome;
-  note: string;
-}
-
-/** LR W2 «الإعارات» (plan §11): the list, the lending page inline (lines, period history, returns, attachments, timeline), and
- * the M1 dialogs: تعديل المدة · استلام مرتجع · إلغاء · التسليم (pledge upload + print). «إعارة جديدة» opens the M6 wizard. */
+/**
+ * «الإعارات» (association_docs#243): every loan, opening on those still with the families. `GET /api/inventory/lendings` (`Inventory.Lending.View`)
+ * filters, counts and pages. A row opens the loan's window (`?open=<id>`, its tab `?at=`), which is also its page. `?new=1` opens «إعارة جديدة» once
+ * (the page's own menu asks for it so), and «قرض قائم» is beside it.
+ */
 @Component({
   selector: 'app-lending-lendings',
   imports: [
-    AmsButton,
-    AmsCard,
-    AmsNeedChips,
-    AmsDialog,
-    AmsEmpty,
-    AmsField,
-    AmsFileDrop,
-    AmsPagedTable,
-    AmsPill,
-    AmsCellTemplateDirective,
-    RouterLink,
-    LendingWizard,
+    AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, LendingWindow, LendingWizard,
     OpeningLoanDialog,
   ],
-  templateUrl: './lendings-tab.html',
-  styleUrl: './lending.scss',
+  template: `
+    <ams-page-frame>
+      <ams-list-frame
+        heading="الإعارات"
+        testId="lnd"
+        searchLabel="بحث"
+        searchPlaceholder="ابحث برقم الإعارة أو اسم المستلم"
+        [searchMax]="100"
+        [search]="typed()"
+        [hasFilters]="true"
+        [filtersChosen]="chosen()"
+        [lists]="lists()"
+        [loading]="!paging.sizeReady() || lendings.isLoading()"
+        [failed]="!!lendings.error()"
+        [rowCount]="rows().length"
+        errorMessage="تعذّر تحميل الإعارات."
+        [emptyTitle]="narrowed() ? 'لا إعارات بهذا البحث.' : picked().empty"
+        [canShowAll]="narrowed()"
+        (searchTyped)="onSearch($event)"
+        (filtersOpened)="filtersOpen.set(true)"
+        (listPicked)="pick($event)"
+        (allShown)="showAll()"
+        (retried)="reload()"
+        (fitRows)="paging.fitTo($event)"
+      >
+        @if (canManage()) {
+          <ams-button listActions (click)="openingOpen.set(true)" data-testid="lnd-opening-new">قرض قائم</ams-button>
+        }
+        @if (familyId()) {
+          <p listChosen class="one-family" data-testid="lnd-family-only">إعارات {{ rows()[0]?.familyNameAr ?? 'أسرة واحدة' }} فقط <ams-opener (click)="familyId.set('')">عرض كل الأسر</ams-opener></p>
+        }
+        <ams-table label="الإعارات" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="open.show($event.id)">
+          <ng-template amsCellTemplate="family" let-row>
+            <strong class="ams-row__name" [title]="row.familyNameAr ?? '—'">{{ row.familyNameAr ?? '—' }}</strong>
+            <span class="ams-row__sub">
+              @if (row.memberNameAr) {
+                {{ row.memberNameAr }} ·
+              }
+              <bdi dir="ltr">{{ row.number }}</bdi>
+            </span>
+          </ng-template>
+          <ng-template amsCellTemplate="due" let-row>
+            @if (dueText(row, today); as due) {
+              <span class="due" [class.due--late]="row.isOverdue" [class.due--calm]="!row.isOverdue && !row.isDueSoon && !row.isOpenFollowUp">{{ due }}</span>
+            } @else {
+              —
+            }
+          </ng-template>
+          <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="variant(row.status)">{{ enumLabel('lendingStatus', row.status) }}</ams-pill></ng-template>
+        </ams-table>
+        <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="total()" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
+      </ams-list-frame>
+    </ams-page-frame>
+
+    <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="lnd-filters">
+      <div class="fields">
+        <ams-field label="الموعد" kind="select" [optional]="true" emptyLabel="الكل" [options]="dueOptions" [value]="due()" (valueChange)="due.set($event ?? '')" />
+        <ams-field label="المدة" kind="select" [optional]="true" emptyLabel="الكل" [options]="periodOptions" [value]="period()" (valueChange)="period.set($event ?? '')" />
+        <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="setStatus($event)" />
+        <ams-date-range fromLabel="سُلِّمت من" toLabel="إلى" [from]="from()" [to]="to()" (fromChange)="from.set($event)" (toChange)="to.set($event)" />
+        @if (chosen() > 0) {
+          <div><ams-button variant="ghost" (click)="clearFilters()" data-testid="lnd-filters-clear">مسح التصفية</ams-button></div>
+        }
+      </div>
+    </ams-dialog>
+    <app-lending-window [lendingId]="open.id()" [tab]="open.tab()" (tabChange)="open.moveTo($event)" (closed)="open.close()" (changed)="reload()" />
+    <app-lending-wizard [(open)]="wizardOpen" (created)="onCreated($event)" />
+    <app-opening-loan-dialog [(open)]="openingOpen" (created)="onCreated($event)" />
+  `,
+  styleUrl: './lending-list.scss',
 })
 export class LendingLendingsTab {
-  private readonly api = inject(LendingApiService);
-  private readonly errors = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
-  private readonly route = inject(ActivatedRoute);
-  protected readonly permissions = inject(PermissionService);
-  protected readonly P = InventoryPermissions;
-  protected readonly ref = inject(ReferenceStore);
+  private readonly permissions = inject(PermissionService);
   protected readonly scope = inject(ScopeStore);
-  protected readonly drawer = drawerParam();
+  /** The loan open in its window, in the address. */
+  protected readonly open = lendingAddress();
+  protected readonly canManage = computed(() => this.permissions.has(InventoryPermissions.Lending.Manage));
+
   protected readonly columns = COLUMNS;
-  protected readonly statusOptions = LENDING_STATUS_OPTIONS;
-  protected readonly dueOptions = DUE_OPTIONS;
-  /** LR-FIX-1: only the changes the API accepts for this period type - Fixed: extend / to open; Open: set an end date. */
-  protected readonly changeOptions = computed<readonly FieldOption[]>(() => {
-    const open = this.detail()?.lending.periodType === 'Open';
-    return PERIOD_CHANGE_OPTIONS.filter((o) =>
-      open ? o.value === 'SetEndDate' : o.value !== 'SetEndDate',
-    );
-  });
-  protected readonly conditionOptions = CONDITION_OPTIONS;
-  protected readonly outcomeOptions = RETURN_OUTCOME_OPTIONS;
   protected readonly variant = lendingStatusVariant;
-  protected readonly due = dueBadge;
-  protected readonly formatDate = formatDateOnly;
-  protected readonly formatInstant = formatInstantCairo;
+  protected readonly enumLabel = enumLabel;
+  protected readonly dueText = dueText;
+  protected readonly today = todayCairo();
 
+  // ─── what the list asks for ───────────────────────────────────────────────────────────────
+  /** The loans of one family, for a link that names it (`?familyId=`): all of them. */
+  protected readonly familyId = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('familyId') ?? '');
+  protected readonly list = signal<ListKey>(this.familyId() ? 'all' : 'out');
+  protected readonly picked = computed(() => LISTS.find((l) => l.key === this.list()) ?? LISTS[0]);
+  protected readonly typed = signal('');
+  private readonly search = signal('');
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  protected onSearch(text: string): void {
+    this.typed.set(text);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.search.set(text.trim()), 300);
+  }
+
+  protected readonly filtersOpen = signal(false);
+  protected readonly dueOptions = DUE_OPTIONS;
+  protected readonly periodOptions = enumOptions('lendingPeriodType');
+  protected readonly statusOptions = LENDING_STATUS_OPTIONS;
+  protected readonly due = signal('');
+  protected readonly period = signal('');
   protected readonly status = signal('');
-  protected readonly dueFilter = signal('');
-  protected readonly search = signal('');
-  protected readonly familyFilter = signal(this.route.snapshot.queryParamMap.get('familyId') ?? '');
+  protected readonly from = signal('');
+  protected readonly to = signal('');
+  protected readonly chosen = computed(() => [this.due(), this.period(), this.status(), this.from() || this.to()].filter(Boolean).length);
+  protected readonly narrowed = computed(() => this.chosen() > 0 || !!this.search() || !!this.familyId());
+  /** A state and a ready list exclude each other: the last one asked for wins. */
+  protected setStatus(value: string | null): void {
+    this.status.set(value ?? '');
+    if (value) this.list.set('all');
+  }
+  protected pick(key: ListKey): void {
+    this.status.set('');
+    this.list.set(key);
+  }
+  protected clearFilters(): void {
+    for (const filter of [this.due, this.period, this.status, this.from, this.to]) filter.set('');
+  }
+  protected showAll(): void {
+    this.clearFilters();
+    clearTimeout(this.searchTimer);
+    this.typed.set('');
+    this.search.set('');
+    this.familyId.set('');
+    this.list.set('all');
+  }
 
-  protected readonly paging: PagingQuery = new PagingQuery(
-    () => [this.status(), this.dueFilter(), this.search(), this.scope.selectedWarehouseId()],
-    { total: () => this.total() },
-  );
-  protected readonly lendings = safeHttpResource<readonly LendingSummary[]>(() => {
-    const warehouseId = this.scope.selectedWarehouseId();
-    return {
-      url: '/api/inventory/lendings',
-      params: {
-        ...(warehouseId ? { warehouseId } : {}),
-        ...(this.status() ? { status: this.status() } : {}),
-        ...(this.dueFilter() ? { due: this.dueFilter() } : {}),
-        ...(this.search() ? { search: this.search() } : {}),
-        ...(this.familyFilter() ? { familyId: this.familyFilter() } : {}),
-        ...this.paging.params(),
-      },
+  /** What every ready list is counted with. */
+  private readonly filters = computed((): Readonly<Record<string, string>> => {
+    const all = {
+      warehouseId: this.scope.selectedWarehouseId(), familyId: this.familyId(), search: this.search(), due: this.due(), periodType: this.period(), from: this.from(), to: this.to(),
     };
+    return Object.fromEntries(Object.entries(all).filter((f): f is [string, string] => !!f[1]));
   });
-  protected readonly rows = computed(() => this.lendings.value() ?? []);
-  protected readonly total = computed<number>(() =>
-    totalCount(this.lendings.headers(), this.rows().length),
+
+  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filters(), this.list(), this.status()], { total: () => this.total(), fit: true });
+  protected readonly lendings = safeHttpResource<readonly LendingSummary[]>(() =>
+    this.paging.sizeReady() ? { url: URL, params: { ...this.filters(), ...this.picked().asks, ...(this.status() ? { status: this.status() } : {}), ...this.paging.params() } } : undefined,
   );
-  protected readonly rowId = (row: LendingSummary) => row.id;
+  protected readonly rows = computed(() => this.lendings.value() ?? []);
+  protected readonly total = computed<number>(() => totalCount(this.lendings.headers(), this.rows().length));
+
+  /** Each ready list's count: one read of one row, for the count beside it. */
+  private readonly counts = LISTS.map(({ asks }) =>
+    safeHttpResource<readonly LendingSummary[]>(() => ({ url: URL, params: { ...this.filters(), ...asks, page: '0', pageSize: '1' } })),
+  );
+  protected readonly lists = computed<readonly ReadyList<ListKey>[]>(() =>
+    LISTS.map(({ key, label }, i) => ({ key, label, on: key === this.list(), count: this.counts[i].hasValue() ? totalCount(this.counts[i].headers(), 0) : null })),
+  );
+  protected reload(): void {
+    this.lendings.reload();
+    this.counts.forEach((c) => c.reload());
+  }
+
+  protected readonly rowId = (row: LendingSummary): string => row.id;
   protected readonly cellText = (row: LendingSummary, key: string): string => {
-    switch (key) {
-      case 'number':
-        return row.number;
-      case 'family':
-        return this.familyName(row.familyId);
-      case 'lentOn':
-        return formatDateOnly(row.lentOn);
-      case 'period':
-        return row.periodType === 'Open'
-          ? 'مفتوحة'
-          : `حتى ${formatDateOnly(row.expectedReturnDate)}`;
-      case 'units':
-        return `${row.openUnitCount} من ${row.unitCount}`;
-      case 'due':
-        return dueBadge(row)?.label ?? '—';
-      case 'status':
-        return row.statusAr;
-      default:
-        return '';
-    }
+    if (key === 'devices') return devicesText(row);
+    return key === 'lentOn' && row.status !== 'Draft' ? formatDateOnly(row.lentOn) : '—';
   };
 
-  // ─── wizard ───
+  // ─── «إعارة جديدة» and «قرض قائم» ────────────────────────────────────────────────────────────
   protected readonly wizardOpen = signal(false);
   protected readonly openingOpen = signal(false);
-
-  // ─── the lending page ───
-  protected readonly detail = signal<LendingDetail | null>(null);
-  protected readonly timeline = signal<readonly LendingTimelineItem[]>([]);
+  protected onCreated(id: string): void {
+    this.wizardOpen.set(false);
+    this.reload();
+    this.open.show(id);
+  }
 
   constructor() {
-    effect(() => {
-      const ids = this.rows().map((r) => r.familyId);
-      if (ids.length) this.ref.resolveBeneficiaries(ids);
-    });
-    effect(() => {
-      const id = this.drawer.id();
-      if (id) void this.load(id);
-      else this.detail.set(null);
-    });
-    // RVF-LOW (W7): `?new=1` opens the wizard once and is dropped from the URL, so a reload or back never reopens it.
-    // It opens once the caller's warehouses are in: the wizard picks its warehouse as it opens.
+    // It opens once the person's warehouses are in: the form picks its warehouse as it opens.
     this.scope.ensureWarehouseScopeLoaded();
     openOnNewParam(
-      () => this.permissions.has(InventoryPermissions.Lending.Manage) && this.scope.warehouseScopeSettled(),
+      () => this.canManage() && this.scope.warehouseScopeSettled(),
       () => this.scope.warehouseScopeSettled(),
       () => this.wizardOpen.set(true),
     );
-  }
-
-  protected familyName(id: string): string {
-    const f = this.ref.beneficiaries().get(id);
-    return f ? `${f.fullNameAr} (${f.number})` : '—';
-  }
-
-  private loadSeq = 0;
-
-  private async load(id: string): Promise<void> {
-    const seq = ++this.loadSeq;
-    try {
-      const [d, t] = await Promise.all([
-        firstValueFrom(this.api.lending(id)),
-        firstValueFrom(this.api.timeline(id)),
-      ]);
-      if (seq !== this.loadSeq) return; // LR-FIX-1: a slower earlier answer never replaces the open lending
-      this.detail.set(d);
-      this.timeline.set(t);
-      this.ref.resolveBeneficiaries([d.lending.familyId]);
-    } catch (e) {
-      if (seq !== this.loadSeq) return;
-      this.detail.set(null);
-      this.errors.toastFor(e as HttpErrorResponse);
-    }
-  }
-
-  protected async created(id: string): Promise<void> {
-    this.wizardOpen.set(false);
-    this.lendings.reload();
-    this.drawer.open(id);
-  }
-
-  protected async printPledge(): Promise<void> {
-    const d = this.detail();
-    if (!d) return;
-    try {
-      openBlob(
-        await firstValueFrom(this.api.file(`/api/inventory/lendings/${d.lending.id}/pledge.pdf`)),
-        `إقرار-${d.lending.number}.pdf`,
-      );
-    } catch (e) {
-      this.errors.toastFor(e as HttpErrorResponse);
-    }
-  }
-
-  protected async printReturn(returnId: string, number: string): Promise<void> {
-    try {
-      openBlob(
-        await firstValueFrom(
-          this.api.file(`/api/inventory/lending-returns/${returnId}/receipt.pdf`),
-        ),
-        `مرتجع-${number}.pdf`,
-      );
-    } catch (e) {
-      this.errors.toastFor(e as HttpErrorResponse);
-    }
-  }
-
-  protected async download(attachmentId: string, name: string): Promise<void> {
-    try {
-      openBlob(
-        await firstValueFrom(this.api.file(`/api/inventory/lending-attachments/${attachmentId}`)),
-        name,
-      );
-    } catch (e) {
-      this.errors.toastFor(e as HttpErrorResponse);
-    }
-  }
-
-  // ─── dialogs ───
-  protected readonly dialog = signal<DialogKind>(null);
-  protected readonly busy = signal(false);
-  protected readonly dialogError = signal<string | null>(null);
-  protected readonly changeType = signal('Extend');
-  protected readonly newDate = signal('');
-  protected readonly reason = signal('');
-  protected readonly returnedOn = signal(todayCairo());
-  protected readonly returnedBy = signal('');
-  protected readonly returnWarehouse = signal('');
-  protected readonly returnRows = signal<ReturnRow[]>([]);
-  protected readonly pledgeFile = signal<File | null>(null);
-  protected readonly today = todayCairo();
-
-  protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    this.scope
-      .warehouseScope()
-      .warehouses.filter(
-        (w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id),
-      )
-      .map((w) => ({ value: w.id, label: w.nameAr })),
-  );
-
-  protected openDialog(kind: DialogKind): void {
-    const d = this.detail();
-    if (!d) return;
-    this.dialogError.set(null);
-    this.reason.set('');
-    this.pledgeFile.set(null);
-    if (kind === 'period') {
-      this.changeType.set(d.lending.periodType === 'Open' ? 'SetEndDate' : 'Extend');
-      this.newDate.set('');
-    }
-    if (kind === 'return') {
-      this.returnedOn.set(todayCairo());
-      this.returnedBy.set(d.lending.receiverName);
-      this.returnWarehouse.set(d.lending.warehouseId);
-      this.returnRows.set(
-        d.items
-          .filter((i) => i.isOpen)
-          .map((i) => ({
-            itemId: i.id,
-            label: `${i.productNameAr} ${i.unitNumber}`,
-            included: true,
-            conditionIn: i.conditionOut,
-            outcome: 'ToStock',
-            note: '',
-          })),
-      );
-    }
-    this.dialog.set(kind);
-  }
-
-  protected setRow(index: number, patch: Partial<ReturnRow>): void {
-    this.returnRows.update((rows) => rows.map((r, i) => (i === index ? { ...r, ...patch } : r)));
-  }
-
-  protected readonly dialogTitle = computed(() => {
-    switch (this.dialog()) {
-      case 'period':
-        return 'تعديل المدة';
-      case 'return':
-        return 'استلام مرتجع';
-      case 'cancel':
-        return 'إلغاء المسودة';
-      default:
-        return 'التسليم';
-    }
-  });
-
-  protected async save(): Promise<void> {
-    const d = this.detail();
-    if (!d) return;
-    const id = d.lending.id;
-    this.busy.set(true);
-    this.dialogError.set(null);
-    try {
-      switch (this.dialog()) {
-        case 'period':
-          await firstValueFrom(
-            this.api.changePeriod(
-              id,
-              this.changeType(),
-              this.changeType() === 'ToOpen' ? null : this.newDate() || null,
-              this.reason(),
-            ),
-          );
-          this.toast.show('عُدّلت المدة', 'success');
-          break;
-        case 'return': {
-          const lines = this.returnRows()
-            .filter((r) => r.included)
-            .map((r) => ({
-              lendingItemId: r.itemId,
-              conditionIn: r.conditionIn,
-              outcome: r.outcome,
-              note: r.note || null,
-            }));
-          const res = await firstValueFrom(
-            this.api.recordReturn(id, {
-              returnedOn: this.returnedOn(),
-              returnedByName: this.returnedBy(),
-              warehouseId: this.returnWarehouse(),
-              notes: null,
-              lines,
-            }),
-          );
-          this.toast.show(
-            res.retirementNumber
-              ? `استُلم المرتجع ${res.number} وأُنشئ طلب التكهين ${res.retirementNumber}`
-              : `استُلم المرتجع ${res.number}`,
-            'success',
-          );
-          break;
-        }
-        case 'cancel':
-          await firstValueFrom(this.api.cancel(id, this.reason()));
-          this.toast.show('أُلغيت المسودة', 'success');
-          break;
-        case 'handover':
-          if (this.pledgeFile())
-            await firstValueFrom(this.api.uploadPledge(id, this.pledgeFile()!));
-          await firstValueFrom(this.api.handOver(id, null));
-          this.toast.show('تم التسليم', 'success');
-          break;
-      }
-      this.dialog.set(null);
-      this.lendings.reload();
-      await this.load(id);
-    } catch (e) {
-      this.dialogError.set(this.errors.messageFor(e as HttpErrorResponse));
-    } finally {
-      this.busy.set(false);
-    }
   }
 }

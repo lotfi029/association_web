@@ -139,7 +139,7 @@ try {
   await page.getByRole('button', { name: 'حفظ وتسليم' }).click();
   await page.getByTestId('lnd-lending-page').waitFor({ timeout: 20000 });
   const lp = await text(page.getByTestId('lnd-lending-page'));
-  check('3.1 the opening loan is handed over and labelled «قرض قائم عند بدء النظام»', lp.includes('قرض قائم عند بدء النظام') && lp.includes('لدى المستفيد'), lp.slice(0, 120));
+  check('3.1 the opening loan is handed over and labelled «قرض قائم عند بدء النظام»', lp.includes('قرض قائم عند بدء النظام') && lp.includes('لدى الأسرة'), lp.slice(0, 120));
   check('3.2 no balance for the bed', q(`select count(*) from inv."StockBalances" where "ItemId"='${ids.bed}' and "ActualQty" <> 0`) === '0');
   check('3.3 D7: 0 rows', lr.invariantD7() === '');
   check('3.4 no 403 / 5xx for the InventoryManager', !im.net.some((x) => x.status === 403 || x.status >= 500), im.net.filter((x) => x.status === 403 || x.status >= 500).map((x) => `${x.status} ${x.path}`).join(','));

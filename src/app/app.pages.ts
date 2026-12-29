@@ -418,6 +418,8 @@ const FUND_MISSING = 'غير موجود أو خارج صناديقك.';
 const ITEM_PAGE = () => import('@features/inventory/items/page/item-page').then((m) => m.ItemPage);
 const DOCUMENT_PAGE = () =>
   import('@features/inventory/documents/page/document-page').then((m) => m.DocumentPage);
+const DOCUMENT_FORM = () =>
+  import('@features/inventory/documents/form/document-form-page').then((m) => m.DocumentFormPage);
 
 /** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions — or by
  * `data.anyOf` when the page needs a narrower guard than its list (SFW: the kitchen PO page). */
@@ -681,7 +683,7 @@ export function detailRoutes(): Route[] {
       path: 'inventory/documents/new',
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard([...DOCUMENT_WRITE])],
-      loadComponent: DOCUMENT_PAGE,
+      loadComponent: DOCUMENT_FORM,
     },
     {
       matcher: idMatcher('inventory/documents'),

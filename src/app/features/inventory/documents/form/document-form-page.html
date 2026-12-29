@@ -27,12 +27,12 @@
     <div class="head__actions">
       @for (a of actionButtons(); track a) {
         <ams-button
-          [variant]="a === 'submit' || a === 'dispatch' ? 'primary' : a === 'cancel' || a === 'delete' ? 'danger' : 'secondary'"
+          variant="primary"
           [attr.data-testid]="'doc-' + a"
           [disabled]="busy()"
           (click)="act(a)"
         >
-          {{ actionLabels[a] }}
+          {{ actionLabel(a) }}
         </ams-button>
       }
     </div>
@@ -53,20 +53,6 @@
       <li class="flow__step flow__step--bad" aria-current="step">ملغى</li>
     }
   </ol>
-
-  @if (doc(); as d) {
-    @if (d.header.status === 'Cancelled') {
-      <div class="note note--danger">أُلغي هذا المستند وكُتبت حركات عكسية بنفس القيمة. السبب: {{ d.cancelReason ?? '—' }}.</div>
-    }
-    @if (d.header.status === 'InTransit') {
-      <div class="note note--warn">
-        خُصمت الكميات من «{{ warehouseName(d.header.sourceWarehouseId) }}» وهي الآن في الطريق. تُضاف إلى «{{ warehouseName(d.header.targetWarehouseId) }}» عند تأكيد الاستلام.
-      </div>
-    }
-    @if (d.shortfallReason) {
-      <div class="note note--warn">سبب العجز عند الاستلام: {{ d.shortfallReason }}</div>
-    }
-  }
 
   @if (needLocked() && editable()) {
     <div class="note note--warn" data-testid="doc-need-locked">
@@ -366,141 +352,17 @@
     </div>
   </ams-card>
 
-  @if (doc() && (status() === 'Draft' || status() === 'InTransit')) {
-    <ams-card heading="الأثر على المخزون">
-      <p class="muted">معاينة قبل {{ status() === 'InTransit' ? 'الاستلام' : 'الاعتماد' }} — تُحدَّث بعد كل حفظ.</p>
-      @if (preview(); as p) {
-        @if (p.rows.length === 0) {
-          <p class="muted">أضف بنودًا واحفظ لترى أثرها على المخزون.</p>
-        } @else {
-          <div class="lines__scroll" tabindex="0" role="region" aria-label="الأثر على المخزون">
-            <table class="lines effect" data-testid="doc-effect">
-              <thead>
-                <tr>
-                  <th>الصنف</th>
-                  <th>المخزن</th>
-                  <th class="num">الرصيد قبل</th>
-                  <th class="num">التغيير</th>
-                  <th class="num">الرصيد بعد</th>
-                  <th class="num">متوسط التكلفة قبل</th>
-                  <th class="num">بعد</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (r of p.rows; track r.itemId + r.warehouseId) {
-                  <tr>
-                    <td>{{ itemName(r.itemId) }}</td>
-                    <td>{{ warehouseName(r.warehouseId) }}</td>
-                    <td class="num">{{ formatNumber(r.qtyBefore) }}</td>
-                    <td class="num" [class.plus]="r.qtyChange > 0" [class.minus]="r.qtyChange < 0" dir="ltr">
-                      {{ r.qtyChange > 0 ? '+' : '' }}{{ formatNumber(r.qtyChange) }}
-                    </td>
-                    <td class="num">{{ formatNumber(r.qtyAfter) }}</td>
-                    <td class="num">{{ money(r.rateBefore) }}</td>
-                    <td class="num">{{ money(r.rateAfter) }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-        @if (p.adjustmentValue !== null) {
-          <p>قيمة التسوية: <b class="num">{{ money(p.adjustmentValue) }}</b></p>
-        }
-        @if (p.problems.length > 0) {
-          <div class="note note--warn" data-testid="doc-problems">
-            <b>{{ p.problems.length }} ملاحظة ستمنع {{ status() === 'InTransit' ? 'الاستلام' : 'الاعتماد' }}:</b>
-            <ul>
-              @for (m of p.problems; track $index) {
-                <li>{{ m }}</li>
-              }
-            </ul>
-          </div>
-        }
-      } @else {
-        <p class="muted">لا توجد معاينة بعد.</p>
+  @if (doc(); as d) {
+    <ams-card>
+      @for (m of preview()?.problems ?? []; track $index) {
+        <p class="note note--warn" data-testid="doc-problem">{{ m }}</p>
       }
+      <app-document-effect [preview]="preview()" [failed]="previewFailed()" [lines]="d.lines" [status]="d.header.status" (retried)="refreshPreview()" />
+    </ams-card>
+    <ams-card>
+      <app-document-attachments [doc]="d" (changed)="load(d.header.id)" />
     </ams-card>
   }
-
-  @if (doc(); as d) {
-    @if (attachments().length > 0 || canAttach()) {
-      <ams-card heading="المرفقات" data-testid="doc-attachments">
-        @for (a of attachments(); track a.id) {
-          <div class="attach">
-            <span class="attach__name">
-              <b>{{ attachmentKindText(a.kind) }}</b> · <span dir="ltr">{{ a.originalName }}</span>
-            </span>
-            <span class="attach__actions">
-              <ams-button size="sm" variant="ghost" [disabled]="downloadingId() === a.id" (click)="download(a)">تنزيل</ams-button>
-              @if (canAttach()) {
-                <ams-button size="sm" variant="ghost" data-testid="doc-attachment-remove" [disabled]="busy()" (click)="removeAttachment(a)">إزالة</ams-button>
-              }
-            </span>
-          </div>
-        } @empty {
-          <p class="muted">لا توجد مرفقات.</p>
-        }
-        @if (canAttach()) {
-          <div class="attach__add">
-            <ams-field label="نوع المرفق" kind="select" [options]="attachmentKinds" [value]="attachKind()" (valueChange)="attachKind.set($any($event) || 'Other')" />
-            <ams-file-drop data-testid="doc-attachment-drop" [disabled]="busy()" (fileSelected)="upload($event)" />
-          </div>
-        }
-      </ams-card>
-    }
-  }
-
-  <ams-dialog
-    [(open)]="receiveOpen"
-    title="استلام التحويل"
-    subtitle="أدخل ما وصل فعلًا لكل سطر. أي عجز يُسجَّل بسببه ولا يُضاف إلى المخزن المستلم."
-    size="md"
-    saveLabel="تأكيد الاستلام"
-    testId="doc-receive-dialog"
-    [busy]="busy()"
-    (saved)="confirmReceive()"
-  >
-    <table class="lines">
-      <thead>
-        <tr>
-          <th>الصنف</th>
-          <th class="num">المُرسَل</th>
-          <th class="lines__qty">المستلم</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of receiveRows(); track r.lineId) {
-          <tr>
-            <td>{{ itemName(r.itemId) }}</td>
-            <td class="num">{{ formatNumber(r.qty) }} {{ r.unit }}</td>
-            <td>
-              <ams-field
-                kind="number"
-                aria-label="الكمية المستلمة"
-                [minValue]="0"
-                [maxValue]="r.qty"
-                [value]="$any(r.received)"
-                (valueChange)="setReceived(r.lineId, $any($event))"
-              />
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-    @if (receiveShort()) {
-      <ams-field
-        kind="textarea"
-        label="سبب العجز"
-        data-testid="doc-shortfall-reason"
-        [value]="shortfallReason()"
-        (valueChange)="shortfallReason.set($any($event) ?? '')"
-      />
-    }
-    @if (receiveError(); as e) {
-      <p class="form-error" role="alert">{{ e }}</p>
-    }
-  </ams-dialog>
 
   <ams-dialog
     [(open)]="loadOpen"
@@ -535,7 +397,7 @@
     title="اختيار القطع"
     subtitle="القطع المتاحة في المخزن المُرسِل. عدد القطع المختارة هو كمية السطر."
     size="md"
-    saveLabel="اعتماد الاختيار"
+    saveLabel="اختيار"
     testId="doc-units-dialog"
     (saved)="confirmUnits()"
     (closed)="unitPickKey.set(null)"
@@ -550,20 +412,4 @@
     }
   </ams-dialog>
 
-  <ams-confirm-dialog
-    [(open)]="confirmDelete"
-    title="حذف المسودة"
-    description="تُحذف هذه المسودة ولا تؤثر في المخزون."
-    confirmLabel="حذف المسودة"
-    [busy]="busy()"
-    (confirmed)="discard()"
-  />
-  <ams-reason-dialog
-    [(open)]="cancelOpen"
-    title="إلغاء المستند"
-    description="يُكتب في دفتر الصنف سطر عكسي بنفس القيمة لكل حركة. لا يُحذف شيء."
-    fieldLabel="سبب الإلغاء"
-    confirmLabel="إلغاء المستند"
-    (confirmed)="cancelDocument($event)"
-  />
 }

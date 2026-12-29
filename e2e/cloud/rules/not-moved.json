@@ -3,12 +3,6 @@
   "org.departments",
   "roles.roles",
   "invov.overview",
-  "docs.all",
-  "docs.ob",
-  "docs.pr",
-  "docs.si",
-  "docs.st",
-  "docs.sa",
   "invpo.purchase-orders",
   "lend.units",
   "lend.retirement",
@@ -26,6 +20,5 @@
   "purchase-order",
   "warehouse",
   "item",
-  "document",
   "new-document"
 ]

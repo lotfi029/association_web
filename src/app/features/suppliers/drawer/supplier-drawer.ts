@@ -155,13 +155,13 @@ export class SupplierDrawer {
   protected statusPill(status: string): { readonly variant: PillVariant; readonly label: string } {
     switch (status) {
       case 'Submitted':
-        return { variant: 'success', label: 'معتمد' };
+        return { variant: 'success', label: enumLabel('stockDocStatus', status) };
       case 'Cancelled':
-        return { variant: 'danger', label: 'ملغى' };
+        return { variant: 'danger', label: enumLabel('stockDocStatus', status) };
       case 'InTransit':
-        return { variant: 'warning', label: 'في الطريق' };
+        return { variant: 'warning', label: enumLabel('stockDocStatus', status) };
       default:
-        return { variant: 'archived', label: 'مسودة' };
+        return { variant: 'archived', label: enumLabel('stockDocStatus', 'Draft') };
     }
   }
   protected readonly activeTabId = signal('info');

@@ -212,8 +212,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'docs',
         label: 'المستندات',
         title: 'المستندات',
-        // FIX-V1: a V3 document is submitted («إرسال», J), never «اعتماد» - the status words are Draft → Submitted → Cancelled.
-        subtitle: 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← مُرسل ← ملغى.',
+        subtitle: 'استلام وصرف وتحويل وتسوية ورصيد أول المدة. ابدأ بما ينتظر إجراء.',
         icon: 'list',
         path: '/inventory/documents',
         tabParam: 'tab',

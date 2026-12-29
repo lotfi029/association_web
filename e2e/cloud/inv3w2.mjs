@@ -27,9 +27,9 @@ const MAIN = 'KPROOF-INV3 المخزن الرئيسي';
 
 /** Opens «مستند جديد» on a tab and picks the type, then fills the create window with `fill` and continues. */
 async function startNew(s, tab, label, fill) {
-  // On a type's tab «+ … جديد» opens that type's window directly (no menu).
   await visit(s.page, `/inventory/documents?tab=${tab}`);
-  await s.page.locator('[data-testid="document-new"]').click();
+  await s.page.locator('.ams-menu-button__btn').first().click();
+  await s.page.locator(`[data-action-id="${tab}"]`).first().click();
   void label;
   const win = s.page.locator('[data-testid="document-quick-create"]');
   await win.waitFor({ timeout: 10000 });
@@ -101,7 +101,7 @@ try {
   await shot(im, 'w2-pr-draft-effect');
   await act(im, 'submit');
   const status = (await im.page.locator('[data-testid="document-page"]').innerText()).replace(/\s+/g, ' ');
-  proof.check('PR submitted → «معتمد»', status.includes('معتمد'), status.slice(0, 160));
+  proof.check('PR submitted → «منفَّذ»', status.includes('منفَّذ'), status.slice(0, 160));
   const oilAfter = Number(balance(seed.items.oil, seed.warehouses.main));
   proof.check('oil balance +24 bottles (stock unit)', oilAfter - oilBefore === 24, `${oilBefore} → ${oilAfter}`);
   await proof.step(im, 'PR submitted');

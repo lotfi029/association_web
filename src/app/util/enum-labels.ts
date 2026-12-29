@@ -357,10 +357,12 @@ export const ENUM_LABELS = {
     PartlyReturned: 'مرتجع جزئيًا',
   },
   needPriority: { Urgent: 'عاجل', Normal: 'عادي' },
+  /** association_docs#237: the five stock documents. A finished one is «منفَّذ» everywhere. */
+  stockDocStatus: { Draft: 'مسودة', InTransit: 'في الطريق', Submitted: 'منفَّذ', Cancelled: 'ملغى' },
   /** N4 `NeedMadeDocument.status`: a stock issue, lending, purchase order or expense status (the window's «المستندات»). */
   needDocStatus: {
     Draft: 'مسودة',
-    Submitted: 'مُرحّل',
+    Submitted: 'منفَّذ',
     InTransit: 'في الطريق',
     Cancelled: 'ملغى',
     Active: 'لدى الأسرة',
@@ -378,7 +380,7 @@ export const ENUM_LABELS = {
   },
   /** D28: an expense line's state. */
   expenseStatus: { Open: 'قائم', Completed: 'مكتمل' },
-  spnIssueStatus: { Draft: 'مسودة', Submitted: 'صُرف', Cancelled: 'ملغى' },
+  spnIssueStatus: { Draft: 'مسودة', Submitted: 'منفَّذ', Cancelled: 'ملغى' },
   spnSponsorshipType: { Direct: 'مباشرة', Batch: 'دفعة' },
   spnSponsorshipStatus: { Draft: 'مسودة', Active: 'نشطة', Suspended: 'موقوفة', Closed: 'مغلقة' },
   spnShare: { Full: 'كامل', Fixed: 'مبلغ ثابت', Responsible: 'مسؤول' },
@@ -613,7 +615,8 @@ export const ENUM_LABELS = {
     Cancelled: 'ملغى',
     Closed: 'مغلق',
   },
-  kitchenTransferStatus: { Draft: 'مسودة', Submitted: 'مُستلم', InTransit: 'في الطريق', Cancelled: 'ملغى' },
+  /** A stock transfer (`stockDocStatus`). Twin of API `KitchenReportCsv.TransferStatus`. */
+  kitchenTransferStatus: { Draft: 'مسودة', Submitted: 'منفَّذ', InTransit: 'في الطريق', Cancelled: 'ملغى' },
   kitchenDocumentStatus: { Draft: 'مسودة', Confirmed: 'مؤكد', Cancelled: 'ملغى' },
   recipeMode: { PerMeal: 'لكل حصة', PerBatch: 'لكل دفعة' },
   shelfLifeUnit: { Hours: 'ساعة', Days: 'يوم' },

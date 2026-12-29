@@ -55,6 +55,11 @@ export class ItemsApiService {
     return this.http.put<void>(`${this.base}/${id}/active`, { isActive });
   }
 
+  /** The usual loan days of a lending item, 1..3650; its variants take them too. They change at any time, the lending flag never here. */
+  setLoanDays(id: string, defaultLoanDays: number) {
+    return this.http.put<void>(`${this.base}/${id}/lendable`, { isLendable: true, defaultLoanDays });
+  }
+
   /**
    * ITEM-ATTR: an attribute is added at any time, stock on hand included (the item then has variants); removed only
    * while no variant uses it (`Item.AttributeInUse`). The lending flag is chosen at create only (no item-page switch).

@@ -167,7 +167,9 @@ describe('«الأصناف»: the list', () => {
     await open(MANAGER, '?new=1');
     expect(at('item-create-dialog')).not.toBeNull();
     world.items.push({ ...world.items[1], id: 'made', nameAr: 'سكر' });
-    await type(field('الاسم بالعربية'), 'سكر');
+    await type(field('اسم الصنف'), 'سكر');
+    await type(field('القسم'), 'food');
+    await type(field('وحدة المخزون'), 'kg');
     await press('حفظ');
     expect(url()).toBe('/items?open=made');
     TestBed.resetTestingModule();

@@ -64,6 +64,14 @@ export const OTHER_PAGES = [
     ['status', '', '[data-testid="family-status-open"] button'],
     ['member-new', '/members', '[data-testid="member-add"] button'],
   ].map(([id, at, ...press]) => ({ id: `family-${id}`, path: `/beneficiaries/${guid('family', 0)}${at}`, record: true, states: ['nothing'], press })),
+  // The windows that change an item, each opened from its section.
+  ...[
+    ['edit', 'data', '[data-testid="item-edit"] button'],
+    ['attributes', 'data', '[data-testid="item-attributes-edit"] button'],
+    ['unit', 'data', '[data-testid="item-unit-add"] button'],
+    ['unit-refused', 'data', '[data-testid="item-unit-add"] button', '[data-testid="item-unit-dialog"] [data-testid="dialog-save"] button'],
+    ['levels', 'data', '[data-testid="item-levels-edit"] button'],
+  ].map(([id, at, ...press]) => ({ id: `item-${id}`, path: `/inventory/items/${guid('item', 0)}?section=${at}`, record: true, states: ['much'], press })),
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

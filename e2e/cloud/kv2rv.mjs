@@ -13,17 +13,19 @@ const check = (ok, what) => {
 };
 try {
   const { page } = await login(browser, 'Admin');
-  await page.goto(`${WEB_URL}/inventory/items/${itemId}`);
+  await page.goto(`${WEB_URL}/inventory/items/${itemId}?section=data`);
   await page.waitForLoadState('networkidle');
-  const hint = page.getByTestId('item-uom-open-work');
-  check(await hint.isVisible(), `the unit hint is shown: «${(await hint.textContent())?.trim()}»`);
-  const select = page.getByTestId('item-edit-uom').locator('select');
+  await page.getByTestId('item-edit').locator('button').click();
+  const unit = page.getByTestId('item-edit-dialog').getByTestId('item-uom');
+  await unit.waitFor();
+  check((await unit.innerText()).includes('مستند مسودة أو في الطريق'), 'the unit hint is shown');
+  const select = unit.locator('select');
   const current = await select.inputValue();
   const other = await select.locator('option').evaluateAll((os, cur) => os.map((o) => o.value).find((v) => v && v !== cur), current);
   await select.selectOption(other);
   const [res] = await Promise.all([
     page.waitForResponse((r) => r.url().includes(`/api/inventory/items/${itemId}`) && r.request().method() === 'PUT'),
-    page.getByTestId('item-save').click(),
+    page.getByTestId('item-edit-dialog').getByTestId('dialog-save').locator('button').click(),
   ]);
   const body = await res.json().catch(() => ({}));
   log(`  PUT -> ${res.status()} ${body.title}`);

@@ -70,6 +70,36 @@ describe("a supplier's form", () => {
     expect(url()).toBe('/suppliers?open=made');
   });
 
+  it.each([
+    ['the type was stopped', 409, 'SupplierType.Inactive', 'نوع المورد غير نشط.', undefined],
+    ['the type is not there', 404, 'SupplierType.NotFound', 'نوع المورد غير موجود.', undefined],
+    ['the type is checked', 400, 'Validation.Failed', 'اختر نوع المورد.', { SupplierType: ['اختر نوع المورد.'] }],
+  ])('a new supplier that is refused for its type, which the form does not show, says so under the form: %s', async (_, status, title, said, errors) => {
+    await open(MANAGER);
+    await press('مورد جديد');
+    world.answer = (req) => (req.method === 'POST' ? refuse(status, title, said, errors) : null);
+    await type('اسم المورد', 'شركة جديدة');
+    await press('حفظ', form());
+    expect([...form().querySelectorAll('[role="alert"]')].map(words)).toEqual([said]);
+    expect(field('اسم المورد').value).toBe('شركة جديدة');
+  });
+
+  it('what is said under the form is brought into sight', async () => {
+    const shown: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) { shown.push(words(this)); };
+    try {
+      await open(MANAGER);
+      await press('مورد جديد');
+      world.answer = (req) => (req.method === 'POST' ? refuse(409, 'SupplierType.Inactive', 'نوع المورد غير نشط.') : null);
+      await type('اسم المورد', 'شركة جديدة');
+      await press('المزيد من التفاصيل', form());
+      await press('حفظ', form());
+      expect(shown).toContain('نوع المورد غير نشط.');
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
   it('an edit starts from what the supplier has, sends every field, and says what the server refuses beside its field', async () => {
     await open(MANAGER, '?open=valley');
     await press('تعديل');

@@ -122,6 +122,25 @@ describe('«تسوية جديدة»: a stock count', () => {
     http.expectOne(`${COUNTS}/${DOC_ID}/submit`);
   });
 
+  it('the balance could not be read: the count is saved and finished by the first press', async () => {
+    await open();
+    await add('زيت');
+    await page.type(page.field('المعدود'), '12');
+    const asked = await vi.waitFor(async () => {
+      await settle();
+      return http.expectOne({ method: 'POST', url: `${COUNTS}/preview` });
+    }, { timeout: 10_000, interval: 50 });
+    asked.flush(null, { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(row('زيت')).toContain('الفرق —');
+    await page.press('تسوية');
+    await answerSaved(count([oil({ systemQty: 14, countedQty: 12 })]));
+    expect(page.byId('draft-error')).toBeNull();
+    http.expectOne(`${COUNTS}/${DOC_ID}/submit`).flush({ id: DOC_ID, number: 'SA-2026-0003', status: 'Submitted' });
+    await settle();
+    expect(done).toEqual([DOC_ID]);
+  });
+
   it('the server refuses it because the balance moved: the new balance is read, and the next press counts from it', async () => {
     await typeCount();
     await page.press('تسوية');

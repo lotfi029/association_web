@@ -441,9 +441,10 @@ export class DraftStore {
         if (!stands.beside.size) this.error.set(stands.preview.problems[0]);
         return null;
       }
+      // A balance that could not be read is null, and says nothing of whether it moved.
       const seen = new Map(this.lines().filter((l) => l.counted !== null).map((l) => [l.itemId, this.balance(l)]));
       const doc = await this.store();
-      if (this.isCount() && doc.lines.some((l) => seen.has(l.itemId) && seen.get(l.itemId) !== l.systemQty)) {
+      if (this.isCount() && doc.lines.some((l) => (seen.get(l.itemId) ?? l.systemQty) !== l.systemQty)) {
         this.effectRead.reload();
         this.error.set('تحرك الرصيد قبل التنفيذ فتغيّر الفرق. راجع الأصناف ثم اضغط «تسوية».');
         return null;

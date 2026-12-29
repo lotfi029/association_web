@@ -127,8 +127,8 @@
     overflow-wrap: anywhere;
   }
 
-  /* A row is a card here, so a long name takes the lines it needs; on wider windows it is cut on one line (`_list.scss`). */
-  :root:root :is(.ams-table-card, .ams-row-cards > li, table.ams-cards-phone, table.ams-cards) :is(.ams-row__name, .ams-row__sub, .ams-row__now, .ams-cell, .ams-cell > ams-opener > .ams-opener, .one-line, .one) {
+  /* A row is a card here, so a long value takes the lines it needs; on wider windows it is cut on one line (`_list.scss`). */
+  :root:root :is(.ams-table-card, .ams-row-cards > li, table.ams-cards-phone, table.ams-cards) :is(.ams-cell, .ams-cell > ams-opener > .ams-opener, .one-line, .one) {
     display: block;
     width: auto;
     overflow: visible;
@@ -318,5 +318,49 @@
     top: var(--stick, 0px);
     z-index: 1;
     background: var(--surface);
+  }
+}
+
+// The name of a row is one line wherever its row is a card: on a phone, and in a window with too little room for a table.
+@media screen {
+  /* The name of the row is one line in a card too, at every width, cut with «…» (spec 232): the record it opens says it whole. */
+  :root:root:root :is(.ams-table-card, .ams-row-cards > li, table.ams-cards) :is(.ams-stack-main, td:not([data-label]), th:not([data-label])) :is(.ams-cell, .ams-cell > ams-opener > .ams-opener, .one-line, .one) {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Whatever a page puts in the name's place (a link, a name over its number) follows: one line each, and it gives way to what stands
+     beside it. Only a box cuts: `overflow` on a word in a line cuts nothing. */
+  :root:root:root .ams-table-card .ams-stack-main__cell,
+  :root:root:root .ams-table-card .ams-stack-main__cell :is(.ams-row__name, .ams-row__sub, .ams-row__now) {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :root:root:root .ams-table-card .ams-stack-main__cell :not(.ams-pill, .ams-pill *) {
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+}
+
+// A hand-made table is cards only on a phone.
+@include bp.bp-phone {
+  :root:root:root table.ams-cards-phone :is(td:not([data-label]), th:not([data-label])) :is(.ams-cell, .ams-cell > ams-opener > .ams-opener, .one-line, .one) {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

@@ -48,13 +48,13 @@ export function row(l) {
   return out;
 }
 
-/** No word is cut on a button, a tab, a menu item, a title or the name of a field; and on a phone, where a row is a card, no text of a card. */
+/** No word is cut on a button, a tab, a menu item, a title or the name of a field; and on a phone, where a row is a card, no value of a card: only the name of the row is cut there, on one line. */
 export function cut(l, w) {
   const out = [];
   for (const card of w.width <= 560 ? l.root.querySelectorAll('.ams-table-card, .ams-row-cards > li, table:is(.ams-cards, .ams-cards-phone) tbody tr') : []) {
     // «…» at the end of one line, or after the last line that a text may take.
     const ends = (node) => { for (let up = node.parentElement; up && up !== card; up = up.parentElement) if (/hidden|clip/.test(l.css(up).overflow) && (l.css(up).textOverflow === 'ellipsis' || l.css(up).webkitLineClamp !== 'none')) return up; return null; };
-    const short = l.words(card).map(({ node }) => ends(node)).find((e) => e && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 4));
+    const short = l.words(card).filter(({ node }) => !node.parentElement.closest('.ams-stack-main, .ams-row__name, .ams-row__sub, .ams-row__now, td:not([data-label]), th:not([data-label])')).map(({ node }) => ends(node)).find((e) => e && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 4));
     if (short) out.push(l.fault('cut', short, 'cut in the card of a phone'));
   }
   const pressed = l.controls.filter((c) => ['button', 'tab', 'menu', 'segment'].includes(c.kind)).map((c) => c.el);

@@ -29,6 +29,12 @@ export function text(l) {
     const rows = linesOf(node, 0, node.data.length).length;
     const by = cutter(el);
     if (by) cut.set(by, [...(cut.get(by) ?? []), ...all]);
+    // The name of a row is one line at every width, a card on a phone included (spec 232). A pill beside it is not the name.
+    if (rows > 1 && el.closest('.ams-stack-main, .ams-row__name') && !el.closest('.note, .hint, .ams-pill')) {
+      const box = by?.getBoundingClientRect();
+      const seen = linesOf(node, 0, node.data.length).filter((x) => !box || ((x.top + x.bottom) / 2 > box.top && (x.top + x.bottom) / 2 < box.bottom)).length;
+      if (seen > 1) say(node, `the name of a row stands on ${seen} lines`, r);
+    }
     if (rows > 1) {
       const broken = all.find((x) => x.t.length > 1 && x.t.length <= 28 && /[\d\p{L}]/u.test(x.t) && !/[@—]/.test(x.t) && linesOf(node, x.from, x.to).length > 1);
       if (!by && all.length >= 4 && rows > all.length * 0.7) say(node, `a text of ${all.length} words stands on ${rows} lines`, r);

@@ -35,3 +35,18 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+// In a card the number and the date under the name are never cut: marks that leave them no room stand under the name.
+:host ::ng-deep .ams-table-card {
+  .ams-stack-head {
+    flex-wrap: wrap;
+  }
+
+  .ams-stack-main {
+    flex-basis: 13rem;
+  }
+
+  .ams-stack-end {
+    max-width: 100%;
+  }
+}

@@ -127,8 +127,8 @@ try {
   {
     const s = await login(browser, 'HR');
     const emp = '/api/employees?';
-    const [e0] = await Promise.all([wire(s.page, emp), visit(s.page, '/employees')]);
-    // INV3-W (not inventory): RD2-R2 made 20 the default size - choosing 20 sends nothing, so it is checked, not chosen.
+    const [e0] = await Promise.all([wire(s.page, emp), visit(s.page, '/employees?pageSize=20')]);
+    // The list shows as many rows as the window holds; this proof asks for 20.
     proof.check('employees: page 1 is page=0&pageSize=20 on the wire', q(e0.url()).get('page') === '0' && q(e0.url()).get('pageSize') === '20', e0.url());
     const e2 = await pick(s.page, 'الصفحة التالية', emp);
     proof.check('employees: page 2 → ?page=2 in the URL, page=1 on the wire', /[?&]page=2\b/.test(urlQuery(s.page)) && q(e2.url()).get('page') === '1' && q(e2.url()).get('pageSize') === '20', `${urlQuery(s.page)} | ${e2.url()}`);

@@ -1,3 +1,4 @@
+<ams-page-frame>
 <ams-list-frame
   heading="الأدوار والصلاحيات"
   testId="roles"
@@ -30,6 +31,7 @@
     <ams-card [heading]="g.label" [flush]="true" [attr.data-testid]="'roles-group-' + (g.area ?? 'own')">
       <ams-table
         [label]="g.label"
+        [asList]="true"
         [stack]="true"
         [customizable]="false"
         [columns]="columns"
@@ -41,8 +43,8 @@
         <ng-template amsCellTemplate="role" let-row>
           <div class="role">
             <!-- The row takes the keyboard (Enter opens it); the link is for the mouse: a new tab, a copied address. -->
-            <a tabindex="-1" [routerLink]="[]" [queryParams]="{ open: row.id }" queryParamsHandling="merge" [replaceUrl]="true" [attr.data-testid]="'role-open-' + row.name">{{ label(row) }}</a>
-            <span>{{ description(row) }}</span>
+            <a class="ams-row__name" tabindex="-1" [title]="label(row)" [routerLink]="[]" [queryParams]="{ open: row.id }" queryParamsHandling="merge" [replaceUrl]="true" [attr.data-testid]="'role-open-' + row.name">{{ label(row) }}</a>
+            <span class="ams-row__sub" [title]="description(row)">{{ description(row) }}</span>
           </div>
         </ng-template>
         <ng-template amsCellTemplate="kind" let-row>
@@ -52,6 +54,7 @@
     </ams-card>
   }
 </ams-list-frame>
+</ams-page-frame>
 
 <ams-quick-create
   [(open)]="showCreateForm"

@@ -16,6 +16,7 @@ import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer, type DrawerChip, type DrawerTab } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLoadError } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { EmployeeApiService } from '../services/employee-api.service';
@@ -101,6 +102,7 @@ const ACCOUNT_ACTIONS = [
     AmsDrawer,
     AmsIcon,
     AmsLoadError,
+    AmsOpener,
     AmsPill,
     AmsRecordTop,
     EmployeeGrantStep,
@@ -517,9 +519,12 @@ export class EmployeeRecord {
     if (this.employeeId() === id) this.focusTab();
   }
 
-  /** The pressed button goes away, so the open tab has the focus. */
+  /** The pressed button goes away, so the open tab has the focus. On the page the tabs stand in the page frame's top, outside this element. */
   private focusTab(): void {
-    afterNextRender(() => this.host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(), { injector: this.injector });
+    afterNextRender(
+      () => (this.host.closest('ams-page-frame') ?? this.host).querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus(),
+      { injector: this.injector },
+    );
   }
 
   protected roleName(r: EmployeeRoleAssignment): string {

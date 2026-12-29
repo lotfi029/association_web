@@ -1,3 +1,4 @@
+<ams-page-frame>
 <ams-list-frame
   heading="الموظفون"
   testId="employees"
@@ -9,7 +10,7 @@
   [lists]="departmentLists()"
   listsLabel="الأقسام"
   [listsWrap]="true"
-  [loading]="employees.isLoading()"
+  [loading]="!paging.sizeReady() || employees.isLoading()"
   [failed]="!!employees.error()"
   [rowCount]="items().length"
   errorMessage="تعذّر تحميل قائمة الموظفين."
@@ -21,6 +22,7 @@
   (listPicked)="department.set($event)"
   (retried)="reload()"
   (allShown)="showAll()"
+  (fitRows)="paging.fitTo($event)"
 >
   <span listSummary>{{ total() }}</span>
   @if (canCreate()) {
@@ -43,6 +45,7 @@
   <ams-table
     label="الموظفون"
     data-testid="employees-table"
+    [asList]="true"
     [stack]="true"
     [customizable]="false"
     [columns]="columns()"
@@ -56,8 +59,8 @@
         <span class="who__avatar" aria-hidden="true">{{ initials(row.fullNameAr) }}</span>
         <div class="who__text">
           <!-- The row takes the keyboard (Enter opens it); the link is for the mouse: a new tab, a copied address. -->
-          <a tabindex="-1" [routerLink]="[]" [queryParams]="{ open: row.id }" queryParamsHandling="merge" [replaceUrl]="true" [attr.data-testid]="'employee-open-' + row.employeeNumber">{{ row.fullNameAr }}</a>
-          <bdi dir="ltr">{{ row.employeeNumber }}</bdi>
+          <a class="ams-row__name" tabindex="-1" [title]="row.fullNameAr" [routerLink]="[]" [queryParams]="{ open: row.id }" queryParamsHandling="merge" [replaceUrl]="true" [attr.data-testid]="'employee-open-' + row.employeeNumber">{{ row.fullNameAr }}</a>
+          <span class="ams-row__sub ams-row__sub--whole"><bdi dir="ltr">{{ row.employeeNumber }}</bdi></span>
         </div>
       </div>
     </ng-template>
@@ -74,15 +77,17 @@
           @if (need.action) {
             <ams-button size="sm" [busy]="unlocking.busyFor(row.id)" [aria-label]="need.action + ': ' + row.fullNameAr" (click)="act(row, need)">{{ need.action }}</ams-button>
           }
-          @if (need.kind === 'locked' && unlocking.refusalFor(row.id); as refusal) {
-            <p role="alert">{{ refusal }}</p>
-          }
         </div>
       }
     </ng-template>
   </ams-table>
-  <ams-pager listPager label="صفحات الموظفين" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="totalCount()" (pageChanged)="paging.changed($event)" />
+  <!-- Whole, and out of the row: the rows have one height. -->
+  @for (r of refused(); track r.id) {
+    <p listPager class="refused" role="alert">{{ r.name }}: {{ r.why }}</p>
+  }
+  <ams-pager listPager label="صفحات الموظفين" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="totalCount()" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
 </ams-list-frame>
+</ams-page-frame>
 
 <ams-dialog [(open)]="filtersOpen" title="تصفية الموظفين" saveLabel="تطبيق" testId="employees-filters" [fullOnPhone]="true" (saved)="applyFilters()">
   <div class="filters">

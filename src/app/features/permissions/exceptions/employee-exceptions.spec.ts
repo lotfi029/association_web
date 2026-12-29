@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -9,6 +10,7 @@ import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { ToastBus } from '@util/toast-bus';
 import type { PermissionCatalogEntry, PermissionSource } from '../models/permission.model';
 import { EmployeeExceptions } from './employee-exceptions';
+import { ExceptionForm } from './exception-form';
 
 const entry = (permission: string, labelAr: string, over: Partial<PermissionCatalogEntry> = {}): PermissionCatalogEntry => {
   const [module, entity, action] = permission.split('.');
@@ -341,7 +343,7 @@ describe('«الصلاحيات الخاصة»', () => {
     it('says what is missing before anything is sent: a permission, the reason, a last day from today on', async () => {
       const o = await openNew({});
       await o.press('منح');
-      expect(said(o)).toEqual(['اختر صلاحية واحدة على الأقل.', 'اكتب السبب.']);
+      expect(said(o)).toEqual(['اكتب السبب.', 'اختر صلاحية واحدة على الأقل.']);
       await tick(o, 'عرض الأسر');
       await fill(o, 'السبب', '   ');
       await pickOption(o, 'المدة', 'حتى يوم محدد');
@@ -352,6 +354,44 @@ describe('«الصلاحيات الخاصة»', () => {
       expect(fieldOf(o, 'السبب').getAttribute('maxlength')).toBe('500');
     });
 
+    it('a save that is refused brings the first thing that is wrong into sight, from anywhere in the list', async () => {
+      const shown: string[] = [];
+      const { scrollIntoView } = HTMLElement.prototype;
+      const o = await openNew({});
+      HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+        shown.push(o.clean(this));
+      };
+      try {
+        await o.press('منح');
+        expect(shown.at(-1)).toContain('اكتب السبب.');
+        await fill(o, 'السبب', 'سبب');
+        await o.press('منح');
+        expect(shown.at(-1)).toBe('اختر صلاحية واحدة على الأقل.');
+        await tick(o, 'عرض الأسر');
+        await saveWith(o, 'منح', 'رفض الخادم.');
+        expect(shown.at(-1)).toBe('رفض الخادم.');
+      } finally {
+        HTMLElement.prototype.scrollIntoView = scrollIntoView;
+      }
+    });
+
+    it('what is wrong with the permissions stands under their list: that none was chosen, and a refusal of the server', async () => {
+      const o = await openNew({});
+      /** The parts of the form a person passes, down to the sentence. */
+      const under = (sentence: string): boolean => {
+        const alert = [...o.dialog()!.querySelectorAll('[role="alert"]')].find((e) => o.clean(e) === sentence)!;
+        const list = boxes(o).at(-1)!;
+        return !!(list.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING) && list.closest('fieldset') === alert.closest('fieldset');
+      };
+      await fill(o, 'السبب', 'سبب');
+      await o.press('منح');
+      expect(under('اختر صلاحية واحدة على الأقل.')).toBe(true);
+      await tick(o, 'عرض الأسر');
+      expect(said(o)).toEqual([]);
+      await saveWith(o, 'منح', 'رفض الخادم.');
+      expect(under('رفض الخادم.')).toBe(true);
+    });
+
     it("a refusal shows the server's sentence and keeps what was typed", async () => {
       const o = await openNew({});
       await tick(o, 'عرض الأسر');
@@ -360,6 +400,19 @@ describe('«الصلاحيات الخاصة»', () => {
       expect(said(o)).toEqual(['سيؤدي هذا إلى عدم بقاء أي موظف مفعّل.']);
       expect(boxOf(o, 'عرض الأسر').checked).toBe(true);
       expect(fieldOf(o, 'السبب').value).toBe('سبب');
+    });
+
+    it('a refusal that comes after the window went with its person breaks nothing', async () => {
+      const o = await openNew({});
+      const form = o.fixture.debugElement.query(By.directive(ExceptionForm)).componentInstance as ExceptionForm;
+      await tick(o, 'عرض الأسر');
+      await fill(o, 'السبب', 'سبب');
+      const saving = form.submit();
+      o.fixture.componentRef.setInput('employee', 'e2');
+      await o.settle();
+      expect(o.dialog()).toBeNull();
+      o.http.expectOne({ method: 'POST' }).flush({ title: 'X.Refused', status: 409, detail: 'رفض الخادم.' }, { status: 409, statusText: 'x' });
+      await expect(saving).resolves.toBeUndefined();
     });
 
     it('one that needs a denied permission can be given only together with it, and says so', async () => {

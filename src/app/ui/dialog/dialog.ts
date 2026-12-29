@@ -49,6 +49,8 @@ export class AmsDialog {
   /** The caller brings the main button itself (`[amsDialogMain]`, the first one): the save button beside it is a normal one. */
   readonly quietSave = input(false);
   readonly busy = input(false);
+  /** The save button is off until the caller has what a save needs (a list it must read first). */
+  readonly saveDisabled = input(false);
   readonly dirty = input(false);
   readonly testId = input<string | null>(null);
   /** BRD: the record's own page - the side window's «فتح كصفحة» opens it (a centred dialog has no such button). */
@@ -105,7 +107,7 @@ export class AmsDialog {
   }
 
   protected onSave(): void {
-    if (this.busy()) return;
+    if (this.busy() || this.saveDisabled()) return;
     this.saved.emit();
     if (!this.showSave()) this.close(true);
   }

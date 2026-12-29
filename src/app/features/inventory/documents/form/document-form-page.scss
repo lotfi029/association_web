@@ -89,11 +89,7 @@
     color: var(--warning);
   }
 
-  &--info {
-    background: var(--info-bg);
-    border-color: var(--info-bd);
-    color: var(--info);
-  }
+
 }
 
 .grid3 {
@@ -167,9 +163,6 @@
     width: 120px;
   }
 
-  &__date {
-    width: 170px;
-  }
 
   &__value {
     width: 120px;
@@ -178,24 +171,7 @@
   &__unit {
     min-width: 120px;
   }
-  &__unit-add {
-    margin-top: var(--s1);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
 
-    &:hover,
-    &:focus-visible {
-      text-decoration: underline;
-    }
-  }
-  &__batch {
-    min-width: 220px;
-  }
 
   &__remove {
     width: 44px;
@@ -313,17 +289,6 @@
   }
 }
 
-.effect {
-  .plus {
-    color: var(--success);
-    font-weight: 700;
-  }
-
-  .minus {
-    color: var(--danger);
-    font-weight: 700;
-  }
-}
 
 .lines__toolbar h2 small {
   margin-inline-start: var(--s2);
@@ -350,17 +315,5 @@
   gap: 8px;
 }
 
-.attach {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border);
-}
 
-.attach__add {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
+

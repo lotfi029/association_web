@@ -57,7 +57,8 @@ async function api(page, method, path, body) {
 
 async function startNew(s, tab, fill) {
   await visit(s.page, `/inventory/documents?tab=${tab}`);
-  await s.page.locator('[data-testid="document-new"]').click();
+  await s.page.locator('.ams-menu-button__btn').first().click();
+  await s.page.locator(`[data-action-id="${tab}"]`).first().click();
   const win = s.page.locator('[data-testid="document-quick-create"]');
   await win.waitFor({ timeout: 10000 });
   await fill(win);
@@ -137,7 +138,7 @@ try {
   await dlg.locator('[data-testid="dialog-save"] button').click();
   await settle(im.page);
   const afterReceive = await pageText(im);
-  proof.check('received → «معتمد» with the shortfall reason shown', afterReceive.includes('معتمد') && afterReceive.includes('سبب العجز عند الاستلام'), afterReceive.slice(0, 160));
+  proof.check('received → «منفَّذ» with the shortfall reason shown', afterReceive.includes('منفَّذ') && afterReceive.includes('استُلم أقل مما أُرسل'), afterReceive.slice(0, 160));
   proof.check('the target gets 8, not 10', balance(seed.items.oil, seed.warehouses.receiving) === rcvBefore + 8, `${rcvBefore} → ${balance(seed.items.oil, seed.warehouses.receiving)}`);
   await proof.step(im, 'ST two-step received short');
   await shot(im, 'w2b-st-received');
@@ -198,7 +199,7 @@ try {
   await cd.locator('textarea, input[type="text"]').first().fill('KPROOF إلغاء المرتجع');
   await cd.getByRole('button', { name: 'إلغاء المستند' }).click();
   await settle(im.page);
-  const cancelledNumber = (await im.page.locator('.head__number').innerText()).trim();
+  const cancelledNumber = (await im.page.locator('.ams-top__meta bdi').first().innerText()).trim();
   await act(im, 'amend');
   await im.page.waitForURL(/\/inventory\/documents\/[0-9a-f-]{36}/, { timeout: 15000 });
   await settle(im.page);
@@ -233,10 +234,10 @@ try {
   await shot(im, 'w2b-attachments');
   await att.locator('[data-testid="doc-attachment-remove"]').first().click();
   await settle(im.page);
-  await im.page.locator('[data-testid="doc-attachments"]').getByText('لا توجد مرفقات').waitFor({ timeout: 8000 }).catch(() => undefined);
+  await im.page.locator('[data-testid="doc-attachment-remove"]').waitFor({ state: 'detached', timeout: 8000 }).catch(() => undefined);
   const afterRemove = (await im.page.locator('[data-testid="doc-attachments"]').innerText()).replace(/\s+/g, ' ');
   // (the drop zone's hint lists the allowed extensions, «.png» among them - so the check reads the list, not the text)
-  proof.check('remove takes it off the list', afterRemove.includes('لا توجد مرفقات') && !afterRemove.includes('kproof-proof-'), afterRemove.slice(0, 100));
+  proof.check('remove takes it off the list', !afterRemove.includes('kproof-proof-'), afterRemove.slice(0, 100));
   await proof.step(im, 'attachments');
 
   // 6 — AF-8 in the browser: two tabs on this draft; the second save reloads with the stale message

@@ -100,7 +100,8 @@ if (want('inventory')) {
 
     // INV3-W: a document: «+ استلام جديد» → the window asks warehouse / kind / supplier → «متابعة» → the page (pattern B)
     await visit(s.page, '/inventory/documents?tab=pr');
-    await s.page.locator('[data-testid="document-new"]').first().click();
+    await s.page.locator('ams-menu-button button').first().click();
+    await s.page.locator('[data-action-id="pr"]').first().click();
     await expectQuick(s, 'receipt', ['المخزن', 'نوع الاستلام'], { shot: 'stock-entry-quick' });
     // the KPROOF-INV3 fixture (inv3-seed.mjs): a warehouse and a donor
     await win(s.page).getByLabel('المخزن', { exact: true }).selectOption({ label: 'KPROOF-INV3 المخزن الرئيسي' });
@@ -115,7 +116,8 @@ if (want('inventory')) {
 
     // an adjustment: the window asks the warehouse and the reason
     await visit(s.page, '/inventory/documents?tab=sa');
-    await s.page.locator('[data-testid="document-new"]').first().click();
+    await s.page.locator('ams-menu-button button').first().click();
+    await s.page.locator('[data-action-id="sa"]').first().click();
     await expectQuick(s, 'adjustment', ['المخزن', 'السبب'], { shot: 'count-quick' });
     await close(s);
 

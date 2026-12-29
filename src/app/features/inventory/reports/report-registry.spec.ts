@@ -47,4 +47,12 @@ describe('INVENTORY_REPORT_GROUPS', () => {
       ['الإعارة والأجهزة', ['lendings', 'lending-utilisation', 'lending-by-donor', 'retirements']],
     ]);
   });
+
+  it('the lending reports count devices: «وحدة» is only a unit of measure', () => {
+    for (const id of ['lending-utilisation', 'lending-by-donor']) {
+      const def = INVENTORY_REPORTS.find((r) => r.key === id)!;
+      expect(JSON.stringify([def.description, def.columns.map((c) => c.label)])).not.toMatch(/وحدة|وحدات/);
+      expect(def.columns.map((c) => c.label)).toContain('الأجهزة');
+    }
+  });
 });

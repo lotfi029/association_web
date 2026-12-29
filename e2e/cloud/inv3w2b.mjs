@@ -323,9 +323,9 @@ try {
   await ud.getByLabel(new RegExp(serials[0])).check();
   await shot(im, 'w2b-st-pick-units');
   await ud.locator('[data-testid="dialog-save"] button').click();
-  await stRow.getByText('اختيار القطع (1)').waitFor({ timeout: 5000 }).catch(() => undefined);
+  await stRow.getByText('اختيار الأجهزة (1)').waitFor({ timeout: 5000 }).catch(() => undefined);
   const pickText = (await stRow.innerText()).replace(/\s+/g, ' ');
-  proof.check('picking one unit: «اختيار القطع (1)» on the line', pickText.includes('اختيار القطع (1)'), pickText.slice(0, 140));
+  proof.check('picking one unit: «اختيار الأجهزة (1)» on the line', pickText.includes('اختيار الأجهزة (1)'), pickText.slice(0, 140));
   await saveNew(im, 'stock-transfers');
   await act(im, 'submit');
   const stLine = sql(`select i."Qty" || '/' || coalesce(jsonb_array_length(i."UnitIds"), 0) from inv."StockDocumentItems" i where i."DocumentId"='${docId(im)}'`);

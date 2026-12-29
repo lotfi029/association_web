@@ -73,7 +73,7 @@ const EMPTY: ItemForm = {
         </div>
         <label class="span-all check">
           <input type="checkbox" data-testid="item-lendable" [checked]="form().isLendable" (change)="patch({ isLendable: $any($event.target).checked })" />
-          <span>صنف إعارة (يُعار للمستفيدين ويُعاد — كل قطعة لها رقم)</span>
+          <span>صنف إعارة (يُعار للمستفيدين ويُعاد — كل جهاز له رقم)</span>
         </label>
         @if (form().isLendable) {
           <ams-field

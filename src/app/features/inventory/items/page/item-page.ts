@@ -426,7 +426,7 @@ export class ItemPage {
       ] },
       { heading: 'الصنف', rows: [
         { label: 'المتغيرات', count: n('Variant') },
-        { label: 'قطع العهدة', count: n('LendableUnit') },
+        { label: 'الأجهزة', count: n('LendableUnit') },
       ] },
     ];
   });

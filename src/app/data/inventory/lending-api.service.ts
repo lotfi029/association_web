@@ -76,8 +76,8 @@ export class LendingApiService {
   unit(id: string): Observable<LendableUnitDetail> {
     return this.http.get<LendableUnitDetail>(`/api/inventory/lendable-units/${id}`);
   }
-  unitHistory(id: string): Observable<Page<UnitEventItem>> {
-    return this.page(`/api/inventory/lendable-units/${id}/history`, { page: 0, pageSize: 200 });
+  unitHistory(id: string, page = 0, pageSize = 200): Observable<Page<UnitEventItem>> {
+    return this.page(`/api/inventory/lendable-units/${id}/history`, { page, pageSize });
   }
   registerUnits(body: {
     productId: string;
@@ -203,11 +203,11 @@ export class LendingApiService {
       body,
     );
   }
-  /** Photos or minutes of a retirement request (plan §5). */
+  /** A photo of a retirement request, or its minutes: `Other`, the API has no kind of their own for them. */
   uploadRetirementFile(
     id: string,
     file: File,
-    kind: 'Photo' | 'Minutes',
+    kind: 'Photo' | 'Other',
   ): Observable<{ id: string }> {
     const form = new FormData();
     form.append('file', file, file.name);

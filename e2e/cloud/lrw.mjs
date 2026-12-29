@@ -42,13 +42,14 @@ try {
 
   // 1. units list
   await visit(page, '/inventory/lending?tab=units');
-  await page.getByLabel('بحث', { exact: true }).fill(w.tag);
+  await page.getByTestId('lnd-units-search').fill(w.tag);
   await page.waitForTimeout(800);
   await page.getByText(unit.unitNumber).first().waitFor({ timeout: 15000 });
   check('1.1 units list shows the received unit by number', true, unit.unitNumber);
   check('1.2 no GUID on the units page', (await visibleGuids(page)).length === 0);
   check('1.3 Arabic only', (await latinWords(page)).length === 0, (await latinWords(page)).join(','));
   await page.getByText(unit.unitNumber).first().click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'السجل' }).click();
   await page.getByTestId('lnd-unit-history').waitFor({ timeout: 15000 });
   check('1.4 unit page + history «سجل الجهاز»', (await page.getByTestId('lnd-unit-history').locator('li').count()) >= 1);
 
@@ -98,26 +99,25 @@ try {
       && w.stock(w.ids.wheelchair, w.ids.w1) === stockBefore);
   check('3.2 lending page shows the return receipt', plainText(await page.getByTestId('lnd-lending-page').innerText()).includes('المرتجعات'));
 
-  // 4. retirement: request as Admin, approve as InventoryManager
+  // 4. retirement: request as Admin, carried out by InventoryManager
   const crutch = (await w.units(w.ids.crutch, w.ids.w1))[0];
   await visit(page, '/inventory/lending?tab=retirement');
   await page.getByTestId('rtr-new').click();
   await page.getByRole('dialog').getByLabel('المخزن').selectOption({ label: `KPROOF-LR مخزن 1 ${w.tag}` });
   await page.waitForTimeout(1200);
   await page.getByTestId('rtr-units').getByText(crutch.unitNumber).click();
-  await page.getByTestId('quick-more').locator('button').click(); // FW: the request's details are under «المزيد من التفاصيل»
   await page.getByRole('dialog').getByLabel('التفاصيل').fill('KPROOF-LR مكسور');
-  await page.getByRole('button', { name: 'إرسال للاعتماد' }).click();
+  await page.getByRole('button', { name: 'تقديم الطلب' }).click();
   await page.getByTestId('rtr-page').waitFor({ timeout: 15000 });
-  check('4.1 own request: «طلبته أنت — يعتمده شخص آخر», no approve button',
-    plainText(await page.getByTestId('rtr-page').innerText()).includes('طلبته أنت') && (await page.getByTestId('rtr-approve').count()) === 0);
+  check('4.1 own request: it can be carried out and cancelled (NOAPP)',
+    (await page.getByTestId('rtr-approve').count()) === 1 && (await page.getByTestId('rtr-cancel').count()) === 1);
   const rtrUrl = new URL(page.url());
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, rtrUrl.pathname + rtrUrl.search);
   await im.page.getByTestId('rtr-approve').click();
-  await im.page.getByRole('button', { name: 'حفظ' }).last().click();
+  await im.page.getByRole('dialog').last().getByRole('button', { name: 'تكهين', exact: true }).click();
   await im.page.waitForTimeout(1500);
-  check('4.2 approved by another: unit Retired, stock −1',
+  check('4.2 carried out by another: unit Retired, stock −1',
     lr.sql1(`select "Status" from inv."LendableUnits" where "Id"='${crutch.id}'`) === '5' && w.stock(w.ids.crutch, w.ids.w1) === 1);
   check('4.3 no 403 for InventoryManager', !im.net.some((r) => r.status === 403), im.net.filter((r) => r.status === 403).map((r) => r.path).join(','));
   await im.context.close();

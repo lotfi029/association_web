@@ -404,7 +404,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   HandedOverByEmployeeId: 'سلّمه',
   ConditionOut: 'الحالة عند التسليم',
   NotesOut: 'ملاحظات التسليم',
-  UnitId: 'القطعة',
+  UnitId: 'الجهاز',
   ReturnId: 'الإرجاع',
   ReturnedOn: 'تاريخ الإرجاع',
   ReturnedByName: 'أرجعه',

@@ -2,7 +2,7 @@
   @if (overview(); as o) {
     <ams-card
       heading="العُهدة"
-      [subheading]="'قيمة الوحدات في المخزن: ' + money(o.header.totalValue)"
+      [subheading]="'قيمة الأجهزة في المخزن: ' + money(o.header.totalValue)"
     >
       <ams-kpi-row [items]="kpis()" label="مؤشرات عُهدة الصنف" />
       @if (o.header.defaultLoanDays) {
@@ -17,7 +17,7 @@
             <thead>
               <tr>
                 <th>المتبرع</th>
-                <th>الوحدات</th>
+                <th>الأجهزة</th>
                 <th>الحالات</th>
               </tr>
             </thead>
@@ -42,7 +42,7 @@
               <tr>
                 <th>الطلب</th>
                 <th>السبب</th>
-                <th>الوحدات</th>
+                <th>الأجهزة</th>
                 <th>الحالة</th>
                 <th>التاريخ</th>
               </tr>
@@ -77,7 +77,7 @@
     <p class="faint">جارٍ التحميل…</p>
   }
 
-  <ams-card heading="الوحدات والإعارات">
+  <ams-card heading="الأجهزة والإعارات">
     <ams-segmented
       label="عرض العُهدة"
       data-testid="item-lending-subs"

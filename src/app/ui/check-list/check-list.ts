@@ -24,9 +24,9 @@ let checkListIds = 0;
   selector: 'ams-check-list',
   imports: [AmsPill],
   template: `
-    <fieldset class="ams-checks" [class.ams-checks--rows]="rows()" [attr.aria-describedby]="hintId" [disabled]="disabled()">
+    <fieldset class="ams-checks" [class.ams-checks--rows]="rows()" [class.ams-checks--whole]="atOnce() !== null" [attr.aria-describedby]="hintId" [disabled]="disabled()">
       <legend>{{ label() }}</legend>
-      @if (options().length > searchAt()) {
+      @if (options().length > searchAt() || options().length > (atOnce() ?? searchAt())) {
         <input
           #box
           class="ams-field"
@@ -61,6 +61,9 @@ let checkListIds = 0;
           <span class="ams-checks__empty">{{ emptyText() }}</span>
         }
       </div>
+      @if (matches().length > visible().length) {
+        <span class="ams-checks__hint">يظهر {{ visible().length }} من {{ matches().length }}. ابحث لترى الباقي.</span>
+      }
       <span class="ams-checks__hint" [id]="hintId" [attr.role]="summary() ? 'status' : null">{{ summary() ?? hint() }}</span>
       @if (errorText(); as msg) {
         <span class="ams-fgroup__error" role="alert">{{ msg }}</span>
@@ -76,6 +79,9 @@ export class AmsCheckList {
   readonly min = input(0);
   readonly max = input(Number.POSITIVE_INFINITY);
   readonly searchAt = input(8);
+  /** The most rows shown at once, besides the chosen ones; the search finds the rest. The list then has no scrolling of its own: for a
+   * long one inside a window, which scrolls itself. `null` = every option, in a box that scrolls. */
+  readonly atOnce = input<number | null>(null);
   readonly disabled = input(false);
   /** Show the error before any interaction (a submit was tried). */
   readonly showErrors = input(false);
@@ -89,9 +95,16 @@ export class AmsCheckList {
   protected readonly query = signal('');
   protected readonly touched = signal(false);
 
-  protected readonly visible = computed(() => {
+  /** What the search finds; the chosen ones stay in sight, but for a list that shows a few at once. */
+  protected readonly matches = computed(() => {
     const q = this.query().trim();
-    return q ? this.options().filter((o) => o.label.includes(q) || this.isChecked(o.value)) : this.options();
+    if (!q) return this.options();
+    const keep = this.atOnce() === null;
+    return this.options().filter((o) => o.label.includes(q) || o.note?.includes(q) || (keep && this.isChecked(o.value)));
+  });
+  protected readonly visible = computed(() => {
+    const most = this.atOnce();
+    return most === null ? this.matches() : this.matches().filter((o, i) => i < most || this.isChecked(o.value));
   });
 
   protected readonly hint = computed(() => {

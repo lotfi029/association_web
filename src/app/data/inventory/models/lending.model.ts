@@ -16,6 +16,11 @@ export interface UnitHolder {
   readonly lentOn: string;
   readonly periodType: PeriodType;
   readonly expectedReturnDate: string | null;
+  /** #245: null for who may not read the families (`Inventory.Beneficiaries.View`). */
+  readonly familyNumber: string | null;
+  readonly familyNameAr: string | null;
+  /** The member the loan names; null when it names none. */
+  readonly memberNameAr: string | null;
 }
 
 export interface LendableUnitSummary {
@@ -43,6 +48,11 @@ export interface LendableUnitDetail {
   readonly sourceDocumentId: string | null;
   readonly sourceDocumentNumber: string | null;
   readonly notes: string | null;
+  /** #245: the retirement request it waits for; null for any other device. */
+  readonly retirementRequestId: string | null;
+  readonly retirementNumber: string | null;
+  /** #245: it was retired as lost, so «عُثر عليه» brings it back. */
+  readonly canBeFound: boolean;
 }
 
 export interface UnitEventItem {
@@ -63,6 +73,8 @@ export interface UnitEventItem {
   readonly documentNumber: string | null;
   readonly note: string | null;
   readonly byEmployeeId: string | null;
+  /** #245: as in `UnitHolder`; only the history of one device names it. */
+  readonly familyNameAr?: string | null;
 }
 
 export interface UnitFacets {
@@ -258,6 +270,14 @@ export interface RetirementSummary {
   /** LR-FIX-1: a lost device's line is final (approve only); the request was raised by the caller. */
   readonly hasLostLines?: boolean;
   readonly isMine?: boolean;
+  readonly details: string | null;
+  /** #245: what it takes out, by item. */
+  readonly items: readonly RetirementItemCount[];
+}
+
+export interface RetirementItemCount {
+  readonly nameAr: string;
+  readonly quantity: number;
 }
 
 export interface RetirementLineDetail {
@@ -270,6 +290,12 @@ export interface RetirementLineDetail {
   readonly previousUnitStatus: string | null;
   readonly unitValueSnapshot: number | null;
   readonly isLost?: boolean;
+  /** #245: the device as it is now; null on a quantity line. */
+  readonly serialNumber: string | null;
+  readonly unitStatus: UnitStatus | null;
+  readonly unitStatusAr: string | null;
+  readonly condition: UnitCondition | null;
+  readonly conditionAr: string | null;
 }
 
 export interface RetirementDetail {
@@ -277,6 +303,10 @@ export interface RetirementDetail {
   readonly details: string | null;
   readonly decisionNote: string | null;
   readonly lines: readonly RetirementLineDetail[];
+  /** #245: the loan whose return raised it. */
+  readonly sourceLendingId: string | null;
+  readonly sourceLendingNumber: string | null;
+  readonly attachments: readonly LendingAttachmentItem[];
 }
 
 export interface LendingDashboardRow {

@@ -248,7 +248,7 @@
                     @if (!line.autoNumber) {
                       <ams-field
                         kind="textarea"
-                        label="الأرقام التسلسلية (سطر لكل قطعة)"
+                        label="الأرقام التسلسلية (سطر لكل جهاز)"
                         data-testid="doc-line-serials"
                         [disabled]="!editable()"
                         [value]="serialsText(line)"
@@ -261,10 +261,10 @@
                   <div class="lend">
                     @if (editable() && canPickUnits()) {
                       <ams-button size="sm" variant="secondary" data-testid="doc-line-pick-units" (click)="openUnitPicker(line)">
-                        اختيار القطع ({{ line.unitIds?.length ?? 0 }})
+                        اختيار الأجهزة ({{ line.unitIds?.length ?? 0 }})
                       </ams-button>
                     } @else {
-                      <small class="muted">قطع عهدة: {{ line.unitIds?.length ?? 0 }}</small>
+                      <small class="muted">الأجهزة: {{ line.unitIds?.length ?? 0 }}</small>
                     }
                   </div>
                 }
@@ -532,8 +532,8 @@
 
   <ams-dialog
     [open]="unitPickKey() !== null"
-    title="اختيار القطع"
-    subtitle="القطع المتاحة في المخزن المُرسِل. عدد القطع المختارة هو كمية السطر."
+    title="اختيار الأجهزة"
+    subtitle="الأجهزة المتاحة في المخزن المُرسِل. عدد الأجهزة المختارة هو كمية السطر."
     size="md"
     saveLabel="اعتماد الاختيار"
     testId="doc-units-dialog"
@@ -541,9 +541,9 @@
     (closed)="unitPickKey.set(null)"
   >
     @if (unitPickOptions().length === 0 && !unitPickError()) {
-      <p class="muted">لا توجد قطع متاحة لهذا الصنف في المخزن المُرسِل.</p>
+      <p class="muted">لا توجد أجهزة متاحة لهذا الصنف في المخزن المُرسِل.</p>
     } @else {
-      <ams-check-list label="القطع" [options]="unitPickOptions()" [(value)]="unitPickValue" />
+      <ams-check-list label="الأجهزة" [options]="unitPickOptions()" [(value)]="unitPickValue" />
     }
     @if (unitPickError(); as e) {
       <p class="form-error" role="alert">{{ e }}</p>

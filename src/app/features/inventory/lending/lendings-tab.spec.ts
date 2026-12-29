@@ -27,6 +27,14 @@ describe('LendingLendingsTab', () => {
     expect(rows()).toHaveLength(4);
   });
 
+  it('«عرض الكل» of the late loans in «نظرة عامة» opens it on the late ones (?due=overdue), and the filter can be taken away', async () => {
+    const { calls, press, dialog } = await openScreen(LendingLendingsTab, { answer, query: '?tab=lendings&due=overdue' });
+    expect(['due', 'open'].map((k) => reads(calls).at(-1)!.params.get(k))).toEqual(['overdue', 'true']);
+    await press('تصفية');
+    await press('مسح التصفية', dialog());
+    expect(reads(calls).at(-1)!.params.get('due')).toBeNull();
+  });
+
   it('a row says the family and its member, the devices, when they were handed over, the date and the state', async () => {
     const { rows, press } = await openScreen(LendingLendingsTab, { answer });
     await press('الكل');

@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
+import { listParam } from '@core/router/list-param';
 import type { LendableUnitSummary } from '@data/inventory/models/lending.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -131,7 +132,8 @@ export class LendingUnitsTab {
   protected readonly warehouse = warehouseNames();
 
   // ─── what the list asks for ───────────────────────────────────────────────────────────────
-  protected readonly list = signal<ListKey>('all');
+  /** In the address too: «أجهزة لدى الأسر» of «نظرة عامة» opens those (`?list=OnLoan`). */
+  protected readonly list = listParam<ListKey>(LISTS.map((l) => l.key), 'all');
   protected readonly picked = computed(() => LISTS.find((l) => l.key === this.list()) ?? LISTS[0]);
   protected readonly typed = signal('');
   private readonly search = signal('');

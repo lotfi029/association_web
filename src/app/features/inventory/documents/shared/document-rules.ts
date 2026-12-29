@@ -1,4 +1,5 @@
 import type { PillVariant } from '@ui/pill/pill';
+import { countAr } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import type { DocAction, DocStatus, DocType, DocumentLine, DocumentSummary } from '@data/inventory/models/document.model';
 
@@ -113,6 +114,32 @@ export function docTypeText(doc: Pick<DocumentSummary, 'docType' | 'isReturn' | 
   }
   if (doc.docType === 'StockIssue' && doc.isReturn) return 'مرتجع صرف';
   return DOC_META[doc.docType].title;
+}
+
+/** The names a row needs; «—» while one is not here. */
+export interface DocNames {
+  readonly warehouse: (id: string | null) => string;
+  readonly supplier: (id: string) => string;
+  readonly family: (id: string) => string;
+}
+
+/** Who or what a document is with: the supplier, the family, the other warehouse, the reason. */
+function docParty(d: DocumentSummary, names: DocNames): string | null {
+  if (d.docType === 'StockTransfer') return names.warehouse(d.targetWarehouseId);
+  if (d.supplierId) return names.supplier(d.supplierId);
+  if (d.familyId) return names.family(d.familyId);
+  if (d.issueTo === 'Internal') return d.reason || 'استخدام داخلي';
+  return d.reason;
+}
+
+/** A row's title: «استلام مشتريات: مورد الحبوب». */
+export function docTitle(d: DocumentSummary, names: DocNames): string {
+  const party = docParty(d, names);
+  return party ? `${docTypeText(d)}: ${party}` : docTypeText(d);
+}
+
+export function itemsText(n: number): string {
+  return n === 0 ? 'بلا أصناف' : countAr(n, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا');
 }
 
 /** The SA reasons the prototype offers (`SA_REASONS`); the API takes the chosen text (free text, required). */

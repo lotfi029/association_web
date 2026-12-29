@@ -1,4 +1,4 @@
-import type { PurchaseOrderStatus, PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
+import type { PurchaseOrderStatus, PurchaseOrderSummary } from './models/purchase-order.model';
 
 /** Confirmed, and not all of it has arrived: what «تنتظر الاستلام» lists (the API's `awaitingReceipt`). */
 export const awaitsReceipt = (status: PurchaseOrderStatus): boolean => status === 'InProgress' || status === 'PartiallyReceived';
@@ -16,11 +16,16 @@ export function draftIsLate(o: Pick<PurchaseOrderSummary, 'status' | 'requestedD
   return o.status === 'Draft' && !!o.requestedDeliveryDate && o.requestedDeliveryDate < today;
 }
 
-/** «مسودات»: the drafts whose day has passed first, the longest late at the top; the others stay in the server's order. */
-export function lateDraftsFirst<T extends Pick<PurchaseOrderSummary, 'status' | 'requestedDeliveryDate'>>(orders: readonly T[], today: string): readonly T[] {
-  const late = orders.filter((o) => draftIsLate(o, today)).sort((a, b) => a.requestedDeliveryDate!.localeCompare(b.requestedDeliveryDate!));
-  return [...late, ...orders.filter((o) => !draftIsLate(o, today))];
+type Dated = Pick<PurchaseOrderSummary, 'status' | 'requestedDeliveryDate'>;
+/** Those that are late first, the longest late at the top; the others stay in the server's order. */
+function lateFirst<T extends Dated>(orders: readonly T[], isLate: (o: T) => boolean): readonly T[] {
+  const late = orders.filter(isLate).sort((a, b) => a.requestedDeliveryDate!.localeCompare(b.requestedDeliveryDate!));
+  return [...late, ...orders.filter((o) => !isLate(o))];
 }
+/** «مسودات»: the drafts whose day has passed first. */
+export const lateDraftsFirst = <T extends Dated>(orders: readonly T[], today: string): readonly T[] => lateFirst(orders, (o) => draftIsLate(o, today));
+/** «أوامر شراء تنتظر الاستلام» of «نظرة عامة»: the orders to call about first. */
+export const lateOrdersFirst = <T extends Dated>(orders: readonly T[], today: string): readonly T[] => lateFirst(orders, (o) => orderIsLate(o, today));
 
 /** What an order waits for. `waitsFor` says what a draft still lacks, and that its day has passed; `do` is null when the person may
  * not do the step. */

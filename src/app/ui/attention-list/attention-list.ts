@@ -26,6 +26,8 @@ export interface AttentionItem {
   /** FRD: the row's amount, already formatted by the page («—» when hidden), shown `dir="ltr"` before the actions. */
   readonly figure?: string | null;
   readonly figureTone?: 'in' | 'out' | null;
+  /** Its day has passed: what the row says is in red. The words of it («متأخر») are the page's, in `tag`. */
+  readonly late?: boolean;
   /** Why the row's action was refused, said on the row itself. */
   readonly problem?: string | null;
   /** This row's action is in flight or not ready: its buttons disable. For more than one row at a time; else `[busy]`. */
@@ -60,7 +62,7 @@ let lists = 0;
                 <span class="ams-attention__pill" [class]="'ams-attention__pill--' + (item.tagTone ?? 'accent')">{{ item.tag }}</span>
               }
             </div>
-            <span class="ams-attention__meta">{{ item.meta }}</span>
+            <span class="ams-attention__meta" [class.ams-attention__meta--late]="item.late">{{ item.meta }}</span>
             @if (item.problem) {
               <span class="ams-attention__problem" role="alert">{{ item.problem }}</span>
             }

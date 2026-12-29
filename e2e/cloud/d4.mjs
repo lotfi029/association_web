@@ -80,18 +80,17 @@ try {
   const imo = await login(browser, 'InventoryManager');
   const imoClaims = await tokenClaims(imo.page);
   await visit(imo.page, '/inventory');
-  await imo.page.locator('[data-testid="inv-stats"] ams-stat-card').first().waitFor({ timeout: 10000 });
+  // association_docs#248: five figures, each the dashboard's own count.
+  const figures = imo.page.locator('[data-testid="ov-figures"] ams-stat-card');
+  await figures.first().waitFor({ timeout: 10000 });
+  await imo.page.waitForFunction(() => ![...document.querySelectorAll('[data-testid="ov-figures"] .ams-stat__value')].some((e) => e.textContent.includes('—')), null, { timeout: 10000 });
   const dash = await lib.api('GET', '/api/inventory/dashboard', f.tokens.im);
-  const stats = await imo.page.locator('[data-testid="inv-stats"] ams-stat-card').allInnerTexts();
-  const n = (x) => String(x);
-  const digits = (t) => t.replace(/[,٬\s]/g, '');
-  // INV3-W: five V3 cards (value, kitchen stores value, below minimum, donations this month, in transit); the counts are
-  // compared with the dashboard read (the money cards are formatted, the counts are exact).
-  proof.check('InventoryManager «المخزون»: five stat cards, the counts = the dashboard read', stats.length === 5 && digits(stats[2]).includes(n(dash.belowMinimum)) && digits(stats[3]).includes(n(dash.donationsThisMonth)) && digits(stats[4]).includes(n(dash.inTransit)),
-    stats.map((x) => x.replace(/\s+/g, ' ')).join(' | '));
-  const creates = await imo.page.$$eval('[data-create]', (els) => [...new Set(els.map((e) => e.getAttribute('data-create')))]);
+  const stats = (await figures.locator('.ams-stat__value').allInnerTexts()).map((t) => Number(t.replace(/[,٬\s]/g, '')));
+  const want = [dash.itemCount, dash.belowMinimum, dash.devicesWithFamilies, dash.receiptsThisMonth, dash.issuesThisMonth];
+  proof.check('InventoryManager «نظرة عامة»: the five figures = the dashboard read', JSON.stringify(stats) === JSON.stringify(want), `${stats.join(' | ')} vs ${want.join(' | ')}`);
+  const creates = await imo.page.$$eval('[data-action-id]', (els) => [...new Set(els.map((e) => e.getAttribute('data-action-id')))]);
   const imCreates = kinds.filter(([, p]) => imoClaims.permissions.includes(p)).map(([id]) => id);
-  proof.check('InventoryManager «إنشاء مستند» = the kinds it may create (INV3-W)', JSON.stringify(creates) === JSON.stringify(imCreates), creates.join(','));
+  proof.check('InventoryManager «مستند جديد» = the kinds it may create (INV3-W)', JSON.stringify(creates) === JSON.stringify(imCreates), creates.join(','));
   await proof.step(imo, 'inventory overview');
   await latin(imo, '«المخزون»');
   await shoot(imo, 'd4-inventory-overview');

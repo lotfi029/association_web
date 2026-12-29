@@ -29,9 +29,9 @@ let checkListIds = 0;
   selector: 'ams-check-list',
   imports: [AmsButton, AmsPill],
   template: `
-    <fieldset class="ams-checks" [class.ams-checks--rows]="rows()" [class.ams-checks--whole]="first() !== null" [attr.aria-describedby]="hintId" [disabled]="disabled()">
+    <fieldset class="ams-checks" [class.ams-checks--rows]="rows()" [class.ams-checks--whole]="first() !== null || atOnce() !== null" [attr.aria-describedby]="hintId" [disabled]="disabled()">
       <legend>{{ label() }}</legend>
-      @if (options().length > searchAt()) {
+      @if (options().length > searchAt() || options().length > (atOnce() ?? searchAt())) {
         <input
           #box
           class="ams-field"
@@ -66,7 +66,9 @@ let checkListIds = 0;
           <span class="ams-checks__empty">{{ emptyText() }}</span>
         }
       </div>
-      @if (hidden() > 0) {
+      @if (atOnce() !== null && hidden() > 0) {
+        <span class="ams-checks__hint">يظهر {{ visible().length }} من {{ matching().length }}. ابحث لترى الباقي.</span>
+      } @else if (hidden() > 0) {
         <ams-button (click)="shown.update(showMore)">عرض المزيد ({{ hidden() }})</ams-button>
       }
       <span class="ams-checks__hint" [id]="hintId" [attr.role]="summary() ? 'status' : null">{{ summary() ?? hint() }}</span>
@@ -84,6 +86,9 @@ export class AmsCheckList {
   readonly min = input(0);
   readonly max = input(Number.POSITIVE_INFINITY);
   readonly searchAt = input(8);
+  /** The most rows shown at once, besides the chosen ones; the search finds the rest. The list then has no scrolling of its own: for a
+   * long one inside a window, which scrolls itself. `null` = every option, in a box that scrolls. */
+  readonly atOnce = input<number | null>(null);
   readonly disabled = input(false);
   /** Show the error before any interaction (a submit was tried). */
   readonly showErrors = input(false);
@@ -92,7 +97,8 @@ export class AmsCheckList {
   readonly emptyText = input('لا خيارات.');
   /** What is chosen, in place of the count: for a caller that narrows `options` itself, so a choice out of sight is named. */
   readonly summary = input<string | null>(null);
-  /** In a window that scrolls: this many options, the rest with «عرض المزيد», and no scrolling area of the list's own. */
+  /** In a window that scrolls: this many options, the rest with «عرض المزيد», and no scrolling area of the list's own. For a
+   * list that may hold hundreds, `atOnce` instead. */
   readonly first = input<number | null>(null);
   readonly value = model<readonly string[]>([]);
   protected readonly rows = computed(() => this.options().some((o) => o.note));
@@ -101,9 +107,12 @@ export class AmsCheckList {
   protected readonly query = signal('');
   protected readonly touched = signal(false);
 
-  private readonly matching = computed(() => {
+  /** What the search finds, by both lines of an option; the chosen ones stay in sight, but for a list that shows a few at once. */
+  protected readonly matching = computed(() => {
     const q = this.query().trim();
-    return q ? this.options().filter((o) => o.label.includes(q) || this.isChecked(o.value)) : this.options();
+    if (!q) return this.options();
+    const keep = this.atOnce() === null;
+    return this.options().filter((o) => o.label.includes(q) || o.note?.includes(q) || o.codes?.some((code) => code.includes(q)) || (keep && this.isChecked(o.value)));
   });
   /** How many are on screen; other options start again. */
   protected readonly shown = linkedSignal<number>(() => {
@@ -111,7 +120,10 @@ export class AmsCheckList {
     return this.first() ?? Number.POSITIVE_INFINITY;
   });
   protected readonly showMore = (n: number): number => n + 20;
-  protected readonly visible = computed(() => this.matching().slice(0, this.shown()));
+  protected readonly visible = computed(() => {
+    const most = this.atOnce();
+    return most === null ? this.matching().slice(0, this.shown()) : this.matching().filter((o, i) => i < most || this.isChecked(o.value));
+  });
   protected readonly hidden = computed(() => this.matching().length - this.visible().length);
 
   protected readonly hint = computed(() => {

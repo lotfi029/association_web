@@ -1,3 +1,6 @@
+import { computed, inject, type Signal } from '@angular/core';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
 import type { PillVariant } from '@ui/pill/pill';
 import type { FieldOption } from '@ui/field/field';
 import { enumOptions } from '@util/enum-labels';
@@ -6,7 +9,6 @@ import type {
   LendingSummary,
   UnitStatus,
 } from '@data/inventory/models/lending.model';
-import type { ScopeStore } from '@data/reference/scope.store';
 
 /** LR: the status pill colours (local - `STATUS_MAP` stays untouched, the R2W rule). */
 export function unitStatusVariant(status: UnitStatus): PillVariant {
@@ -68,3 +70,23 @@ export const LENDING_STATUS_OPTIONS: readonly FieldOption[] = enumOptions('lendi
 export const RETIREMENT_REASON_OPTIONS: readonly FieldOption[] = enumOptions('retirementReason');
 export const DISPOSAL_OPTIONS: readonly FieldOption[] = enumOptions('disposalMethod');
 export const RETURN_OUTCOME_OPTIONS: readonly FieldOption[] = enumOptions('returnOutcome');
+
+/** The name of a warehouse of the person's own, or one the reference lists know; «—» until it is there. Call it in an injection context. */
+export function warehouseNames(): (id: string) => string {
+  const scope = inject(ScopeStore);
+  const reference = inject(ReferenceStore);
+  scope.ensureWarehouseScopeLoaded();
+  return (id) => scope.warehouseScope().warehouses.find((w) => w.id === id)?.nameAr ?? reference.warehouses().get(id)?.nameAr ?? '—';
+}
+
+/** `lendingWarehouses`, read when they are in. Call it in an injection context. */
+export function ownWarehouses(): Signal<readonly FieldOption[]> {
+  const scope = inject(ScopeStore);
+  scope.ensureWarehouseScopeLoaded();
+  return computed(() => lendingWarehouses(scope));
+}
+
+/** The warehouse a form starts on: the one the page shows when it is one of `options`, else the first. */
+export function firstWarehouse(options: readonly FieldOption[], shown: string | null): string {
+  return options.find((o) => o.value === shown)?.value ?? options[0]?.value ?? '';
+}

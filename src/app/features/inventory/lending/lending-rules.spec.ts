@@ -30,6 +30,6 @@ describe('registerProblem (INV3-W4)', () => {
     expect(registerProblem(ok, 3)).toContain('يجب أن يساوي');
   });
   it('refuses a negative value', () => {
-    expect(registerProblem({ ...ok, unitValue: '-1' }, 0)).toBe('قيمة الوحدة لا تكون سالبة.');
+    expect(registerProblem({ ...ok, unitValue: '-1' }, 0)).toBe('قيمة الجهاز لا تكون سالبة.');
   });
 });

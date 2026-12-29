@@ -23,12 +23,12 @@ export function registerProblem(r: RegisterInput, serialCount: number): string |
   if (!r.warehouseId) return 'اختر المخزن.';
   const count = Number(r.count);
   if (!Number.isInteger(count) || count < 1 || count > REGISTER_MAX_UNITS)
-    return `عدد الوحدات من 1 إلى ${REGISTER_MAX_UNITS}.`;
+    return `عدد الأجهزة من 1 إلى ${REGISTER_MAX_UNITS}.`;
   if (serialCount > 0 && serialCount !== count)
-    return `عدد الأرقام التسلسلية (${serialCount}) يجب أن يساوي عدد الوحدات (${count}).`;
+    return `عدد الأرقام التسلسلية (${serialCount}) يجب أن يساوي عدد الأجهزة (${count}).`;
   if (r.unitValue !== '') {
     const v = Number(r.unitValue);
-    if (!Number.isFinite(v) || v < 0) return 'قيمة الوحدة لا تكون سالبة.';
+    if (!Number.isFinite(v) || v < 0) return 'قيمة الجهاز لا تكون سالبة.';
   }
   return null;
 }

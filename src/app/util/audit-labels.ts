@@ -84,7 +84,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
   PurchaseOrder: 'أمر شراء',
   PurchaseOrderNeed: 'احتياج في أمر شراء',
   Lending: 'إعارة',
-  LendingItem: 'قطعة معارة',
+  LendingItem: 'جهاز معار',
   LendingReturn: 'إرجاع إعارة',
   RetirementRequest: 'طلب تكهين',
   // kit

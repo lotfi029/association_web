@@ -12,7 +12,7 @@ const OPTIONS: CheckListOption[] = [
 
 @Component({
   imports: [AmsCheckList],
-  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [first]="first()" [showErrors]="tried()" [error]="refusal()" [(value)]="value" />`,
+  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [first]="first()" [showErrors]="tried()" [error]="refusal()" [atOnce]="atOnce()" [(value)]="value" />`,
 })
 class Host {
   readonly options = signal<readonly CheckListOption[]>(OPTIONS);
@@ -20,6 +20,7 @@ class Host {
   readonly first = signal<number | null>(null);
   readonly tried = signal(false);
   readonly refusal = signal<string | null>(null);
+  readonly atOnce = signal<number | null>(null);
   readonly value = signal<readonly string[]>([]);
 }
 
@@ -140,6 +141,48 @@ describe('ams-check-list (BS-W2)', () => {
     const rows = [...el.querySelectorAll('.ams-checks__row')];
     expect(rows[0].textContent).toMatch(/عكس حركة\s*الحسابات\s*حساسة/);
     expect(rows[1].textContent).not.toContain('حساسة');
+  });
+
+  it('the search reads the second line too', () => {
+    const { el, host, fixture } = setup();
+    host.options.set(Array.from({ length: 10 }, (_, i) => ({ value: `o${i}`, label: 'كرسي متحرك', note: `AST_00${i}` })));
+    fixture.detectChanges();
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'AST_007';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.ams-checks__row')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['كرسي متحركAST_007']);
+  });
+
+  it('a long list can show its first rows only, with the chosen ones, and says how many the search still finds', () => {
+    const { el, host, fixture, click } = setup();
+    host.max.set(50);
+    host.atOnce.set(3);
+    host.options.set(Array.from({ length: 10 }, (_, i) => ({ value: `o${i}`, label: `نوع ${i}` })));
+    host.value.set(['o8']);
+    fixture.detectChanges();
+    const labels = () => [...el.querySelectorAll('.ams-checks__row span')].map((s) => s.textContent);
+    expect(labels()).toEqual(['نوع 0', 'نوع 1', 'نوع 2', 'نوع 8']);
+    expect(el.textContent).toContain('يظهر 4 من 10. ابحث لترى الباقي.');
+    click(3);
+    expect(labels()).toEqual(['نوع 0', 'نوع 1', 'نوع 2']);
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'نوع 9';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(labels()).toEqual(['نوع 9']);
+    expect(el.textContent).not.toContain('ابحث لترى الباقي');
+  });
+
+  it('the search finds an option by one of its numbers', () => {
+    const { el, host, fixture } = setup();
+    host.options.set(Array.from({ length: 10 }, (_, i) => ({ value: `o${i}`, label: 'كرسي متحرك', codes: [`AST_00${i}`, `SN-${i}`], note: 'جيد' })));
+    fixture.detectChanges();
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'SN-7';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.ams-checks__row')].map((r) => r.querySelector('bdi')!.textContent)).toEqual(['AST_007']);
   });
 
   it('the numbers of an option come first in its second line, each read left to right and in one piece', () => {

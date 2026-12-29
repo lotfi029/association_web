@@ -493,7 +493,7 @@ export class DocumentFormPage {
       const picked = new Set(line.unitIds ?? []);
       const options = page.items.map((u) => ({ value: u.id, label: u.serialNumber ? `${u.unitNumber} · ${u.serialNumber}` : u.unitNumber }));
       // A unit already on the line stays listed (its status may have moved since).
-      for (const id of picked) if (!options.some((o) => o.value === id)) options.push({ value: id, label: 'قطعة مختارة سابقًا' });
+      for (const id of picked) if (!options.some((o) => o.value === id)) options.push({ value: id, label: 'جهاز مختار سابقًا' });
       this.unitPickOptions.set(options);
     } catch (error: unknown) {
       this.unitPickError.set(this.textOf(error));
@@ -505,7 +505,7 @@ export class DocumentFormPage {
     if (key === null) return;
     const ids = this.unitPickValue();
     if (ids.length === 0) {
-      this.unitPickError.set('اختر قطعة واحدة على الأقل.');
+      this.unitPickError.set('اختر جهازًا واحدًا على الأقل.');
       return;
     }
     this.patchLine(key, { unitIds: ids, qty: ids.length, uomId: null });
@@ -571,7 +571,7 @@ export class DocumentFormPage {
     if (q < 0) return 'لا تكون الكمية سالبة.';
     if (!this.allowsFractions(line) && !Number.isInteger(q)) return 'هذه الوحدة لا تقبل الكسور.';
     if (this.isLendable(line) && this.hasRate() && !this.isReturn()) return serialsProblem(line.autoNumber, line.serialNumbers, q * this.factorOf(line));
-    if (this.isLendable(line) && this.type() === 'StockTransfer' && (line.unitIds?.length ?? 0) !== q) return 'اختر القطع التي تُنقل (عددها = الكمية).';
+    if (this.isLendable(line) && this.type() === 'StockTransfer' && (line.unitIds?.length ?? 0) !== q) return 'اختر الأجهزة التي تُنقل (عددها = الكمية).';
     return null;
   }
 

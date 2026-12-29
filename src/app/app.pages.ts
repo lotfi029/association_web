@@ -709,6 +709,21 @@ export function detailRoutes(): Route[] {
       loadComponent: () => import('@features/inventory/lending/lending-page').then((m) => m.LendingPage),
       data: { pageId: RECORD_PAGES.lending.pageId, tabId: RECORD_PAGES.lending.tabId },
     },
+    // association_docs#245: a device's page and a retirement request's, guarded like their lists.
+    {
+      matcher: idMatcher(RECORD_PAGES.device.prefix),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard([...recordPageAnyOf('device')])],
+      loadComponent: () => import('@features/inventory/lending/device-page').then((m) => m.DevicePage),
+      data: { pageId: RECORD_PAGES.device.pageId, tabId: RECORD_PAGES.device.tabId },
+    },
+    {
+      matcher: idMatcher(RECORD_PAGES.retirement.prefix),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard([...recordPageAnyOf('retirement')])],
+      loadComponent: () => import('@features/inventory/lending/retirement-page').then((m) => m.RetirementPage),
+      data: { pageId: RECORD_PAGES.retirement.pageId, tabId: RECORD_PAGES.retirement.tabId },
+    },
     { path: 'inventory/stock-entries/new', redirectTo: '/inventory/documents' },
     { path: 'inventory/stock-entries/:id/edit', redirectTo: '/inventory/documents' },
     { path: 'inventory/stock-entries/:id', redirectTo: '/inventory/documents' },

@@ -87,3 +87,10 @@ describe('voucherType (INV3-W5)', () => {
     }
   });
 });
+
+describe('retirementStatus (twin of LendingLabels in LendingEnums.cs)', () => {
+  it('a retirement request waits in the words of its device: no approval step is left', () => {
+    expect(enumLabel('retirementStatus', 'Pending')).toBe('بانتظار التكهين');
+    expect(enumLabel('retirementStatus', 'Approved')).toBe('تم التكهين');
+  });
+});

@@ -468,7 +468,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'lending-utilisation',
     label: 'استخدام الأجهزة',
     description:
-      'لكل صنف قابل للإعارة: الوحدات، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
+      'لكل صنف قابل للإعارة: الأجهزة، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
     group: 'الإعارة والأجهزة',
     requires: [],
     permission: 'Inventory.Lending.View',
@@ -483,7 +483,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'product', label: 'الصنف', value: (r: LendingUtilisationRow) => r.productNameAr },
       {
         key: 'units',
-        label: 'الوحدات',
+        label: 'الأجهزة',
         value: (r: LendingUtilisationRow) => number(r.units),
         csvValue: (r: LendingUtilisationRow) => r.units,
       },
@@ -561,7 +561,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       },
       {
         key: 'units',
-        label: 'الوحدات',
+        label: 'الأجهزة',
         value: (r: LendingByDonorRow) => number(r.units),
         csvValue: (r: LendingByDonorRow) => r.units,
       },

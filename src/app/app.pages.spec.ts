@@ -507,6 +507,7 @@ describe('the inventory routes', () => {
     if (url.startsWith('/api/inventory/warehouses/mine')) {
       return { hasAll: true, canOperateAll: true, warehouses: [{ id: 'w1', code: 'WH1', nameAr: 'المخزن الرئيسي', isActive: true, canOperate: true, isKitchenStore: false }] };
     }
+    if (/\/(lendable-units|retirement-requests)\/[^/]+$/.test(url)) return null; // one record, not a list
     return /reports\/stock-(balance|ledger)/.test(url) ? { rows: [] } : [];
   };
 
@@ -516,7 +517,9 @@ describe('the inventory routes', () => {
     ['/inventory/lending?tab=lendings', 'app-lending-lendings'],
     ['/inventory/lending?tab=units', 'app-lending-units'],
     ['/inventory/lending?tab=retirement', 'app-lending-retirement'],
-  ])('ticket 243: %s opens %s', async (url, screen) => {
+    ['/inventory/lending/devices/0193a000-0000-7000-8000-000000000001', 'app-device-page'],
+    ['/inventory/lending/retirement/0193a000-0000-7000-8000-000000000001', 'app-retirement-page'],
+  ])('tickets 243 and 245: %s opens %s', async (url, screen) => {
     const { harness, el } = await start(url);
     await vi.waitFor(
       () => {
@@ -538,7 +541,7 @@ describe('the inventory routes', () => {
       ['suppliers', true],
       ['inventory/setup', true],
     ]);
-    const records = ['inventory/purchase-orders', 'suppliers', 'inventory/warehouses', 'inventory/items', 'inventory/documents', 'inventory/lending'];
+    const records = ['inventory/purchase-orders', 'suppliers', 'inventory/warehouses', 'inventory/items', 'inventory/documents', 'inventory/lending', 'inventory/lending/devices', 'inventory/lending/retirement'];
     expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
     expect(side(detailRoutes().find((r) => r.path === 'inventory/documents/new'))).toBe(true);
   });

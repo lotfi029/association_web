@@ -105,6 +105,7 @@
     }
   }
 
+  // The window it is in scrolls, not the list.
   &--whole &__list {
     max-height: none;
     overflow: visible;

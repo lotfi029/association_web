@@ -46,7 +46,7 @@ const COLUMNS: Record<Sub, readonly TableColumn[]> = {
     { key: 'family', label: 'المستفيد' },
     { key: 'lentOn', label: 'تاريخ التسليم' },
     { key: 'due', label: 'موعد الإرجاع', hideAt: 'tablet' },
-    { key: 'units', label: 'الوحدات' },
+    { key: 'units', label: 'الأجهزة' },
     { key: 'status', label: 'الحالة' },
   ],
   history: [
@@ -92,7 +92,7 @@ export class ItemLending {
 
   protected readonly donorColumns: readonly TableColumn[] = [
     { key: 'donor', label: 'المتبرع', stackRole: 'main', rowHeader: true },
-    { key: 'units', label: 'الوحدات' },
+    { key: 'units', label: 'الأجهزة' },
     { key: 'states', label: 'الحالات' },
   ];
   protected readonly donorId = (d: LendingItemOverview['donors'][number]): string => d.supplierId ?? 'none';
@@ -101,7 +101,7 @@ export class ItemLending {
   protected readonly retirementColumns: readonly TableColumn[] = [
     { key: 'number', label: 'الطلب', stackRole: 'main', rowHeader: true },
     { key: 'reason', label: 'السبب' },
-    { key: 'units', label: 'الوحدات' },
+    { key: 'units', label: 'الأجهزة' },
     { key: 'status', label: 'الحالة' },
     { key: 'date', label: 'التاريخ', drops: 1 },
   ];
@@ -126,7 +126,7 @@ export class ItemLending {
     const k = this.overview()?.kpis;
     if (!k) return [];
     return [
-      { key: 'total', label: 'كل الوحدات', value: String(k.total) },
+      { key: 'total', label: 'كل الأجهزة', value: String(k.total) },
       { key: 'available', label: 'متاحة', value: String(k.available) },
       { key: 'onLoan', label: 'معارة', value: String(k.onLoan), tone: 'accent' },
       {
@@ -155,7 +155,7 @@ export class ItemLending {
   });
 
   protected readonly subs: readonly SegmentOption[] = [
-    { value: 'units', label: 'الوحدات' },
+    { value: 'units', label: 'الأجهزة' },
     { value: 'lendings', label: 'الإعارات' },
     { value: 'history', label: 'سجل الإعارات' },
     { value: 'events', label: 'الأحداث' },

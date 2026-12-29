@@ -236,10 +236,10 @@ describe('InventoryReportsPage', () => {
         [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes(label))!.click();
         await settle();
       };
-      await press('الوحدات');
+      await press('الأجهزة');
       expect(first(el)).toEqual(['ب', 'غير منسوب', 'أ']);
       expect(address()).toEqual({ m: 'inventory', r: 'lending-by-donor', sort: 'units' });
-      await press('الوحدات');
+      await press('الأجهزة');
       expect(first(el)).toEqual(['أ', 'غير منسوب', 'ب']);
       expect(address()['sort']).toBe('-units');
       expect(calls.filter((c) => c.url.endsWith('/by-donor')).length).toBe(1);

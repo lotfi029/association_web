@@ -48,7 +48,10 @@ describe('a list opened from an item is filtered to it', () => {
   it('the devices, also those of an item that is stopped', async () => {
     await open(LendingUnitsTab, '?tab=units&productId=drill');
     expect(world.asked('GET /api/inventory/lendable-units').at(-1)!.params.get('productId')).toBe('drill');
-    const picked = [...root().querySelectorAll('select')].map((s) => words(s.selectedOptions[0]));
+    expect(words(root())).toContain('أجهزة مثقاب كهربائي فقط');
+    root().querySelector<HTMLElement>('[data-testid="filters-open"]')!.click();
+    await settle();
+    const picked = [...document.querySelectorAll('select')].map((s) => words(s.selectedOptions[0]));
     expect(picked).toContain('مثقاب كهربائي');
   });
 });

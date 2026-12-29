@@ -34,6 +34,12 @@ export class PurchaseOrdersApiService {
     return this.http.get<readonly PurchaseOrderSummary[]>('/api/inventory/purchase-orders', { params: toParams(filters), observe: 'response' });
   }
 
+  /** `Inventory.PurchaseOrders.View`: how many of the caller's orders wait for receipt from each supplier (200 at most in one call). One
+   * with none has no row; each count is as many as the list shows with `awaitingReceipt`. */
+  awaitingBySupplier(supplierIds: readonly string[]) {
+    return this.http.get<readonly { readonly supplierId: string; readonly count: number }[]>('/api/inventory/purchase-orders/awaiting-by-supplier', { params: toParams({ supplierIds }) });
+  }
+
   get(id: string) {
     return this.http.get<PurchaseOrderDetail>(`/api/inventory/purchase-orders/${id}`);
   }

@@ -81,6 +81,12 @@ export const OTHER_PAGES = [
     ['unit-refused', 'data', '[data-testid="item-unit-add"] button', '[data-testid="item-unit-dialog"] [data-testid="dialog-save"] button'],
     ['levels', 'data', '[data-testid="item-levels-edit"] button'],
   ].map(([id, at, ...press]) => ({ id: `item-${id}`, path: `/inventory/items/${guid('item', 0)}?section=${at}`, record: true, states: ['much'], press })),
+  // A supplier's sections (association_docs#246), and the windows opened from its list and its page.
+  ...['items', 'orders', 'receipts', 'money'].map((at) => ({ id: `supplier.${at}`, path: `/suppliers/${guid('supplier', 0)}?section=${at}`, record: true, section: true, states: ['much'] })),
+  { id: 'supplier-window', path: `/suppliers?tab=list&open=${guid('supplier', 0)}`, states: ['normal', 'much'] },
+  { id: 'supplier-new', path: '/suppliers?tab=list', states: ['normal'], press: ['[data-testid="supplier-new"] button', '[data-testid="quick-more"] button', '[data-testid="dialog-save"] button'] },
+  { id: 'supplier-edit', path: `/suppliers/${guid('supplier', 0)}`, record: true, states: ['much'], press: '[data-testid="supplier-edit"] button' },
+  { id: 'supplier-item-link', path: `/suppliers/${guid('supplier', 0)}?section=items`, record: true, states: ['much'], press: ['[data-testid="supplier-item-add"] button', '[data-testid="quick-more"] button'] },
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

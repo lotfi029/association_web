@@ -601,20 +601,16 @@ export function detailRoutes(): Route[] {
       }),
       providers: SIDE_WINDOWS,
     },
-    // No `GET /api/suppliers/{id}` or `/api/inventory/warehouses/{id}`: the page reads the whole list (no `page` → every
-    // row) and picks the record, which the drawer takes as its row input.
+    // association_docs#246: a supplier's page, /suppliers/<guid>, guarded like the suppliers list.
     {
-      ...record('supplier', {
-        title: 'مورد',
-        frame: true,
-        read: () => '/api/suppliers?includeInactive=true',
-        pick: { rowInput: 'supplier' },
-        numberKey: 'nameAr',
-        idInput: 'supplierId',
-        drawer: () => import('@features/suppliers/drawer/supplier-drawer').then((m) => m.SupplierDrawer),
-      }),
+      matcher: idMatcher(RECORD_PAGES.supplier.prefix),
       providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard([...recordPageAnyOf('supplier')])],
+      loadComponent: () => import('@features/suppliers/drawer/supplier-page').then((m) => m.SupplierPage),
+      data: { pageId: RECORD_PAGES.supplier.pageId, tabId: RECORD_PAGES.supplier.tabId },
     },
+    // No `GET /api/inventory/warehouses/{id}`: the page reads the whole list (no `page` → every row) and picks the record, which
+    // the drawer takes as its row input.
     {
       ...record('warehouse', {
         title: 'مخزن',

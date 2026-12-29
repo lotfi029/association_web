@@ -16,7 +16,7 @@ const CASES = [
   // INV3-W: V3 units are «الأصناف» → «الوحدات والتحويل» (`/inventory/items?tab=uoms`), posted to /api/inventory/uoms.
   { module: 'Inventory', url: '/inventory/items?tab=uoms', open: 'وحدة جديدة', nth: 0, fields: [['الاسم بالعربية', NAME]], save: 'حفظ',
     post: '/api/inventory/uoms', code: 'Domain.ValueOutOfRange', detail: 'قيمة خارج المدى المسموح.' },
-  { module: 'Suppliers', url: '/suppliers', open: 'إضافة مورد أو متبرع', fields: [['الاسم بالعربية', NAME]], save: 'حفظ',
+  { module: 'Suppliers', url: '/suppliers', open: 'مورد جديد', fields: [['اسم المورد', NAME]], save: 'حفظ',
     post: '/api/suppliers', code: 'Domain.IdRequired', detail: 'معرّف مطلوب غير موجود.' },
   { module: 'Families', url: '/beneficiaries/settings/prio', open: 'أولوية جديدة', fields: [['الاسم بالعربية', NAME], ['الترتيب', '99']], save: 'حفظ',
     post: '/api/beneficiary-priorities', code: 'Domain.ValueRequired', detail: 'قيمة مطلوبة غير موجودة.' },

@@ -6,6 +6,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnSponsorshipSummary } from '@data/sponsors/models/spn.model';
 import { enumLabel } from '@util/enum-labels';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { AmsTableCards } from '@ui/table/table-cards';
 import { safeRxResource } from '@util/safe-resource';
@@ -18,12 +19,12 @@ import { safeRxResource } from '@util/safe-resource';
  */
 @Component({
   selector: 'app-supplier-sponsorships',
-  imports: [AmsTableCards, AmsPill, RouterLink],
+  imports: [AmsLoadError, AmsLoading, AmsTableCards, AmsPill, RouterLink],
   template: `
     @if (list.isLoading() && !list.hasValue()) {
-      <div class="ss-loading">جارٍ التحميل…</div>
+      <ams-loading />
     } @else if (listError(); as msg) {
-      <p class="ss-error">{{ msg }}</p>
+      <ams-load-error [message]="msg" (retried)="list.reload()" />
     } @else {
       <div class="ss-wrap">
         <table amsCards class="ss-table" data-testid="supplier-sponsorships">
@@ -60,12 +61,11 @@ import { safeRxResource } from '@util/safe-resource';
   styles: `
     :host { display: block; width: 100%; min-width: 0; }
     .ss-wrap { overflow-x: auto; max-width: 100%; }
-    .ss-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ss-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
     .ss-table th, .ss-table td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); text-align: start; }
-    .ss-table th { color: var(--text-2); font-weight: 600; }
+    .ss-table th { color: var(--text-2); font-weight: 500; }
     .ss-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .ss-empty, .ss-loading { text-align: center; color: var(--text-3); padding: var(--s4) 0; }
-    .ss-error { color: var(--danger); font-size: 13px; }
+    .ss-empty { text-align: center; color: var(--text-3); padding: var(--s4) 0; }
     .ss-link { color: var(--accent); text-decoration: underline; }
   `,
 })

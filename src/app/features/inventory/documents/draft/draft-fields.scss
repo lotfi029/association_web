@@ -1,0 +1,43 @@
+// What document-parts.scss has not: the fields at the top and what stands under the fields of one line.
+.head-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--s4);
+  align-items: start;
+}
+
+// One item: its fields, then what belongs to it, with one line under all of it.
+.line {
+  display: grid;
+  gap: var(--s2);
+  padding-block: var(--s2);
+  border-block-end: 1px solid var(--border);
+
+  ams-entry-row {
+    padding-block: var(--s1);
+    border-block-end: 0;
+  }
+}
+
+// The last thing of a row, at its end and on the line of its boxes.
+.off {
+  grid-column-end: -1;
+  align-self: end;
+  justify-self: end;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--ctl-h-touch);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+  }
+}

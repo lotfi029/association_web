@@ -51,7 +51,12 @@ export const OTHER_PAGES = [
   record('item', '/inventory/items', 'item'),
   record('document', '/inventory/documents', 'document'),
   record('kitchen-order', '/kitchen/supply/purchase-orders', 'order'),
+  // A document that is typed: as a page, over its list, refused, and a saved draft with its items.
   { id: 'new-document', record: true, path: '/inventory/documents/new?type=PurchaseReceipt' },
+  ...[['issue', 'StockIssue'], ['transfer', 'StockTransfer']].map(([name, type]) => ({ id: `new-document-${name}`, record: true, path: `/inventory/documents/new?type=${type}`, states: ['normal', 'much'] })),
+  { id: 'new-document-errors', record: true, path: '/inventory/documents/new?type=StockIssue', press: '[data-testid="draft-finish"] button', states: ['normal'] },
+  { id: 'new-document-window', path: '/inventory/documents?tab=pr&new=1&type=PurchaseReceipt', becomes: '/inventory/documents?tab=pr', states: ['normal', 'much'] },
+  { id: 'document-draft', record: true, path: `/inventory/documents/${guid('document', 0)}?edit=1`, states: ['normal', 'much'] },
   { id: 'new-family', record: true, path: '/beneficiaries/new' },
   // A form with errors, and a window over a list.
   { id: 'new-family-errors', record: true, path: '/beneficiaries/new', press: '[data-testid="new-family-save"]', states: ['normal'] },

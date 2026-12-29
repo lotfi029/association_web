@@ -62,7 +62,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
               </div>
             }
             @if (secondLabel()) {
-              <span class="qc-side__act"><ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button></span>
+              <span class="qc-side__act"><ams-button variant="primary" [disabled]="busy() || secondDisabled()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button></span>
             }
             @if (!danger()) {
               <ng-container [ngTemplateOutlet]="save" />
@@ -95,7 +95,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
       <ng-container [ngTemplateOutlet]="fields" />
       @if (secondLabel()) {
         <span amsDialogMain>
-          <ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button>
+          <ams-button variant="primary" [disabled]="busy() || secondDisabled()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button>
         </span>
       }
       @if (showMore() && !detailed()) {
@@ -203,6 +203,8 @@ export class AmsQuickCreate {
   readonly fullOnPhone = input(false);
   /** FRD: a second primary action next to save («ترحيل الآن»); none = absent. */
   readonly secondLabel = input<string | null>(null);
+  /** That second action is off for now (what it will do is still being worked out); saving is not. */
+  readonly secondDisabled = input(false);
   /** What the side window asks before it drops unsaved edits (a form that already saved a draft says that it stays). */
   readonly discardText = input('تجاهل التغييرات؟');
 
@@ -237,7 +239,7 @@ export class AmsQuickCreate {
   }
 
   protected onSecond(): void {
-    if (this.busy()) return;
+    if (this.busy() || this.secondDisabled()) return;
     this.second.emit();
   }
 

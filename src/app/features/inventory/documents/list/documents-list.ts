@@ -26,6 +26,7 @@ import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
+import { DraftWindow } from '../draft/draft-window';
 import { DocumentQuickCreate } from '../form/document-quick-create';
 import { DOC_META, DOC_TYPES, canCreateDoc, docStatusPill, docTypeOfTab, docTypeText, docWait, primaryWarehouse } from '../shared/document-rules';
 import { FamilyPicker } from '../shared/pickers';
@@ -64,13 +65,13 @@ function itemsText(n: number): string {
  * The last column says what a document waits for, with the reader's own step (`docWait`; the server sends the reason and the
  * step). A row and its button open the document's window (`?open=<id>`), where its effect on the balance shows before it is
  * finished; «استلام» of a transfer opens its receipt there, and «إكمال البيانات» the draft's form.
- * `?new=1&type=` (the page's «مستند جديد», Home) opens the window that starts a document.
+ * `?new=1&type=` (the page's «مستند جديد», Home) opens the window a document is typed and finished in (`../draft`).
  */
 @Component({
   selector: 'app-documents-list-page',
   imports: [
     AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsFacetChips, AmsField, AmsListFrame, AmsPagedTable, AmsPageFrame, AmsPill,
-    AmsSupplierLookupPicker, DocumentQuickCreate, DocumentWindow, FamilyPicker,
+    AmsSupplierLookupPicker, DocumentQuickCreate, DocumentWindow, DraftWindow, FamilyPicker,
   ],
   templateUrl: './documents-list.html',
   styleUrl: './documents-list.scss',
@@ -220,6 +221,12 @@ export class DocumentsListPage {
   // ─── «مستند جديد» ────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly startOpen = signal(false);
   protected readonly startType = signal<DocType | null>(null);
+
+  /** The new document takes the place of the window it was typed in. */
+  protected made(id: string): void {
+    this.open(id);
+    this.reload();
+  }
 
   constructor() {
     this.scopeStore.ensureWarehouseScopeLoaded();

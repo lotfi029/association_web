@@ -2,9 +2,9 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentDetail } from '@data/inventory/models/document.model';
-import { DocumentFormPage } from '../form/document-form-page';
+import { DraftPage } from '../draft/draft-page';
 import { DOC_ID, DOC_URL, KEEPER, MAIN, detail, documentProviders, effect, reader, screen, words } from '../document.fixture';
 import { DocumentPage } from './document-page';
 
@@ -34,8 +34,18 @@ describe('DocumentPage: a stock document as a page', () => {
     await settle();
     http.match(DOC_URL).forEach((r) => r.flush(d));
     await settle();
-    http.match((r) => r.url.endsWith('/preview')).forEach((r) => r.flush(effect()));
+    http.match((r) => r.method === 'GET' && r.url.endsWith('/preview')).forEach((r) => r.flush(effect()));
     http.match((r) => r.url.endsWith('/uoms')).forEach((r) => r.flush([]));
+    await settle();
+  }
+
+  /** The form asks what it would do once the typing stops. */
+  async function effectAnswered(): Promise<void> {
+    const asked = await vi.waitFor(async () => {
+      await settle();
+      return http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/preview'));
+    }, { timeout: 10_000, interval: 50 });
+    asked.flush(effect());
     await settle();
   }
 
@@ -43,7 +53,7 @@ describe('DocumentPage: a stock document as a page', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          { path: 'inventory/documents/new', component: DocumentFormPage },
+          { path: 'inventory/documents/new', component: DraftPage },
           { path: 'inventory/documents/:id', component: DocumentPage },
           { path: 'inventory/documents', children: [] },
         ]),
@@ -70,8 +80,9 @@ describe('DocumentPage: a stock document as a page', () => {
     await page.press('تعديل');
     expect(url()).toBe(`${PAGE}?edit=1`);
     await answer(detail({}, { allowedActions: ['edit'] }));
-    expect(page.byId('doc-save')).not.toBeNull();
+    expect(page.buttons()).toContain('حفظ كمسودة');
     expect(page.byId('doc-attachments')).not.toBeNull();
+    await effectAnswered();
     expect(page.byId('doc-effect')).not.toBeNull();
   });
 
@@ -80,7 +91,7 @@ describe('DocumentPage: a stock document as a page', () => {
     expect(url()).toBe(PAGE);
     await answer(detail({ status: 'Submitted' }));
     expect(words(page.byId('doc-status'))).toBe('منفَّذ');
-    expect(page.byId('doc-save')).toBeNull();
+    expect(page.byId('draft-page')).toBeNull();
   });
 
   it('a deleted draft goes back to its list', async () => {
@@ -92,13 +103,14 @@ describe('DocumentPage: a stock document as a page', () => {
     expect(url()).toBe('/inventory/documents');
   });
 
-  it('a new document stays in the form after its first save, and finishing it shows the document', async () => {
+  it('a new document that is saved as a draft is shown, and is finished there', async () => {
     await open(`/inventory/documents/new?type=StockIssue&issueTo=Internal&reason=x&sourceWarehouseId=${MAIN}`);
     await settle();
-    await page.press('حفظ');
+    await page.press('حفظ كمسودة');
     http.expectOne({ method: 'POST', url: '/api/inventory/stock-issues' }).flush({ id: DOC_ID, number: 'SI-2026-0007', status: 'Draft' });
     await answer(detail({}, { allowedActions: ['edit', 'submit'] }));
-    expect(url()).toBe(`${PAGE}?edit=1`);
+    expect(url()).toBe(PAGE);
+    await answer(detail({}, { allowedActions: ['edit', 'submit'] }));
     await page.press('صرف');
     http.expectOne(`/api/inventory/stock-issues/${DOC_ID}/submit`).flush({ id: DOC_ID, number: 'SI-2026-0007', status: 'Submitted' });
     await answer(detail({ status: 'Submitted' }));

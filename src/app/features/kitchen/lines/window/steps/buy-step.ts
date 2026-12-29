@@ -68,7 +68,7 @@ export class BuyStep implements LineStep {
     const lineId = this.store.id()!;
     await this.store.act(
       () => this.store.once('buy').send((key) => this.api.createLinePurchaseOrder(lineId, { lineIds: null, destinationWarehouseId: null, ...entry }, key)),
-      draft ? 'أُضيفت المواد إلى أمر الشراء.' : 'أُنشئ أمر الشراء ليبدأ تنفيذه.',
+      draft ? 'أُضيفت المواد إلى أمر الشراء.' : 'أُنشئ أمر الشراء، وينتظر التأكيد.',
       draft ? 'طلب المواد أُضيف إلى أمر الشراء' : 'أمر الشراء أُنشئ',
       {
         once: 'buy',

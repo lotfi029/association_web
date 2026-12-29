@@ -101,7 +101,7 @@ function windows(d) {
   return [
     // A loan row opens the loan page (G5-B); the loan window is the list's `?open=` deep link.
     { key: 'loan', firstHeight: 75, list: `/finance/loans?tab=loans&open=${d.loan}`, page: `/finance/loans/${d.loan}` },
-    { key: 'po', list: '/inventory/purchase-orders', row: d.po, page: `/inventory/purchase-orders/${d.po}` },
+    { key: 'po', list: '/inventory/purchase-orders?list=all', row: d.po, page: `/inventory/purchase-orders/${d.po}` },
     { key: 'po-kitchen', sizeKey: 'po', firstHeight: 75, list: '/kitchen/supply?tab=purchase-orders', row: d.kpo, page: `/kitchen/supply/purchase-orders/${d.kpo}` },
     { key: 'supplier', list: '/suppliers', row: d.supplier, page: `/suppliers/${d.supplier}` },
     { key: 'warehouse', list: '/inventory/setup?tab=warehouses', row: d.warehouse, page: `/inventory/warehouses/${d.warehouse}` },

@@ -29,7 +29,7 @@ describe('PurchaseOrderDrawer and its fund', () => {
     expect(notes()).toEqual([]);
     await answer(shown, hidden);
     expect(notes()).toEqual(['رصيد صندوق المطبخ لا يكفي الآن.']);
-    expect(button('بدء التنفيذ')!.disabled).toBe(false);
+    expect(button('تأكيد الأمر')!.disabled).toBe(false);
   });
 
   it('a finance reader sees the balance once: the money section stays, with what is missing', async () => {
@@ -73,7 +73,7 @@ describe('PurchaseOrderDrawer and its fund', () => {
     await settle();
     expect(notes()).toEqual([]);
     expect(document.querySelector('[role="alert"]')).toBeNull();
-    expect(button('بدء التنفيذ')!.disabled).toBe(false);
+    expect(button('تأكيد الأمر')!.disabled).toBe(false);
     http.expectNone(CHECK);
   });
 
@@ -87,8 +87,4 @@ describe('PurchaseOrderDrawer and its fund', () => {
     http.expectNone(CHECK);
   });
 
-  it('a new order that is not saved asks nothing', async () => {
-    const { http } = await openOrderWindow({ side: 'inventory', held: [MANAGE.inventory], order: null, stores: [{ id: 'w1', nameAr: 'المخزن الرئيسي' }] });
-    http.expectNone((r) => r.url.endsWith('/fund-check'));
-  });
 });

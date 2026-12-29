@@ -59,7 +59,7 @@ describe('decisionStep: the one button of a decision', () => {
 
   it('a draft order starts from its row when the person may start it, and opens when not', () => {
     const draft = decision('PoAwaitingSend');
-    expect(step(draft, [VIEW, SUBMIT], 'startable')).toEqual({ do: 'start', label: 'بدء التنفيذ', id: 'x1' });
+    expect(step(draft, [VIEW, SUBMIT], 'startable')).toEqual({ do: 'start', label: 'تأكيد الأمر', id: 'x1' });
     expect(step(draft, [VIEW, SUBMIT], 'other')).toEqual({ do: 'order', label: 'فتح أمر الشراء', id: 'x1' });
     // Not known yet: no button that could change under the finger.
     expect(step(draft, [VIEW, SUBMIT], 'unknown')).toBeNull();

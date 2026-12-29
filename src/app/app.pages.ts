@@ -576,6 +576,7 @@ export function detailRoutes(): Route[] {
     {
       ...record('poInventory', {
         title: 'أمر شراء',
+        frame: true,
         read: (id) => `/api/inventory/purchase-orders/${id}`,
         numberKey: 'number',
         idInput: 'poId',

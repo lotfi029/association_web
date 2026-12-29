@@ -462,7 +462,7 @@ export class DesignSystemPage {
   ];
   protected readonly quickHomeTasks: readonly AttentionItem[] = [
     { id: 'meals', title: 'وجبات تنتهي قريبًا', meta: '20 حصة عدس خلال 5 ساعات', tag: 'عاجل', tagTone: 'danger', actions: [{ id: 'give', label: 'صرف', variant: 'primary' }, { id: 'later', label: 'تأجيل للغد', variant: 'secondary' }] },
-    { id: 'order', title: 'أمر شراء لم يبدأ', meta: 'منذ يومين', problem: 'لا أصناف في الأمر.', actions: [{ id: 'start', label: 'بدء التنفيذ', variant: 'primary' }, { id: 'later', label: 'تأجيل للغد', variant: 'secondary' }] },
+    { id: 'order', title: 'أمر شراء بانتظار التأكيد', meta: 'منذ يومين', problem: 'لا أصناف في الأمر.', actions: [{ id: 'start', label: 'تأكيد الأمر', variant: 'primary' }, { id: 'later', label: 'تأجيل للغد', variant: 'secondary' }] },
   ];
   protected readonly savedName = signal('رواد للأعمال الخيرية');
   protected readonly settingName = signal('رواد للأعمال الخيرية');

@@ -37,7 +37,7 @@ const TITLES = {
   'stock-transfer': 'تحويل جديد',
   'stock-adjustment': 'تسوية جديد',
   lending: 'إعارة جديدة',
-  'purchase-order': 'أمر شراء يدوي',
+  'purchase-order': 'أمر شراء جديد',
   'opening-balance': 'رصيد أول المدة جديد',
   income: 'قبض جديد',
   expense: 'صرف جديد',

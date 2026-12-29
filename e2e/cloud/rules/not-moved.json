@@ -3,13 +3,11 @@
   "org.departments",
   "roles.roles",
   "invov.overview",
-  "invpo.purchase-orders",
   "lend.units",
   "lend.retirement",
   "sups.list",
   "employee",
   "role",
-  "purchase-order",
   "warehouse",
   "new-document"
 ]

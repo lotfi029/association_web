@@ -21,7 +21,7 @@ export const ORDER_STARTERS: readonly Permission[] = [KitchenPermissions.Materia
 export const kitchenRaised = (o: Pick<StartableOrder, 'kitchenRaised' | 'source'>): boolean => o.kitchenRaised ?? o.source !== 'Manual';
 
 /**
- * «بدء التنفيذ», as the API's `PUT /api/inventory/purchase-orders/{id}/send` lets it (`SendPurchaseOrderHandler`): the kitchen, for a
+ * «تأكيد الأمر», as the API's `PUT /api/inventory/purchase-orders/{id}/send` lets it (`SendPurchaseOrderHandler`): the kitchen, for a
  * draft it raised; who manages the kitchen's orders, for one delivered to the kitchen; and who manages the inventory's, for one
  * delivered to a warehouse they operate.
  */

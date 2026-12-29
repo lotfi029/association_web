@@ -11,7 +11,7 @@ import { LINE_STEP, LineStore, type LineStep } from '../line-store';
   imports: [AmsLoadError, LineOrders, LineState],
   providers: [{ provide: LINE_STEP, useExisting: forwardRef(() => StartOrderStep) }],
   template: `
-    <app-kitchen-line-state [waits]="true" heading="أمر الشراء جاهز ولم يبدأ" [text]="text()" />
+    <app-kitchen-line-state [waits]="true" heading="أمر الشراء جاهز ولم يُؤكَّد" [text]="text()" />
     @if (store.orderFailed()) {
       <ams-load-error [compact]="true" message="تعذّر تحميل أمر الشراء." (retried)="store.reload()" />
     }
@@ -23,15 +23,15 @@ export class StartOrderStep implements LineStep {
   protected readonly store = inject(LineStore);
   private readonly api = inject(PurchaseOrdersApiService);
   protected readonly text = computed(() => {
-    if (this.store.stillJoining()) return 'تُضاف أصناف البند إليه الآن، ثم يمكن بدء تنفيذه.';
+    if (this.store.stillJoining()) return 'تُضاف أصناف البند إليه الآن، ثم يمكن تأكيده.';
     const order = this.store.order();
-    if (!order) return 'تُستلم المواد بعد بدء تنفيذه.';
-    if (this.store.mayStartOrder()) return 'ابدأ تنفيذه ليمكن استلام المواد.';
-    if (!order.toKitchen) return 'يُسلَّم إلى مخزن ليس من مخازن المطبخ، ويبدأ تنفيذه من يدير أوامر شراء ذلك المخزن.';
-    return kitchenRaised(order) ? 'يبدأ تنفيذه من يدير أوامر الشراء.' : 'كُتب يدويًا، ويبدأ تنفيذه من يدير أوامر الشراء.';
+    if (!order) return 'تُستلم المواد بعد تأكيده.';
+    if (this.store.mayStartOrder()) return 'أكِّده ليمكن استلام المواد.';
+    if (!order.toKitchen) return 'يُسلَّم إلى مخزن ليس من مخازن المطبخ، ويؤكِّده من يدير أوامر شراء ذلك المخزن.';
+    return kitchenRaised(order) ? 'يؤكِّده من يدير أوامر الشراء.' : 'كُتب يدويًا، ويؤكِّده من يدير أوامر الشراء.';
   });
 
   async run(): Promise<void> {
-    await this.store.act(() => this.api.send(this.store.now().order!.id), 'بدأ تنفيذ أمر الشراء.', 'تنفيذ أمر الشراء بدأ');
+    await this.store.act(() => this.api.send(this.store.now().order!.id), 'تأكَّد أمر الشراء.', 'أمر الشراء تأكَّد');
   }
 }

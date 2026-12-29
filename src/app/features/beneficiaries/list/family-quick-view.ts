@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { backToList } from '@core/router/drawer-param';
 import { TERMS } from '@core/terms/terms';
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
@@ -141,8 +142,6 @@ export class FamilyQuickView {
   protected readonly pageLink = computed(() => {
     const id = this.familyId();
     if (!id) return null;
-    const back = this.router.parseUrl(this.router.url);
-    delete back.queryParams['open'];
-    return this.router.serializeUrl(this.router.createUrlTree(['/beneficiaries', id], { queryParams: { returnUrl: back.toString() } }));
+    return this.router.serializeUrl(this.router.createUrlTree(['/beneficiaries', id], { queryParams: backToList(this.router) }));
   });
 }

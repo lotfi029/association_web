@@ -114,6 +114,9 @@ export interface IaPage {
   readonly tabFromPath?: boolean;
   /** CAT: old tab ids that now mean another tab (a tab that was split or renamed), so stored links keep working. */
   readonly tabAliases?: Readonly<Record<string, string>>;
+  /** A page's id: a part of this page that left it. The bare address of this page opens that one for a person who may open no tab here but
+   * may open that. */
+  readonly leftFor?: string;
   /** The module's own settings, off its menu: «إعدادات الوحدات» links to the page, and so does every page of the module
    * (`HubPage`) for who may open one of its tabs. It keeps its address and guards. */
   readonly unlisted?: true;
@@ -413,6 +416,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/sponsorships',
         tabParam: 'tab',
         drawerTab: 'sponsorships',
+        // The sponsors were a tab here, and all that who may read only the suppliers saw.
+        leftFor: 'sponsors',
         // The header's «جديد»: each opens the create window of the screen that owns it (`?new=1`).
         actions: [
           { id: 'sponsorship', label: 'كفالة جديدة', tab: 'sponsorships', permission: 'Beneficiaries.Sponsorships.Manage' },

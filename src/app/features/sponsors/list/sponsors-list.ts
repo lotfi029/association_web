@@ -5,7 +5,7 @@ import { catchError, debounceTime, filter, forkJoin, map, of, switchMap, tap } f
 import { money } from '@core/format/format';
 import { FacetQuery, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions, SuppliersPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, KitchenPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
 import { TERMS } from '@core/terms/terms';
 import { SponsorsApiService, type SponsorListItem } from '@data/sponsors/sponsors-api.service';
@@ -24,13 +24,13 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { useOpenParam } from '../engine/spn-open-param';
 import { SponsorDialog } from '../form/sponsor-dialog';
-import { sponsorState } from '../sponsor-record';
+import { sponsorStates } from '../sponsor-record';
 import { SPONSOR_TYPES } from '../sponsor-types';
 import { SponsorWindow } from '../window/sponsor-window';
 import { safeRxResource } from '@util/safe-resource';
 
-/** The facet group key → the list endpoint's parameter (RD2-R1 `SponsorQuery`). */
-const GROUP_PARAM: Readonly<Record<string, string>> = { supplierType: 'supplierType', active: 'active', money: 'money', kitchen: 'kitchen' };
+/** A filter's key in the address → the parameter of the list and of its counts (`SpnEndpoints.MapSponsors`; each takes values with commas). */
+const GROUP_PARAM: Readonly<Record<string, string>> = { supplierType: 'types', active: 'active', money: 'money', kitchen: 'kitchen' };
 
 /** The ready lists after «الكل»: one press, no filters window. Each is a filter of its own in the address (`f.<group>=<value>`). */
 const READY = [
@@ -47,8 +47,7 @@ const isOnly = (selection: FacetSelection, x: Ready): boolean => selection[x.gro
 /**
  * «الكفلاء» (association_docs#270): every supplier who is no vendor, from one read (`GET /api/spn/sponsors`), who owes most first
  * (the server's order). Ready lists with their counts over one table; every other filter is in «تصفية», one state in the address.
- * What is about money exists only when the server sends it (`Beneficiaries.Sponsorships.View`), and the kitchen's list only with
- * its counts. A row opens the sponsor beside the list (`?open=`).
+ * What is about money or the kitchen exists only for who the server sends it to (`sees`). A row opens the sponsor beside the list (`?open=`).
  */
 @Component({
   selector: 'app-sponsors-list-page',
@@ -73,24 +72,32 @@ export class SponsorsListPage {
   protected readonly T = TERMS;
   private readonly api = inject(SponsorsApiService);
   private readonly permissions = inject(PermissionService);
-  private readonly canMoney = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.View));
+  /** Whether the server sends this person a group: the same permissions as `CanSeeMoney` and `CanSeeKitchen` of its list. The one rule for
+   * the ready lists, the filters, the columns, and what an address may ask. */
+  private readonly sees = (group: string): boolean => {
+    if (group === 'money') return this.permissions.has(BeneficiariesPermissions.Sponsorships.View);
+    return group !== 'kitchen' || this.permissions.hasAny([KitchenPermissions.Meals.View, KitchenPermissions.Production.View]);
+  };
 
   protected readonly filtersOpen = signal(false);
   protected readonly canCreate = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Create));
 
   private readonly facetQuery = new FacetQuery();
-  /** What the address chooses. Its money is no filter for a person who may not see any: the server is not asked about it. */
-  protected readonly selection = computed<FacetSelection>(() => {
-    const { money: owed, ...rest } = this.facetQuery.selection();
-    return owed && this.canMoney() ? { ...rest, money: owed } : rest;
-  });
+  /** What the address chooses, of what this person may see. */
+  protected readonly selection = computed<FacetSelection>(() => Object.fromEntries(Object.entries(this.facetQuery.selection()).filter(([group]) => this.sees(group))));
   protected setSelection(next: FacetSelection): void {
     this.facetQuery.set(next);
   }
 
   // ─── the ready lists ──────────────────────────────────────────────────────────────────────────────────────────────
-  /** The one on: the first whose filter the address holds, else «الكل». A filter with more than that one value is no ready list. */
-  protected readonly ready = computed<ReadyKey>(() => READY.find((x) => this.offers(x) && isOnly(this.selection(), x))?.key ?? 'all');
+  /** The address does not say which of its filters is the ready list, and which came from «تصفية»: the one pressed last says it. */
+  private readonly pressed = signal<string | null>(null);
+  /** The one on: of those whose filter the address holds, the one pressed, else the first; with none, «الكل». */
+  protected readonly ready = computed<ReadyKey>(() => {
+    const on = READY.filter((x) => isOnly(this.selection(), x)).map((x) => x.key);
+    if (!on.length || this.pressed() === 'all') return 'all';
+    return on.find((key) => key === this.pressed()) ?? on[0];
+  });
   /** The chosen filters without the ready list's own. */
   protected readonly ownSelection = computed<FacetSelection>(() => {
     const own: Record<string, readonly string[]> = { ...this.selection() };
@@ -100,13 +107,12 @@ export class SponsorsListPage {
   });
   protected readonly filtersCount = computed(() => facetCount(this.ownSelection()));
   protected readonly chosenCount = computed(() => facetCount(this.selection()));
-  /** One at a time: whatever another ready list set goes. */
+  /** One at a time, over the same filters: a list shows as many as its count said. It takes the place of a filter of its own group. */
   protected pickReady(key: string): void {
-    const next: Record<string, readonly string[]> = { ...this.selection() };
-    for (const x of READY) if (isOnly(next, x)) delete next[x.group];
+    const own = this.ownSelection();
     const list = READY.find((x) => x.key === key);
-    if (list) next[list.group] = [list.value];
-    this.setSelection(next);
+    this.pressed.set(key);
+    this.setSelection(list ? { ...own, [list.group]: [list.value] } : own);
   }
   /** The chips change the filters only: the ready list stays. */
   protected setOwn(next: FacetSelection): void {
@@ -173,40 +179,27 @@ export class SponsorsListPage {
   private readonly filterFacets = safeRxResource({ params: () => (this.filtersOpen() ? this.filterParams() : undefined), stream: ({ params }) => this.api.facets(params) });
   protected readonly counts = computed<FacetCounts>(() => (this.filterFacets.hasValue() ? this.filterFacets.value().facets : {}));
 
-  /** The server decides: money exists only when it sent the `money` facet group (or a money field). */
-  private readonly allFacets = safeRxResource({ params: () => this.reloadTick(), stream: () => this.api.facets({}) });
-  protected readonly hasMoney = computed(() => !!(this.allFacets.hasValue() && this.allFacets.value().facets['money']) || this.items().some((r) => r.totalDue !== null));
-  protected readonly hasKitchen = computed(() => !!(this.allFacets.hasValue() && this.allFacets.value().facets['kitchen']));
-
   protected readonly groups = computed<readonly FacetGroup[]>(() => [
     { key: 'supplierType', label: 'نوع الكفيل', options: SPONSOR_TYPES.map((t) => ({ value: t, label: enumLabel('supplierType', t) })) },
     { key: 'active', label: 'الحالة', options: [{ value: 'active', label: 'نشط' }, { value: 'inactive', label: 'غير نشط' }] },
-    ...(this.hasMoney()
-      ? [{ key: 'money', label: 'المستحقات', options: [{ value: 'late', label: 'متأخرات' }, { value: 'dueThisMonth', label: 'مطلوب هذا الشهر' }, { value: 'advance', label: 'لهم رصيد' }] }]
-      : []),
-    ...(this.hasKitchen() ? [{ key: 'kitchen', label: 'رعاية المطبخ', options: [{ value: 'yes', label: 'يرعى المطبخ' }] }] : []),
-  ]);
+    { key: 'money', label: 'المستحقات', options: [{ value: 'late', label: 'متأخرات' }, { value: 'dueThisMonth', label: 'مطلوب هذا الشهر' }, { value: 'advance', label: 'لهم رصيد' }] },
+    { key: 'kitchen', label: 'رعاية المطبخ', options: [{ value: 'yes', label: 'يرعى المطبخ' }] },
+  ].filter((g) => this.sees(g.key)));
 
-  private offers(x: Ready): boolean {
-    if (x.group === 'money') return this.canMoney();
-    // Until the server says, an address of the kitchen's sponsors is taken at its word.
-    return x.group !== 'kitchen' || this.hasKitchen() || !this.allFacets.hasValue();
-  }
   /** Each count is what the list would show: the other filters with it, the chosen ready list without it. */
   protected readonly readyLists = computed<readonly ReadyList[]>(() => {
     const counts = this.result()?.counts ?? null;
     const facets: FacetCounts = counts?.facets ?? {};
-    const lists = READY.filter((x) => (x.group === 'money' ? this.hasMoney() : x.group !== 'kitchen' || this.hasKitchen()));
     return [
       { key: 'all', label: 'الكل', on: this.ready() === 'all', count: counts?.total ?? null },
-      ...lists.map((x) => ({ key: x.key, label: x.label, on: this.ready() === x.key, count: facets[x.group] ? (facets[x.group][x.value] ?? 0) : null })),
+      ...READY.filter((x) => this.sees(x.group)).map((x) => ({ key: x.key, label: x.label, on: this.ready() === x.key, count: facets[x.group] ? (facets[x.group][x.value] ?? 0) : null })),
     ];
   });
 
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { key: 'sponsor', label: 'الكفيل', stackRole: 'main' },
     { key: 'status', label: 'الحالة', stackRole: 'end' },
-    ...(this.hasMoney()
+    ...(this.sees('money')
       ? ([
           { key: 'monthly', label: 'الالتزام الشهري', numeric: true, drops: 2 },
           { key: 'totalDue', label: 'المستحق الآن', numeric: true },
@@ -223,7 +216,7 @@ export class SponsorsListPage {
       case 'sponsor':
         return r.nameAr;
       case 'status':
-        return sponsorState(r).label;
+        return sponsorStates(r)[0].label;
       case 'contact':
         return r.phone ?? '—';
       case 'monthly':
@@ -245,7 +238,8 @@ export class SponsorsListPage {
   /** The sponsor beside the list (`?open=`). */
   protected readonly open = useOpenParam();
   protected readonly openRow = computed(() => this.items().find((r) => r.id === this.open.id()) ?? null);
-  protected readonly state = sponsorState;
+  /** One pill has the room: that they owe comes before that they are stopped, which the window says too. */
+  protected readonly state = (s: SponsorListItem) => sponsorStates(s)[0];
 
   // ─── «كفيل جديد» ─────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly dialogOpen = signal(false);

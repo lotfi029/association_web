@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { backToList } from '@core/router/drawer-param';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import { SponsorsApiService, type SponsorListItem } from '@data/sponsors/sponsors-api.service';
 import { AmsButton } from '@ui/button/button';
@@ -16,7 +17,7 @@ import { countAr } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { paymentStatusVariant, spnLabel, sponsorshipStatusVariant } from '../engine/spn-shared';
-import { injectSponsorActions, sponsorMissing, sponsorState } from '../sponsor-record';
+import { injectSponsorActions, sponsorMissing, sponsorStates } from '../sponsor-record';
 
 /** The payments it shows; the page of the sponsor has them all. */
 const LAST_PAYMENTS = 5;
@@ -36,7 +37,6 @@ export class SponsorWindow {
   private readonly spn = inject(SpnApiService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
-  protected readonly actions = injectSponsorActions();
   protected readonly money = money;
   protected readonly label = spnLabel;
   protected readonly sponsorshipVariant = sponsorshipStatusVariant;
@@ -56,12 +56,12 @@ export class SponsorWindow {
   private readonly found = computed(() => this.row() ?? (this.detail.hasValue() ? this.detail.value() : null));
   protected readonly missing = computed(() => !this.row() && sponsorMissing(this.detail.error(), this.found()));
   protected readonly sponsor = computed(() => (this.missing() ? null : this.found()));
+  protected readonly actions = injectSponsorActions(() => this.sponsor());
 
   protected readonly chips = computed<readonly DrawerChip[]>(() => {
     const s = this.sponsor();
     if (!s) return [];
-    const state = sponsorState(s);
-    return [{ label: state.label, tone: state.variant }, ...(s.sponsorsKitchen ? [{ label: 'يرعى المطبخ' }] : [])];
+    return [...sponsorStates(s).map((x) => ({ label: x.label, tone: x.variant })), ...(s.sponsorsKitchen ? [{ label: 'يرعى المطبخ' }] : [])];
   });
   protected readonly meta = computed(() => {
     const s = this.sponsor();
@@ -79,13 +79,8 @@ export class SponsorWindow {
     return n ? countAr(n, 'أسرة واحدة', 'أسرتان', 'أسر', 'أسرة') : 'بلا أسر';
   }
 
-  /** This list (its filters and page, the window closed), for the page to come back to. */
-  protected readonly back = computed(() => {
-    this.sponsorId();
-    const list = this.router.parseUrl(this.router.url);
-    delete list.queryParams['open'];
-    return { returnUrl: list.toString() };
-  });
+  /** The page of the sponsor comes back to this list. */
+  protected readonly back = computed(() => (this.sponsorId() ? backToList(this.router) : {}));
   protected readonly pageLink = computed(() => {
     const id = this.sponsorId();
     return id && !this.missing() ? this.router.serializeUrl(this.router.createUrlTree(['/sponsors', id], { queryParams: this.back() })) : null;

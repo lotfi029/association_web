@@ -58,7 +58,7 @@
         <ams-contact-links [phone]="row.phone" [email]="row.email" [name]="row.nameAr" [compact]="true" />
       </ng-template>
       <ng-template amsCellTemplate="totalDue" let-row>
-        <b [class.neg]="(row.lateEarlierMonths ?? 0) > 0">{{ cellText(row, 'totalDue') }}</b>
+        <b [class.neg]="row.isLate">{{ cellText(row, 'totalDue') }}</b>
       </ng-template>
     </ams-paged-table>
 </ams-list-frame>

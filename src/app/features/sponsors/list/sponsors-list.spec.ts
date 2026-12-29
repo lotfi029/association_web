@@ -8,12 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { SponsorListItem } from '@data/sponsors/sponsors-api.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { SponsorProfilePage } from '../profile/sponsor-profile-page';
 import { SponsorsListPage } from './sponsors-list';
 
 @Component({ selector: 'app-elsewhere', template: 'صفحة أخرى' })
 class Elsewhere {}
 
-const OFFICER = ['Beneficiaries.Sponsorships.View', 'Beneficiaries.Sponsorships.Manage', 'Beneficiaries.SponsorPayments.Record', 'Inventory.Suppliers.View', 'Inventory.Suppliers.Create'];
+const OFFICER = ['Beneficiaries.Sponsorships.View', 'Beneficiaries.Sponsorships.Manage', 'Beneficiaries.SponsorPayments.Record', 'Inventory.Suppliers.View', 'Inventory.Suppliers.Create', 'Kitchen.Production.View'];
 const STOREKEEPER = ['Inventory.Suppliers.View'];
 
 const sponsor = (id: string, nameAr: string, over: Partial<SponsorListItem> = {}): SponsorListItem => ({
@@ -38,7 +39,6 @@ const FACETS = {
   total: 22,
   facets: { supplierType: { DonorIndividual: 15, DonorOrganisation: 7 }, active: { active: 20, inactive: 2 }, money: { late: 5, dueThisMonth: 11, advance: 3 }, kitchen: { yes: 4 } },
 };
-const FACETS_WITHOUT_MONEY = { total: 22, facets: { supplierType: { DonorIndividual: 15, DonorOrganisation: 7 }, active: { active: 20, inactive: 2 } } };
 
 const sponsorship = (id: string, nameAr: string, status: string, activeFamilies: number) => ({
   id, number: `SPN_${id}`, type: 'Direct', nameAr, fundId: 'f1', fundNameAr: null, status, startDate: '2026-01-01', endDate: null, targetFamilies: null, activeFamilies, activeNeeds: 1,
@@ -63,7 +63,7 @@ describe('«الكفلاء»', () => {
   /** Every read so far, as `/api/… {query}`. */
   let calls: string[];
   /** A test's own answer to an address, before the usual one. */
-  let answers: Record<string, () => Answer>;
+  let answers: Record<string, (query: string) => Answer>;
 
   const root = (): HTMLElement => harness.routeNativeElement!;
   const all = (selector: string, within: Element = root()): HTMLElement[] => [...within.querySelectorAll<HTMLElement>(selector)];
@@ -73,8 +73,9 @@ describe('«الكفلاء»', () => {
   const usual = (path: string): Answer => {
     const sees = held.includes('Beneficiaries.Sponsorships.View');
     const row = (s: SponsorListItem): SponsorListItem => (sees ? s : { ...s, ...HIDDEN });
+    const { money, kitchen, ...facets } = FACETS.facets;
     if (path === '/api/spn/sponsors') return { body: SPONSORS.map(row), total: 22 };
-    if (path === '/api/spn/sponsors/facets') return { body: sees ? FACETS : FACETS_WITHOUT_MONEY };
+    if (path === '/api/spn/sponsors/facets') return { body: { total: 22, facets: { ...facets, ...(sees ? { money } : {}), ...(held.includes('Kitchen.Production.View') ? { kitchen } : {}) } } };
     if (path === '/api/spn/sponsorships') return { body: SPONSORSHIPS, total: 2 };
     if (path === '/api/spn/payments') return { body: PAYMENTS, total: 2 };
     if (path === '/api/suppliers/types') return { body: TYPES };
@@ -83,13 +84,15 @@ describe('«الكفلاء»', () => {
     const one = SPONSORS.find((s) => path === `/api/spn/sponsors/${s.id}`);
     return one ? { body: row(one) } : { status: 404 };
   };
+  /** The filters of a read, without its page. */
+  const filtersOf = (query: string): string => query.replace(/&?(page|pageSize)=\d+/g, '');
   const serve = (): void => {
     for (const request of TestBed.inject(HttpTestingController).match(() => true)) {
       if (request.cancelled) continue;
       const query = request.request.params.toString();
       const path = request.request.url;
       calls.push(`${request.request.method} ${path}${query ? '?' + decodeURIComponent(query) : ''}`);
-      const answer = answers[path]?.() ?? usual(path);
+      const answer = answers[path]?.(filtersOf(decodeURIComponent(query))) ?? usual(path);
       if ('status' in answer) request.flush({ detail: 'تعذّر' }, { status: answer.status, statusText: 'x' });
       else request.flush(structuredClone(answer.body), { headers: new HttpHeaders(answer.total === undefined ? {} : { 'X-Total-Count': String(answer.total) }) });
     }
@@ -114,18 +117,18 @@ describe('«الكفلاء»', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
-  async function open(permissions: readonly string[], query = ''): Promise<void> {
+  async function open(permissions: readonly string[], at = ''): Promise<void> {
     held = permissions;
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'sponsors', component: SponsorsListPage }, { path: '**', component: Elsewhere }]),
+        provideRouter([{ path: 'sponsors', component: SponsorsListPage }, { path: 'sponsors/:id', component: SponsorProfilePage }, { path: '**', component: Elsewhere }]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AMS_WINDOW_PLACEMENT, useValue: 'side' },
         { provide: PermissionService, useValue: { has: (p: string) => permissions.includes(p), hasAny: (ps: readonly string[]) => ps.some((p) => permissions.includes(p)) } },
       ],
     });
-    harness = await RouterTestingHarness.create(`/sponsors${query}`);
+    harness = await RouterTestingHarness.create(`/sponsors${at}`);
   }
   const names = (): string[] => all('[data-testid="sponsors-table"] .ams-row__name').map(words);
   const shown = (): Promise<void> => until(() => expect(names()).toHaveLength(3));
@@ -136,7 +139,7 @@ describe('«الكفلاء»', () => {
     if (!button) throw new Error(`no button «${text}» in ${all('button', within).map(words).join(' | ')}`);
     button.click();
   };
-  const listReads = (): string[] => calls.filter((c) => c.startsWith('GET /api/spn/sponsors?')).map((c) => c.split('?')[1].replace(/&?(page|pageSize)=\d+/g, ''));
+  const listReads = (): string[] => calls.filter((c) => c.startsWith('GET /api/spn/sponsors?')).map((c) => filtersOf(c.split('?')[1]));
 
   describe('the list', () => {
     it('leads with the ready lists, each with its count, over one row for each sponsor', async () => {
@@ -188,6 +191,43 @@ describe('«الكفلاء»', () => {
       expect(url()).toBe('/sponsors?f.active=inactive');
     });
 
+    describe('on «متأخرات», with «يرعى المطبخ» from «تصفية»', () => {
+      const summary = (): string => words(root().querySelector('[data-testid="sponsors-count"]'));
+      beforeEach(async () => {
+        const rows: Record<string, number> = { 'money=late&kitchen=yes': 2, 'money=dueThisMonth&kitchen=yes': 3, 'kitchen=yes&active=inactive': 1, 'kitchen=yes': 4 };
+        const sorted = (query: string): string => ['money', 'kitchen', 'active'].map((k) => query.split('&').find((p) => p.startsWith(`${k}=`))).filter(Boolean).join('&');
+        answers['/api/spn/sponsors'] = (query) => ({ body: SPONSORS, total: rows[sorted(query)] ?? 22 });
+        answers['/api/spn/sponsors/facets'] = (query) =>
+          query === 'kitchen=yes' ? { body: { total: 4, facets: { active: { active: 3, inactive: 1 }, money: { late: 2, dueThisMonth: 3, advance: 0 }, kitchen: { yes: 4 } } } } : { body: FACETS };
+        await open(OFFICER, '?f.money=late&f.kitchen=yes');
+        await until(() => expect(summary()).toBe('2 كفيل'));
+      });
+
+      it.each([
+        ['الكل 4', '4 كفيل', '/sponsors?f.kitchen=yes'],
+        ['مطلوب هذا الشهر 3', '3 كفيل', '/sponsors?f.kitchen=yes&f.money=dueThisMonth'],
+        ['غير نشط 1', '1 كفيل', '/sponsors?f.kitchen=yes&f.active=inactive'],
+      ])('«%s» keeps the filter, and shows as many as its count said', async (list, count, address) => {
+        expect(chosen()).toEqual(['متأخرات 2']);
+        expect(all('.ams-chip').map(words)).toEqual(['رعاية المطبخ:يرعى المطبخ']);
+        press(list);
+        await until(() => expect(summary()).toBe(count));
+        expect(new URL(url(), 'http://x').searchParams.size).toBe(new URL(address, 'http://x').searchParams.size);
+        for (const [key, value] of new URL(address, 'http://x').searchParams) expect(new URL(url(), 'http://x').searchParams.get(key), key).toBe(value);
+        // The one pressed is the one on, and the filter is still seen to be one.
+        await until(() => expect(chosen()).toEqual([list]));
+        expect(all('.ams-chip').map(words)).toEqual(['رعاية المطبخ:يرعى المطبخ']);
+      });
+    });
+
+    it('a ready list takes the place of a filter of its own group', async () => {
+      await open(OFFICER, '?f.money=late,dueThisMonth&f.active=active');
+      await shown();
+      expect(chosen()).toEqual(['الكل 22']);
+      press('لهم رصيد 3');
+      await until(() => expect(listReads().at(-1)).toBe('money=advance&active=active'));
+    });
+
     it('a filter stays while the ready list changes, shows as a chip, and narrows every count', async () => {
       await open(OFFICER, '?f.money=late&f.supplierType=Government');
       await shown();
@@ -195,9 +235,9 @@ describe('«الكفلاء»', () => {
       expect(words(root().querySelector('[data-testid="filters-open"]'))).toBe('تصفية1');
       await until(() => expect(all('.ams-chip').map(words)).toEqual(['نوع الكفيل:جهة حكومية']));
       // The counts say what each list would show: the filter with it, the chosen list without it.
-      expect(calls).toContain('GET /api/spn/sponsors/facets?supplierType=Government');
+      expect(calls).toContain('GET /api/spn/sponsors/facets?types=Government');
       press('يرعون المطبخ 4');
-      await until(() => expect(listReads().at(-1)).toBe('supplierType=Government&kitchen=yes'));
+      await until(() => expect(listReads().at(-1)).toBe('types=Government&kitchen=yes'));
       press('مسح الكل');
       await until(() => expect(listReads().at(-1)).toBe('kitchen=yes'));
     });
@@ -210,6 +250,29 @@ describe('«الكفلاء»', () => {
       expect(all('[data-testid="sponsors-table"] thead th').map(words)).toEqual(['الكفيل', 'الحالة', 'التواصل']);
       expect(words(root())).not.toContain('ج.م.');
       expect(calls.filter((c) => c.includes('money'))).toEqual([]);
+    });
+
+    it('two kinds of sponsor go as the one list the API reads', async () => {
+      await open(OFFICER, '?f.supplierType=Government,Other');
+      await shown();
+      expect(listReads().at(-1)).toBe('types=Government,Other');
+    });
+
+    it('who may not see the kitchen: no list of it, and an address that asks for one shows everybody', async () => {
+      await open(OFFICER.filter((p) => p !== 'Kitchen.Production.View'), '?f.kitchen=yes');
+      await shown();
+      expect(lists()).toEqual(['الكل 22', 'متأخرات 5', 'مطلوب هذا الشهر 11', 'لهم رصيد 3', 'غير نشط 2']);
+      expect(chosen()).toEqual(['الكل 22']);
+      expect(calls.filter((c) => c.includes('kitchen'))).toEqual([]);
+    });
+
+    it('an amount is red when the sponsor is late, for this month too, and only then', async () => {
+      const late = sponsor('hany', 'هاني فؤاد', { isLate: true });
+      answers['/api/spn/sponsors'] = () => ({ body: [late, SPONSORS[1], { ...late, id: 'stopped', isActive: false }], total: 3 });
+      await open(OFFICER);
+      await shown();
+      expect(all('[data-testid="sponsors-table"] .neg').map((e) => e.closest('[data-row-id]')!.getAttribute('data-row-id'))).toEqual(['hany', 'stopped']);
+      expect(all('[data-row-id] ams-pill').map(words)).toEqual(['متأخر', 'نشط', 'متأخر']);
     });
 
     it('who may not add a sponsor: no button, no form at ?new=1, and nothing read for one', async () => {
@@ -274,10 +337,15 @@ describe('«الكفلاء»', () => {
       expect(part('sponsor-due')!.classList).toContain('is-late');
     });
 
-    it('what is due only this month is not shown as late', async () => {
+    it('what is due this month is not shown as late before its grace ends, and is after', async () => {
       await open(OFFICER, '?open=tarek');
       await until(() => expect(part('sponsor-due')).not.toBeNull());
       expect(part('sponsor-due')!.classList).not.toContain('is-late');
+      TestBed.resetTestingModule();
+      answers['/api/spn/sponsors/hany'] = () => ({ body: sponsor('hany', 'هاني فؤاد', { isLate: true }) });
+      await open(OFFICER, '?open=hany');
+      await until(() => expect(part('sponsor-due')).not.toBeNull());
+      expect(part('sponsor-due')!.classList).toContain('is-late');
     });
 
     it('lists the sponsorships, each opening its own record, and the last payments', async () => {
@@ -371,10 +439,26 @@ describe('«الكفلاء»', () => {
       await until(() => expect(url()).toBe(to));
     });
 
-    it("a stopped sponsor offers what their page offers, the main button first", async () => {
-      await open(OFFICER, '?open=emad');
+    it('with both, the payment is the main one', async () => {
+      await open(OFFICER, '?open=noor');
       await until(() => expect(buttons()).toEqual(['تسجيل دفعة', 'كفالة جديدة']));
-      expect(all('[data-testid="drawer-chips"] ams-pill', window_()).map(words)).toEqual(['غير نشط']);
+    });
+
+    it('no button without the permission of the page it opens', async () => {
+      await open(OFFICER.filter((p) => p !== 'Beneficiaries.Sponsorships.View'), '?open=noor');
+      await until(() => expect(title()).toBe('مؤسسة نور الخير'));
+      expect(buttons()).toEqual([]);
+    });
+
+    it('a stopped sponsor offers neither, and one who is late is seen to be stopped too', async () => {
+      await open(OFFICER, '?open=emad');
+      await until(() => expect(all('[data-testid="drawer-chips"] ams-pill', window_()).map(words)).toEqual(['غير نشط']));
+      expect(buttons()).toEqual([]);
+      TestBed.resetTestingModule();
+      answers['/api/spn/sponsors/hany'] = () => ({ body: sponsor('hany', 'هاني فؤاد', { isLate: true, isActive: false }) });
+      await open(OFFICER, '?open=hany');
+      await until(() => expect(all('[data-testid="drawer-chips"] ams-pill', window_()).map(words)).toEqual(['متأخر', 'غير نشط']));
+      expect(buttons()).toEqual([]);
     });
 
     it('«فتح كصفحة» opens the page of the sponsor, which leads back to this list', async () => {
@@ -401,6 +485,40 @@ describe('«الكفلاء»', () => {
       await until(() => expect(title()).toBe('سعاد مصطفى'));
       expect(calls).toContain('POST /api/suppliers');
       await until(() => expect(url()).toBe('/sponsors?open=made'));
+    });
+  });
+
+  describe("the sponsor's own page", () => {
+    const offered = (): string[] => ['sponsor-new-sponsorship', 'sponsor-pay'].filter((id) => root().querySelector(`[data-testid="${id}"] button`));
+    const heading = (): string => words(root().querySelector('h1'));
+
+    it.each([
+      ['sponsor-pay', '/sponsorships?tab=payments&new=1&supplierId=noor'],
+      ['sponsor-new-sponsorship', '/sponsorships?tab=sponsorships&new=1&supplierId=noor'],
+    ])('%s opens the same form as the window does', async (id, to) => {
+      await open(OFFICER, '/noor');
+      await until(() => expect(offered()).toEqual(['sponsor-new-sponsorship', 'sponsor-pay']));
+      root().querySelector<HTMLElement>(`[data-testid="${id}"] button`)!.click();
+      await until(() => expect(url()).toBe(to));
+    });
+
+    it.each([
+      ['a stopped sponsor', OFFICER, '/emad', 'عماد نصر'],
+      ['a person who may not open the sponsorships', OFFICER.filter((p) => p !== 'Beneficiaries.Sponsorships.View'), '/noor', 'مؤسسة نور الخير'],
+    ])('neither for %s', async (_, permissions, at, name) => {
+      await open(permissions, at);
+      await until(() => expect(heading()).toBe(name));
+      expect(offered()).toEqual([]);
+    });
+
+    it('says «الكفيل»', async () => {
+      await open(OFFICER, '/noor');
+      await until(() => expect(all('[role="tablist"]').map((e) => e.getAttribute('aria-label'))).toEqual(['أقسام ملف الكفيل']));
+      expect(root().querySelector('[data-testid="sponsor-kpis"] [role="list"]')!.getAttribute('aria-label')).toBe('مؤشرات الكفيل');
+      TestBed.resetTestingModule();
+      answers['/api/spn/sponsors/far'] = () => ({ status: 500 });
+      await open(OFFICER, '/far');
+      await until(() => expect(words(root())).toContain('تعذّر تحميل الكفيل.'));
     });
   });
 });

@@ -107,7 +107,6 @@ export class SponsorProfilePage {
 
   protected readonly canMoney = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.View));
   protected readonly canManage = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.Manage));
-  protected readonly actions = injectSponsorActions();
   protected readonly canEdit = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Update));
   protected readonly canKitchen = computed(() =>
     [KitchenPermissions.Production.View, KitchenPermissions.MealDistributions.View].some((p) => this.permissions.has(p)),
@@ -120,6 +119,7 @@ export class SponsorProfilePage {
   protected readonly notFound = computed(() => sponsorMissing(this.sponsorRes.error(), this.sponsor()));
   /** There is a sponsor to act on. */
   protected readonly shown = computed(() => !!this.sponsor() && !this.notFound());
+  protected readonly actions = injectSponsorActions(() => (this.shown() ? this.sponsor() : null));
   protected readonly loadFailed = computed(() => !!this.sponsorRes.error() && !this.notFound());
 
   protected readonly sponsorships = safeRxResource({

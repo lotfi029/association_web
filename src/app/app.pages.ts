@@ -1,11 +1,12 @@
-import { Type } from '@angular/core';
-import { Route, UrlMatcher } from '@angular/router';
+import { inject, Type } from '@angular/core';
+import { CanMatchFn, Route, Router, UrlMatcher } from '@angular/router';
 import { permissionGuard } from '@core/permissions/permission.guard';
+import { PermissionService } from '@core/permissions/permission.service';
 import { leaveGuard } from '@core/router/leave-guard';
 import type { Permission } from '@core/permissions/permissions';
 import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
-import { IA_GROUPS, IaPage, tabAnyOf } from '@core/nav/ia';
+import { IA_GROUPS, IA_PAGES, IaPage, pageAllowed, tabAnyOf } from '@core/nav/ia';
 import { RECORD_PAGES, recordPageAnyOf, RecordPageKind } from '@core/nav/record-pages';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { runInItsLine } from '@features/kitchen/lines/run-address';
@@ -345,6 +346,21 @@ function hubRoute(page: IaPage): Route {
   return hubRouteAt(page, page.path.slice(1));
 }
 
+/** A page opens for who may open one of its tabs. Its bare address, which names no tab and no record, leads who may open none to the page
+ * that left it (`IaPage.leftFor`), with its filters. */
+function pageGuard(page: IaPage, union: readonly Permission[]): CanMatchFn {
+  const guard = permissionGuard(union);
+  const left = IA_PAGES.find((p) => p.id === page.leftFor);
+  if (!left) return guard;
+  return (...args) => {
+    const router = inject(Router);
+    const permissions = inject(PermissionService);
+    const query = router.currentNavigation()?.extractedUrl.queryParams ?? {};
+    const moved = !(page.tabParam in query) && !('open' in query) && !permissions.hasAny(union) && pageAllowed(left, (p) => permissions.has(p));
+    return moved ? router.createUrlTree([left.path], { queryParams: query }) : guard(...args);
+  };
+}
+
 /** RD2 (A4): a `tabFromPath` page also answers at `<path>/:section`. */
 function hubRouteAt(page: IaPage, path: string): Route {
   const loaders = LOADERS[page.id];
@@ -369,7 +385,7 @@ function hubRouteAt(page: IaPage, path: string): Route {
   return {
     path,
     pathMatch: 'full',
-    canMatch: [permissionGuard(union)],
+    canMatch: [pageGuard(page, union)],
     component: HubPage,
     ...(SIDE_WINDOW_PAGES.has(page.id) ? { providers: SIDE_WINDOWS } : {}),
     ...(ASKS_BEFORE_LEAVING.has(page.id) ? { canDeactivate: [leaveGuard], runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const } : {}),

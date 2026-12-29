@@ -3,7 +3,7 @@
     @if (sponsor(); as s) {
       <ams-contact-links [phone]="s.phone" [email]="s.email" [name]="s.nameAr" />
       @if (s.totalDue !== null) {
-        <dl class="due" [class.is-late]="(s.lateEarlierMonths ?? 0) > 0" data-testid="sponsor-due">
+        <dl class="due" [class.is-late]="s.isLate" data-testid="sponsor-due">
           <div><dt>المستحق الآن</dt><dd class="due__now">{{ money(s.totalDue) }}</dd></div>
           <div><dt>متبقٍ هذا الشهر</dt><dd>{{ money(s.remainingThisMonth) }}</dd></div>
           <div><dt>متأخرات سابقة</dt><dd>{{ money(s.lateEarlierMonths) }}</dd></div>
@@ -74,13 +74,13 @@
     }
   </div>
   <!-- With no button there is no bar at the bottom. -->
-  @if ((actions.canPay() || actions.canSponsor()) && sponsor(); as s) {
+  @if (actions.canPay() || actions.canSponsor()) {
     <div amsDrawerFoot class="foot">
       @if (actions.canPay()) {
-        <ams-button variant="primary" (click)="actions.recordPayment(s.id)" data-testid="sponsor-window-pay">تسجيل دفعة</ams-button>
+        <ams-button variant="primary" (click)="actions.recordPayment()" data-testid="sponsor-window-pay">تسجيل دفعة</ams-button>
       }
       @if (actions.canSponsor()) {
-        <ams-button [variant]="actions.canPay() ? 'secondary' : 'primary'" (click)="actions.newSponsorship(s.id)" data-testid="sponsor-window-sponsor">كفالة جديدة</ams-button>
+        <ams-button [variant]="actions.canPay() ? 'secondary' : 'primary'" (click)="actions.newSponsorship()" data-testid="sponsor-window-sponsor">كفالة جديدة</ams-button>
       }
     </div>
   }

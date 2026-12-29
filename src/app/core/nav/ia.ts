@@ -411,20 +411,16 @@ export const IA_GROUPS: readonly IaGroup[] = [
         label: 'الكفالات',
         icon: 'heart',
         path: '/sponsorships',
-        ownsPaths: ['/sponsors'],
         tabParam: 'tab',
         drawerTab: 'sponsorships',
         // The header's «جديد»: each opens the create window of the screen that owns it (`?new=1`).
         actions: [
           { id: 'sponsorship', label: 'كفالة جديدة', tab: 'sponsorships', permission: 'Beneficiaries.Sponsorships.Manage' },
-          { id: 'sponsor', label: 'كفيل جديد', tab: 'people', permission: 'Inventory.Suppliers.Create' },
           { id: 'payment', label: 'تسجيل دفعة', detail: 'مبلغ دفعه كفيل', tab: 'payments', permission: 'Beneficiaries.SponsorPayments.Record' },
         ],
         tabs: [
           tab('now', 'المطلوب الآن', ['Beneficiaries.Sponsorships.View'], null),
           tab('sponsorships', 'كل الكفالات', ['Beneficiaries.Sponsorships.View'], null),
-          // The sponsors list's own gate (`GET /api/spn/sponsors`): Suppliers.View OR Beneficiaries.Sponsorships.View.
-          tab('people', 'الكفلاء', ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'], null),
           tab('reports', 'التقارير', ['Beneficiaries.Sponsorships.View'], null),
           tab('due', 'المستحقات القادمة', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
           tab('orders', 'أوامر الصرف', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
@@ -433,6 +429,15 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('needs', 'احتياجات الكفالات', ['Beneficiaries.Sponsorships.View'], null, { under: 'sponsorships' }),
           tab('settings', 'إعدادات الكفالات', ['Beneficiaries.Sponsorships.Settings'], null, { under: 'sponsorships' }),
         ],
+      },
+      {
+        // PROTOTYPE (throwaway branch): the sponsors as a page of their own, with the gate of the tab they were.
+        id: 'sponsors',
+        label: 'الكفلاء',
+        icon: 'users',
+        path: '/sponsors',
+        tabParam: 'tab',
+        tabs: [tab('list', 'الكفلاء', ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'], null)],
       },
       {
         // RD2 (A4, plan §3): the module's own settings - moved from Settings → «البيانات الأساسية للمستفيدين» (that tab

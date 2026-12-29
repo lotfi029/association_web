@@ -129,7 +129,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // BRD: four tabs («المطلوب الآن», «كل الكفالات», «الكفلاء», «التقارير»); the rest are their sub-screens (`IaTab.under`).
   spn: {
     now: () => import('@features/sponsors/engine/spn-now-tab').then((m) => m.SpnNowTab),
-    people: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
     dashboard: () => import('@features/sponsors/engine/spn-dashboard').then((m) => m.SpnDashboardTab),
     needs: () => import('@features/sponsors/engine/needs/spn-needs-tab').then((m) => m.SpnNeedsTab),
     sponsorships: () =>
@@ -140,6 +139,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     reports: () => import('@features/sponsors/engine/reports/spn-reports-tab').then((m) => m.SpnReportsTab),
     settings: () => import('@features/sponsors/engine/settings/spn-settings-tab').then((m) => m.SpnSettingsTab),
   },
+  // PROTOTYPE (throwaway branch): three layouts of the sponsors' own page.
+  sponsors: { list: () => import('@features/sponsors/prototype/sponsors-prototype').then((m) => m.SponsorsPrototype) },
   // RD2 (A4): one body for every list section - it reads the section from the path. «فترات الكفالة» is the engine's.
   bset: {
     periods: () => import('@features/sponsors/engine/settings/spn-duration-types').then((m) => m.SpnDurationTypes),
@@ -317,7 +318,7 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
  * (association_docs#88), then the finance pages, then «الموظفون» and «الأدوار والصلاحيات» («الأقسام» stays centred, the
  * owner's word), then the inventory with its suppliers (association_docs#234). */
 const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
-  ...['bens', 'bneeds', 'spn', 'bset'],
+  ...['bens', 'bneeds', 'spn', 'sponsors', 'bset'],
   ...['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup'],
   ...['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset'],
   ...['emps', 'roles'],

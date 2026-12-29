@@ -114,6 +114,9 @@ export interface IaPage {
   readonly tabFromPath?: boolean;
   /** CAT: old tab ids that now mean another tab (a tab that was split or renamed), so stored links keep working. */
   readonly tabAliases?: Readonly<Record<string, string>>;
+  /** A page's id: a part of this page that left it. The bare address of this page opens that one for a person who may open no tab here but
+   * may open that. */
+  readonly leftFor?: string;
   /** The module's own settings, off its menu: «إعدادات الوحدات» links to the page, and so does every page of the module
    * (`HubPage`) for who may open one of its tabs. It keeps its address and guards. */
   readonly unlisted?: true;
@@ -343,7 +346,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         // RD2 (A1): the vendor Suppliers page (outside the beneficiaries module) moved here from «الأسر والموردون».
         id: 'sups',
-        // FIX-S2: vendors only — donors and sponsors are «الكفلاء والمتبرعون» (`/sponsors`).
+        // FIX-S2: vendors only — donors and sponsors are «الكفلاء» (`/sponsors`).
         label: 'الموردون',
         icon: 'truck',
         path: '/suppliers',
@@ -377,8 +380,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
     ],
   },
   {
-    // BRD (the owner's design): four pages - الأسر · الاحتياجات · الكفالات · الإعدادات. The waiting list is one of the families
-    // list's ready lists, the sponsors a tab of «الكفالات». The group id stays `bensup` (pins, proofs).
+    // BRD (the owner's design; association_docs#270, owner 2026-12-29): five pages - الأسر · الاحتياجات · الكفالات · الكفلاء ·
+    // الإعدادات. The waiting list is one of the families list's ready lists. The group id stays `bensup` (pins, proofs).
     id: 'bensup',
     label: 'الأسر والكفالات',
     icon: 'handHeart',
@@ -404,27 +407,25 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [tab('board', 'الاحتياجات', ['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'], null, { badgeKeys: ['needsNow'] })],
       },
       {
-        // SPN: the sponsorship engine. BRD: four tabs - what to do now, every sponsorship, the sponsors, the reports.
+        // SPN: the sponsorship engine. BRD: three tabs - what to do now, every sponsorship, the reports.
         // The engine's other screens keep their addresses as sub-screens (`under`) of the tab they belong to.
         // A record opens in its window (`?open=`); a sponsorship also has a page (`/sponsorships/<id>`).
         id: 'spn',
         label: 'الكفالات',
         icon: 'heart',
         path: '/sponsorships',
-        ownsPaths: ['/sponsors'],
         tabParam: 'tab',
         drawerTab: 'sponsorships',
+        // The sponsors were a tab here, and all that who may read only the suppliers saw.
+        leftFor: 'sponsors',
         // The header's «جديد»: each opens the create window of the screen that owns it (`?new=1`).
         actions: [
           { id: 'sponsorship', label: 'كفالة جديدة', tab: 'sponsorships', permission: 'Beneficiaries.Sponsorships.Manage' },
-          { id: 'sponsor', label: 'كفيل جديد', tab: 'people', permission: 'Inventory.Suppliers.Create' },
           { id: 'payment', label: 'تسجيل دفعة', detail: 'مبلغ دفعه كفيل', tab: 'payments', permission: 'Beneficiaries.SponsorPayments.Record' },
         ],
         tabs: [
           tab('now', 'المطلوب الآن', ['Beneficiaries.Sponsorships.View'], null),
           tab('sponsorships', 'كل الكفالات', ['Beneficiaries.Sponsorships.View'], null),
-          // The sponsors list's own gate (`GET /api/spn/sponsors`): Suppliers.View OR Beneficiaries.Sponsorships.View.
-          tab('people', 'الكفلاء', ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'], null),
           tab('reports', 'التقارير', ['Beneficiaries.Sponsorships.View'], null),
           tab('due', 'المستحقات القادمة', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
           tab('orders', 'أوامر الصرف', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
@@ -433,6 +434,16 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('needs', 'احتياجات الكفالات', ['Beneficiaries.Sponsorships.View'], null, { under: 'sponsorships' }),
           tab('settings', 'إعدادات الكفالات', ['Beneficiaries.Sponsorships.Settings'], null, { under: 'sponsorships' }),
         ],
+      },
+      {
+        // association_docs#270: the sponsors, a page of their own (they were a tab of «الكفالات»). A sponsor opens in the side
+        // window (`?open=`) and has a page (`/sponsors/<id>`). The gate is the list's own (`GET /api/spn/sponsors`).
+        id: 'sponsors',
+        label: 'الكفلاء',
+        icon: 'users',
+        path: '/sponsors',
+        tabParam: 'tab',
+        tabs: [tab('list', 'الكفلاء', ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'], null)],
       },
       {
         // RD2 (A4, plan §3): the module's own settings - moved from Settings → «البيانات الأساسية للمستفيدين» (that tab

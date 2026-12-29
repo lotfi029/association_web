@@ -131,9 +131,9 @@ const sameRoom = (id) => async (where) => {
 
 /** A window right at the least height a frame needs comes to rest: it does not go to and fro between its two layouts. */
 const limit = (where) =>
-  on('stock.ledger', SMALL, where, async (page, say) => {
+  on('ksupply.store', SMALL, where, async (page, say) => {
     const looks = new Set();
-    for (let height = 630; height >= 510; height -= 6) {
+    for (let height = 550; height >= 430; height -= 6) {
       await resize(page, { width: 1366, height });
       if (!(await settle(page, { most: 1500 }))) say(`never comes to rest in a window of ${height}px`);
       looks.add(await page.evaluate(() => document.querySelector('.ams-frame').classList.contains('ams-frame--tight')));

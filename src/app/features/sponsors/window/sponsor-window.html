@@ -1,0 +1,87 @@
+<ams-drawer sizeKey="sponsor" [open]="!!sponsorId()" [title]="sponsor()?.nameAr ?? 'الكفيل'" [chips]="chips()" [meta]="meta()" [tallOnPhone]="true" [pageLink]="pageLink()" (closed)="closed.emit()">
+  <div class="parts" data-testid="sponsor-window">
+    @if (sponsor(); as s) {
+      <ams-contact-links [phone]="s.phone" [email]="s.email" [name]="s.nameAr" />
+      @if (s.totalDue !== null) {
+        <dl class="due" [class.is-late]="s.isLate" data-testid="sponsor-due">
+          <div><dt>المستحق الآن</dt><dd class="due__now">{{ money(s.totalDue) }}</dd></div>
+          <div><dt>متبقٍ هذا الشهر</dt><dd>{{ money(s.remainingThisMonth) }}</dd></div>
+          <div><dt>متأخرات سابقة</dt><dd>{{ money(s.lateEarlierMonths) }}</dd></div>
+          <div><dt>الرصيد</dt><dd>{{ money(s.advance) }}</dd></div>
+        </dl>
+      }
+      @if (canMoney()) {
+        <section data-testid="sponsor-window-sponsorships">
+          <h3>الكفالات</h3>
+          @if (sponsorships.value(); as page) {
+            <ul>
+              @for (r of page.items; track r.id) {
+                <li>
+                  <a class="line" routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: r.id }">
+                    <span class="line__what">
+                      <b class="ams-row__name" [title]="r.nameAr">{{ r.nameAr }}</b>
+                      <span class="ams-row__sub"><bdi dir="ltr">{{ r.number }}</bdi> · {{ families(r.activeFamilies) }}</span>
+                    </span>
+                    <ams-pill [variant]="sponsorshipVariant(r.status)">{{ label('spnSponsorshipStatus', r.status) }}</ams-pill>
+                  </a>
+                </li>
+              } @empty {
+                <li class="none">لا كفالات لهذا الكفيل.</li>
+              }
+            </ul>
+          } @else if (sponsorships.error()) {
+            <ams-load-error [compact]="true" message="تعذّر تحميل الكفالات." (retried)="sponsorships.reload()" />
+          } @else {
+            <ams-loading [compact]="true" />
+          }
+        </section>
+        <section data-testid="sponsor-window-payments">
+          <h3>آخر الدفعات</h3>
+          @if (payments.value(); as page) {
+            <ul>
+              @for (p of page.items; track p.id) {
+                <li class="line">
+                  <span class="line__what">
+                    <b class="ams-row__name"><ams-date [value]="p.paidOn" /></b>
+                    <span class="ams-row__sub" [title]="p.sponsorshipNameAr">{{ p.sponsorshipNameAr }}</span>
+                  </span>
+                  <!-- One that is not confirmed, or was cancelled, is no money yet. -->
+                  @if (p.status !== 'Approved') {
+                    <ams-pill [variant]="paymentVariant(p.status)">{{ label('spnPaymentStatus', p.status) }}</ams-pill>
+                  }
+                  <span class="line__money">{{ money(p.amount) }}</span>
+                </li>
+              } @empty {
+                <li class="none">لم يدفع شيئًا بعد.</li>
+              }
+            </ul>
+            @if (morePayments()) {
+              <a class="all" [routerLink]="['/sponsors', s.id, 'statement']" [queryParams]="back()" data-testid="sponsor-window-all-payments">كل الدفعات</a>
+            }
+          } @else if (payments.error()) {
+            <ams-load-error [compact]="true" message="تعذّر تحميل الدفعات." (retried)="payments.reload()" />
+          } @else {
+            <ams-loading [compact]="true" />
+          }
+        </section>
+      }
+    } @else if (missing()) {
+      <ams-empty message="غير موجود." />
+    } @else if (detail.error()) {
+      <ams-load-error message="تعذّر تحميل الكفيل." (retried)="detail.reload()" />
+    } @else {
+      <ams-loading />
+    }
+  </div>
+  <!-- With no button there is no bar at the bottom. -->
+  @if (actions.canPay() || actions.canSponsor()) {
+    <div amsDrawerFoot class="foot">
+      @if (actions.canPay()) {
+        <ams-button variant="primary" (click)="actions.recordPayment()" data-testid="sponsor-window-pay">تسجيل دفعة</ams-button>
+      }
+      @if (actions.canSponsor()) {
+        <ams-button [variant]="actions.canPay() ? 'secondary' : 'primary'" (click)="actions.newSponsorship()" data-testid="sponsor-window-sponsor">كفالة جديدة</ams-button>
+      }
+    </div>
+  }
+</ams-drawer>

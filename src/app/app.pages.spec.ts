@@ -354,6 +354,33 @@ describe('the finance routes', () => {
   }
 });
 
+/** association_docs#270: the sponsors were a tab of «الكفالات», and its bare address was their menu's for who may read only the suppliers. */
+describe('the bare address of «الكفالات»', () => {
+  const SUPPLIERS = ['Inventory.Suppliers.View'];
+  it.each([
+    [SUPPLIERS, '/sponsorships', '/sponsors'],
+    [SUPPLIERS, '/sponsorships?f.active=inactive&page=2', '/sponsors?f.active=inactive&page=2'],
+    [SUPPLIERS, '/sponsorships?new=1', '/sponsors?new=1'],
+    // A tab or a sponsorship that is not theirs is still refused.
+    [SUPPLIERS, '/sponsorships?tab=payments', '/not-authorized'],
+    [SUPPLIERS, '/sponsorships?open=s1', '/not-authorized'],
+    [['Beneficiaries.Sponsorships.View'], '/sponsorships', '/sponsorships'],
+    [[...SUPPLIERS, 'Beneficiaries.Sponsorships.View'], '/sponsorships', '/sponsorships'],
+    [['Beneficiaries.Sponsorships.Settings'], '/sponsorships', '/sponsorships'],
+    [['HR.Employees.View'], '/sponsorships', '/not-authorized'],
+  ])('with %s, %s opens %s', async (held, from, to) => {
+    const has = (p: string) => (held as readonly string[]).includes(p);
+    // The routes as they are, without what they show.
+    const guarded = hubRoutes().filter((r) => ['sponsorships', 'sponsors'].includes(r.path!)).map((r): Route => ({ path: r.path, pathMatch: r.pathMatch, canMatch: r.canMatch, children: [] }));
+    TestBed.configureTestingModule({
+      providers: [provideRouter([...LEGACY_ROUTES, ...guarded, { path: 'not-authorized', children: [] }]), { provide: PermissionService, useValue: { has, hasAny: (ps: readonly string[]) => ps.some(has) } }],
+    });
+    await TestBed.inject(Router).navigateByUrl(from);
+    expect(TestBed.inject(Router).url).toBe(to);
+    TestBed.resetTestingModule();
+  });
+});
+
 /** association_docs#183: a role has a page, and its list opens it at the side. */
 describe('a role\'s page', () => {
   const route = () => detailRoutes().find((r) => r.matcher?.(['roles', ID].map((x) => new UrlSegment(x, {})), {} as never, {} as never));

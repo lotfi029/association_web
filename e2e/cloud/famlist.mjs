@@ -114,10 +114,10 @@ async function walk(device, viewport) {
     const text = await page.locator(id('family-wait')).first().innerText();
     return text.includes('موقوفة') || text;
   });
-  for (const [old, now] of [['/beneficiaries/waiting', '/beneficiaries?f.onWaitingList=yes'], ['/families?tab=waiting', '/beneficiaries?f.onWaitingList=yes'], ['/sponsors', '/sponsorships?tab=people']]) {
+  for (const [old, now] of [['/beneficiaries/waiting', '/beneficiaries?f.onWaitingList=yes'], ['/families?tab=waiting', '/beneficiaries?f.onWaitingList=yes'], ['/sponsorships?tab=people', '/sponsors']]) {
     await step(at(`${old} lands on ${now}`), async () => {
       await visit(page, old);
-      await page.locator(old === '/sponsors' ? id('sponsors-kpis') : id('ready-waiting')).waitFor();
+      await page.locator(now === '/sponsors' ? id('ready-inactive') : id('ready-waiting')).waitFor();
       const u = new URL(page.url());
       return (u.pathname + u.search === now && (await wide()) <= 0) || page.url();
     });

@@ -14,27 +14,27 @@
       }
     </span>
   }
-  @if (shown() && canManage()) {
-    <ams-button recordMain variant="primary" (click)="newSponsorship()" data-testid="sponsor-new-sponsorship">كفالة جديدة</ams-button>
+  @if (actions.canSponsor()) {
+    <ams-button recordMain variant="primary" (click)="actions.newSponsorship()" data-testid="sponsor-new-sponsorship">كفالة جديدة</ams-button>
   }
-  @if (shown() && canPay()) {
-    <ams-button recordActions variant="secondary" (click)="recordPayment()" data-testid="sponsor-pay">تسجيل دفعة</ams-button>
+  @if (actions.canPay()) {
+    <ams-button recordActions variant="secondary" (click)="actions.recordPayment()" data-testid="sponsor-pay">تسجيل دفعة</ams-button>
   }
   @if (shown() && canEdit()) {
     <ams-button recordActions variant="secondary" (click)="openEdit()" data-testid="sponsor-edit">تعديل</ams-button>
   }
 </ams-record-top>
 @if (shown() && kpis().length) {
-  <ams-kpi-row frameFigures [items]="kpis()" label="مؤشرات الكافل" data-testid="sponsor-kpis" />
+  <ams-kpi-row frameFigures [items]="kpis()" label="مؤشرات الكفيل" data-testid="sponsor-kpis" />
 }
 @if (shown()) {
-  <ams-tabs frameTabs label="أقسام ملف الكافل" [tabs]="tabs()" [active]="active()" (activeChange)="selectTab($event)" [phoneSelect]="true" selectLabel="القسم" />
+  <ams-tabs frameTabs label="أقسام ملف الكفيل" [tabs]="tabs()" [active]="active()" (activeChange)="selectTab($event)" [phoneSelect]="true" selectLabel="القسم" />
 }
 
 @if (notFound()) {
   <ams-empty message="غير موجود." />
 } @else if (loadFailed()) {
-  <ams-load-error message="تعذّر تحميل الكافل." (retried)="onSaved()" />
+  <ams-load-error message="تعذّر تحميل الكفيل." (retried)="onSaved()" />
 } @else if (sponsor(); as s) {
   <div class="file">
   <!-- What the sponsor paid; the card gates itself. -->

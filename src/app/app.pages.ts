@@ -92,26 +92,20 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     retirement: () =>
       import('@features/inventory/lending/retirement-tab').then((m) => m.LendingRetirementTab),
   },
-  stock: {
-    balance: () => import('@features/inventory/stock/stock-tabs').then((m) => m.StockBalanceTab),
-    ledger: () => import('@features/inventory/stock/stock-tabs').then((m) => m.StockLedgerTab),
-  },
   items: {
     items: () => import('@features/inventory/items/list/items-list').then((m) => m.ItemsListPage),
-    attributes: () =>
-      import('@features/inventory/items/attributes/attributes-tab').then(
-        (m) => m.ItemAttributesTab,
-      ),
-    groups: () =>
-      import('@features/inventory/items/groups/groups-tab').then((m) => m.ItemGroupsTab),
-    uoms: () => import('@features/inventory/items/uoms/uoms-tab').then((m) => m.UomsTab),
   },
-  // J5 «إعداد المخزون»: the existing setup screens, one tab each.
+  // «الإعدادات» of the inventory: the existing setup screens, a section each.
   invsetup: {
     warehouses: () =>
       import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
     categories: () =>
       import('@features/inventory/warehouses/categories/warehouse-categories-tab').then((m) => m.WarehouseCategoriesTab),
+    groups: () => import('@features/inventory/items/groups/groups-tab').then((m) => m.ItemGroupsTab),
+    attributes: () =>
+      import('@features/inventory/items/attributes/attributes-tab').then((m) => m.ItemAttributesTab),
+    uoms: () => import('@features/inventory/items/uoms/uoms-tab').then((m) => m.UomsTab),
+    'supplier-types': () => import('@features/suppliers/types/supplier-types-tab').then((m) => m.SupplierTypesTab),
     settings: () =>
       import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
   },
@@ -165,11 +159,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
   sups: {
     list: () => import('@features/suppliers/list/suppliers-list').then((m) => m.SuppliersListPage),
-    catalogue: () =>
-      import('@features/suppliers/catalogue/supplier-catalogue-page').then(
-        (m) => m.SupplierCataloguePage,
-      ),
-    types: () => import('@features/suppliers/types/supplier-types-tab').then((m) => m.SupplierTypesTab),
   },
 
   // Kitchen (association_docs#88): five pages holding the screens from before; the redesign replaces them one at a time.
@@ -289,7 +278,9 @@ const entries = <G extends string>(
  * UIA-R: with each report's description and group for the catalog's cards. */
 const REPORT_ENTRIES: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>> = {
   inventory: () =>
-    import('@features/inventory/reports/report-registry').then((m) => entries(m.INVENTORY_REPORTS, m.INVENTORY_REPORT_GROUPS)),
+    import('@features/inventory/reports/report-registry').then((m) =>
+      entries(m.INVENTORY_REPORTS.map((r) => ({ ...r, permission: m.inventoryReportReaders(r) })), m.INVENTORY_REPORT_GROUPS),
+    ),
   kitchen: () =>
     import('@features/kitchen/reports/report-registry').then((m) => entries(m.KITCHEN_REPORTS, m.KITCHEN_REPORT_GROUPS)),
   finance: () =>
@@ -318,12 +309,14 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
 /** The pages whose forms, confirmations and reasons open in the side window, never centred: BRD, then the kitchen
- * (association_docs#88), then the finance pages, then «الموظفون» and «الأدوار والصلاحيات» («الأقسام» stays centred, the owner's word). */
+ * (association_docs#88), then the finance pages, then «الموظفون» and «الأدوار والصلاحيات» («الأقسام» stays centred, the
+ * owner's word), then the inventory with its suppliers (association_docs#234). */
 const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
   ...['bens', 'bneeds', 'spn', 'bset'],
   ...['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup'],
   ...['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset'],
   ...['emps', 'roles'],
+  ...['invov', 'docs', 'invpo', 'lend', 'items', 'sups', 'invsetup'],
 ]);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`).
@@ -571,14 +564,17 @@ export function detailRoutes(): Route[] {
     },
     // SFW (side floating window): full size is the record's page — the pages «فتح كصفحة» opens, each under its list's
     // module path and guarded like that list (R2). The PO has one page per side (each side's drawer opens its own).
-    record('poInventory', {
-      title: 'أمر شراء',
-      read: (id) => `/api/inventory/purchase-orders/${id}`,
-      numberKey: 'number',
-      idInput: 'poId',
-      inputs: { open: true, side: 'inventory' },
-      drawer: PO_DRAWER,
-    }),
+    {
+      ...record('poInventory', {
+        title: 'أمر شراء',
+        read: (id) => `/api/inventory/purchase-orders/${id}`,
+        numberKey: 'number',
+        idInput: 'poId',
+        inputs: { open: true, side: 'inventory' },
+        drawer: PO_DRAWER,
+      }),
+      providers: SIDE_WINDOWS,
+    },
     {
       ...detail('kitchen/supply/purchase-orders', {
         title: 'أمر شراء',
@@ -597,23 +593,30 @@ export function detailRoutes(): Route[] {
     },
     // No `GET /api/suppliers/{id}` or `/api/inventory/warehouses/{id}`: the page reads the whole list (no `page` → every
     // row) and picks the record, which the drawer takes as its row input.
-    record('supplier', {
-      title: 'مورد',
-      frame: true,
-      read: () => '/api/suppliers?includeInactive=true',
-      pick: { rowInput: 'supplier' },
-      numberKey: 'nameAr',
-      idInput: 'supplierId',
-      drawer: () => import('@features/suppliers/drawer/supplier-drawer').then((m) => m.SupplierDrawer),
-    }),
-    record('warehouse', {
-      title: 'مخزن',
-      read: () => '/api/inventory/warehouses?includeInactive=true',
-      pick: { rowInput: 'warehouse' },
-      numberKey: 'nameAr',
-      idInput: 'warehouseId',
-      drawer: () => import('@features/inventory/warehouses/drawer/warehouse-drawer').then((m) => m.WarehouseDrawer),
-    }),
+    {
+      ...record('supplier', {
+        title: 'مورد',
+        frame: true,
+        read: () => '/api/suppliers?includeInactive=true',
+        pick: { rowInput: 'supplier' },
+        numberKey: 'nameAr',
+        idInput: 'supplierId',
+        drawer: () => import('@features/suppliers/drawer/supplier-drawer').then((m) => m.SupplierDrawer),
+      }),
+      providers: SIDE_WINDOWS,
+    },
+    {
+      ...record('warehouse', {
+        title: 'مخزن',
+        // Without `kind` the API leaves out the kitchen stores and the warehouses outside the main stock.
+        read: () => '/api/inventory/warehouses?includeInactive=true&kind=All',
+        pick: { rowInput: 'warehouse' },
+        numberKey: 'nameAr',
+        idInput: 'warehouseId',
+        drawer: () => import('@features/inventory/warehouses/drawer/warehouse-drawer').then((m) => m.WarehouseDrawer),
+      }),
+      providers: SIDE_WINDOWS,
+    },
     {
       ...record('transaction', {
         title: 'مستند مالي',
@@ -670,16 +673,19 @@ export function detailRoutes(): Route[] {
     { path: 'inventory/items/new', redirectTo: '/inventory/items?new=1' },
     {
       matcher: idMatcher('inventory/items'),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard(['Inventory.Products.View'])],
       loadComponent: ITEM_PAGE,
     },
     {
       path: 'inventory/documents/new',
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard([...DOCUMENT_WRITE])],
       loadComponent: DOCUMENT_PAGE,
     },
     {
       matcher: idMatcher('inventory/documents'),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard([...DOCUMENT_READ])],
       loadComponent: DOCUMENT_PAGE,
     },

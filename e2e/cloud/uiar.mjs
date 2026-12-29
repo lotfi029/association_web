@@ -225,7 +225,7 @@ try {
       proof.check(`Storekeeper (${where}): the name opens the document in the side window, Escape closes it`, win.opened && win.closed, JSON.stringify(win));
     } else log(`Storekeeper (${where}): no stock document on the first page to open`);
     await proof.axe(sk, `/inventory/stock?tab=ledger (${where})`);
-    await proof.step(sk, `ledger footer (${where})`, { expectUrl: '/inventory/stock' });
+    await proof.step(sk, `ledger footer (${where})`, { expectUrl: '/reports' });
     await sk.context.close();
   }
 

@@ -97,11 +97,10 @@ export interface ReportDef {
   readonly notPaged?: boolean;
   /** The most rows the endpoint gives in one page when it is not the usual 500; it refuses more. */
   readonly maxPageSize?: number;
-  /** LR: the report's own read permission when it is not `Inventory.Reports.View` (the catalog's `anyOf`). */
+  /** LR: the report's own read permission when it is not `Inventory.Reports.View`. */
   readonly permission?: string;
   /** INV3-W5 (AF-7): other permissions that also run it - the balance and low stock with `Stock.View`, the ledger with
-   * `Transactions.View` (the «الأرصدة والحركة» page embeds them for the Storekeeper). The hub still lists them under
-   * `Reports.View`. */
+   * `Transactions.View`. */
   readonly alsoAllowed?: readonly string[];
   /** INV3: the V3 report's server CSV (`?format=csv`, `Inventory.Reports.Export`) - the export downloads it as is. */
   readonly serverCsv?: string;
@@ -639,6 +638,11 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     fetch: (api, p) => api.retirementsReport(p),
   },
 ];
+
+/** Who may run a report, any one of these: the same list hides its card in «التقارير» and stops its call. */
+export function inventoryReportReaders(def: ReportDef): readonly string[] {
+  return def.permission ? [def.permission] : ['Inventory.Reports.View', ...(def.alsoAllowed ?? [])];
+}
 
 export function findInventoryReport(key: string): ReportDef | undefined {
   return INVENTORY_REPORTS.find((r) => r.key === key);

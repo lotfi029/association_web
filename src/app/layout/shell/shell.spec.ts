@@ -342,6 +342,64 @@ describe('app-shell: the phone\'s bar of modules', () => {
   });
 });
 
+/** association_docs#234: the inventory's menu for its two default roles (`RoleCatalog.cs` of the API). */
+describe('app-shell: the inventory menu', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const STOREKEEPER = [
+    'Inventory.Categories.View',
+    'Inventory.ItemAttributes.View',
+    'Inventory.Lending.Manage',
+    'Inventory.Lending.View',
+    'Inventory.Products.View',
+    'Inventory.PurchaseOrders.Manage',
+    'Inventory.PurchaseOrders.View',
+    'Inventory.Retirement.Request',
+    'Inventory.Stock.View',
+    'Inventory.StockEntries.Create',
+    'Inventory.StockEntries.View',
+    'Inventory.SupplierProducts.View',
+    'Inventory.Suppliers.View',
+    'Inventory.Transactions.View',
+    'Inventory.Units.View',
+    'Inventory.Warehouses.View',
+  ];
+  const menu = (held: readonly string[]) => {
+    const { el } = openShell(held, {});
+    // `Inventory.Suppliers.View` also opens a page of another module (the sponsors), which is left out here.
+    const own = IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id);
+    return {
+      pages: [...el.querySelectorAll('[data-nav-id]')].map((a) => a.getAttribute('data-nav-id')!).filter((id) => own.includes(id)),
+      module: el.querySelector('[data-mod-tab="inv"]')?.getAttribute('href') ?? null,
+      reports: el.querySelector('[data-nav-id="reports"]') !== null,
+    };
+  };
+
+  it('«أمين المخزن» lands on «المستندات»: six pages, without «نظرة عامة», and the reports', () => {
+    expect(menu(STOREKEEPER)).toEqual({ pages: ['docs', 'invpo', 'lend', 'items', 'sups', 'invsetup'], module: '/inventory/documents', reports: true });
+  });
+
+  it('«مدير المخزون» has the seven and lands on «نظرة عامة»', () => {
+    expect(menu([...STOREKEEPER, 'Inventory.Dashboard.View', 'Inventory.Settings.Manage'])).toEqual({
+      pages: ['invov', 'docs', 'invpo', 'lend', 'items', 'sups', 'invsetup'],
+      module: '/inventory',
+      reports: true,
+    });
+  });
+
+  it.each([
+    ['Inventory.Dashboard.View', ['invov']],
+    ['Inventory.StockCounts.View', ['docs']],
+    ['Inventory.PurchaseOrders.View', ['invpo']],
+    ['Inventory.Retirement.Request', ['lend']],
+    ['Inventory.Settings.Manage', ['invsetup']],
+    ['Inventory.Units.View', ['invsetup']],
+    ['Inventory.Stock.View', []],
+  ])('a holder of %s only sees %j', (permission, pages) => {
+    expect(menu([permission]).pages).toEqual(pages);
+  });
+});
+
 /** A page that asks before something typed on it is left. */
 @Component({ imports: [AmsLeaveConfirm], template: '<ams-leave-confirm />' })
 class AskingPage {

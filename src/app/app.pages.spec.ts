@@ -1,4 +1,4 @@
-import { HttpBackend, HttpResponse, provideHttpClient } from '@angular/common/http';
+import { HttpBackend, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -10,6 +10,7 @@ import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { canOpen, IA_GROUPS, tabAnyOf } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { RECORD_PAGES, RecordPageKind, recordPageAnyOf, recordPageLink } from '@core/nav/record-pages';
+import { RECORD_WINDOW } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, HrPermissions, IdentityPermissions, InventoryPermissions, KitchenPermissions, SettingsPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { leaveGuard } from '@core/router/leave-guard';
@@ -23,7 +24,16 @@ import '@features/finance/funds/funds-list';
 import '@features/finance/loans/setup/loan-types-section';
 import '@features/finance/reports/finance-report-registry';
 import '@features/finance/settings/finance-settings-page';
+import '@features/inventory/documents/list/documents-list';
+import '@features/inventory/items/attributes/attributes-tab';
+import '@features/inventory/items/groups/groups-tab';
+import '@features/inventory/items/list/items-list';
+import '@features/inventory/items/uoms/uoms-tab';
+import '@features/inventory/lending/lendings-tab';
 import '@features/inventory/reports/report-registry';
+import '@features/inventory/reports/reports-page';
+import '@features/inventory/warehouses/drawer/warehouse-drawer';
+import '@features/inventory/warehouses/list/warehouses-list';
 import '@features/kitchen/reports/report-registry';
 import '@features/kitchen/lines/production-lines-list';
 import '@features/kitchen/masters/meals-list';
@@ -33,6 +43,8 @@ import '@features/kitchen/store/kitchen-store-tab';
 import '@features/kitchen/store/material-out-list';
 import '@features/kitchen/supply/requests-and-transfers-tab';
 import '@features/kitchen-store/purchase-orders-page';
+import '@features/suppliers/list/suppliers-list';
+import '@features/suppliers/types/supplier-types-tab';
 import '@layout/hub/report-catalog';
 import type { DetailRouteData } from '@layout/detail/detail-page';
 import type { HubRouteData } from '@layout/hub/hub-page';
@@ -403,7 +415,7 @@ describe('the kitchen routes', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
-  it('windows open at the side on the five pages and every kitchen record\'s page, and not on the inventory\'s', () => {
+  it('windows open at the side on the five pages and every kitchen record\'s page', () => {
     const pages = hubRoutes().filter((r) => /^kitchen(\/|$)/.test(r.path!));
     expect(pages.map((r) => [r.path, side(r)])).toEqual([
       ['kitchen', true],
@@ -414,8 +426,6 @@ describe('the kitchen routes', () => {
     ]);
     const records = ['kitchen/lines', 'kitchen/masters/meals', 'kitchen/recipe-versions', 'kitchen/meal-batches', 'kitchen/meal-distributions', 'kitchen/supply/purchase-orders'];
     expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
-    expect(side(recordRoute('inventory/purchase-orders'))).toBe(false);
-    expect(side(hubRoutes().find((r) => r.path === 'inventory/purchase-orders'))).toBe(false);
   });
 
   it.each([
@@ -480,6 +490,143 @@ describe('the kitchen routes', () => {
   }
 });
 
+/** association_docs#234, through the real redirects and pages. */
+describe('the inventory routes', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+  });
+  afterEach(() => TestBed.resetTestingModule());
+
+  /** An API with nothing in it: lists, but the person's warehouses are an object. */
+  const empty = (url: string): unknown => {
+    if (url.startsWith('/api/inventory/warehouses/mine')) {
+      return { hasAll: true, canOperateAll: true, warehouses: [{ id: 'w1', code: 'WH1', nameAr: 'المخزن الرئيسي', isActive: true, canOperate: true, isKitchenStore: false }] };
+    }
+    return /reports\/stock-(balance|ledger)/.test(url) ? { rows: [] } : [];
+  };
+
+  it('windows open at the side on the seven pages and every record\'s page', () => {
+    const pages = hubRoutes().filter((r) => /^(inventory|suppliers)(\/|$)/.test(r.path!));
+    expect(pages.map((r) => [r.path, side(r)])).toEqual([
+      ['inventory', true],
+      ['inventory/documents', true],
+      ['inventory/purchase-orders', true],
+      ['inventory/lending', true],
+      ['inventory/items', true],
+      ['suppliers', true],
+      ['inventory/setup', true],
+    ]);
+    const records = ['inventory/purchase-orders', 'suppliers', 'inventory/warehouses', 'inventory/items', 'inventory/documents'];
+    expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
+    expect(side(detailRoutes().find((r) => r.path === 'inventory/documents/new'))).toBe(true);
+  });
+
+  it.each([
+    ['/inventory/documents?tab=si&new=1&type=StockIssue', null],
+    ['/inventory/purchase-orders?tab=purchase-orders&new=1', null],
+    ['/inventory/lending?tab=lendings&new=1', null],
+    ['/inventory/items?new=1', null],
+    ['/suppliers', 'إضافة مورد'],
+    ['/inventory/setup?tab=warehouses', 'مخزن جديد'],
+    ['/inventory/setup?tab=categories', 'فئة جديدة'],
+    ['/inventory/setup?tab=groups', 'قسم جديد'],
+    ['/inventory/setup?tab=attributes', 'سمة جديدة'],
+    ['/inventory/setup?tab=uoms', 'وحدة جديدة'],
+    ['/inventory/setup?tab=supplier-types', 'نوع جديد'],
+  ])('%s: the window that creates one (%s) is the side window', async (url, press) => {
+    const { harness, el } = await start(url);
+    const until = (check: () => void) =>
+      vi.waitFor(
+        () => {
+          harness.detectChanges();
+          check();
+        },
+        { timeout: 6000, interval: 20 },
+      );
+    if (press) {
+      const button = () => [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === press);
+      await until(() => expect(button()).toBeDefined());
+      button()!.click();
+    }
+    await until(() => expect(el.querySelector('[role="dialog"]')).not.toBeNull());
+    expect(el.querySelector('[role="dialog"]')!.closest('.ams-drawer, ams-drawer')).not.toBeNull();
+    expect(el.querySelector('.ams-dialog')).toBeNull();
+  });
+
+  /** The API's warehouses: without `kind` only the main ones (`GetWarehouses.cs`). */
+  const warehouses = (url: string): unknown => {
+    const at = new URL(url, 'http://x');
+    if (at.pathname !== '/api/inventory/warehouses') return empty(url);
+    const row = { code: 'WH', warehouseType: 'Main', address: null, notes: null, isActive: true, requireReceiving: false, categoryId: 'c1', categoryNameAr: 'عام' };
+    const main = [{ ...row, id: '0193a000-0000-7000-8000-000000000001', nameAr: 'المخزن الرئيسي', isKitchenStore: false, outsideMainStock: false }];
+    const others = [
+      { ...row, id: '0193a000-0000-7000-8000-000000000002', nameAr: 'مخزن المطبخ', isKitchenStore: true, outsideMainStock: false },
+      { ...row, id: '0193a000-0000-7000-8000-000000000003', nameAr: 'مخزن العهد', isKitchenStore: false, outsideMainStock: true },
+    ];
+    return at.searchParams.get('kind') === 'All' ? [...main, ...others] : main;
+  };
+
+  it.each([
+    ['0193a000-0000-7000-8000-000000000001', 'المخزن الرئيسي'],
+    ['0193a000-0000-7000-8000-000000000002', 'مخزن المطبخ'],
+    ['0193a000-0000-7000-8000-000000000003', 'مخزن العهد'],
+  ])('a warehouse of any kind opens by its address: %s is %s', async (id, name) => {
+    const { harness, el } = await start(`/inventory/warehouses/${id}`, ['Inventory.Warehouses.View'], warehouses);
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        expect(el.querySelector('[data-testid="detail-number"]')?.textContent).toBe(name);
+        expect(el.querySelector('app-warehouse-drawer')).not.toBeNull();
+      },
+      { timeout: 4000, interval: 20 },
+    );
+  });
+
+  const REPORT = 'app-inventory-reports-page';
+  it.each([
+    [['Inventory.Stock.View'], '/inventory/stock', '/reports?m=inventory&r=stock-balance', REPORT],
+    // The bare address opened the first tab the person could, so it opens the report that is theirs.
+    [['Inventory.Transactions.View'], '/inventory/stock', '/reports?m=inventory&r=stock-ledger', REPORT],
+    [['Inventory.Transactions.View'], '/inventory/stock?tab=ledger', '/reports?m=inventory&r=stock-ledger', REPORT],
+    [null, '/inventory/items?tab=attributes', '/inventory/setup?tab=attributes', 'app-item-attributes-tab'],
+    [null, '/inventory/items?tab=groups', '/inventory/setup?tab=groups', 'app-item-groups-tab'],
+    [null, '/inventory/items?tab=uoms', '/inventory/setup?tab=uoms', 'app-uoms-tab'],
+    [null, '/suppliers?tab=types', '/inventory/setup?tab=supplier-types', 'app-supplier-types-tab'],
+    [null, '/suppliers?tab=catalogue', '/inventory/items', 'app-items-list'],
+    [null, '/inventory/warehouses', '/inventory/setup?tab=warehouses', 'app-warehouses-list-page'],
+  ] as const)('a holder of %j: %s opens %s on the screen it named', async (held, from, to, screen) => {
+    const { harness, el } = await start(from, held);
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        // The report writes its page size in the address.
+        expect(TestBed.inject(Router).url.replace(/&pageSize=\d+/, '')).toBe(to);
+        expect(el.querySelector(screen)).not.toBeNull();
+      },
+      { timeout: 4000, interval: 20 },
+    );
+    expect(el.textContent).not.toContain('لمن يملك صلاحية عرضه');
+  });
+
+  async function start(url: string, held: readonly string[] | null = null, body: (url: string) => unknown = empty) {
+    const has = (p: string) => held === null || held.includes(p);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([...LEGACY_ROUTES, ...detailRoutes(), ...hubRoutes(), { path: 'not-authorized', children: [] }]),
+        provideHttpClient(),
+        { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
+        { provide: HttpBackend, useValue: { handle: (req: HttpRequest<unknown>) => of(new HttpResponse({ body: body(req.urlWithParams) })) } },
+        { provide: RECORD_WINDOW, useValue: { open: () => undefined } },
+        { provide: PermissionService, useValue: { employeeId: signal('sara'), has, hasAny: (ps: readonly string[]) => ps.some(has) } },
+        { provide: NavBadgeService, useValue: { count: () => null } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(url);
+    return { harness, el: harness.fixture.nativeElement as HTMLElement };
+  }
+});
+
 /** «التقارير» through its real route: the hub, the three registries and the catalog together. */
 describe('/reports', () => {
   beforeEach(() => localStorage.clear());
@@ -533,6 +680,15 @@ describe('/reports', () => {
     const some = await open('/reports', ['Inventory.Reports.View']);
     expect(some.groups).toEqual(['الأرصدة والحركة', 'الوارد والمصروف']);
     expect(some.cards).toEqual(['stock-balance', 'stock-ledger', 'low-stock', 'issues-by-family', 'receipts-by-supplier']);
+  });
+
+  it.each([
+    [['Inventory.Stock.View'], ['stock-balance', 'low-stock']],
+    [['Inventory.Transactions.View'], ['stock-ledger']],
+    // «أمين المخزن»: balances, movements and low stock, and the lending reports by their own permission.
+    [['Inventory.Stock.View', 'Inventory.Transactions.View', 'Inventory.Lending.View'], ['stock-balance', 'stock-ledger', 'low-stock', 'lendings', 'lending-utilisation', 'lending-by-donor', 'retirements']],
+  ])('ticket 234: a holder of %j finds these inventory reports and no other: %j', async (held, reports) => {
+    expect((await open('/reports?m=inventory', held)).cards).toEqual(reports);
   });
 
   it('lists the kitchen groups in order, the summary first and the line card last under «الإنتاج», only for a caller who can open it', async () => {

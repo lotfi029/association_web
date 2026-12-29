@@ -31,12 +31,18 @@ function pageAt(path: string): { page: IaPage; section: string | null } | null {
  * opens - never a record. */
 const OPEN_DROPPED = ['/inventory/products', '/kitchen/plans', '/kitchen/production', '/kitchen/requests', '/finance/sponsorships', '/finance/assets', '/finance/payroll', '/finance/payroll/:id'];  // SPN: the old sponsorship ids are gone; RAP: so are the asset and payroll pages
 
-/** INV3-W5: old pages whose V3 tab is guarded differently on purpose - the balances / ledger read the V3 reports (AF-7:
- * `Reports.View` or `Stock.View` / `Transactions.View`), and purchase orders take no `Kitchen.Store.*` (WD3, G4). */
+/** #234: the inventory's tab of «التقارير» opens for the readers of its balance and its ledger too; each report there keeps its
+ * own guard (`report-registry.ts`). */
+const INVENTORY_REPORTS_TAB = ['Inventory.Reports.View', 'Inventory.Stock.View', 'Inventory.Transactions.View'];
+
+/** INV3-W5: old pages whose V3 tab is guarded differently on purpose - the balances / ledger are reports, and purchase orders take no `Kitchen.Store.*` (WD3, G4). */
 const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
-  '/inventory/batches': ['Inventory.Reports.View', 'Inventory.Stock.View'],
-  '/inventory/stock': ['Inventory.Reports.View', 'Inventory.Stock.View'],
-  '/inventory/transactions': ['Inventory.Reports.View', 'Inventory.Transactions.View'],
+  '/inventory/batches': INVENTORY_REPORTS_TAB,
+  '/inventory/stock': INVENTORY_REPORTS_TAB,
+  '/inventory/transactions': INVENTORY_REPORTS_TAB,
+  '/inventory/reports/:key': INVENTORY_REPORTS_TAB,
+  // #234: «حسب الصنف» is gone; its address opens the items.
+  '/suppliers/catalogue': ['Inventory.Products.View'],
   // KD-3: a kitchen-raised PO is read by the finance approver and by the kitchen that approves / receives it.
   '/inventory/purchase-orders': ['Inventory.PurchaseOrders.View'],
   '/kitchen/purchase-orders': ['Kitchen.Purchases.Receive', 'Kitchen.Store.View'],
@@ -129,7 +135,7 @@ describe('legacy routes (D1)', () => {
     it(`${old.path} → a new page and a tab guarded like the old route`, () => {
       const { tab } = landing(old);
       expect([...tab.anyOf].sort()).toEqual(expectedAnyOf(old));
-      expect([...(tab.allOf ?? [])].sort()).toEqual([...(old.allOf ?? [])].sort());
+      expect([...(tab.allOf ?? [])].sort()).toEqual(INV3_REGATED[old.path] ? [] : [...(old.allOf ?? [])].sort());
     });
 
     it(`${old.path}?open=… keeps the deep link`, () => {
@@ -154,13 +160,10 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/settings?s=finance')).toBe('/finance/settings?tab=settings');
     expect(legacyUrl('/settings?s=funds')).toBe('/finance/funds');
     expect(legacyUrl('/settings?s=categories')).toBe('/finance/settings?tab=categories');
-    // J5 (D-5): inventory setup lives in «إعداد المخزون».
+    // J5 (D-5): inventory setup is a page of the inventory.
     expect(legacyUrl('/settings?s=warehouses')).toBe('/inventory/setup?tab=warehouses');
     expect(legacyUrl('/settings?s=inventory')).toBe('/inventory/setup?tab=settings');
     expect(legacyUrl('/settings?s=contribution-kinds')).toBe('/inventory/setup?tab=settings');
-    expect(legacyUrl('/inventory/setup?tab=uoms')).toBe('/inventory/items?tab=uoms');
-    expect(legacyUrl('/inventory/setup?tab=groups')).toBe('/inventory/items?tab=groups');
-    expect(legacyUrl('/inventory/setup?tab=attributes')).toBe('/inventory/items?tab=attributes');
     expect(legacyUrl('/inventory/setup?tab=warehouses')).toBe('/inventory/setup?tab=warehouses');
     expect(legacyUrl('/inventory/warehouses')).toBe('/inventory/setup?tab=warehouses');
     expect(legacyUrl('/inventory/items?tab=items')).toBe('/inventory/items?tab=items');
@@ -414,13 +417,63 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/reports?m=inventory&r=distributions&f.from=2026-01-01')).toBe(
       '/reports?m=inventory&r=issues-by-family&f.from=2026-01-01',
     );
-    expect(legacyUrl('/reports?m=inventory&r=supplier-catalogue')).toBe('/suppliers?tab=catalogue');
     expect(legacyUrl('/inventory/reports/stock-movement')).toBe(
       '/reports?m=inventory&r=stock-ledger',
     );
     expect(legacyUrl('/reports?m=inventory&r=stock-balance')).toBe(
       '/reports?m=inventory&r=stock-balance',
     );
+  });
+
+  it.each([
+    // «الأرصدة والحركات» is two reports: its tabs, the older ids of them, and what was filtered.
+    ['/inventory/stock', '/reports?m=inventory&r=stock-balance'],
+    ['/inventory/stock?tab=balance', '/reports?m=inventory&r=stock-balance'],
+    ['/inventory/stock?tab=stock', '/reports?m=inventory&r=stock-balance'],
+    ['/inventory/stock?tab=batches', '/reports?m=inventory&r=stock-balance'],
+    ['/inventory/stock?tab=ledger', '/reports?m=inventory&r=stock-ledger'],
+    ['/inventory/stock?tab=transactions', '/reports?m=inventory&r=stock-ledger'],
+    ['/inventory/stock?tab=ledger&f.itemId=i1&page=2', '/reports?f.itemId=i1&page=2&m=inventory&r=stock-ledger'],
+    ['/inventory/stock?tab=balance&part=batches&f.belowMinimum=true', '/reports?f.belowMinimum=true&m=inventory&r=stock-balance'],
+    ['/inventory/batches', '/reports?m=inventory&r=stock-balance'],
+    ['/inventory/transactions', '/reports?m=inventory&r=stock-ledger'],
+  ])('ticket 234: %s → %s, and it stays there', (from, to) => {
+    expect(legacyUrl(from)).toBe(to);
+    expect(legacyUrl(to)).toBe(to);
+  });
+
+  it.each([
+    // «الأصناف» is the list; what stood beside it is setup. The ids of the older pages of the same name too.
+    ['/inventory/items?tab=attributes', '/inventory/setup?tab=attributes'],
+    ['/inventory/items?tab=groups', '/inventory/setup?tab=groups'],
+    ['/inventory/items?tab=categories', '/inventory/setup?tab=groups'],
+    ['/inventory/items?tab=categories-units', '/inventory/setup?tab=groups'],
+    ['/inventory/items?tab=uoms', '/inventory/setup?tab=uoms'],
+    ['/inventory/items?tab=units', '/inventory/setup?tab=uoms'],
+    ['/inventory/categories-units', '/inventory/setup?tab=groups'],
+    ['/inventory/products?tab=units&open=p1', '/inventory/setup?tab=uoms'],
+    ['/inventory/products?tab=categories', '/inventory/setup?tab=groups'],
+    ['/inventory/products?tab=products&open=p1', '/inventory/items?tab=products'],
+    ['/suppliers?tab=types', '/inventory/setup?tab=supplier-types'],
+    // «حسب الصنف»: the items.
+    ['/suppliers?tab=catalogue', '/inventory/items'],
+    ['/suppliers/catalogue', '/inventory/items'],
+    ['/reports?m=inventory&r=supplier-catalogue', '/inventory/items'],
+    ['/inventory/reports/supplier-catalogue', '/inventory/items'],
+    // What stays where it was, with what its address opens.
+    ['/inventory/items?tab=items&group=g1', '/inventory/items?tab=items&group=g1'],
+    ['/inventory/items?new=1', '/inventory/items?new=1'],
+    ['/inventory/setup?tab=warehouses&open=w1', '/inventory/setup?tab=warehouses&open=w1'],
+    ['/inventory/setup?tab=categories', '/inventory/setup?tab=categories'],
+    ['/inventory/setup?tab=groups', '/inventory/setup?tab=groups'],
+    ['/inventory/setup?tab=attributes', '/inventory/setup?tab=attributes'],
+    ['/inventory/setup?tab=uoms', '/inventory/setup?tab=uoms'],
+    ['/inventory/setup?tab=settings', '/inventory/setup?tab=settings'],
+    ['/suppliers?tab=list&open=s1', '/suppliers?tab=list&open=s1'],
+    ['/suppliers?open=s1', '/suppliers?open=s1'],
+  ])('ticket 234, setup and suppliers: %s → %s, and it stays there', (from, to) => {
+    expect(legacyUrl(from)).toBe(to);
+    expect(legacyUrl(to)).toBe(to);
   });
 
   it('«الموظفون» has no permissions tab, and both of its old addresses open the list', () => {

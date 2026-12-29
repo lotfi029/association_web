@@ -217,9 +217,10 @@ try {
     // INV3-W: the kitchen-store tab is kept (it shows «متاح بعد ربط المطبخ» until the kitchen plan, WD3) - still reachable.
     ['Inventory kitchen-store view', '/inventory/purchase-orders?tab=kitchen-stores', 'kitchen-stores'],
     ['Inventory purchase orders', '/inventory/purchase-orders?tab=purchase-orders', 'purchase-orders'],
-    ['catalogue by product', '/suppliers?tab=catalogue', 'catalogue'],
+    // association_docs#234: «حسب الصنف» is gone, its address opens the items.
+    ['catalogue by product', '/suppliers?tab=catalogue', 'items'],
   ]) {
-    const holder = tab === 'catalogue' && !imClaims.permissions.includes('Inventory.SupplierProducts.View') ? adm : im;
+    const holder = tab === 'items' && !imClaims.permissions.includes('Inventory.Products.View') ? adm : im;
     await visit(holder.page, url);
     const st = await hubState(holder.page);
     reach.push([label, holder.role, url, st.tab === tab && st.panel]);

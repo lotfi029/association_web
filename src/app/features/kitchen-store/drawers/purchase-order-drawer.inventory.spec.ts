@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastBus } from '@util/toast-bus';
-import { ORDER_ID, ORDER_URL, button, control, openOrderWindow, order, orderLine, type } from './order-window.fixture';
+import { ORDER_ID, ORDER_URL, button, control, onTop, openOrderWindow, order, orderLine, type } from './order-window.fixture';
 
 const MANAGE = 'Inventory.PurchaseOrders.Manage';
 const RECEIVE_ENTRY = 'Inventory.StockEntries.Create';
@@ -33,15 +33,15 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
     http.expectOne(ORDER_URL);
   });
 
-  it('a draft starts only after its confirmation, in a centred window', async () => {
+  it('a draft starts only after its confirmation, in a side window on top', async () => {
     const { http, settle } = await openOrderWindow({ side: 'inventory', held: [MANAGE], order: order() });
     expect(document.querySelector('[role="dialog"] h2')!.textContent).toBe('PO_000042 · أمر شراء');
     expect(actions()).toEqual(['بدء التنفيذ', 'طباعة التقرير', 'إلغاء']);
     button('بدء التنفيذ')!.click();
     await settle();
     http.expectNone(`${ORDER_URL}/send`);
-    const confirm = document.querySelector('.ams-dialog')!;
-    expect(confirm.textContent).toContain('مورد الحبوب');
+    expect(document.querySelector('.ams-dialog')).toBeNull();
+    expect(onTop()!.textContent).toContain('مورد الحبوب');
     button('بدء التنفيذ')!.click();
     expect(http.expectOne(`${ORDER_URL}/send`).request.method).toBe('PUT');
   });
@@ -71,7 +71,7 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
     expect(document.querySelector('input[type="number"]')).toBeNull();
     button('استلام في المطبخ')!.click();
     await settle();
-    const dialog = document.querySelector('.ams-dialog')!;
+    const dialog = onTop()!;
     expect(control('كمية أرز', dialog).value).toBe('4');
     expect(control('سعر أرز', dialog).value).toBe('30');
     button('تأكيد الاستلام')!.click();
@@ -105,7 +105,7 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
       await start();
       return { ...shown, start, receive, reread };
     };
-    const dialog = () => document.querySelector('.ams-dialog');
+    const dialog = onTop;
     const alert = () => dialog()?.querySelector('[role="alert"]')?.textContent?.trim();
 
     it('is kept after a lost answer, and is new when the window is opened again', async () => {
@@ -175,7 +175,7 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
     });
     button('استلام في المطبخ')!.click();
     await settle();
-    const dialog = document.querySelector('.ams-dialog')!;
+    const dialog = onTop()!;
     const total = () => [...dialog.querySelectorAll('p')].find((p) => p.textContent!.includes('إجمالي الفاتورة'))!.querySelector('strong')!.textContent!.trim();
     expect(total()).toBe('—');
     type(control('كمية زيت', dialog), '0');
@@ -192,7 +192,7 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
     expect(actions()).toEqual(['إغلاق بما استُلم', 'طباعة التقرير']);
     button('إغلاق بما استُلم')!.click();
     await settle();
-    type(document.querySelector('.ams-reason-dialog textarea')!, 'المورد توقف');
+    type(onTop()!.querySelector('textarea')!, 'المورد توقف');
     button('إغلاق')!.click();
     await settle();
     expect(http.expectOne(`${ORDER_URL}/close-short`).request.body).toEqual({ reason: 'المورد توقف' });

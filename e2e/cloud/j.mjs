@@ -85,9 +85,9 @@ for (const role of ROLES) {
   for (const [from, to] of [
     ['/settings?s=warehouses', '/inventory/setup?tab=warehouses'],
     ['/settings?s=inventory', '/inventory/setup?tab=settings'],
-    ['/inventory/items?tab=uoms', '/inventory/items?tab=uoms'],
-    ['/inventory/items?tab=groups', '/inventory/items?tab=groups'],
-    ['/inventory/items?tab=attributes', '/inventory/items?tab=attributes'],
+    ['/inventory/items?tab=uoms', '/inventory/setup?tab=uoms'],
+    ['/inventory/items?tab=groups', '/inventory/setup?tab=groups'],
+    ['/inventory/items?tab=attributes', '/inventory/setup?tab=attributes'],
   ]) {
     const at = await visit(page, from);
     if (at !== to) fail(`redirect ${from} → ${at} (want ${to})`);

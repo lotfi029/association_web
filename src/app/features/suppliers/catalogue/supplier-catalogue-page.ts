@@ -51,6 +51,9 @@ const NOTES_MAX = 500;
  *
  * Every button and every call is gated on the exact permission the endpoint requires, so no
  * action ever 403s. Names always resolve through `ReferenceStore` — never shown as a GUID.
+ *
+ * association_docs#234: no page opens it now («حسب الصنف» left the menu, and its address opens the items). The supplier's
+ * window links, unlinks and sets the preferred one; by item, that comes with the item's «الموردون» (association_docs#235).
  */
 @Component({
   selector: 'app-supplier-catalogue-page',

@@ -123,14 +123,14 @@ try {
   const tr = new URL(admin.page.url()).searchParams;
   proof.check('the INV2 key transfers lands on the ledger filtered to transfers', tr.get('r') === 'stock-ledger' && tr.get('f.voucherType') === 'StockTransfer', admin.page.url());
 
-  // 2 — «الأرصدة والحركة»
+  // 2 — «الأرصدة والحركة» is two reports now (association_docs#234)
   await visit(admin.page, '/inventory/stock?tab=transactions');
   await settle(admin.page);
-  const ledTab = await text(admin.page.locator('main'));
-  proof.check('/inventory/stock?tab=transactions → the embedded ledger, no reports breadcrumb', ledTab.includes('دفتر حركة المخزون') && (await admin.page.locator('.rshell__crumbs').count()) === 0, '');
+  const reportAt = () => new URL(admin.page.url()).searchParams.get('r');
+  proof.check('/inventory/stock?tab=transactions → the ledger report', reportAt() === 'stock-ledger' && (await text(admin.page.locator('main'))).includes('دفتر حركة المخزون'), admin.page.url());
   await visit(admin.page, '/inventory/stock');
   await settle(admin.page);
-  proof.check('the balances tab embeds stock-balance', (await text(admin.page.locator('main'))).includes('أرصدة المخزون'), '');
+  proof.check('/inventory/stock → the balance report', reportAt() === 'stock-balance' && (await text(admin.page.locator('main'))).includes('أرصدة المخزون'), admin.page.url());
   await admin.page.screenshot({ path: `${SHOTS}w5-stock-tabs.png` });
 
   // 3 — the dashboard

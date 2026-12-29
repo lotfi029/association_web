@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
@@ -30,7 +30,7 @@ import type {
 } from '@ui/report-shell/report-view-model';
 import { LowStockOrder } from './low-stock-order';
 import { lowStockOrdering } from './low-stock-ordering';
-import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport } from './report-registry';
+import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport, inventoryReportReaders } from './report-registry';
 import { enumOptions } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import type { SortValue } from '@util/sort-rows';
@@ -77,6 +77,7 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
       [query]="query"
       [status]="status()"
       [error]="resultError()"
+      [blocked]="blocked()"
       [moduleId]="category.id"
       [moduleLabel]="category.label"
       [icon]="category.icon"
@@ -85,7 +86,6 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
       [exportProgress]="exportProgress()"
       [exportError]="exportError()"
       [readAll]="readAll"
-      [embedded]="!!fixedKey()"
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
     >
@@ -118,13 +118,15 @@ export class InventoryReportsPage {
     initialValue: this.route.snapshot.queryParamMap,
   });
   /** Hosted by the Reports hub (`/reports?m=inventory&r=<key>`); `:key` is the pre-v2 `/inventory/reports/:key` form. */
-  /** INV3-W5: «الأرصدة والحركة» embeds one report by key (its own filters still live in the URL). */
-  readonly fixedKey = input<string | null>(null);
-  protected readonly reportKey = computed(
-    () =>
-      this.fixedKey() ?? this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'stock-balance',
-  );
+  protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'stock-balance');
   protected readonly report = computed(() => findInventoryReport(this.reportKey()));
+
+  /** The tab also opens for who may run only some of its reports, so each is asked about here. */
+  private readonly allowed = computed(() => {
+    const def = this.report();
+    return !!def && this.permissions.hasAny(inventoryReportReaders(def));
+  });
+  protected readonly blocked = computed(() => (this.report() && !this.allowed() ? 'هذا التقرير لمن يملك صلاحية عرضه.' : null));
 
   protected readonly ctx = computed<ReportCtx>(() => ({ referenceStore: this.referenceStore, applied: this.query.applied() }));
 
@@ -198,7 +200,7 @@ export class InventoryReportsPage {
   });
 
   private readonly filterVms = computed<readonly ReportFilterVm[]>(() =>
-    (this.report()?.filters ?? []).map((f) => {
+    (this.allowed() ? (this.report()?.filters ?? []) : []).map((f) => {
       const kind = shellKind(f.kind);
       const options = kind === 'select' ? this.optionsFor(f.kind) : undefined;
       return {
@@ -220,15 +222,7 @@ export class InventoryReportsPage {
   /** Every required filter has a value in the URL. */
   protected readonly canRun = computed(() => {
     const def = this.report();
-    if (!def) return false;
-    if (def.permission && !this.permissions.has(def.permission)) return false;
-    // INV3-W5 (AF-7): a report the hub lists under Reports.View also runs for its `alsoAllowed` (the embedded balance/ledger).
-    if (
-      !def.permission &&
-      def.alsoAllowed &&
-      !this.permissions.hasAny(['Inventory.Reports.View', ...def.alsoAllowed])
-    )
-      return false;
+    if (!def || !this.allowed()) return false;
     const applied = this.query.applied();
     return def.requires.every((p) => !!applied[p]);
   });

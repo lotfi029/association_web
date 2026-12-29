@@ -16,7 +16,7 @@ import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 
 /**
- * PNK: «الفئات» in «إعداد المخزون» — warehouse categories (`/api/inventory/warehouse-categories`, inactive included). A
+ * PNK: «الفئات» in the inventory's «الإعدادات» — warehouse categories (`/api/inventory/warehouse-categories`, inactive included). A
  * category marked «خارج المخزون الرئيسي» keeps its warehouses out of the main stock lists and reports unless named. The
  * code is the server's; the seeded «عام» can't be deactivated. Read `Warehouses.View`, every write `Warehouses.Update`.
  */

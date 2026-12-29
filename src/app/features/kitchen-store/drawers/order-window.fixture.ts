@@ -58,7 +58,8 @@ export async function openOrderWindow(options: {
   readonly stores?: readonly { readonly id: string; readonly nameAr: string }[];
 }): Promise<OrderWindow> {
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
-  const placement: WindowPlacement = options.side === 'kitchen' ? 'side' : 'centre';
+  // The routes of both sides open their windows at the side (`app.pages.ts`).
+  const placement: WindowPlacement = 'side';
   TestBed.configureTestingModule({ providers: [provideRouter([]), ...orderProviders(options.held), { provide: AMS_WINDOW_PLACEMENT, useValue: placement }] });
   const fixture = TestBed.createComponent(PurchaseOrderDrawer);
   fixture.componentRef.setInput('side', options.side);
@@ -79,6 +80,11 @@ export async function openOrderWindow(options: {
 
 const visible = (root: ParentNode, text: string): HTMLButtonElement | undefined =>
   [...root.querySelectorAll('button')].find((b) => b.textContent!.trim() === text);
+
+/** The window open on top of the order's own (a confirmation, a reason, a receipt), or null. */
+export function onTop(): HTMLElement | null {
+  return [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].slice(1).at(-1) ?? null;
+}
 
 /** The button that reads `text` in the topmost window that has one. */
 export function button(text: string): HTMLButtonElement | null {

@@ -20,6 +20,8 @@ describe('InventoryReportsPage', () => {
   let answer: (req: HttpRequest<unknown>) => Reply | null;
   let calls: HttpRequest<unknown>[];
   let denied: readonly string[];
+  /** The one or few permissions the person holds; null: all but `denied`. */
+  let only: readonly string[] | null;
   let opened: RecordRef[];
   let print: ReturnType<typeof vi.spyOn>;
 
@@ -27,6 +29,7 @@ describe('InventoryReportsPage', () => {
     answer = () => null;
     calls = [];
     denied = [];
+    only = null;
     opened = [];
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
@@ -35,7 +38,7 @@ describe('InventoryReportsPage', () => {
       if (req.url === '/api/inventory/warehouses/mine') return of(new HttpResponse({ body: { hasAll: false, canOperateAll: false, warehouses: [] } }));
       return answer(req) ?? NEVER;
     };
-    const has = (p: string) => !denied.includes(p);
+    const has = (p: string) => (only ? only.includes(p) : !denied.includes(p));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'reports', component: InventoryReportsPage }]),
@@ -61,6 +64,31 @@ describe('InventoryReportsPage', () => {
     return { harness, el, settle, button };
   };
   const address = () => TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams;
+
+  it.each([
+    ['issues-by-family', 'Inventory.Stock.View'],
+    ['receipts-by-supplier', 'Inventory.Transactions.View'],
+    ['stock-ledger', 'Inventory.Stock.View'],
+    ['stock-balance', 'Inventory.Transactions.View'],
+    ['lendings', 'Inventory.Stock.View'],
+  ])('ticket 234: %s is refused in words to a holder of %s only, and nothing is asked for', async (report, held) => {
+    only = [held];
+    const { el } = await open(`r=${report}`);
+    expect(el.textContent).toContain('هذا التقرير لمن يملك صلاحية عرضه.');
+    expect(el.querySelector('[data-filter]')).toBeNull();
+    expect(calls.map((c) => c.url)).toEqual([]);
+  });
+
+  it.each([
+    ['stock-balance', 'Inventory.Stock.View', '/api/inventory/reports/stock-balance'],
+    ['low-stock', 'Inventory.Stock.View', '/api/inventory/reports/low-stock'],
+    ['stock-ledger', 'Inventory.Transactions.View', '/api/inventory/reports/stock-ledger'],
+  ])('ticket 234: %s runs for a holder of %s only', async (report, held, url) => {
+    only = [held];
+    const { el } = await open(`r=${report}&pageSize=20`);
+    expect(calls.map((c) => c.url)).toContain(url);
+    expect(el.textContent).not.toContain('لمن يملك صلاحية عرضه');
+  });
 
   it('every report opens with exactly its own filters in the row, required first', async () => {
     const { harness, el, settle } = await open('r=stock-balance');

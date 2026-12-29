@@ -86,18 +86,6 @@ export class InventoryDashboardPage {
     return !!t && tabAllowed(t, this.has);
   }
 
-  protected readonly canReports = computed(() => this.has('Inventory.Reports.View'));
-  /** Where «عرض الكل» of the below-minimum list goes: the report, else the balances tab filtered. */
-  protected readonly lowStockLink = computed<{
-    path: string;
-    query: Record<string, string>;
-  } | null>(() => {
-    const report: Record<string, string> = { m: 'inventory', r: 'low-stock' };
-    const balance: Record<string, string> = { tab: 'balance', 'f.belowMinimum': 'true' };
-    if (this.canReports()) return { path: '/reports', query: report };
-    return this.tabOpen('stock', 'balance') ? { path: '/inventory/stock', query: balance } : null;
-  });
-
   /** «بانتظار الإجراء»: the API's drafts per type (only types the caller may open) and the transfers in transit. */
   protected readonly drafts = computed(() => {
     const d = this.d();

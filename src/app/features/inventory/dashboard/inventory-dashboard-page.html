@@ -52,11 +52,9 @@
           <div class="ov-head">
             <h2 id="inv-low-h">تحت الحد الأدنى</h2>
             <span class="ov-count num">{{ num(d.belowMinimum) }}</span>
-            @if (lowStockLink(); as link) {
-              <a class="ov-more" [routerLink]="link.path" [queryParams]="link.query"
-                >عرض الكل<ams-icon name="chevronL" [size]="14"
-              /></a>
-            }
+            <a class="ov-more" routerLink="/reports" [queryParams]="{ m: 'inventory', r: 'low-stock' }"
+              >عرض الكل<ams-icon name="chevronL" [size]="14"
+            /></a>
           </div>
           @if (lowRows().length) {
             <ul class="ov-rows">

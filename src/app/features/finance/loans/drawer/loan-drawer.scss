@@ -11,7 +11,7 @@
 
 .ln-figures {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); // an amount in the millions stays on one line
   gap: var(--s2);
   margin: var(--s3) 0 var(--s4);
 
@@ -31,7 +31,6 @@
     font-size: var(--fs-card);
     font-weight: 700;
     color: var(--heading);
-    overflow-wrap: anywhere;
   }
 }
 
@@ -70,6 +69,8 @@
   }
 
   .ln-figures {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
     > div {
       padding: var(--s2);
     }

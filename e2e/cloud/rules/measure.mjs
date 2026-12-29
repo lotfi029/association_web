@@ -3,7 +3,8 @@
 // to 900px wide. A fault is made by `l.fault(rule, element, 'what is wrong')`.
 // The numbers stand here and, for the letters, in `ink.mjs`.
 import { look } from './look.mjs';
-import { figures, rows, titles } from './rows.mjs';
+import { cells, figures, rows, titles } from './rows.mjs';
+import { press } from './windows.mjs';
 
 /** 38 for a button and a field; 32 too inside a row or a pager; 44 up to 900px. A tab 44, a menu item 40. An icon alone: square. */
 export function heights(l, w) {
@@ -56,12 +57,14 @@ export function cut(l) {
       // Whatever hides the end of the text, up to the part itself and a little above it. A strip that scrolls cuts nothing.
       let at = node.parentElement;
       let hidden = null;
+      let below = false; // in a part that scrolls down: what is under its end is reached, not cut
       for (let up = 0; at && at !== document.body && up < 8; up++, at = at.parentElement) {
         const s = l.css(at);
         const b = l.box(at);
         if (/auto|scroll/.test(s.overflowX)) break;
         if (/hidden|clip/.test(s.overflowX) && (r.left < b.left - 1 || r.right > b.right + 1)) hidden = 'cut at the side';
-        if (/hidden|clip/.test(s.overflowY) && !/auto|scroll/.test(s.overflowY) && r.bottom > b.bottom + 3) hidden = 'cut at the bottom';
+        if (/auto|scroll/.test(s.overflowY)) below = true;
+        if (!below && /hidden|clip/.test(s.overflowY) && r.bottom > b.bottom + 3) hidden = 'cut at the bottom';
         if (at === el && !hidden && pressed.includes(el) && (r.left < b.left - 1 || r.right > b.right + 1)) hidden = 'wider than its part';
         if (hidden) break;
       }
@@ -174,14 +177,26 @@ export function main(l, w) {
     return out;
   }
 
+  /** The last button of the title's row: from the title up to the first box that holds a button on its line, and no further than its card. */
+  const beside = (title, place) => {
+    const row = { r: l.box(title) };
+    for (let up = title.parentElement; up && place.contains(up) && !(l.painted(up) && up !== place && up.offsetHeight >= 56); up = up.parentElement) {
+      const there = buttons.filter((c) => up.contains(c.el) && !c.row && level(c, row));
+      if (there.length) return there.reduce((a, b) => (b.r.left < a.r.left ? b : a));
+    }
+    return null;
+  };
+
   // A page has one place for it. The catalogue of parts shows many tops of a page: each of them is one.
-  const places = w.page === 'design-system' ? l.root.querySelectorAll('ams-page-header, ams-record-top, ams-module-home, ams-list-frame') : [l.root.querySelector('main') ?? l.root];
+  const places = w.page === 'design-system' ? l.root.querySelectorAll('ams-page-header, ams-record-top, ams-module-home, ams-list-frame, ams-page-frame') : [l.root.querySelector('main') ?? l.root];
   for (const place of places) {
     const mains = l.mains(place);
     for (const c of mains.slice(1)) out.push(l.fault('main', c.el, `a second main button; the first is «${mains[0].name}»`));
-    const first = mains[0];
     const title = [...place.querySelectorAll('h1')].find(l.visible);
-    if (!first || !title) continue;
+    if (!title) continue;
+    // With no main button the last of the others ends the row, at the same edge.
+    const first = mains[0] ?? (w.touch ? null : beside(title, place));
+    if (!first) continue;
     if (w.touch) {
       if (w.page === 'design-system') continue; // there the phone's place is inside a sample, not on the screen
       const room = l.floor - first.r.bottom;
@@ -223,7 +238,7 @@ export function letters(l, w) {
 }
 
 /** Every rule that is measured, in the order of the report. A new one is added here and broken once in `self-test.mjs`. */
-export const RULES = { heights, row, rows, titles, field, cut, cards, figures, touch, main, window: window_ };
+export const RULES = { heights, row, rows, cells, titles, field, cut, cards, figures, touch, main, window: window_ };
 /** `letters` needs a picture too, and `scrolling` has a file of its own (`scrolling.mjs`). */
 export const RULE_NAMES = ['letters', ...Object.keys(RULES), 'scrolling'];
 
@@ -235,6 +250,7 @@ export const inPage = (more = {}) => {
     const letters = ${letters};
     const rules = {${rules}};
     const seen = () => look([...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter((d) => d.getBoundingClientRect().height > 0).at(-1) ?? document.body);
+    window.__press = (what) => (${press})({ look, what });
     window.__letters = (w) => letters(seen(), w);
     window.__measure = (w) => {
       const l = seen();

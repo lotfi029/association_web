@@ -19,6 +19,8 @@
 }
 
 .ams-kpi__value {
+  align-self: flex-start; // at the start like its name: a bare number is written left to right and stood at the other side
+  max-width: 100%;
   font-family: var(--font-num);
   // A long amount («330,000.00 ج.م.») shrinks with the card instead of spilling out of it.
   font-size: clamp(var(--fs-card), 2.2vw, var(--fs-kpi));

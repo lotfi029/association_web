@@ -82,14 +82,14 @@ const toThousandth = (n: number | null): number | null => (n === null ? null : M
                 @if (r.editable || r.removable) {
                   <div class="row__end no-print">
                     @if (r.changed) {
-                      <ams-button variant="primary" size="sm" [disabled]="edits.busy()" (click)="save(r.x, r.typed)">حفظ</ams-button>
-                      <ams-button variant="ghost" size="sm" [disabled]="edits.busy()" (click)="edits.forget(r.x.id)">تراجع</ams-button>
+                      <ams-button variant="primary" [disabled]="edits.busy()" (click)="save(r.x, r.typed)">حفظ</ams-button>
+                      <ams-button variant="ghost" [disabled]="edits.busy()" (click)="edits.forget(r.x.id)">تراجع</ams-button>
                     }
                     @if (r.editable) {
-                      <ams-button variant="ghost" size="sm" [expanded]="edits.opened() === r.x.id" (click)="edits.toggle(r.x.id)">النوع والسبب والتحميل</ams-button>
+                      <ams-button variant="ghost" [expanded]="edits.opened() === r.x.id" (click)="edits.toggle(r.x.id)">النوع والسبب والتحميل</ams-button>
                     }
                     @if (r.removable) {
-                      <ams-button variant="ghost" size="sm" [disabled]="edits.busy()" (click)="edits.askRemove(r.x.id)">إزالة</ams-button>
+                      <ams-button variant="ghost" [disabled]="edits.busy()" (click)="edits.askRemove(r.x.id)">إزالة</ams-button>
                     }
                   </div>
                 }
@@ -149,9 +149,9 @@ const toThousandth = (n: number | null): number | null => (n === null ? null : M
             }
           }
           <div class="row__end">
-            <ams-button variant="ghost" size="sm" [expanded]="edits.opened() === NEW_ROW" (click)="edits.toggle(NEW_ROW)">النوع والسبب والتحميل</ams-button>
+            <ams-button variant="ghost" [expanded]="edits.opened() === NEW_ROW" (click)="edits.toggle(NEW_ROW)">النوع والسبب والتحميل</ams-button>
             @if (edits.opened() === NEW_ROW && store.seesCost()) {
-              <ams-button variant="ghost" size="sm" [disabled]="previewing()" (click)="loadPreview()">معاينة القيمة</ams-button>
+              <ams-button variant="ghost" [disabled]="previewing()" (click)="loadPreview()">معاينة القيمة</ams-button>
             }
           </div>
           @if (edits.why(NEW_ROW); as why) {

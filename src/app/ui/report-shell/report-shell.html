@@ -136,6 +136,20 @@
 
 <p class="sr-only" role="status">{{ noMatch() ? noMatchText + '. ' + noMatchHint : '' }}</p>
 
+<!-- The report's figures: over the rows that move on a page frame, and with them on a phone and on paper. -->
+<ng-template #figures>
+  @if (v.metrics?.length) {
+    <div class="rshell__metrics ams-figures">
+      @for (m of v.metrics; track m.label) {
+        <ams-metric [label]="m.label" [value]="m.value" [detail]="m.detail ?? ''" />
+      }
+    </div>
+  }
+</ng-template>
+@if (figuresStay()) {
+  <ng-container [ngTemplateOutlet]="figures" />
+}
+
 <!-- The rows and their pager. On a page frame the rows scroll between what is above and the pager, under their column titles. -->
 <div class="rshell__main">
 <!-- Here in every state, so the rows that fit are known before the first are asked for. -->
@@ -159,12 +173,8 @@
 } @else if (status() === 'ready') {
   <ams-print-page [title]="v.title" [subtitle]="printLine()">
     <div class="rshell__view" data-testid="report-view" [attr.data-report-view]="v.key">
-      @if (v.metrics?.length) {
-        <div class="rshell__metrics ams-figures">
-          @for (m of v.metrics; track m.label) {
-            <ams-metric [label]="m.label" [value]="m.value" [detail]="m.detail ?? ''" />
-          }
-        </div>
+      @if (!figuresStay()) {
+        <ng-container [ngTemplateOutlet]="figures" />
       }
       @if (noMatch()) {
         <div class="rshell__state" data-testid="report-no-match">

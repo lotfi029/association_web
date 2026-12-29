@@ -3,6 +3,7 @@
 }
 .lookup__note,
 .lookup__preview {
+  contain: inline-size; // a long name is cut, and does not widen the form
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);

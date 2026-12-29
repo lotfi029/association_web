@@ -66,7 +66,7 @@ import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/
 import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
 import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { storeProductPicker, uomOptions } from './store-product-search';
-import { mediaSignal } from '@util/media';
+import { Paper } from '@util/paper';
 import { safeHttpResource } from '@util/safe-resource';
 
 /** A store the new PO can be for. */
@@ -438,7 +438,7 @@ export class PurchaseOrderDrawer {
     });
   }
 
-  private readonly onPaper = mediaSignal('print');
+  private readonly onPaper = inject(Paper).on;
   /** The estimates only when there are any, and the button only on a draft of who may change it, never on paper. */
   protected readonly lineColumns = computed<readonly TableColumn[]>(() => [
     { key: 'item', label: 'الصنف', stackRole: 'main' },

@@ -22,6 +22,7 @@ const RULES: Readonly<Record<RulesOf, readonly Rule[]>> = {
     { id: 'weight', number: '400 · 500 · 700', says: 'ثلاثة أوزان فقط.' },
     { id: 'cut', number: '0', says: 'عدد الكلمات المقصوصة في الأزرار والتبويبات والقوائم والعناوين وأسماء الحقول: صفر.' },
     { id: 'contrast', number: '4.5 : 1', says: 'أقل تباين بين النص وخلفيته.' },
+    { id: 'line-length', number: '80', says: 'فقرة النص وحدها محدودة العرض: نحو 80 حرفًا في السطر. غيرها يأخذ عرض الشاشة كله.' },
     { id: 'numbers', number: '0', says: 'أرقام العمود كلها عند حافة واحدة، بلا أي فرق. النص يبدأ من اليمين، ولا يتوسط إلا في الزر والتبويب والشارة والرسالة الفارغة.' },
   ],
   space: [{ id: 'space', number: '4 · 8 · 12 · 16 · 24 · 32 · 40 · 48', says: 'كل مسافة من هذه الأرقام: 16 بين البطاقات، و16 أو 24 داخل البطاقة. لا 20.' }],
@@ -46,19 +47,24 @@ const RULES: Readonly<Record<RulesOf, readonly Rule[]>> = {
   row: [
     { id: 'row-height', number: '1', says: 'ارتفاع واحد لكل صفوف القائمة، والمحتوى في وسطه.' },
     { id: 'row-name', number: '1', says: 'الاسم الطويل سطر واحد ينتهي بـ «…»، ويظهر كاملًا في السجل.' },
+    { id: 'rows-fit', number: '5', says: 'تظهر الصفوف التي تتسع لها النافذة. إذا اتسعت لأقل من 5، أو طُلب أكثر، تحركت الصفوف وحدها داخل القائمة.' },
+    { id: 'titles', number: '0', says: 'عناوين الأعمدة ثابتة فوق الصفوف المتحركة: تتحرك بصفر.' },
+    { id: 'loading', number: '0', says: 'التحميل يأخذ مكان البيانات نفسه: لا يتحرك شيء حين تصل.' },
   ],
   card: [
     { id: 'cards', number: '1', says: 'البطاقات المتجاورة بعرض واحد وتبدأ عند خط واحد. أكبر فرق 1.' },
+    { id: 'card-save', number: '1', says: 'زر الحفظ في البطاقة أسفلها، في أول السطر.' },
     { id: 'figures', number: '3', says: 'صناديق الأرقام متساوية، ولا أكثر من 3 في الصف على الهاتف.' },
   ],
   window: [
     { id: 'fixed', number: '0', says: 'العنوان في أعلى النافذة والأزرار في أسفلها: يتحركان بصفر، والمحتوى وحده يتحرك.' },
     { id: 'foot', number: '1 · 2 · 3', says: 'الزر الأساسي أولًا، ثم غيره، ثم «إلغاء» أو «إغلاق» في الآخر.' },
     { id: 'danger', number: '0', says: 'عدد الأزرار الخطرة في مكان الزر الأساسي صفر: يبقى المكان الأول خاليًا، ويقف هو بجانب «إلغاء».' },
-    { id: 'narrow', number: '360', says: 'أضيق نافذة 360. ما كان متجاورًا يصير تحت بعضه، ولا يُقص شيء.' },
+    { id: 'narrow', number: '0', says: 'ما يُقص حين تضيق النافذة: صفر. ما كان متجاورًا يصير تحت بعضه.' },
   ],
   page: [
     { id: 'fit', number: '100%', says: 'الصفحة بطول النافذة وعرضها تمامًا، ولا تتحرك في أي اتجاه.' },
+    { id: 'home', number: '3 · 2 · 1', says: 'الصفحة الأولى في نافذة صغيرة: أعمدة أكثر إن اتسع العرض، ثم صفوف أقل في كل قسم مع «عرض الكل»، ثم تتحرك الأقسام داخل مساحتها.' },
     { id: 'one-scroll', number: '1', says: 'منطقة واحدة تتحرك تحت المؤشر، ولا منطقة متحركة داخل أخرى.' },
   ],
 };
@@ -101,6 +107,9 @@ const RULES: Readonly<Record<RulesOf, readonly Rule[]>> = {
         }
         @case ('contrast') {
           <span [style.color]="wrong ? 'var(--text-4)' : 'var(--text-2)'">آخر حركة أمس</span>
+        }
+        @case ('line-length') {
+          <span class="s-lines" [class.s-lines--wrong]="wrong"><i></i><i></i><i></i></span>
         }
         @case ('numbers') {
           <span class="s-numbers num" [class.s-numbers--wrong]="wrong" dir="ltr"><span>1,250.00</span><span>75.50</span><span>9.00</span></span>
@@ -166,6 +175,18 @@ const RULES: Readonly<Record<RulesOf, readonly Rule[]>> = {
             <li [style.block-size]="wrong ? 'auto' : null"><span [class.ams-row__name]="!wrong">مخزن المواد الجافة والبقوليات والحبوب والزيوت بقرية سنورس الجديدة بجوار المسجد الكبير</span></li>
           </ul>
         }
+        @case ('rows-fit') {
+          <span class="s-screen s-list"><b></b>@for (n of five; track n) {<i></i>}@if (wrong) {<i></i><i></i>}<u></u></span>
+        }
+        @case ('titles') {
+          <span class="s-screen s-list">@if (!wrong) {<b></b>}<i></i><i></i><i></i>@if (wrong) {<i></i>}</span>
+        }
+        @case ('loading') {
+          <span class="s-screen s-list"><b></b>@if (wrong) {<i class="s-short"></i>} @else {<i></i><i></i><i></i>}</span>
+        }
+        @case ('card-save') {
+          <span class="s-card"><ams-field label="الحد الأدنى" />@if (wrong) {<span class="s-line"><span class="s-push"></span><ams-button variant="primary">حفظ</ams-button></span>} @else {<ams-button variant="primary">حفظ</ams-button>}</span>
+        }
         @case ('cards') {
           <span class="s-cards"><i></i><i [style.flex]="wrong ? '2 1 0' : null" [style.margin-block-start.px]="wrong ? 14 : null"></i></span>
         }
@@ -193,6 +214,9 @@ const RULES: Readonly<Record<RulesOf, readonly Rule[]>> = {
         @case ('fit') {
           <span class="s-screen" [class.s-screen--long]="wrong"><i></i></span>
         }
+        @case ('home') {
+          <span class="s-screen" [class.s-screen--long]="wrong"><span class="s-home"><i></i><i></i>@if (wrong) {<i></i><i></i><i></i>}</span></span>
+        }
         @case ('one-scroll') {
           <span class="s-screen"><i class="s-bar">@if (wrong) {<i class="s-bar"></i>}</i></span>
         }
@@ -204,6 +228,7 @@ export class DsRules {
   readonly of = input.required<RulesOf>();
   protected readonly rules = computed(() => RULES[this.of()]);
   protected readonly names = ['سكر', 'زيت عباد الشمس'] as const;
+  protected readonly five = [1, 2, 3, 4, 5] as const;
   protected readonly tabs = [
     { id: 'now', label: 'الآن' },
     { id: 'log', label: 'السجل' },

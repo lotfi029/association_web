@@ -14,10 +14,8 @@ import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective } from '@ui/table/table';
 import { formatDateOnly } from '@util/date';
-import { figuresRoll } from './spn-figures';
 import { spnTable } from './spn-table';
 import { AmsButton } from '@ui/button/button';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
@@ -29,7 +27,7 @@ import { EXPORT_FORMATS, spnLabel, sponsorshipStatusVariant } from './spn-shared
 /** SPN «لوحة الكفالات» (`GET /api/spn/dashboard`): the totals and one row per sponsorship, filtered current / upcoming / late. */
 @Component({
   selector: 'app-spn-dashboard',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsKpiRow, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, AmsSegmented],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsField, AmsKpiRow, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, AmsSegmented],
   template: `
     <ams-page-frame>
     <ams-list-frame
@@ -37,7 +35,7 @@ import { EXPORT_FORMATS, spnLabel, sponsorshipStatusVariant } from './spn-shared
       testId="spn-dashboard"
       [loading]="data.isLoading()"
       [failed]="!!data.error()"
-      [rowCount]="page().rows.length || (rolls() && data.value() ? 1 : 0)"
+      [rowCount]="page().rows.length"
       errorMessage="تعذّر تحميل اللوحة."
       emptyTitle="لا كفالات في هذا العرض."
       (retried)="data.reload()"
@@ -50,19 +48,13 @@ import { EXPORT_FORMATS, spnLabel, sponsorshipStatusVariant } from './spn-shared
           }
         </span>
       }
-      @if (!rolls()) {
-        <ams-kpi-row listFigures class="figures" [items]="kpis()" label="مؤشرات الكفالات" />
-      }
+      <ams-kpi-row listFigures class="figures" [items]="kpis()" label="مؤشرات الكفالات" />
       <div class="view" listChosen>
         <ams-segmented label="العرض" [options]="filterOptions" [(value)]="filter" />
         @if (filter() === 'upcoming') {
           <ams-field kind="number" label="خلال (يوم)" [(value)]="days" />
         }
       </div>
-      @if (rolls()) {
-        <ams-kpi-row class="rolls" [items]="kpis()" label="مؤشرات الكفالات" />
-      }
-      @if (page().rows.length) {
       <ams-paged-table
         data-testid="spn-dashboard-rows"
         label="الكفالات"
@@ -87,9 +79,6 @@ import { EXPORT_FORMATS, spnLabel, sponsorshipStatusVariant } from './spn-shared
         </ng-template>
         <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="statusVariant(row.status)">{{ label('spnSponsorshipStatus', row.status) }}</ams-pill></ng-template>
       </ams-paged-table>
-      } @else {
-        <ams-empty message="لا كفالات في هذا العرض." />
-      }
     </ams-list-frame>
     </ams-page-frame>
   `,
@@ -119,7 +108,6 @@ export class SpnDashboardTab {
   private readonly params = computed(() => ({ filter: this.filter() as SpnDashboardFilter, days: this.filter() === 'upcoming' ? (this.days() ?? 30) : null }));
   protected readonly data = safeRxResource({ params: () => this.params(), stream: ({ params }) => this.api.dashboard(params) });
 
-  protected readonly rolls = figuresRoll();
   private readonly rows = computed(() => this.data.value()?.rows ?? []);
   protected readonly paging: PagingQuery = new PagingQuery(() => [this.filter(), this.days()], {
     total: (): number => this.rows().length,

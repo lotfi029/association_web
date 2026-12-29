@@ -37,9 +37,8 @@
 .section { margin-inline-end: var(--s2); color: var(--heading); font-weight: 700; }
 .link { color: var(--accent-fg); font-weight: 700; }
 
-// The figures that move with the rows (`spn-figures.ts`), what stands over a list, and what a report is asked for.
+// The figures of a list, what stands over it, and what a report is asked for.
 .figures { display: block; margin-bottom: var(--s4); }
-.rolls { display: block; padding: var(--s4); }
 .view { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); margin-bottom: var(--s4); }
 .choices, .results { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
 
@@ -61,11 +60,6 @@
   :is(.ams-cell, .ams-row__name, .ams-row__sub) { display: block; text-overflow: ellipsis; white-space: nowrap; }
 }
 .even ::ng-deep .ams-table-cards :is(.ams-cell, .ams-row__name, .ams-row__sub) { display: block; overflow: visible; }
-
-// «المطلوب الآن» shows fewer rows in each card until the window holds them (`ams-page-frame` `sectionRows`).
-@for $rows from 1 through 9 {
-  .ams-frame[data-rows='#{$rows}'] ::ng-deep [frameRows] :is(tbody > tr, .ams-table-cards > *):nth-child(n + #{$rows + 1}) { display: none; }
-}
 
 // BRD: one sponsorship - in its window the blocks follow each other; on its page (`sp-body--page`) they are cards in
 // two columns (the money and the tables | the data and the history), stacked below the tablet width.

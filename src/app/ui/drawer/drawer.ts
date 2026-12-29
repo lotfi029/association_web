@@ -1,18 +1,21 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, effect, ElementRef, inject, input, model, output, signal, type TemplateRef, untracked, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, model, output, type Provider, signal, type TemplateRef, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
-import { AMS_PAGE_FRAME, givesFrame } from '@ui/page-frame/page-frame';
+import { AMS_PAGE_AROUND, AMS_PAGE_FRAME, givesFrame } from '@ui/page-frame/page-frame';
 import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
 import { AmsTabs } from '@ui/tabs/tabs';
 import { AMS_DRAWER_PAGE, DrawerTab } from './drawer-page';
 import { createWindowSize, OPEN_PAGE_HINT, WIN, WindowInitialSize } from './window-size';
 
 export { AMS_DRAWER_PAGE, AmsDrawerPage, type DrawerPageHost, type DrawerTab } from './drawer-page';
+
+/** What a window gives its content: nothing in it is a part of the page under the window. */
+export const NOT_THE_PAGE: Provider[] = [AMS_DRAWER_PAGE, AMS_PAGE_FRAME, AMS_PAGE_AROUND].map((provide) => ({ provide, useValue: null }));
 
 let drawerIds = 0;
 
@@ -47,7 +50,7 @@ export interface DrawerChip {
   selector: 'ams-drawer',
   imports: [CdkTrapFocus, NgTemplateOutlet, RouterLink, AmsIcon, AmsPill, AmsSegmented, AmsTabs],
   // A drawer opened from inside an inline one is an overlay again, and what is in a window is not on the page's frame.
-  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }, { provide: AMS_PAGE_FRAME, useValue: null }],
+  providers: NOT_THE_PAGE,
   template: `
     <ng-template #body><ng-content /></ng-template>
     <ng-template #figure><ng-content select="[amsDrawerFigure]" /></ng-template>
@@ -151,18 +154,8 @@ export interface DrawerChip {
           }
 
           @if (tabs().length) {
-            <div class="ams-drawer__tabs" role="tablist">
-              @for (tab of tabs(); track tab.id) {
-                <button
-                  type="button"
-                  role="tab"
-                  [attr.aria-selected]="activeTabId() === tab.id"
-                  (click)="activeTabId.set(tab.id)"
-                >
-                  {{ tab.label }}
-                </button>
-              }
-            </div>
+            <!-- The prefix: the page under the window may have tabs of the same names. -->
+            <ams-tabs label="أقسام الملف" idPrefix="win-" [tabs]="tabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" />
           }
 
           <!-- Focusable so the keyboard can scroll a body with no control in it (axe scrollable-region-focusable). -->
@@ -227,7 +220,7 @@ export class AmsDrawer {
   /** NWF (08 header): the title as a link (the need window's family name opens the family). */
   readonly titleLink = input<string | null>(null);
   protected readonly banded = computed(() => this.band() || this.chips().length > 0 || !!this.meta());
-  /** On a phone the band is one line: the title, cut short, beside the buttons; no chips and no meta (the caller says what
+  /** On a phone the band is only the title, whole, beside the buttons; no chips and no meta (the caller says what
    * they say in its body), so the first thing seen at half height is the content. */
   readonly lineOnPhone = input(false);
   protected readonly oneLine = computed(() => this.lineOnPhone() && this.banded() && this.win.mode() === 'phone');

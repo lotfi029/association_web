@@ -25,6 +25,7 @@ import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
 import { BorrowerEdit } from '../borrower/borrower-edit';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
@@ -61,7 +62,7 @@ const PAYMENT_COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-loan-drawer',
-  imports: [
+  imports: [AmsTableCards, 
     AmsButton, AmsCellTemplateDirective, AmsDrawer, AmsFundOffer, AmsLeaveConfirm, AmsMenuButton, AmsOpener, AmsPill, AmsReasonDialog, AmsTable, BorrowerEdit, CollectDialog, LoanAction,
     LoanSheet, NgTemplateOutlet, RouterLink,
   ],

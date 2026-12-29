@@ -61,7 +61,7 @@
     }
   } @else if (cardMode() && stack()) {
     <!-- RD2 (U1): the stacked mode below bp-phone - one card per row laid out by each column's stackRole. -->
-    <div [class.ams-frame-scroll]="scrolls()">
+    <div [class.ams-frame-scroll]="scrolls()" role="region" [attr.aria-label]="label()" [attr.tabindex]="scrolls() ? 0 : null">
     <div class="ams-table-cards ams-table-cards--stack">
       @for (row of rows(); track rowId()(row)) {
         <div
@@ -119,7 +119,7 @@
     </div>
   } @else if (cardMode()) {
     <!-- R3: where the table does not fit, a stacked card list instead of it. -->
-    <div [class.ams-frame-scroll]="scrolls()">
+    <div [class.ams-frame-scroll]="scrolls()" role="region" [attr.aria-label]="label()" [attr.tabindex]="scrolls() ? 0 : null">
     <div class="ams-table-cards">
       @for (row of rows(); track rowId()(row)) {
         <!--
@@ -258,18 +258,11 @@
                 </td>
               }
               @for (col of effectiveColumns(); track col.key) {
-                <td [class]="hideClass(col)">
-                  @if (asList() && col.stackRole === 'action') {
-                    <div class="ams-table__acts"><ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" /></div>
-                  } @else if (asList() && !templateFor(col.key)) {
-                    @let text = cellText()(row, col.key);
-                    <span class="ams-cell" [class.ams-cell--whole]="keptWhole(col, text)" [title]="keptWhole(col, text) ? '' : text">{{ text }}</span>
-                  } @else if (templateFor(col.key); as tpl) {
-                    <ng-container *ngTemplateOutlet="tpl; context: { $implicit: row, row: row }" />
-                  } @else {
-                    {{ cellText()(row, col.key) }}
-                  }
-                </td>
+                @if (col.rowHeader) {
+                  <th scope="row" [class]="hideClass(col)"><ng-container *ngTemplateOutlet="inRow; context: { $implicit: row, col: col }" /></th>
+                } @else {
+                  <td [class]="hideClass(col)"><ng-container *ngTemplateOutlet="inRow; context: { $implicit: row, col: col }" /></td>
+                }
               }
             </tr>
           }
@@ -290,6 +283,18 @@
     </div>
   }
 </div>
+
+<!-- A cell of the table: in a list a plain text is cut on one line, and the buttons of the row stand together. -->
+<ng-template #inRow let-row let-col="col">
+  @if (asList() && col.stackRole === 'action') {
+    <div class="ams-table__acts"><ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" /></div>
+  } @else if (asList() && !templateFor(col.key)) {
+    @let text = cellText()(row, col.key);
+    <span class="ams-cell" [class.ams-cell--whole]="keptWhole(col, text)" [title]="keptWhole(col, text) ? '' : text">{{ text }}</span>
+  } @else {
+    <ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" />
+  }
+</ng-template>
 
 <ng-template #cell let-row let-col="col">
   @if (templateFor(col.key); as tpl) {

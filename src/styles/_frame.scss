@@ -172,9 +172,37 @@
   overflow: visible;
 }
 
-// A report's table has only the button of its columns over it.
-.ams-frame ams-table-group .ams-table-shell__toolbar.ams-table-shell__toolbar {
+// A list's or a report's table has only the button of its columns over it.
+.ams-frame :is(ams-table-group, .ams-table-list) .ams-table-shell__toolbar.ams-table-shell__toolbar:not(.ams-table-shell__toolbar--bare) {
   padding-block: var(--s1);
+}
+
+// A small laptop: the page keeps every part of its top, a little closer, so that more rows are left under it. (Up to 900px wide the room at the
+// page's end is the bottom bar's.)
+@media (min-width: 901px) and (max-height: 700px) {
+  .app-shell__content:has(.ams-frame) {
+    --page-end: var(--s4);
+
+    padding-block: var(--s4);
+  }
+
+  .ams-frame__top.ams-frame__top {
+    gap: var(--s3);
+    margin-bottom: var(--s3);
+  }
+
+  .ams-frame .ams-kpis.ams-kpis {
+    gap: var(--s2);
+  }
+
+  .ams-frame .ams-kpi.ams-kpi {
+    gap: 0;
+    padding: var(--s1) var(--s3);
+  }
+
+  .ams-frame .ams-kpi .ams-kpi__value.ams-kpi__value {
+    font-size: var(--fs-card);
+  }
 }
 
 .ams-frame .rshell__metrics .ams-metric.ams-metric {
@@ -324,9 +352,38 @@
   overflow: visible;
 }
 
+// ─── a list among other things in a record: its pager stays in sight as long as its rows are ─────────────────────────────────
+// (The pager of a list that is the page stands under what moves already, and with a very large text the whole frame moves.)
+.ams-frame:not(.ams-frame--tight) .ams-frame__body ams-pager,
+.ams-drawer__body ams-pager {
+  position: sticky;
+  bottom: calc(-1 * var(--page-end, 0px));
+  z-index: 1;
+  background: var(--surface);
+}
+
+// ─── a table in a window: its column titles stay while the content moves ───────────────────────────────────────────────────────
+// Sticking starts inside the padding of the part that moves, so the titles go back over it. `--stick` is where they stop.
+.ams-drawer__body,
+.ams-dialog__body {
+  --stick: calc(-1 * var(--page-end, 0px));
+
+  .ams-tablewrap.ams-tablewrap {
+    overflow: visible; // it never scrolls to the side: it is cards then
+
+    thead th {
+      top: var(--stick);
+    }
+  }
+}
+
+.ams-drawer--page > .ams-drawer__body {
+  --stick: 0px;
+}
+
 // ─── a home shows fewer rows in each section (`sectionRows`) ─────────────────────────────────────────────────────────────
 @for $rows from 1 through 9 {
-  .ams-frame[data-rows='#{$rows}'] [frameRows] li:nth-child(n + #{$rows + 1}) {
+  .ams-frame[data-rows='#{$rows}'] [frameRows] :is(li, tbody > tr, .ams-table-cards > *):nth-child(n + #{$rows + 1}) {
     display: none;
   }
 }

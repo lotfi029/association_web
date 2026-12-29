@@ -7,6 +7,8 @@ import { answerer, guid, NOW } from './answers.mjs';
 
 /** The three amounts of data, then the two answers that are none: held back, and refused. */
 export const STATES = ['nothing', 'normal', 'much', 'loading', 'failed'];
+/** A normal day of a person who may only read: the buttons of a page are then others, or none. */
+export const READER = 'reader';
 
 const TYPES = {
   '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml',
@@ -14,11 +16,11 @@ const TYPES = {
 };
 const FAILURE = JSON.stringify({ title: 'Server.Error', status: 500, detail: 'تعذّر تحميل البيانات. حاول مرة أخرى.' });
 
-/** A signed-in person with every permission. The app reads `permissions` and `roles` from the token (`permissions/jwt.ts`). */
+/** A signed-in person with these permissions. The app reads `permissions` and `roles` from the token (`permissions/jwt.ts`). */
 function session(permissions) {
   const until = Date.parse(NOW) + 8 * 3_600_000;
   const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const claims = { sub: guid('employee', 0), email: 'name@example.org', name: 'محمود عبد الله', roles: ['Admin'], permissions, exp: Math.floor(until / 1000) };
+  const claims = { sub: guid('employee', 0), email: 'name@example.org', name: 'محمود عبد الله', roles: permissions.some((p) => /\.Manage$/.test(p)) ? ['Admin'] : [], permissions, exp: Math.floor(until / 1000) };
   const at = new Date(until).toISOString();
   return JSON.stringify({ accessToken: `${part({ alg: 'none' })}.${part(claims)}.x`, accessTokenExpiresAt: at, sessionExpiresAt: at, mustChangePassword: false });
 }
@@ -31,10 +33,13 @@ export const everyPermission = (catalog) => {
   return [...new Set(out)];
 };
 
+/** What is left of them for a person who may only read. */
+export const readerOf = (permissions) => permissions.filter((p) => /\.View\w*$/.test(p));
+
 /** `{ url, unknown, close }`: `unknown` collects the reads that had no shape. `signedIn` false answers the sign-in page. */
 export async function serve({ root, shapes, state, permissions, signedIn = true }) {
   if (!existsSync(join(root, 'index.html'))) throw new Error(`no build in ${root}: run npm run build first`);
-  const answer = answerer(structuredClone(shapes), STATES.indexOf(state) < 3 ? state : 'normal');
+  const answer = answerer(structuredClone(shapes), ['nothing', 'much'].includes(state) ? state : 'normal');
   const token = session(permissions);
   const unknown = new Set();
   const files = new Map();

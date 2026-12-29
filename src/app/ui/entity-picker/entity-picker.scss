@@ -106,7 +106,7 @@
   border: 1px solid var(--border-2);
   border-radius: var(--r-input);
   background: var(--subsurface);
-  padding: var(--s1) var(--s3);
+  padding-inline-start: var(--s3);
   font-size: var(--fs-body);
   color: var(--text);
 
@@ -119,10 +119,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  // As high as the field, over its border.
+  flex: none;
+  width: var(--ctl-h-auto);
+  height: var(--ctl-h-auto);
+  margin: -1px;
+  padding: 0;
   background: none;
   border: none;
   color: var(--text-3);
-  padding: var(--s1);
   border-radius: var(--r-btn);
 
   &:hover {

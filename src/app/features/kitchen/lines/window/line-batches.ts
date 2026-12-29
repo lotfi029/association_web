@@ -3,17 +3,18 @@ import { RouterLink } from '@angular/router';
 import { number } from '@core/format/format';
 import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { KitchenMealMove } from '../../shared/meal-move';
 import { LineStore } from './line-store';
 
 /** The meals the line made, and moving ready ones to a warehouse and back (opened from «المزيد»). */
 @Component({
   selector: 'app-kitchen-line-batches',
-  imports: [AmsCard, AmsDate, KitchenMealMove, RouterLink],
+  imports: [AmsTableCards, AmsCard, AmsDate, KitchenMealMove, RouterLink],
   template: `
     <ams-card heading="الدفعات">
       <div class="scroll">
-        <table class="mini" data-testid="line-batches">
+        <table amsCards class="mini" data-testid="line-batches">
           <thead><tr><th>الدفعة</th><th class="n">منتج</th><th class="n">في المطبخ</th><th class="n">في المخازن</th><th>تنتهي</th></tr></thead>
           <tbody>
             @for (b of store.batches(); track b.id) {

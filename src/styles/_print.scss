@@ -74,6 +74,20 @@
     font-weight: 700;
   }
 
+  // A name that is cut on the screen is whole on paper.
+  .ams-print :is(.ams-cell, .ams-row__name, .ams-row__sub, .ams-row__now) {
+    display: block !important;
+    overflow: visible !important;
+    white-space: normal !important;
+  }
+
+  // An `ams-table`'s cell that names its row is a cell like the others.
+  .ams-print .ams-table-row th {
+    background: none !important;
+    color: inherit !important;
+    font-weight: 400;
+  }
+
   .ams-print tbody tr:nth-child(even) td {
     background: var(--print-zebra) !important;
   }

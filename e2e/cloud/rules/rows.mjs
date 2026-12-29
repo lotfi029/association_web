@@ -31,6 +31,41 @@ export function rows(l) {
   return out;
 }
 
+/** The texts of one cell or of one card stand beside or under each other: none lies over another, none runs out of its cell, and no number is cut or broken. */
+export function cells(l) {
+  const out = [];
+  const hides = (el, cell) => { for (let up = el; up && up !== cell.parentElement; up = up.parentElement) if (/hidden|clip/.test(l.css(up).overflowX + l.css(up).overflowY)) return up; return null; };
+  for (const cell of l.root.querySelectorAll('td, tbody th, .ams-table-card, li, dl > div')) {
+    if (!l.visible(cell) || cell.querySelector('td, li, .ams-table-card')) continue;
+    // Each line of each text, without the lines that a cut name hides.
+    const lines = l.words(cell).flatMap(({ node, r }) => {
+      const by = hides(node.parentElement, cell);
+      const end = by ? l.box(by) : null;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return [...range.getClientRects()].filter((q) => q.width > 1 && (!end || q.top < end.bottom - 4)).map((q) => ({ node, whole: r, by: end, r: end ? new DOMRect(Math.max(q.left, end.left), q.top, Math.max(0, Math.min(q.right, end.right) - Math.max(q.left, end.left)), q.height) : q })).filter((x) => x.r.width > 3);
+    });
+    const over = lines.find((a, i) => lines.slice(0, i).some((b) => a.node !== b.node && Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 3
+      && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > Math.min(a.r.height, b.r.height) * 0.5));
+    const at = l.box(cell);
+    const wide = lines.find((a) => !a.by && (a.r.left < at.left - 1.5 || a.r.right > at.right + 1.5));
+    const number = lines.find((a) => a.by && /^[\s\u2066-\u2069+−-]*\d[\d,]*(\.\d+)?\s*(ج\.م\.)?\s*$/.test(a.node.data) && (a.whole.left < a.by.left - 1.5 || a.whole.right > a.by.right + 1.5));
+    // A figure on more lines than itself and its currency was broken inside its digits.
+    const digits = l.words(cell).find(({ node }) => {
+      const said = node.data.trim();
+      if (!/^\d[\d,]*(\.\d+)?(\s*ج\.م\.)?$/.test(said)) return false;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return new Set([...range.getClientRects()].filter((q) => q.width > 1).map((q) => Math.round(q.top / 6))).size > (said.includes('ج') ? 2 : 1);
+    });
+    if (over) out.push(l.fault('cells', over.node.parentElement, `«${over.node.data.trim().slice(0, 20)}» lies over another text of its cell`, over.r));
+    else if (wide) out.push(l.fault('cells', wide.node.parentElement, `«${wide.node.data.trim().slice(0, 20)}» runs ${Math.round(Math.max(at.left - wide.r.left, wide.r.right - at.right))}px out of its cell`, wide.r));
+    else if (digits) out.push(l.fault('cells', digits.node.parentElement, `the number «${digits.node.data.trim().slice(0, 20)}» is broken into lines`, digits.r));
+    else if (number) out.push(l.fault('cells', number.node.parentElement, `the number «${number.node.data.trim().slice(0, 20)}» is cut`, number.r));
+  }
+  return out;
+}
+
 /** The column titles of a list stay while its rows scroll: with the area at its end, they are at its top. A list is a table that is most of
  * what scrolls; a record may hold a table among other things. */
 export function titles(l) {
@@ -39,7 +74,9 @@ export function titles(l) {
   for (const area of [...l.root.querySelectorAll('*')].filter((e) => scrolls(e) && l.visible(e) && e.querySelector('thead'))) {
     const was = area.scrollTop;
     area.scrollTo({ top: area.scrollHeight, behavior: 'instant' });
-    const top = l.box(area).top + area.clientTop;
+    // Its place is the top of what moves, or right under the tabs that stay there too.
+    const tabs = [...area.querySelectorAll('[role="tablist"]')].find((e) => l.visible(e) && Math.abs(l.box(e).top - l.box(area).top) < 6);
+    const top = tabs ? l.box(tabs).bottom : l.box(area).top + area.clientTop;
     for (const table of area.querySelectorAll('table')) {
       const title = [...table.querySelectorAll('thead th')].find(l.visible);
       if (!title) continue;
@@ -55,17 +92,7 @@ export function titles(l) {
 /** Figures beside each other are equal boxes, and a phone has at most 3 of them in a row. */
 export function figures(l, w) {
   const out = [];
-  // A small card whose largest text is a number, or the «—» of one that is not known.
-  const isFigure = ({ el, r }) => {
-    const words = r.height <= 200 ? l.words(el) : [];
-    if (!words.length || words.length > 8) return false;
-    const size = (x) => parseFloat(l.css(x.node.parentElement).fontSize);
-    const big = words.reduce((a, b) => (size(b) > size(a) ? b : a));
-    return size(big) >= 18 && /^[\s\u2066-\u2069+−-]*(\d|—\s*$)/.test(big.node.data);
-  };
-  for (const strip of l.strips.values()) {
-    const all = strip.filter(isFigure);
-    if (all.length < 2) continue;
+  for (const all of l.figures()) {
     const first = all[0];
     const level = (f) => all.filter((o) => Math.abs(o.r.top - f.r.top) <= 1);
     const odd = all.find((f) => Math.abs(f.r.width - first.r.width) > 1 || level(f).some((o) => o.r.height - f.r.height > 1));

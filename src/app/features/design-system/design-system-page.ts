@@ -408,6 +408,7 @@ interface PagedTableDemoRow {
             (valueChange)="entityPickerValue.set($event)"
           />
           <ams-entity-picker label="بحث لم ينجح" hint="ابحث بالاسم" [failure]="searchFailed" />
+          <ams-entity-picker label="الصنف المختار" [selectedLabel]="pickedName()" (cleared)="pickedName.set(null)" data-testid="ds-picked" />
         </div>
       </ams-card>
 
@@ -591,6 +592,7 @@ export class DesignSystemPage {
     { id: 'p5', label: 'دقيق' },
   ];
   protected readonly searchFailed = SEARCH_FAILED;
+  protected readonly pickedName = signal<string | null>('عدس أصفر');
   protected readonly entityPickerValue = signal<string | null>(null);
   protected readonly entityPickerOptions = signal<readonly EntityPickerOption[]>(this.entityPickerCatalog);
   protected readonly entityPickerSelectedLabel = () =>

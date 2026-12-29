@@ -232,7 +232,8 @@ export class HubPage implements AsksBeforeLeaving, PageAround {
   });
 
   // association_docs#252: the parts a screen on a page frame shows in the frame's top, in place of this page.
-  readonly framed = signal(false);
+  readonly frames = signal(0);
+  protected readonly framed = computed(() => this.frames() > 0);
   readonly title = viewChild<TemplateRef<unknown>>('hubTitle');
   readonly tabs = viewChild<TemplateRef<unknown>>('hubTabs');
   private readonly settingsLink = viewChild<TemplateRef<unknown>>('settingsLink');

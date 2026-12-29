@@ -14,7 +14,6 @@ import { formatDateOnly } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
 import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { facetCount, type FacetCounts, type FacetGroup, type FacetSelection } from '@ui/facet-panel/facet.model';
@@ -25,7 +24,6 @@ import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
-import { figuresRoll } from '../engine/spn-figures';
 import { SponsorDialog } from '../form/sponsor-dialog';
 import { SPONSOR_TYPES } from '../sponsor-types';
 import { safeRxResource } from '@util/safe-resource';
@@ -45,7 +43,6 @@ const GROUP_PARAM: Readonly<Record<string, string>> = { supplierType: 'supplierT
   imports: [
     AmsButton,
     AmsContactLinks,
-    AmsEmpty,
     AmsFacetChips,
     AmsDialog,
     AmsFacetPanel,
@@ -66,7 +63,6 @@ export class SponsorsListPage {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
 
-  protected readonly rolls = figuresRoll();
   protected readonly filtersOpen = signal(false);
   protected readonly canCreate = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Create));
 

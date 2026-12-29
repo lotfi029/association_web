@@ -14,6 +14,7 @@ import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { quantityError, wholeNumberError } from '@util/quantity';
 import { RecordCalls } from '@util/record-calls';
@@ -51,7 +52,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
  */
 @Component({
   selector: 'app-meal-recipe',
-  imports: [AmsButton, AmsEntityPicker, AmsField, AmsLoadError, AmsLoading, AmsPill],
+  imports: [AmsTableCards, AmsButton, AmsEntityPicker, AmsField, AmsLoadError, AmsLoading, AmsPill],
   template: `
     @if (detail.hasValue()) {
       @if (editable()) {
@@ -121,7 +122,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
           </div>
         </div>
       } @else if (rows().length) {
-        <table class="lines ams-cards-phone" [class.marked]="marked()" data-testid="recipe-rows">
+        <table amsCards class="lines ams-cards-phone" [class.marked]="marked()" data-testid="recipe-rows">
           <thead>
             <tr>
               <th scope="col">الصنف</th>

@@ -1,9 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { afterEveryRender, afterNextRender, Component, computed, DestroyRef, effect, ElementRef, forwardRef, inject, InjectionToken, Injector, input, signal, type Signal, type TemplateRef, untracked, viewChild, type WritableSignal } from '@angular/core';
-import { mediaSignal, NARROW_QUERY } from '@util/media';
+import { mediaSignal, NARROW_QUERY, PHONE_QUERY } from '@util/media';
 
-/** The least height the content may have. With less, the figures move into it; with still less, the whole frame scrolls as one. */
-const LEAST = 160;
+/** The least height the content may have. With less (a text enlarged to 200 %, a window lower than any screen of the spec) the figures
+ * move into it; with still less, the whole frame scrolls as one. */
+const LEAST = 120;
 /** What must be there beyond it to go back, so a window right at the limit does not go to and fro. */
 const TO_RETURN = 24;
 /** The main button's place in every part that has one; up to 900px wide it is fixed above the bottom bar. */
@@ -25,10 +26,11 @@ export interface PageAround {
   /** A list of the page's sections, beside the content. It gets whether it must fold into one button: the frame has no room for all
    * of it, and a list that scrolls beside the content would be a second scrolling area. */
   readonly side: Signal<TemplateRef<{ $implicit: boolean }> | undefined>;
-  /** The screen has a frame: the frame shows these parts, so the page around does not. */
-  readonly framed: WritableSignal<boolean>;
+  /** How many frames its screen has. With one the frame shows these parts, so the page around does not. */
+  readonly frames: WritableSignal<number>;
 }
-export const AMS_PAGE_AROUND = new InjectionToken<PageAround>('AMS_PAGE_AROUND');
+/** `null` in a window (`ams-drawer`, `ams-dialog`): what is in it is not the page's. */
+export const AMS_PAGE_AROUND = new InjectionToken<PageAround | null>('AMS_PAGE_AROUND');
 
 /** What a part inside the frame may give it, so that it stays while the part scrolls: a list its buttons, a record's inline drawer its
  * tabs and its buttons. A part takes back what it gave (`null`) when it goes. */
@@ -43,13 +45,19 @@ export interface PageFrameHost {
 }
 export const AMS_PAGE_FRAME = new InjectionToken<PageFrameHost | null>('AMS_PAGE_FRAME');
 
+type Slot = WritableSignal<TemplateRef<unknown> | null>;
+/** What each slot was given and not yet taken back. The first one has the place, and the next gets it when that one goes. */
+const given = new WeakMap<Slot, readonly { readonly by: symbol; readonly part: TemplateRef<unknown> }[]>();
+
 /** Gives the frame `part` while `when` says so. For an injection context. */
-export function givesFrame(slot: WritableSignal<TemplateRef<unknown> | null> | undefined, part: () => TemplateRef<unknown> | undefined, when: () => boolean): void {
+export function givesFrame(slot: Slot | undefined, part: () => TemplateRef<unknown> | undefined, when: () => boolean): void {
   if (!slot) return;
-  let gave: TemplateRef<unknown> | null = null;
+  const by = Symbol('giver');
   const give = (next: TemplateRef<unknown> | null): void => {
-    if (untracked(slot) === gave) slot.set(next);
-    gave = next;
+    const others = (given.get(slot) ?? []).filter((g) => g.by !== by);
+    const all = next ? [...others, { by, part: next }] : others;
+    given.set(slot, all);
+    slot.set(all[0]?.part ?? null);
   };
   effect(() => give(when() ? (part() ?? null) : null));
   inject(DestroyRef).onDestroy(() => give(null));
@@ -61,9 +69,10 @@ export interface FrameLayout {
   /** The frame scrolls as one. */
   readonly tight: boolean;
 }
-/** How a frame lies with `room` px for the content and the figures, where the figures take `figures` of it; `was` = how it lies now. */
-export function frameLayout(room: number, figures: number, narrow: boolean, was: FrameLayout): FrameLayout {
-  const figuresMove = narrow || room - figures < LEAST + (was.figuresMove ? TO_RETURN : 0);
+/** How a frame lies with `room` px for the content and the figures, where the figures take `figures` of it; `was` = how it lies now.
+ * A phone cannot show a whole overview at once: there the figures always move with the content. */
+export function frameLayout(room: number, figures: number, phone: boolean, was: FrameLayout): FrameLayout {
+  const figuresMove = phone || room - figures < LEAST + (was.figuresMove ? TO_RETURN : 0);
   return { figuresMove, tight: room - (figuresMove ? 0 : figures) < LEAST + (was.tight ? TO_RETURN : 0) };
 }
 
@@ -81,7 +90,8 @@ export function frameLayout(room: number, figures: number, narrow: boolean, was:
  * - The content scrolls, or the one part inside it with the class `ams-frame-scroll`. Never both.
  * - A home gives `sectionRows`, the most rows a section shows, and marks each section's list with `frameRows`. When they do not
  *   fit it shows fewer, down to one, and only then does the content scroll.
- * - Up to 900px wide the figures move with the content, and the main button is fixed above the bottom bar.
+ * - On a phone the figures and every row of a section move with the content. On any other screen the figures stay.
+ * - Up to 900px wide the main button is fixed above the bottom bar.
  * - An open keyboard shortens the content, and the field in use is brought into sight.
  * - Text so large that no content is left in sight: the frame scrolls as one, and everything can be reached.
  */
@@ -162,9 +172,10 @@ export class AmsPageFrame implements PageFrameHost {
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
   private readonly narrow = mediaSignal(NARROW_QUERY);
+  private readonly phone = mediaSignal(PHONE_QUERY);
 
   private readonly short = signal(false);
-  protected readonly figuresMove = computed(() => this.narrow() || this.short());
+  protected readonly figuresMove = computed(() => this.phone() || this.short());
   protected readonly tight = signal(false);
   /** The height at the frame's end that the fixed main button or the keyboard covers. */
   protected readonly under = signal(0);
@@ -176,9 +187,9 @@ export class AmsPageFrame implements PageFrameHost {
   private sideHeight = 0;
 
   constructor() {
-    this.around?.framed.set(true);
+    this.around?.frames.update((n) => n + 1);
     const destroyed = inject(DestroyRef);
-    destroyed.onDestroy(() => this.around?.framed.set(false));
+    destroyed.onDestroy(() => this.around?.frames.update((n) => n - 1));
     if (this.around) {
       afterEveryRender({ read: () => this.ownMain.set([...this.host.querySelectorAll(`${MAIN}:not(.ams-frame__menu)`)].some((e) => e.childElementCount > 0)) });
     }
@@ -229,7 +240,7 @@ export class AmsPageFrame implements PageFrameHost {
     observer?.observe(scrolls); // it alone gives way when a pager comes under it
     const figures = host.querySelector<HTMLElement>('.ams-frame__figures')?.offsetHeight ?? 0;
     const fixed = parts[parts.length - 1].bottom - parts[0].top - scrolls.offsetHeight - (this.figuresMove() ? 0 : figures);
-    const layout = frameLayout(box.height - under - fixed, figures, this.narrow(), { figuresMove: this.figuresMove(), tight: this.tight() });
+    const layout = frameLayout(box.height - under - fixed, figures, this.phone(), { figuresMove: this.figuresMove(), tight: this.tight() });
     this.short.set(layout.figuresMove);
     this.tight.set(layout.tight);
 
@@ -258,7 +269,7 @@ export class AmsPageFrame implements PageFrameHost {
     };
     let rows = untracked(this.sectionRows);
     show(rows);
-    const moves = this.narrow() || this.tight();
+    const moves = this.phone() || this.tight();
     while (rows !== null && !moves && rows > 1 && area.scrollHeight > area.clientHeight + 1) show(--rows);
     this.shownRows.set(rows);
   }

@@ -30,6 +30,7 @@ import { AmsPager } from '@ui/pager/pager';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { NOT_IN_SCOPE, financeErrorMessage, problemCode, safeValue } from '../shared/finance-errors';
 import { ChangeFundDialog, type ChangeFundAsk } from '../transactions/change-fund-dialog';
@@ -70,7 +71,7 @@ const ACCESS_COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-fund-drawer',
-  imports: [
+  imports: [AmsTableCards, 
     AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsDrawer, AmsEmpty, AmsField, AmsKpiRow, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsOpener, AmsPager, AmsPhoneFilters, AmsPill, AmsTable,
     ChangeFundDialog, FinanceEmployeePicker, NgTemplateOutlet, TransactionCreateDrawer, TransactionDrawer,
   ],

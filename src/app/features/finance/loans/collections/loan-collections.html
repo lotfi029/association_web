@@ -20,9 +20,7 @@
   @if (canCollect()) {
     <ams-button listCreate variant="primary" data-testid="collections-collect" (click)="collect.set({ loanId: null })">تحصيل قسط</ams-button>
   }
-  @if (!short()) {
-    <ams-kpi-row listFigures class="figures" [items]="tiles()" label="مؤشرات التحصيل" />
-  }
+  <ams-kpi-row listFigures class="figures" [items]="tiles()" label="مؤشرات التحصيل" />
   <ams-saved-views
     listChosen
     class="list-views"
@@ -34,9 +32,6 @@
     (viewsChanged)="onViewsChanged($event)"
   />
 
-  @if (short()) {
-    <ams-kpi-row class="figures figures--rows" [items]="tiles()" label="مؤشرات التحصيل" />
-  }
   <ams-paged-table
     [interactiveRows]="false"
     data-testid="collections-table"

@@ -14,11 +14,15 @@ export function menuPages(pages = IA_PAGES) {
   });
 }
 
-const record = (id, path, kind) => ({ id, path: `${path}/${guid(kind, 0)}` });
+const record = (id, path, kind) => ({ id, path: `${path}/${guid(kind, 0)}`, record: true });
+
+/** The sections of a record behind its first one, with too much data: what they hold is longer than the window. */
+const sections = (name, path, kind, ids) => ids.map((id) => ({ id: `${name}.${id}`, path: `${path}/${guid(kind, 0)}/${id}`, record: true, section: true, states: ['much'] }));
 
 /** What the menu table does not hold. `press`: what to press first; `narrow`: its side window is then made as
  * narrow as it goes; `states`: only these (the
- * others look the same); `skip`: rules that say nothing about it; `becomes`: the address it turns into. */
+ * others look the same); `skip`: rules that say nothing about it; `becomes`: the address it turns into; `record`: one record or a
+ * form, whose content is the one thing that moves; `section`: a part of one that is in the list too, which opens the windows. */
 export const OTHER_PAGES = [
   // Outside the shell: a form in the middle of the screen has no title's row for its button.
   { id: 'sign-in', path: '/login', signedIn: false, skip: ['main'] },
@@ -27,6 +31,7 @@ export const OTHER_PAGES = [
   record('employee', '/employees', 'employee'),
   record('role', '/roles', 'role'),
   record('family', '/beneficiaries', 'family'),
+  ...sections('family', '/beneficiaries', 'family', ['members', 'money', 'aid', 'needs', 'sponsorships', 'distributions', 'lendings', 'history']),
   record('need', '/beneficiaries/needs', 'need'),
   record('sponsor', '/sponsors', 'supplier'),
   record('sponsorship', '/sponsorships', 'sponsorship'),
@@ -44,16 +49,28 @@ export const OTHER_PAGES = [
   record('warehouse', '/inventory/warehouses', 'warehouse'),
   record('item', '/inventory/items', 'item'),
   record('document', '/inventory/documents', 'document'),
-  { id: 'new-document', path: '/inventory/documents/new?type=PurchaseReceipt' },
-  { id: 'new-family', path: '/beneficiaries/new' },
+  record('kitchen-order', '/kitchen/supply/purchase-orders', 'order'),
+  { id: 'new-document', record: true, path: '/inventory/documents/new?type=PurchaseReceipt' },
+  { id: 'new-family', record: true, path: '/beneficiaries/new' },
   // A form with errors, and a window over a list.
-  { id: 'new-family-errors', path: '/beneficiaries/new', press: '[data-testid="new-family-save"]', states: ['normal'] },
+  { id: 'new-family-errors', record: true, path: '/beneficiaries/new', press: '[data-testid="new-family-save"]', states: ['normal'] },
   { id: 'new-family-window', path: '/beneficiaries?tab=list&new=1', becomes: '/beneficiaries?tab=list' },
+  // The windows of a family's file. With any data its made-up family is merged into another one and cannot be changed, so an empty one opens them.
+  ...[
+    ['need-new', '', '[data-testid="profile-need-add"] button'],
+    ['more', '', '[data-testid="profile-more"] button'],
+    ['edit', '', '[data-testid="profile-more"] button', '[data-action-id="edit"] button'],
+    ['status', '', '[data-testid="family-status-open"] button'],
+    ['member-new', '/members', '[data-testid="member-add"] button'],
+  ].map(([id, at, ...press]) => ({ id: `family-${id}`, path: `/beneficiaries/${guid('family', 0)}${at}`, record: true, states: ['nothing'], press })),
+  // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
+  { id: 'report-kitchen', path: '/reports?m=kitchen&r=materials' },
+  { id: 'report-finance', path: '/reports?m=finance&r=balances' },
 ];
 
 /** The windows of `/design-system`, each with a button that opens it. */
-const WINDOWS = ['record', 'long', 'create', 'wizard', 'side-wizard', 'dialog', 'delete', 'confirm', 'side-confirm', 'reason'];
+const WINDOWS = ['record', 'long', 'create', 'centre', 'wizard', 'side-wizard', 'dialog', 'delete', 'confirm', 'side-confirm', 'reason'];
 const opens = (kind) => `[data-testid="ds-open-${kind}"] button`;
 const catalogue = { path: '/design-system', states: ['normal'], mayScroll: true };
 

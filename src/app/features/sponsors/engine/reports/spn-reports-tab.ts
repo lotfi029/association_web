@@ -42,11 +42,11 @@ import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsSegmented } from '@ui/segmented/segmented';
 import { addDays, formatDateOnly, formatMonth, todayCairo } from '@util/date';
 import { checkedOf } from '@util/dom';
+import { mediaSignal, PHONE_QUERY } from '@util/media';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { SpnSearches } from '../spn-searches';
-import { figuresRoll } from '../spn-figures';
 import { spnTable } from '../spn-table';
 import { EXPORT_FORMATS, httpError, needStatusVariant, paymentStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
 
@@ -268,8 +268,8 @@ export class SpnReportsTab {
   protected readonly searches = inject(SpnSearches);
   protected readonly money = money;
   protected readonly checkedOf = checkedOf;
-  /** What the report is about moves with its rows when it would leave them no room. */
-  protected readonly rolls = figuresRoll();
+  /** What the report is about moves with its rows on a phone. */
+  protected readonly rolls = mediaSignal(PHONE_QUERY);
   protected readonly month = formatMonth;
   protected readonly label = spnLabel;
   protected readonly needVariant = needStatusVariant;

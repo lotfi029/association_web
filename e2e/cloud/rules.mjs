@@ -53,7 +53,7 @@ async function check() {
   const moved = (id) => !notMoved.includes(id);
   // A picture only of what fails: not of a page that has not moved, and not of an exception.
   const picture = (f) => pictures || judge([f], notMoved, exceptions, new Set()).failing.length > 0;
-  const result = await run({ browser, root, shapes, pages, out: join(out, 'rules'), picture });
+  const result = await run({ browser, root, shapes, pages, out: join(out, 'rules'), picture, moved });
   const { failing, excused, counted, unused } = judge(result.faults, notMoved, exceptions, result.opened);
 
   if (only === null) for (const e of unused) lists.push(`${EXCEPTIONS}: ${e.page} ${e.rule} «${e.part}» is no longer broken. Take the exception off`);
@@ -66,7 +66,7 @@ async function check() {
     for (const p of still) say(p.id.padEnd(34) + rules.map((r) => String(new Set(counted.filter((f) => f.page === p.id && f.rule === r).map((f) => f.part)).size || '·').padStart(10)).join(''));
   }
   if (!frame.READY) say('\nNot measured yet: page scrolling and one scrolling area inside another (rules/scrolling.mjs).');
-  say(`\nOpened ${pages.length} pages, ${pages.length - still.length} of them checked in full; ${still.length} not moved, ${exceptions.length} exceptions.`);
+  say(`\nOpened ${pages.length} pages, ${pages.length - still.length} of them checked in full, with ${result.windows.length} windows and tabs opened on them; ${still.length} not moved, ${exceptions.length} exceptions.`);
   if (base.list === null) say(`The not-moved list starts with this change: ${base.from.slice(0, 9)} has none.`);
   if (result.unknown.length) say(`No shape for these reads, so they answered nothing (rules/shapes.mjs): ${result.unknown.join(', ')}`);
 

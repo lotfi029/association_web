@@ -74,4 +74,16 @@ describe('AmsMenuButton (D4)', () => {
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('a')).toBeNull();
   });
+
+  it('a command that cannot be given now stays in the menu, disabled', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(AmsMenuButton);
+    fixture.componentRef.setInput('items', [{ id: 'csv', label: 'تصدير CSV', path: null, query: null, disabled: true }]);
+    const chosen: string[] = [];
+    fixture.componentInstance.selected.subscribe((id) => chosen.push(id));
+    fixture.detectChanges();
+    const item = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-action-id="csv"]')!;
+    item.click();
+    expect([item.disabled, chosen]).toEqual([true, []]);
+  });
 });

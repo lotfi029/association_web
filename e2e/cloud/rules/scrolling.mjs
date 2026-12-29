@@ -5,9 +5,9 @@
 /** The rule is measured: `rules.mjs` runs it and the self-test breaks it. */
 export const READY = true;
 
-/** Runs inside the page, like the rules in `measure.mjs`: `(l, w) => faults`. It looks at where things are and at what moves when
+/** Runs inside the page, like the rules in `measure.mjs`: `(l, w) => faults`, with `w.record` for the page of one record or form. It looks at where things are and at what moves when
  * it is pushed, and leaves everything where it was. */
-export function scrolling(l) {
+export function scrolling(l, w) {
   const out = [];
   const say = (el, says) => out.push(l.fault('scrolling', el, says));
   const px = (n) => `${Math.round(n)}px`;
@@ -38,17 +38,31 @@ export function scrolling(l) {
   const scrolls = (e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(l.css(e).overflowY) && !e.matches('textarea, select');
   const areas = [...document.body.querySelectorAll('*')].filter((e) => scrolls(e) && l.visible(e));
   for (const e of areas) {
-    const outer = areas.find((o) => o !== e && o.contains(e));
+    // A window is fixed over the page: it does not move with what it was drawn in.
+    const fixed = (o) => { for (let up = e; up && up !== o; up = up.parentElement) if (l.css(up).position === 'fixed') return true; return false; };
+    const outer = areas.find((o) => o !== e && o.contains(e) && !fixed(o));
     if (outer) say(e, `scrolls inside ${outer.localName}.${outer.classList[0] ?? ''}, which scrolls too`);
   }
 
-  // 3. The title, the main button and the pager are in the window, at the start of the content and at its end.
+  // 3. What the spec names as fixed is in the window, at the start of the content and at its end: the title, the tabs, the main button and
+  // the pager, and on a page the search and the figures. Two of them may move: the figures on a phone, which cannot show a whole
+  // overview at once, and those inside a record or a form, where they are a part of its content.
   const open = l.root.matches('[role="dialog"]');
   const place = open ? l.root : page;
   const [ceiling, floor] = open ? [0, innerHeight] : [Math.max(0, l.box(page).top), l.floor];
   const first = (what) => [...place.querySelectorAll(what)].find((e) => l.visible(e) && (open || !e.closest('[role="dialog"]')));
   const mainButton = l.mains(place)[0]?.el;
-  const stay = Object.entries({ title: first(open ? 'h1, h2' : 'h1'), 'main button': mainButton, pager: first('ams-pager > *') }).filter(([, e]) => e);
+  // One big number is a figure too, when it stands alone.
+  const figure = () => l.figures().find(([f]) => place.contains(f.el))?.[0].el
+    ?? l.words(place).find(({ node }) => parseFloat(l.css(node.parentElement).fontSize) >= 26 && /^\s*[\d,.]+\s*$/.test(node.data) && !node.parentElement.closest('h1, h2, h3'))?.node.parentElement;
+  /** In a card: a section's own search, not the page's. */
+  const inCard = (e) => { for (let up = e.parentElement; up && up !== place; up = up.parentElement) if (up.offsetHeight >= 56 && parseFloat(l.css(up).borderTopLeftRadius) >= 8 && l.painted(up)) return true; return false; };
+  const search = open ? null : [...place.querySelectorAll('input[type="search"]')].find((e) => l.visible(e) && !e.closest('[role="dialog"]') && !inCard(e));
+  // A record or a window may hold a list among other things: its pager stays with its rows (3b).
+  const own = open || w.record;
+  const stay = Object.entries({
+    title: first(open ? 'h1, h2' : 'h1'), figures: own || w.width <= 560 ? null : figure(), tabs: first('[role="tablist"]'), search, 'main button': mainButton, pager: own ? null : first('ams-pager > *'),
+  }).filter(([, e]) => e);
   const away = new Set();
   const inside = (when) => {
     for (const [name, e] of stay) {
@@ -63,12 +77,32 @@ export function scrolling(l) {
   for (const [e] of were) move(e, e.scrollHeight);
   inside('at the end of the content');
 
+  // 3b. The pager of a list inside a record or a window is in sight as long as the first of its rows is.
+  if (own) {
+    for (const pager of [...place.querySelectorAll('ams-pager > *')].filter((e) => l.visible(e))) {
+      let list = pager.parentElement;
+      while (list && list !== place && !list.querySelector('tbody, .ams-table-cards, ul, ol')) list = list.parentElement;
+      const rows = list && list !== place && [...list.querySelectorAll('tbody, .ams-table-cards, ul, ol')].find((e) => !pager.contains(e) && l.visible(e));
+      const area = rows && areas.find((a) => a.contains(rows));
+      if (!area) continue;
+      const was = area.scrollTop;
+      move(area, was + l.box(rows).top - l.box(area).top - 60);
+      const [r, view] = [l.box(pager), l.box(area)];
+      if (r.bottom > Math.min(view.bottom, floor) + 0.5 || r.top < view.top - 0.5) say(pager, `the pager is out of sight while its first rows are read: ${px(r.top)} to ${px(r.bottom)}, the part that moves is ${px(view.top)} to ${px(view.bottom)}`);
+      move(area, was);
+    }
+  }
+
   // 4. At the end of the content everything in it is in sight: over the main button that is fixed under it, and not cut.
   if (!open) {
+    for (const [e] of were) move(e, e.scrollHeight);
+    // The hidden lines of a name that is cut with «…» are not something to reach.
+    const clamped = (el) => { for (let up = el; up && up !== page; up = up.parentElement) if (l.css(up).webkitLineClamp !== 'none') return l.box(up).bottom; return Infinity; };
     const over = (el) => { for (let up = el; up && up !== page; up = up.parentElement) if (l.css(up).position === 'fixed') return up; return null; };
     const button = mainButton && over(mainButton);
     const end = button && l.box(button);
     const things = [...l.controls.map((c) => ({ el: c.el, r: l.box(c.frame) })), ...l.words(page).map(({ node, r }) => ({ el: node.parentElement, r }))]
+      .map(({ el, r }) => ({ el, r: new DOMRect(r.x, r.y, r.width, Math.min(r.bottom, clamped(el)) - r.y) })).filter(({ r }) => r.height > 0)
       .filter(({ el }) => page.contains(el) && !over(el) && !el.closest('[role="dialog"]'));
     const lowest = (all) => all.reduce((a, b) => (a && a.r.bottom >= b.r.bottom ? a : b), null);
     const cut = lowest(things.filter(({ r }) => r.bottom > floor + 0.5));

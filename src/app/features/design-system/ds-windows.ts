@@ -13,7 +13,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { DsRules } from './ds-rules';
 
-type Demo = 'record' | 'long' | 'create' | 'wizard' | 'dialog' | 'delete' | 'confirm' | 'reason';
+type Demo = 'record' | 'long' | 'create' | 'centre' | 'wizard' | 'dialog' | 'delete' | 'confirm' | 'reason';
 
 const STEPS = [
   { key: 'base', title: 'الأساس' },
@@ -101,6 +101,11 @@ export class DsSideWindows {
       <div qcDetails><ams-field label="الوصف" [optional]="true" /></div>
     </ams-quick-create>
 
+    <ams-quick-create [open]="open() === 'centre'" title="إذن صرف جديد" saveLabel="حفظ" secondLabel="حفظ وصرف" placement="centre" (saved)="close()" (second)="close()" (closed)="close()">
+      <ams-field label="المستلم" />
+      <div qcDetails><ams-field label="ملاحظة" [optional]="true" /></div>
+    </ams-quick-create>
+
     <ams-form-wizard [open]="open() === 'wizard'" title="تسجيل بخطوات" saveLabel="حفظ التسجيل" [steps]="steps" (saved)="close()" (closed)="close()">
       <ng-template amsWizardStep="base"><ams-field label="الاسم" /></ng-template>
       <ng-template amsWizardStep="more"><ams-field label="العنوان" [optional]="true" /></ng-template>
@@ -126,6 +131,7 @@ export class DsWindows {
     { id: 'record', label: 'نافذة سجل' },
     { id: 'long', label: 'نافذة تملأ الهاتف' },
     { id: 'create', label: 'نافذة إنشاء' },
+    { id: 'centre', label: 'إنشاء في الوسط' },
     { id: 'wizard', label: 'نموذج بخطوات' },
     { id: 'dialog', label: 'نموذج صغير' },
     { id: 'delete', label: 'حذف' },

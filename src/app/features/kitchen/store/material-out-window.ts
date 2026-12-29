@@ -11,6 +11,7 @@ import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { countAr } from '@util/date';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
@@ -24,7 +25,7 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
  */
 @Component({
   selector: 'app-material-out-window',
-  imports: [AmsButton, AmsConfirmDialog, AmsDrawer, AmsLoading, AmsPill, KitchenDeleteDialog, RouterLink],
+  imports: [AmsTableCards, AmsButton, AmsConfirmDialog, AmsDrawer, AmsLoading, AmsPill, KitchenDeleteDialog, RouterLink],
   template: `
     <ams-drawer sizeKey="material-out" [open]="!!outId()" [title]="title()" [band]="true" [tallOnPhone]="true" (closed)="closed.emit()">
       @if (row(); as r) {
@@ -74,7 +75,7 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
           </dl>
           <section aria-label="الأصناف">
             <h2 class="section-h">الأصناف</h2>
-            <table class="lines">
+            <table amsCards class="lines">
               <thead>
                 <tr>
                   <th scope="col">الصنف</th>

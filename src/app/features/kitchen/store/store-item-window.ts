@@ -8,6 +8,7 @@ import type { KitchenStoreItem } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { enumLabel } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import type { ItemLeft } from './store-left';
@@ -22,7 +23,7 @@ const MOVES_LIMIT = 200;
  */
 @Component({
   selector: 'app-kitchen-store-item-window',
-  imports: [AmsButton, AmsDrawer, AmsLoadError, AmsLoading, RouterLink],
+  imports: [AmsTableCards, AmsButton, AmsDrawer, AmsLoadError, AmsLoading, RouterLink],
   template: `
     <ams-drawer sizeKey="kitchen-store-item" [open]="!!itemId()" [title]="title()" [meta]="warehouseName()" [band]="true" [tallOnPhone]="true" (closed)="closed.emit()">
       <div class="record" data-testid="store-item-window">
@@ -70,7 +71,7 @@ const MOVES_LIMIT = 200;
               @if (rows.length >= limit) {
                 <p class="muted">آخر {{ limit }} حركة.</p>
               }
-              <table class="lines">
+              <table amsCards class="lines">
                 <thead>
                   <tr>
                     <th scope="col">الحركة</th>

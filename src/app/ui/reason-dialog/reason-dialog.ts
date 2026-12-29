@@ -2,7 +2,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
-import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
@@ -22,7 +22,7 @@ let reasonDialogIds = 0;
   selector: 'ams-reason-dialog',
   imports: [CdkTrapFocus, NgTemplateOutlet, AmsButton, AmsDrawer, AmsField],
   // Inside a detail page its side window is still an overlay, never the page's inline drawer.
-  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
+  providers: NOT_THE_PAGE,
   template: `
     <!-- «إلغاء» is last; what cannot be undone leaves the first place empty and stands beside it. -->
     <ng-template #buttons>

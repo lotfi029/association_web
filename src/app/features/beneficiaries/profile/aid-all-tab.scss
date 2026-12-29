@@ -1,3 +1,8 @@
+// On a card a long state goes on to another line.
+:host ::ng-deep .ams-stack-end .state {
+  white-space: normal;
+}
+
 .state {
   white-space: nowrap;
   color: var(--text-2);

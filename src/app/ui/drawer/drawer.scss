@@ -208,35 +208,16 @@
     margin-block-start: calc(var(--s1) * -1);
   }
 
-  &__tabs {
+  // The strip of tabs, on the window's own ground from edge to edge.
+  > ams-tabs {
     flex: none;
-    display: flex;
-    gap: var(--s5);
-    padding: 0 var(--s5);
+    padding-inline: var(--s5);
     border-bottom: 1px solid var(--border);
-    background: var(--surface);
-    overflow-x: auto;
-
-    button {
-      border: 0;
-      background: transparent;
-      height: var(--ctl-h-touch);
-      padding: 0;
-      font-size: var(--fs-body);
-      font-weight: 500;
-      color: var(--text-2);
-      border-bottom: 2px solid transparent;
-      white-space: nowrap;
-      margin-bottom: calc(var(--s1) / -4);
-
-      &[aria-selected='true'] {
-        color: var(--accent);
-        border-bottom-color: var(--accent);
-      }
-    }
   }
 
   &__body {
+    --page-end: var(--s5); // the room at its end, which a pager that stays reaches over (`_frame.scss`)
+
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -306,7 +287,7 @@
     }
   }
 
-  // `lineOnPhone`: the band is one line on the sheet, the title cut short beside the buttons.
+  // `lineOnPhone`: the band is only the title on the sheet, beside the buttons and whole: a long one takes another line.
   &--sheet &__head--line {
     flex-wrap: nowrap;
     align-items: center;
@@ -315,12 +296,6 @@
     .ams-drawer__titles {
       order: 0;
       flex-basis: 0;
-
-      h2 {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
     }
 
     ~ .ams-drawer__body {
@@ -346,6 +321,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s1);
+    min-width: 0;
+
+    // A window says a stored word whole.
+    ::ng-deep .ams-pill {
+      white-space: normal;
+    }
   }
 
   &__title-link {
@@ -421,13 +402,11 @@
     border-radius: var(--r-card);
   }
 
-  > ams-tabs {
-    padding-inline: var(--s5);
-  }
-
   min-width: 0;
 
   > .ams-drawer__body {
+    --page-end: inherit; // the page's own
+
     // a wide table scrolls inside the card, never the page (390px)
     overflow-x: auto;
     padding: var(--s5) var(--s6);

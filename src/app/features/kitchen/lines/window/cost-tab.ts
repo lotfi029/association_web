@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { money } from '@core/format/format';
 import { AmsCard } from '@ui/card/card';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { LineOtherCostRows } from './line-other-cost-rows';
 import { LineStore } from './line-store';
 
@@ -11,7 +12,7 @@ const PART: Readonly<Record<string, string>> = { Recipe: 'مواد الوصفة'
 /** «التكلفة»: rendered only for a caller who may see costs (`LineStore.tabs`). */
 @Component({
   selector: 'app-kitchen-line-cost-pane',
-  imports: [AmsCard, AmsPill, LineOtherCostRows],
+  imports: [AmsTableCards, AmsCard, AmsPill, LineOtherCostRows],
   template: `
     @let cost = store.card()!.cost;
     <ams-card heading="تكلفة الوجبة">
@@ -29,7 +30,7 @@ const PART: Readonly<Record<string, string>> = { Recipe: 'مواد الوصفة'
 
       <!-- Each part estimated (approval day), current (planned quantities at today's prices) and actual. -->
       <div class="scroll costcompare">
-        <table class="mini" data-testid="line-cost">
+        <table amsCards class="mini" data-testid="line-cost">
           <thead>
             <tr>
               <th></th>

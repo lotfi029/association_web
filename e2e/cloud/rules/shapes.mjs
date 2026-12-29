@@ -205,6 +205,24 @@ function collect(root, files) {
     for (const pattern of urls) reads.push({ method: READERS[callee(read).getText()], pattern, at: place(call), shape: s });
   }
 
+  // The reports of the kitchen and of the finance are read as `unknown`; the registry of each says what comes: a report of rows (`columns`) in the type
+  // its columns take, any other in the type its functions read `data as`.
+  for (const [file, route, base] of [['features/kitchen/reports/report-registry.ts', 'route', '/api/kitchen/reports/'], ['features/finance/reports/finance-report-registry.ts', 'path', '/api/finance/reports/']]) {
+    const at = files.find((f) => f.endsWith(file));
+    if (!at) throw new Error(`the registry of the reports is gone: ${file} (rules/shapes.mjs)`);
+    const property = (node, name) => node.properties.find((p) => p.name?.getText() === name)?.initializer;
+    const first = (node, is) => { let found = null; const look = (n) => { found ??= is(n); if (!found) ts.forEachChild(n, look); }; look(node); return found; };
+    const visit = (node) => {
+      const path = ts.isObjectLiteralExpression(node) && property(node, 'key') && property(node, route);
+      if (!path || !ts.isStringLiteralLike(path)) return ts.forEachChild(node, visit);
+      const columns = property(node, 'columns');
+      const row = columns && first(columns, (n) => (ts.isParameter(n) && n.type ? n.type : null));
+      const whole = !columns && first(node, (n) => (ts.isAsExpression(n) && n.expression.getText() === 'data' ? n.type : null));
+      if (row || whole) reads.push({ method: 'GET', pattern: base + path.text, at: place(node), shape: row ? { k: 'list', of: shape(checker.getTypeFromTypeNode(row), 0, node) } : shape(checker.getTypeFromTypeNode(whole), 0, node) });
+    };
+    visit(program.getSourceFile(at));
+  }
+
   /** What a helper's call reads: its own type argument, or the `items` of the page it returns. */
   function answerOf(call, read) {
     const list = /\[\]$|ReadonlyArray/.test(read.typeArguments[0].getText());

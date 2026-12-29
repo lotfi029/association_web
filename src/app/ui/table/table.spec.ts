@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AmsButton } from '@ui/button/button';
@@ -162,6 +162,62 @@ describe('ams-table: the list of its page', () => {
     room = 520;
     expect(look()).toBe('table');
   });
+
+  it('says what stands over its rows, with the line of its own button when it has one', () => {
+    const fixture = TestBed.createComponent<AmsTable<{ id: string }>>(AmsTable);
+    for (const [name, value] of Object.entries({ asList: true, columns: [{ key: 'name', label: 'الاسم' }], rows: [], rowId: (r: { id: string }) => r.id, cellText: () => '' })) fixture.componentRef.setInput(name, value);
+    const withButton = fixture.componentInstance.head();
+    fixture.componentRef.setInput('customizable', false);
+    expect(withButton - fixture.componentInstance.head()).toBe(47);
+  });
+
+  it('is a table on paper: it has turned back by the time the browser takes the paper, which waits for nothing', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 400);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.localName === 'table' ? 520 : 400;
+    });
+    const fixture = TestBed.createComponent(ListHost);
+    TestBed.inject(ApplicationRef).tick();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('table')).toBeNull();
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(el.querySelector('table')).not.toBeNull();
+    window.dispatchEvent(new Event('afterprint'));
+    TestBed.inject(ApplicationRef).tick();
+    expect(el.querySelector('table')).toBeNull();
+  });
+
+  it('as cards the scrolling part has the name of the table and takes the keyboard, as the table has', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 400);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => 520);
+    const fixture = TestBed.createComponent(ListHost);
+    TestBed.inject(ApplicationRef).tick();
+    const region = (fixture.nativeElement as HTMLElement).querySelector('.ams-table-cards')!.parentElement!;
+    expect(['role', 'aria-label', 'tabindex'].map((a) => region.getAttribute(a))).toEqual(['region', 'جدول البيانات', '0']);
+  });
+});
+
+@Component({
+  imports: [AmsTable],
+  template: `<ams-table [columns]="columns" [rows]="rows" [rowId]="rowId" [cellText]="cellText" />`,
+})
+class RowHeadHost {
+  readonly columns = [{ key: 'name', label: 'الاسم', rowHeader: true }, { key: 'qty', label: 'الرصيد' }];
+  readonly rows = [{ id: '1' }];
+  readonly rowId = (r: { id: string }) => r.id;
+  readonly cellText = (_: unknown, key: string) => key;
+}
+
+describe('ams-table: the column that names its row', () => {
+  it('is the title of the row for a screen reader', () => {
+    window.matchMedia ??= ((query: string) =>
+      ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
+    const fixture = TestBed.createComponent(RowHeadHost);
+    fixture.detectChanges();
+    const cells = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr > *')];
+    expect(cells.map((c) => [c.localName, c.getAttribute('scope'), c.textContent!.trim()])).toEqual([['th', 'row', 'name'], ['td', null, 'qty']]);
+    TestBed.resetTestingModule();
+  });
 });
 
 @Component({
@@ -180,7 +236,7 @@ class StackHost {
 describe('ams-table: a phone\'s stacked cards', () => {
   const before = window.matchMedia;
   beforeEach(() => {
-    window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+    window.matchMedia = ((query: string) => ({ matches: query !== 'print', media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
   });
   afterEach(() => {
     window.matchMedia = before;

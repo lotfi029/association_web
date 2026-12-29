@@ -155,6 +155,37 @@
   }
 }
 
+// Lines of a paragraph: about 80 letters, and as wide as the page.
+.s-lines {
+  display: grid;
+  gap: var(--s2);
+  width: 60%;
+
+  &--wrong {
+    width: 100%;
+  }
+
+  i {
+    block-size: 4px;
+    border-radius: var(--r-sm);
+    background: var(--muted);
+  }
+}
+
+.s-card {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s4);
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-btn);
+}
+
+.s-card .s-line {
+  width: 100%;
+}
+
 // A window, a page and what is in them, as small drawings.
 .s-window,
 .s-screen,
@@ -214,6 +245,36 @@
   &--long > i {
     flex: none;
     block-size: 120px;
+  }
+
+  // A list: its titles, its rows and its pager.
+  &.s-list {
+    block-size: 112px;
+    gap: var(--s1);
+    overflow: hidden;
+
+    > i {
+      flex: none;
+      min-block-size: 8px;
+      background: var(--muted);
+    }
+
+    > .s-short {
+      block-size: var(--s6);
+    }
+
+    > b,
+    > u {
+      flex: none;
+      block-size: 12px;
+      border-radius: var(--r-sm);
+      background: var(--accent-bd);
+    }
+  }
+
+  .s-home {
+    display: grid;
+    gap: var(--s2);
   }
 
   // The bar of an area that moves.

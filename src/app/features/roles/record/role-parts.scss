@@ -1,3 +1,10 @@
+// The rows of a list have one height; the person's file says the rest.
+@mixin one-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 :host {
   display: block;
   min-width: 0;
@@ -11,7 +18,7 @@
     grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
     align-items: center;
     gap: var(--s3);
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
     padding-block: var(--s1);
 
     & + div {
@@ -26,6 +33,11 @@
   dd {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+
+  // A code is one word of up to 256 letters.
+  bdi {
+    white-space: normal;
   }
 }
 
@@ -55,6 +67,8 @@
 
   a,
   b {
+    @include one-line;
+
     color: var(--heading);
     font-weight: 700;
   }
@@ -71,6 +85,15 @@
   small {
     color: var(--text-2);
     font-size: var(--fs-sm);
+
+    // On a phone the row is a card: only its name is cut there.
+    @media (min-width: 561px) {
+      @include one-line;
+    }
+  }
+
+  ams-pill {
+    flex: none;
   }
 }
 

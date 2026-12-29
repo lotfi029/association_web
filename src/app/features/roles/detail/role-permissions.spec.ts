@@ -182,6 +182,16 @@ describe('a role\'s permissions: the modules', () => {
     expect(modules()).toEqual(['الحسابات 2 من 4']);
     expect(names()).toEqual(['إدارة الصناديق', 'عرض الصناديق', 'عرض القروض', 'إعدام قرض']);
   });
+
+  it('the list says which module is open, and a search that goes over all of them opens none', async () => {
+    const { root, pickModule, search } = await open();
+    const opened = () => [...root.querySelectorAll('[data-testid="role-rail"] button[aria-expanded="true"]')].map((b) => b.querySelector('span')!.textContent);
+    expect(opened()).toEqual(['الحسابات']);
+    await pickModule('المخزون');
+    expect(opened()).toEqual(['المخزون']);
+    await search('عرض');
+    expect(opened()).toEqual([]);
+  });
 });
 
 describe('a role\'s permissions: what changes', () => {
@@ -213,6 +223,18 @@ describe('a role\'s permissions: what changes', () => {
     expect(bar()).toBe('');
     expect(rail()).toContain('الحسابات 2 من 4');
     http.expectNone((r) => r.method === 'PUT');
+  });
+
+  it('the bar that saves them stands under what scrolls, and takes no room while nothing waits', async () => {
+    const { root, tick, press } = await open();
+    const foot = root.querySelector('.ams-frame__foot')!;
+    const bar = () => root.querySelector('[data-testid="role-save-bar"]');
+    expect(foot.childElementCount).toBe(0);
+    await tick('عرض القروض');
+    expect(foot.contains(bar())).toBe(true);
+    expect(root.querySelector('.ams-frame__body')!.contains(bar())).toBe(false);
+    await press('تراجع');
+    expect(foot.childElementCount).toBe(0);
   });
 
   it('one that changes nothing in effect is not counted', async () => {
@@ -389,7 +411,7 @@ describe('a role\'s permissions: saving', () => {
 
   it('a save says at once whether the role is still as defined, also when it can not be read again', async () => {
     const { tick, press, answer, sent, settle, refuseReads, root, text } = await open();
-    const head = (): string => root.querySelector('ams-record-top')!.textContent!;
+    const head = (): string => root.querySelector('.ams-top')!.textContent!;
     refuseReads(500);
     const save = async (): Promise<void> => {
       await press('حفظ الصلاحيات');

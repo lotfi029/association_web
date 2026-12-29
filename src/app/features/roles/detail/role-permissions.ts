@@ -1,10 +1,11 @@
-import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal, type TemplateRef, viewChild } from '@angular/core';
 import { PermissionService } from '@core/permissions/permission.service';
 import { IdentityPermissions } from '@core/permissions/permissions';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { countAr } from '@util/date';
@@ -55,7 +56,7 @@ type List = 'all' | 'given' | 'changed';
  */
 @Component({
   selector: 'app-role-permissions',
-  imports: [AmsButton, AmsConfirmDialog, AmsField, AmsIcon, AmsPill, AmsSegmented, RolePermissionChanges],
+  imports: [AmsButton, AmsConfirmDialog, AmsField, AmsIcon, AmsOpener, AmsPill, AmsSegmented, RolePermissionChanges],
   templateUrl: './role-permissions.html',
   styleUrl: './role-permissions.scss',
   host: { '(window:beforeunload)': 'onClosing($event)' },
@@ -230,6 +231,9 @@ export class RolePermissions implements OnInit {
     const next = new Set([...this.given()].filter((p) => !going.has(p) || staying.has(p)));
     return staying.size < this.allowed().size ? { label: 'إلغاء الكل', next } : null;
   }
+
+  /** What waits, with its two buttons; it draws nothing while nothing does. The page shows it under its content. */
+  readonly saveBar = viewChild<TemplateRef<unknown>>('saveBar');
 
   // ─── saving ───────────────────────────────────────────────────────────────────────────
   protected readonly confirming = signal(false);

@@ -83,6 +83,8 @@ export class RoleDetailView {
 
   // ─── permissions ──────────────────────────────────────────────────────────────────────
   protected readonly editor = viewChild(RolePermissions);
+  /** For the page to show under its content. */
+  readonly saveBar = computed(() => this.editor()?.saveBar());
   protected readonly restoring = viewChild(RoleRestore);
 
   private readonly leave = viewChild.required(AmsLeaveConfirm);

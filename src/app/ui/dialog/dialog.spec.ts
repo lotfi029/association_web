@@ -8,7 +8,7 @@ import { AmsDialog } from './dialog';
 @Component({
   imports: [AmsDialog],
   template: `<button type="button" id="opener" (click)="open.set(true)">فتح</button>
-    <ams-dialog [(open)]="open" title="تغيير الحالة" subtitle="أسرة محمد أحمد" [danger]="danger()" [dirty]="dirty()" (saved)="saves = saves + 1" (closed)="closes = closes + 1">
+    <ams-dialog [(open)]="open" title="تغيير الحالة" subtitle="أسرة محمد أحمد" [danger]="danger()" [dirty]="dirty()" [saveDisabled]="notReady()" (saved)="saves = saves + 1" (closed)="closes = closes + 1">
       <input id="reason" aria-label="السبب" />
       @if (extra()) {
         <button amsDialogFooter type="button">مسح التصفية</button>
@@ -20,6 +20,7 @@ class Host {
   readonly danger = signal(false);
   readonly dirty = signal(false);
   readonly extra = signal(false);
+  readonly notReady = signal(false);
   saves = 0;
   closes = 0;
   readonly dialog = viewChild.required(AmsDialog);
@@ -70,6 +71,21 @@ describe('ams-dialog (RD2 M1)', () => {
     host.danger.set(true);
     await settle(fixture);
     expect(foot()).toEqual(['مسح التصفية', 'حذف نهائي', 'إلغاء']);
+  });
+
+  it('keeps save off, and saves nothing, while the caller says it is not ready', async () => {
+    const { fixture, host, dialog } = await setup();
+    const save = () => dialog()!.querySelector<HTMLButtonElement>('.ams-dialog__primary button')!;
+    host.notReady.set(true);
+    await settle(fixture);
+    expect(save().disabled).toBe(true);
+    save().click();
+    expect(host.saves).toBe(0);
+    host.notReady.set(false);
+    await settle(fixture);
+    expect(save().disabled).toBe(false);
+    save().click();
+    expect(host.saves).toBe(1);
   });
 
   it('focuses the first field on open', async () => {

@@ -13,6 +13,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
@@ -43,7 +44,7 @@ const EMPTY_FORM: DepartmentFormModel = { code: '', nameAr: '' };
  */
 @Component({
   selector: 'app-departments-page',
-  imports: [AmsQuickCreate, AmsButton, AmsDialog, AmsEmpty, AmsField, AmsIcon, AmsPill],
+  imports: [AmsQuickCreate, AmsButton, AmsDialog, AmsEmpty, AmsField, AmsIcon, AmsLoadError, AmsLoading, AmsPill],
   templateUrl: './departments-page.html',
   styleUrl: './departments-page.scss',
 })
@@ -158,10 +159,36 @@ export class DepartmentsPage {
     () => (this.managerPickerId() ? '/api/departments/manager-candidates' : undefined),
   );
 
-  protected readonly managerOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'بدون مدير' },
-    ...(this.managerCandidates.value() ?? []).map((c) => ({ value: c.id, label: `${c.name} (${c.employeeNumber})` })),
-  ]);
+  /** The candidates are read: only then is there a choice to save. A failed read leaves «بدون مدير» alone, and saving that
+   * would remove the department's manager by accident. */
+  protected readonly candidatesReady = computed(
+    () => !this.managerCandidates.isLoading() && !this.managerCandidates.error() && this.managerCandidates.value() !== undefined,
+  );
+
+  /** Why the candidates are not there: the server's own sentence when it sent one. */
+  protected readonly candidatesError = computed(() => {
+    const error = this.managerCandidates.error();
+    if (!error) return null;
+    return error instanceof HttpErrorResponse && this.errorDisplay.problemOf(error)
+      ? this.errorDisplay.messageFor(error)
+      : 'تعذّر تحميل قائمة المرشحين.';
+  });
+
+  /** «بدون مدير», the current manager when the candidates do not list them (so the window never opens on «بدون مدير» for a
+   * department that has one), then the candidates. */
+  protected readonly managerOptions = computed<readonly FieldOption[]>(() => {
+    const candidates = this.managerCandidates.value() ?? [];
+    const dept = this.items().find((d) => d.id === this.managerPickerId());
+    const current =
+      dept?.managerId && dept.managerName && !candidates.some((c) => c.id === dept.managerId)
+        ? [{ value: dept.managerId, label: dept.managerName }]
+        : [];
+    return [
+      { value: '', label: 'بدون مدير' },
+      ...current,
+      ...candidates.map((c) => ({ value: c.id, label: `${c.name} (${c.employeeNumber})` })),
+    ];
+  });
 
   protected readonly managerDeptName = computed(() => this.items().find((d) => d.id === this.managerPickerId())?.nameAr ?? null);
 
@@ -188,7 +215,7 @@ export class DepartmentsPage {
 
   protected async submitManager(): Promise<void> {
     const id = this.managerPickerId();
-    if (!id) return;
+    if (!id || !this.candidatesReady()) return;
     const affectsSelf = this.managerChangeAffectsSelf();
     const managerId = this.selectedManagerId() || null;
     this.assigningManager.set(true);

@@ -32,17 +32,21 @@
   [subtitle]="managerDeptName()"
   saveLabel="حفظ"
   [busy]="assigningManager()"
+  [saveDisabled]="!candidatesReady()"
   testId="department-manager"
   (saved)="submitManager()"
 >
   <div class="drawer-form">
     @if (managerCandidates.isLoading()) {
-      <p class="loading-note">جارٍ تحميل قائمة المرشحين…</p>
+      <ams-loading [compact]="true" />
+    } @else if (candidatesError(); as failure) {
+      <!-- No select here: with no candidates its only choice is «بدون مدير», and saving it removes the manager. -->
+      <ams-load-error [compact]="true" [message]="failure" (retried)="managerCandidates.reload()" />
     } @else {
       <!-- Rendered once the candidates arrive: a native select's [value] only re-applies when the bound value changes (H2). -->
       <ams-field label="مدير القسم" kind="select" [options]="managerOptions()" [value]="selectedManagerId()" (valueChange)="selectedManagerId.set($any($event) ?? '')" />
     }
-    @if (managerChangeAffectsSelf()) {
+    @if (candidatesReady() && managerChangeAffectsSelf()) {
       <p class="warning-note">
         هذا التغيير يشمل حسابك الخاص، وسيُبطل جلستك الحالية فورًا بعد الحفظ — سيتم تسجيل خروجك تلقائيًا وستحتاج لتسجيل الدخول من جديد.
       </p>

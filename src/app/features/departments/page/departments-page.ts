@@ -86,6 +86,11 @@ export class DepartmentsPage {
     params: { includeInactive: this.includeInactive() },
   }));
   protected readonly items = computed(() => this.departments.value() ?? []);
+  /** What the server said about a failed read, when it said something; null = our own sentence and hint. */
+  protected readonly loadRefusal = computed(() => {
+    const error = this.departments.error();
+    return error instanceof HttpErrorResponse && this.errorDisplay.problemOf(error) ? this.errorDisplay.messageFor(error) : null;
+  });
 
   /** A refusal in the words of the server, beside the field it is about. */
   private refusal(error: unknown, code = ''): FormErrors {

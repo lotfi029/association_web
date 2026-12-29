@@ -101,8 +101,8 @@ describe('an item in one window and page', () => {
     world.items.find((i) => i.id === 'oil')!.isActive = true;
     await open(MANAGER, 'oil');
     await press('تحديد حد الطلب');
-    expect(url()).toBe('/inventory/items/oil?section=data');
-    expect(at('item-reorder')).not.toBeNull();
+    expect(url()).toBe('/inventory/items/oil');
+    expect(at('item-levels-dialog')).not.toBeNull();
   });
 
   it('stopping that is refused leaves the item as it was, with the reason beside the button', async () => {
@@ -269,28 +269,31 @@ describe('an item in one window and page', () => {
     it('the name, with the server\'s sentence when it is refused', async () => {
       await open(MANAGER, 'rice', '?section=data');
       world.answer = (req) => (req.method === 'PUT' ? refuse(409, 'Product.NameTaken', 'هذا الاسم مستخدم.') : null);
-      await typed('الاسم', 'أرز بلدي');
-      await press('حفظ', at('item-data')!);
+      await press('تعديل', at('item-data')!);
+      await typed('اسم الصنف', 'أرز بلدي');
+      await press('حفظ', at('item-edit-dialog')!);
       expect(world.sent()).toEqual(['PUT /api/inventory/items/rice {"nameAr":"أرز بلدي","itemGroupId":"food","stockUomId":"bag","description":null}']);
-      expect(words(at('item-data'))).toContain('هذا الاسم مستخدم.');
+      expect(words(at('item-edit-dialog'))).toContain('هذا الاسم مستخدم.');
     });
 
     it('«حد الطلب» of a warehouse, a unit of the item, and an attribute', async () => {
       await open(MANAGER, 'rice', '?section=reorder');
-      const place = root().querySelector<HTMLElement>('[data-warehouse-id="w2"]')!;
-      const limit = place.querySelector<HTMLInputElement>('input')!;
-      limit.value = '8';
-      limit.dispatchEvent(new Event('input'));
+      await press('تحديد حد الطلب', at('item-reorder')!);
+      await typed('مخزن الفرع', '8', at('item-levels-dialog')!);
+      await press('حفظ', at('item-levels-dialog')!);
+      await press('إضافة وحدة', at('item-uoms')!);
+      await typed('الوحدة', 'kg', at('item-unit-dialog')!);
+      await typed('كم شيكارة فيها', '0.2');
+      await press('حفظ', at('item-unit-dialog')!);
+      await press('تعديل السمات', at('item-attributes')!);
+      [...at('item-attributes-dialog')!.querySelectorAll('label')].find((l) => words(l) === 'المقاس')!.querySelector('input')!.click();
       await settle();
-      await press('حفظ', place);
-      await typed('وحدة خاصة بالصنف', 'kg');
-      await typed('كم وحدة مخزون فيها', '0.2');
-      await press('إضافة', at('item-uoms')!);
+      await press('حفظ', at('item-attributes-dialog')!);
       expect(world.sent()).toEqual([
         'PUT /api/inventory/items/rice/reorder-levels {"warehouseId":"w2","minQty":8}',
         'POST /api/inventory/items/rice/uoms {"uomId":"kg","factor":0.2}',
+        'POST /api/inventory/items/rice/attributes {"attributeId":"size"}',
       ]);
-      expect(at('item-attributes')).not.toBeNull();
       expect(at('item-uom-test')).not.toBeNull();
     });
 

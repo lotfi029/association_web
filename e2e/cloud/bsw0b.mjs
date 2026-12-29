@@ -125,7 +125,7 @@ try {
     await s.page.keyboard.press('Escape').catch(() => {});
   }
 
-  // INV3-W: an item is edited on `/inventory/items/:id` («البيانات» → «حفظ», enabled once the form is dirty), so the edit
+  // INV3-W: an item is edited on `/inventory/items/:id` («البيانات» → «تعديل», a side window), so the edit
   // changes the description of the KPROOF-INV3 oil item (inv3-seed) and saves it: PUT /api/inventory/items/{id}.
   {
     const { API_URL, loginAdmin } = await import(`${process.env.AMS_API_DIR ?? '/home/user/association_api'}/scripts/lib/ams-client.mjs`);
@@ -134,11 +134,12 @@ try {
     const item = (await r.json()).find?.((i) => i.code === 'KPROOF-INV3-OIL');
     if (!item) proof.fail('item: KPROOF-INV3-OIL not found (run node e2e/cloud/inv3-seed.mjs)');
     else {
-      await visit(s.page, `/inventory/items/${item.id}`);
-      await s.page.getByTestId('item-save').waitFor({ timeout: 10000 });
-      await vis(s.page.getByLabel('الوصف')).fill(`KPROOF-INV3 وصف ${tag}`);
+      await visit(s.page, `/inventory/items/${item.id}?section=data`);
+      await s.page.getByTestId('item-edit').locator('button').click();
+      const form = s.page.getByTestId('item-edit-dialog');
+      await form.getByLabel('الوصف (اختياري)').fill(`KPROOF-INV3 وصف ${tag}`);
       await arabicOnly('item edit form');
-      await write('item edit', '/api/inventory/items', () => s.page.getByTestId('item-save').click());
+      await write('item edit', '/api/inventory/items', () => form.getByTestId('dialog-save').locator('button').click());
       await proof.step(s, 'item edited');
     }
   }

@@ -378,7 +378,8 @@
 }
 
 // ─── a long choice list in a form has no scrolling area of its own inside the form's ────────────────────────────────────────
-.ams-frame__body .ams-checks__list.ams-checks__list {
+// (Said three times over: the list whose options have a second line sets a height of its own, and it must not win here.)
+.ams-frame__body .ams-checks .ams-checks__list.ams-checks__list.ams-checks__list {
   max-height: none;
   overflow: visible;
 }

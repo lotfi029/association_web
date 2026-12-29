@@ -71,6 +71,14 @@ export const OTHER_PAGES = [
     id: 'lending-old', path: '/inventory/lending?tab=lendings&new=1', becomes: '/inventory/lending?tab=lendings', states: ['normal', 'much'],
     press: ['[data-segment="old"]', '[data-testid="quick-more"] button', '[data-testid="dialog-save"] button'],
   },
+  // The windows that change an item, each opened from its section.
+  ...[
+    ['edit', 'data', '[data-testid="item-edit"] button'],
+    ['attributes', 'data', '[data-testid="item-attributes-edit"] button'],
+    ['unit', 'data', '[data-testid="item-unit-add"] button'],
+    ['unit-refused', 'data', '[data-testid="item-unit-add"] button', '[data-testid="item-unit-dialog"] [data-testid="dialog-save"] button'],
+    ['levels', 'data', '[data-testid="item-levels-edit"] button'],
+  ].map(([id, at, ...press]) => ({ id: `item-${id}`, path: `/inventory/items/${guid('item', 0)}?section=${at}`, record: true, states: ['much'], press })),
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

@@ -12,13 +12,14 @@ const OPTIONS: CheckListOption[] = [
 
 @Component({
   imports: [AmsCheckList],
-  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [first]="first()" [showErrors]="tried()" [(value)]="value" />`,
+  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [first]="first()" [showErrors]="tried()" [error]="refusal()" [(value)]="value" />`,
 })
 class Host {
   readonly options = signal<readonly CheckListOption[]>(OPTIONS);
   readonly max = signal(2);
   readonly first = signal<number | null>(null);
   readonly tried = signal(false);
+  readonly refusal = signal<string | null>(null);
   readonly value = signal<readonly string[]>([]);
 }
 
@@ -96,6 +97,25 @@ describe('ams-check-list (BS-W2)', () => {
     host.tried.set(true);
     fixture.detectChanges();
     expect(el.querySelector('[role="alert"]')?.textContent).toBe('الحد الأقصى 2.');
+  });
+
+  it("shows the host's own refusal at once, in place of its own", () => {
+    const { el, host, fixture } = setup();
+    host.refusal.set('السمة غير موجودة.');
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toBe('السمة غير موجودة.');
+    host.refusal.set(null);
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('a locked option is held and cannot be taken off', () => {
+    const { fixture, host, boxes, click } = setup(['e']);
+    host.options.set([{ value: 'e', label: 'المقاس', note: 'تستخدمها متغيرات', locked: true }, { value: 'f', label: 'اللون' }]);
+    fixture.detectChanges();
+    click(1);
+    expect(boxes()[0].checked && boxes()[0].disabled).toBe(true);
+    expect(host.value()).toEqual(['e', 'f']);
   });
 
   it('offers a search above 8 options and keeps checked ones visible', () => {

@@ -13,6 +13,8 @@ export interface CheckListOption {
   readonly codes?: readonly string[];
   /** A word of warning at the end of the option. */
   readonly mark?: string;
+  /** Held for good: it is not taken off here (the `note` says why). */
+  readonly locked?: boolean;
 }
 
 let checkListIds = 0;
@@ -85,6 +87,8 @@ export class AmsCheckList {
   readonly disabled = input(false);
   /** Show the error before any interaction (a submit was tried). */
   readonly showErrors = input(false);
+  /** What the host refuses (a check of its own, the server): shown at once, in place of the list's own error. The host clears it. */
+  readonly error = input<string | null>(null);
   readonly emptyText = input('لا خيارات.');
   /** What is chosen, in place of the count: for a caller that narrows `options` itself, so a choice out of sight is named. */
   readonly summary = input<string | null>(null);
@@ -117,6 +121,7 @@ export class AmsCheckList {
   });
 
   readonly errorText = computed(() => {
+    if (this.error()) return this.error();
     if (!this.touched() && !this.showErrors()) return null;
     const n = this.value().length;
     if (n < this.min()) return this.min() === 1 ? 'اختر خيارًا واحدًا على الأقل.' : `اختر ${this.min()} على الأقل.`;
@@ -129,7 +134,7 @@ export class AmsCheckList {
   }
 
   protected isDisabled(o: CheckListOption): boolean {
-    if (this.isChecked(o.value)) return false;
+    if (this.isChecked(o.value)) return !!o.locked;
     return !!o.disabled || this.value().length >= this.max();
   }
 

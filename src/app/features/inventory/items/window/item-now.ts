@@ -134,7 +134,8 @@ export class ItemNow {
   });
 
   private readonly levels = computed(() => this.levelsRes.value() ?? []);
-  private readonly hasLevels = computed(() => this.levels().some((l) => l.minimum !== null));
+  /** A level of 0 is none: nothing is ever under it. */
+  private readonly hasLevels = computed(() => this.levels().some((l) => !!l.minimum));
   protected readonly variantShortages = computed(() => (this.item().isActive ? this.shortages().filter((r) => r.itemId !== this.item().id) : []));
   protected readonly places = computed<readonly Place[]>(() => {
     const worth = new Map((this.worthRes.value()?.rows ?? []).map((r) => [keyOf(r.id, r.stockUomId), r]));
@@ -190,7 +191,7 @@ export class ItemNow {
       case 'qty':
         return `${number(p.level.onHand)} ${p.level.uomNameAr ?? this.unit()}`;
       case 'minimum':
-        return number(p.level.minimum);
+        return number(p.level.minimum || null);
       case 'value':
         return money(p.worth?.value);
       default:

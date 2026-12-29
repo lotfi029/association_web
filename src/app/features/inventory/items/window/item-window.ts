@@ -21,6 +21,7 @@ import { AmsRecordTop } from '@ui/record-top/record-top';
 import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
+import { ItemLevelsDialog } from '../edit/item-levels-dialog';
 import { ItemBuy, itemBuying } from '../item-buy';
 import { ItemLending } from '../page/item-lending';
 import { ItemData } from './item-data';
@@ -38,7 +39,7 @@ import { ItemVariants } from './item-variants';
 @Component({
   selector: 'app-item-window',
   imports: [
-    AmsButton, AmsDrawer, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsRecordTop, ItemBuy, ItemData, ItemLending, ItemMoves, ItemNow, ItemSuppliers, ItemVariants,
+    AmsButton, AmsDrawer, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsRecordTop, ItemBuy, ItemData, ItemLending, ItemLevelsDialog, ItemMoves, ItemNow, ItemSuppliers, ItemVariants,
     NgTemplateOutlet,
   ],
   template: `
@@ -99,13 +100,13 @@ import { ItemVariants } from './item-variants';
         @if (it(); as it) {
           @switch (tab()) {
             @case ('now') {
-              <app-item-now [item]="it" [unit]="unit()" [shortages]="shortages()" [checked]="checked()" [buying]="orders" [version]="version()" (bought)="buyingRows.set($event)" (levelsAsked)="section.open('data')" (itemAsked)="openItem($event)" />
+              <app-item-now [item]="it" [unit]="unit()" [shortages]="shortages()" [checked]="checked()" [buying]="orders" [version]="version()" (bought)="buyingRows.set($event)" (levelsAsked)="levelsOpen.set(true)" (itemAsked)="openItem($event)" />
             }
             @case ('moves') {
               <app-item-moves [item]="it" [version]="version()" />
             }
             @case ('data') {
-              <app-item-data [detail]="detail.value()!" (changed)="reread()" />
+              <app-item-data [detail]="detail.value()!" [version]="version()" (changed)="reread()" (levelsAsked)="levelsOpen.set(true)" />
             }
             @case ('suppliers') {
               <app-item-suppliers [itemId]="it.id" />
@@ -134,6 +135,9 @@ import { ItemVariants } from './item-variants';
     </ams-drawer>
 
     <app-item-buy [rows]="buyingRows()" [stores]="orders.stores()" (closed)="bought()" />
+    @if (it(); as it) {
+      <app-item-levels-dialog [(open)]="levelsOpen" [item]="it" [unit]="unit()" (changed)="reread()" />
+    }
   `,
   styleUrl: './item-window.scss',
 })
@@ -202,8 +206,12 @@ export class ItemWindow {
       this.itemId();
       this.refusal.set(null);
       this.buyingRows.set(null);
+      this.levelsOpen.set(false);
     });
   }
+
+  /** «حد الطلب» of every warehouse is being set, from «الآن» or «البيانات». */
+  protected readonly levelsOpen = signal(false);
 
   protected bought(): void {
     this.buyingRows.set(null);

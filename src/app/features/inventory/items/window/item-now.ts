@@ -6,7 +6,10 @@ import { InventoryPermissions } from '@core/permissions/permissions';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { ItemStockLevel, ItemSummary } from '@data/inventory/models/item.model';
 import type { LowStockRow, StockBalanceRow } from '@data/inventory/models/stock-report.model';
+import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
+import { quantityToBuy } from '@data/inventory/shortage';
 import { StockReportsApiService } from '@data/inventory/stock-reports-api.service';
+import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsOpener } from '@ui/opener/opener';
@@ -20,7 +23,10 @@ interface Place {
   readonly level: ItemStockLevel;
   /** Its value and average cost; null when the reader is not shown them, or nothing is there. */
   readonly worth: StockBalanceRow | null;
+  /** What «شراء» here starts an order for; empty where the person may not order. */
   readonly shortages: readonly LowStockRow[];
+  /** Its row of the low-stock report; null where the item is not short. */
+  readonly short: LowStockRow | null;
 }
 
 const keyOf = (warehouseId: string, uomId: string | null | undefined): string => `${warehouseId}|${uomId ?? ''}`;
@@ -53,8 +59,8 @@ const keyOf = (warehouseId: string, uomId: string | null | undefined): string =>
           <ams-table data-testid="item-balances" label="الرصيد في المخازن" [oneLine]="true" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="columns()" [rows]="places()" [rowId]="placeId" [cellText]="placeText">
             <ng-template amsCellTemplate="warehouse" let-row>
               <strong class="ams-row__name" [title]="row.level.warehouseNameAr">{{ row.level.warehouseNameAr }}</strong>
-              @if (onTheWay(row.level); as way) {
-                <span class="ams-row__sub">{{ way }}</span>
+              @if (onTheWay(row); as way) {
+                <span class="ams-row__sub" [title]="way">{{ way }}</span>
               }
             </ng-template>
             <ng-template amsCellTemplate="qty" let-row>
@@ -78,6 +84,15 @@ const keyOf = (warehouseId: string, uomId: string | null | undefined): string =>
               <span> القيمة: <b>{{ value }}</b></span>
             }
           </p>
+          @if (draftsRes.error()) {
+            <p class="muted" data-testid="item-drafts">تعذّر التحقق من المسودات التي فيها هذا الصنف. راجع أوامر الشراء قبل الشراء.</p>
+          } @else if (drafts().length) {
+            <div class="muted" data-testid="item-drafts">
+              @for (p of drafts(); track p.warehouseId) {
+                <p>{{ p.nameAr }}: الصنف في مسودة لم تُؤكَّد: @for (n of p.numbers; track n; let last = $last) {<bdi class="code" dir="ltr">{{ n }}</bdi>{{ last ? '.' : '، ' }}} لم تُطرح كميتها.</p>
+              }
+            </div>
+          }
         } @else {
           <p class="muted">لا رصيد لهذا الصنف في أي مخزن.</p>
         }
@@ -105,7 +120,9 @@ const keyOf = (warehouseId: string, uomId: string | null | undefined): string =>
 export class ItemNow {
   private readonly items = inject(ItemsApiService);
   private readonly reports = inject(StockReportsApiService);
+  private readonly orders = inject(PurchaseOrdersApiService);
   private readonly permissions = inject(PermissionService);
+  private readonly reference = inject(ReferenceStore);
 
   readonly item = input.required<ItemSummary>();
   /** The name of its stock unit. */
@@ -139,11 +156,29 @@ export class ItemNow {
   protected readonly variantShortages = computed(() => (this.item().isActive ? this.shortages().filter((r) => r.itemId !== this.item().id) : []));
   protected readonly places = computed<readonly Place[]>(() => {
     const worth = new Map((this.worthRes.value()?.rows ?? []).map((r) => [keyOf(r.id, r.stockUomId), r]));
-    const own = this.item().isActive ? this.buying().buyable(this.shortages().filter((r) => r.itemId === this.item().id)) : [];
+    const short = this.item().isActive ? this.shortages().filter((r) => r.itemId === this.item().id) : [];
+    const own = this.buying().buyable(short);
     return this.levels().map((level) => {
       const key = keyOf(level.warehouseId, level.uomId);
-      return { key, level, worth: worth.get(key) ?? null, shortages: own.filter((r) => r.warehouseId === level.warehouseId) };
+      return {
+        key, level, worth: worth.get(key) ?? null, shortages: own.filter((r) => r.warehouseId === level.warehouseId),
+        short: short.find((r) => r.warehouseId === level.warehouseId) ?? null,
+      };
     });
+  });
+
+  private readonly shortPlaces = computed(() => this.places().filter((p) => p.short));
+  /** The draft orders that hold the item, asked for only when it is short and by who may read them. */
+  protected readonly draftsRes =safeRxResource({
+    params: () => (this.shortPlaces().length && this.permissions.has(InventoryPermissions.PurchaseOrders.View) ? this.asked() : undefined),
+    stream: ({ params }) => this.orders.list({ kind: 'All', status: 'Draft', itemId: params.id }),
+  });
+  /** Which drafts hold it in each warehouse that is short: «شراء» does not subtract them, so nobody orders it twice by accident. */
+  protected readonly drafts = computed(() => {
+    const drafts = this.draftsRes.value() ?? [];
+    return this.shortPlaces()
+      .map(({ level: l }) => ({ warehouseId: l.warehouseId, nameAr: l.warehouseNameAr, numbers: drafts.filter((o) => o.warehouseId === l.warehouseId).map((o) => o.number) }))
+      .filter((p) => p.numbers.length);
   });
 
   /** What the item needs, in one sentence; null while it is not known yet. «الرصيد كافٍ» is said only when it was checked: an item without
@@ -199,9 +234,13 @@ export class ItemNow {
     }
   };
 
-  /** What will change the balance: ordered, on its way in, or written in a draft that takes it out. */
-  protected onTheWay(l: ItemStockLevel): string {
-    return [l.onOrder ? `مطلوب شراء ${number(l.onOrder)}` : '', l.inTransit ? `في الطريق ${number(l.inTransit)}` : '', l.reserved ? `محجوز ${number(l.reserved)}` : '']
+  /** What a warehouse lacks, by the rule of «شراء», and what will change its balance: ordered, on its way in, or written in a draft that
+   * takes it out. */
+  protected onTheWay({ level: l, short }: Place): string {
+    const lacks = short && quantityToBuy(short, this.reference.units().get(l.uomId ?? '')?.allowsFractions ?? true);
+    // Where nothing is short only the levels say what is ordered, and they count drafts too.
+    const ordered = short ? short.onOrder && `في أوامر مؤكدة ${number(short.onOrder)}` : l.onOrder && `في أوامر الشراء ${number(l.onOrder)}`;
+    return [lacks ? `مطلوب شراء ${number(lacks)}` : '', ordered, l.inTransit ? `في الطريق ${number(l.inTransit)}` : '', l.reserved ? `محجوز ${number(l.reserved)}` : '']
       .filter(Boolean)
       .join(' · ');
   }

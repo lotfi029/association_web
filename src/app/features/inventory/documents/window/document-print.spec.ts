@@ -7,7 +7,7 @@ import type { DocumentDetail } from '@data/inventory/models/document.model';
 import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AMS_PRINT_LETTERHEAD } from '@ui/print-page/print-letterhead';
-import { BRANCH, DOC_URL, FAMILY, KEEPER, MAIN, MANAGER, VENDOR, VIEW, detail, documentProviders, effect, line, oil, reader, screen, words } from '../document.fixture';
+import { BRANCH, CHAIR, DOC_URL, FAMILY, KEEPER, MAIN, MANAGER, VENDOR, VIEW, detail, documentProviders, effect, line, oil, reader, screen, words } from '../document.fixture';
 import { DocumentWindow } from './document-window';
 
 describe('Printing a stock document', () => {
@@ -145,6 +145,28 @@ describe('Printing a stock document', () => {
       expect(page.table('sheet-lines')[0]).toEqual(['م', 'الصنف', 'الكمية']);
       expect(words(sheet())).not.toContain('ج.م.');
     });
+  });
+
+  it('the serial numbers of the devices stand under their item, for a receipt as they were typed and for a transfer as its devices have them', async () => {
+    const chair = { itemId: CHAIR, itemCode: 'CHAIR-01', itemNameAr: 'كرسي متحرك', isLendable: true, qty: 2, stockQty: 2 };
+    await open(KEEPER, detail(receipt, { lines: [oil({ ...chair, serialNumbers: ['SN-1', 'SN-2'] }), line()] }));
+    expect(page.table('sheet-lines')).toEqual([
+      ['م', 'الصنف', 'الكمية'],
+      ['1', 'كرسي متحرك CHAIR-01', '2 كجم'],
+      ['', 'الأرقام التسلسلية: SN-1، SN-2'],
+      ['2', 'أرز RICE-01', '2 شيكارة 50 كجم'],
+    ]);
+    await open(KEEPER, detail({ ...internal, docType: 'StockTransfer', issueTo: null, targetWarehouseId: BRANCH }, { lines: [oil({ ...chair, unitIds: ['u1', 'u2'], unitSerials: ['SN-7', 'SN-9'] })] }));
+    expect(page.table('sheet-lines').slice(2)).toEqual([['', 'الأرقام التسلسلية: SN-7، SN-9']]);
+  });
+
+  it('the notes of the document come after its items; a document with none has no place for them', async () => {
+    await open(KEEPER, detail({ status: 'Submitted' }, { notes: 'تسليم على دفعتين' }));
+    expect(words(page.byId('sheet-notes'))).toBe('ملاحظات: تسليم على دفعتين');
+    expect(page.byId('sheet-lines')!.compareDocumentPosition(page.byId('sheet-notes')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await open(KEEPER, detail({ status: 'Submitted' }));
+    expect(page.byId('sheet-notes')).toBeNull();
+    expect(words(sheet())).not.toContain('ملاحظات');
   });
 
   it('both sides sign one sheet: «سلَّم» and «استلم», each with a name and a signature', async () => {

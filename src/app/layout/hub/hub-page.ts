@@ -1,6 +1,6 @@
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, forwardRef, inject, Injector, runInInjectionContext, signal, TemplateRef, Type, untracked, viewChild, viewChildren } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, DestroyRef, effect, forwardRef, inject, Injector, runInInjectionContext, signal, TemplateRef, Type, untracked, viewChild, viewChildren } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, type Observable } from 'rxjs';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
@@ -355,6 +355,12 @@ export class HubPage implements AsksBeforeLeaving, PageAround {
   /** The values inside each section, read once when the search box is first used. */
   private readonly keywords = signal<Readonly<Record<string, readonly string[]>>>({});
   private keywordsAsked = false;
+  private left = false;
+  private readonly destroyRef = ((): DestroyRef => {
+    const ref = inject(DestroyRef);
+    ref.onDestroy(() => (this.left = true));
+    return ref;
+  })();
 
   protected loadKeywords(): void {
     const load = this.data.sideSearch?.keywords;
@@ -362,7 +368,11 @@ export class HubPage implements AsksBeforeLeaving, PageAround {
     if (!load || !page || this.keywordsAsked) return;
     this.keywordsAsked = true;
     const ids = page.tabs.filter((t) => tabAllowed(t, this.has)).map((t) => t.id);
-    void load().then((read) => runInInjectionContext(this.injector, () => read(ids)).subscribe((k) => this.keywords.set(k)));
+    // The page may be left before the loader arrives: its injector is gone then, and there is nobody to search for.
+    void load().then((read) => {
+      if (this.left) return;
+      runInInjectionContext(this.injector, () => read(ids)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((k) => this.keywords.set(k));
+    });
   }
 
   /** UIA-R: the catalog component, loaded on first need (kept out of the initial bundle). */

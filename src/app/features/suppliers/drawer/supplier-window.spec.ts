@@ -124,6 +124,23 @@ describe("a supplier's window", () => {
     await until(() => expect(sold()).toEqual(['زيت طعام', 'سكر']));
   });
 
+  const heads = (): string[] => all('[data-testid="supplier-items"] thead th').map(words);
+
+  it('the last price of each item it sells, «—» for one with none; no column for a person who is not sent any', async () => {
+    await open(MANAGER, '?open=valley&section=items');
+    expect(heads()).toContain('آخر سعر');
+    const said = words(at('supplier-items'));
+    expect(said).toContain('12.50 ج.م.');
+    expect(said).toContain('—');
+    TestBed.resetTestingModule();
+    // As the API sends them without `Inventory.Reports.View`.
+    world.links = world.links.map((l) => ({ ...l, lastKnownUnitValue: null }));
+    await open(MANAGER.filter((p) => p !== 'Inventory.Reports.View'), '?open=valley&section=items');
+    expect(sold()).toEqual(['زيت طعام', 'أرز مصري']);
+    expect(heads()).not.toContain('آخر سعر');
+    expect(buttons()).toEqual(expect.arrayContaining(['ربط صنف', 'جعله المفضّل', 'فك الربط']));
+  });
+
   it('who may only read what it sells has no button there', async () => {
     await open(STOREKEEPER, '?open=valley&section=items');
     expect(sold()).toHaveLength(2);

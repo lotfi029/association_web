@@ -65,10 +65,44 @@ describe('an item in one window and page', () => {
     await open(MANAGER);
     expect(words(at('item-need'))).toContain('الرصيد تحت حد الطلب في المخزن الرئيسي ومخزن الفرع.');
     expect(rows('item-balances')).toEqual([
-      ['المخزن الرئيسيمطلوب شراء 3', '5 شيكارة', '12', '50.00 ج.م.متوسط 10.00 ج.م.', 'شراء'],
-      ['مخزن الفرع', '0 شيكارة', '4', '—', 'شراء'],
+      ['المخزن الرئيسيمطلوب شراء 4 · في أوامر مؤكدة 3', '5 شيكارة', '12', '50.00 ج.م.متوسط 10.00 ج.م.', 'شراء'],
+      ['مخزن الفرعمطلوب شراء 4', '0 شيكارة', '4', '—', 'شراء'],
     ]);
     expect(words(at('item-total'))).toBe('كل المخازن: 5 شيكارة القيمة: 50.00 ج.م.');
+  });
+
+  it('a warehouse whose confirmed orders cover the shortage says so and asks for nothing; one that is not short still says what is ordered', async () => {
+    world.low = [{ ...world.low[0], onOrder: 7 }];
+    world.levels['rice'] = world.levels['rice'].map((l) => (l.warehouseId === 'w1' ? { ...l, onOrder: 9 } : { ...l, onHand: 6, belowMinimum: false, onOrder: 2 }));
+    await open(MANAGER);
+    expect(rows('item-balances').map((r) => r[0])).toEqual(['المخزن الرئيسيفي أوامر مؤكدة 7', 'مخزن الفرعفي أوامر الشراء 2']);
+  });
+
+  describe('the drafts that already hold the item', () => {
+    const ORDERS = '/api/inventory/purchase-orders';
+    const drafts = (reply: ReturnType<typeof ok>): void => {
+      world.answer = (req) => (req.method === 'GET' && req.url === ORDERS && req.params.get('status') === 'Draft' ? reply : null);
+    };
+    const draft = (number: string, warehouseId: string) => ({ id: number, number, warehouseId });
+
+    it('are named for each warehouse that is short, and are not subtracted', async () => {
+      drafts(ok([draft('PO_000012', 'w2'), draft('PO_000015', 'w2'), draft('PO_000020', 'w9')]));
+      await open(MANAGER);
+      expect(world.asked(`GET ${ORDERS}`).map((c) => c.params.get('itemId'))).toEqual(['rice']);
+      expect(words(at('item-drafts'))).toBe('مخزن الفرع: الصنف في مسودة لم تُؤكَّد: PO_000012، PO_000015. لم تُطرح كميتها.');
+      expect(rows('item-balances')[1][0]).toBe('مخزن الفرعمطلوب شراء 4');
+    });
+
+    it('say so when they could not be read, and are not asked for by who may not read the orders', async () => {
+      drafts(refuse(500, 'x', 'x'));
+      await open(MANAGER);
+      expect(words(at('item-drafts'))).toBe('تعذّر التحقق من المسودات التي فيها هذا الصنف. راجع أوامر الشراء قبل الشراء.');
+      TestBed.resetTestingModule();
+      world.calls.length = 0;
+      await open(MANAGER.filter((p) => !p.startsWith('Inventory.PurchaseOrders')));
+      expect(at('item-drafts')).toBeNull();
+      expect(world.asked(`GET ${ORDERS}`)).toEqual([]);
+    });
   });
 
   it('an item with variants names the variants that run low, each opening its own window', async () => {
@@ -123,7 +157,7 @@ describe('an item in one window and page', () => {
     world.warehouses = world.warehouses.map((w) => ({ ...w, canOperate: w.id === 'w2' }));
     world.answer = (req) => (req.url === '/api/inventory/warehouses/mine' ? ok({ hasAll: true, canOperateAll: false, warehouses: world.warehouses }) : null);
     await open(STOREKEEPER);
-    expect(rows('item-balances').map((r) => [r[0], r.at(-1)])).toEqual([['المخزن الرئيسيمطلوب شراء 3', ''], ['مخزن الفرع', 'شراء']]);
+    expect(rows('item-balances').map((r) => [r[0], r.at(-1)])).toEqual([['المخزن الرئيسيمطلوب شراء 4 · في أوامر مؤكدة 3', ''], ['مخزن الفرعمطلوب شراء 4', 'شراء']]);
     await press('شراء', at('item-buy')!);
     expect(world.bought).toEqual([{ rows: ['أرز مصري · w2'] }]);
     TestBed.resetTestingModule();
@@ -137,7 +171,7 @@ describe('an item in one window and page', () => {
     world.answer = (req) =>
       req.url.endsWith('/reports/stock-balance') ? ok({ asOf: '2026-12-29', groupBy: 'warehouse', totalValue: null, totalCount: 1, rows: world.balances['warehouse'] }) : null;
     await open(STOREKEEPER);
-    expect(rows('item-balances')[0]).toEqual(['المخزن الرئيسيمطلوب شراء 3', '5 شيكارة', '12', 'شراء']);
+    expect(rows('item-balances')[0]).toEqual(['المخزن الرئيسيمطلوب شراء 4 · في أوامر مؤكدة 3', '5 شيكارة', '12', 'شراء']);
     expect(words(at('item-total'))).toBe('كل المخازن: 5 شيكارة');
   });
 
@@ -209,14 +243,39 @@ describe('an item in one window and page', () => {
   });
 
   describe('«الموردون»', () => {
-    it('lists who supplies it, the preferred one first, and only reads for a person who may not change them', async () => {
-      await open(STOREKEEPER);
+    /** The links as the API sends them to a person without `Inventory.Reports.View`. */
+    const withoutPrices = () => (world.links = world.links.map((l) => ({ ...l, lastKnownUnitValue: null })));
+
+    it('lists who supplies it, the preferred one first, each with its last price; one with none is «—»', async () => {
+      await open(MANAGER);
       await press('الموردون');
-      expect(rows('item-suppliers')).toEqual([
+      expect(rows('item-suppliers').map((r) => r.slice(0, 3))).toEqual([
         ['مؤسسة الأمل', '—', 'المفضّل'],
         ['شركة النورR-1', '12.50 ج.م.', ''],
       ]);
+    });
+
+    it('a person who is not sent the prices has no column for them, and only reads when they may not change the links', async () => {
+      withoutPrices();
+      await open(STOREKEEPER);
+      await press('الموردون');
+      expect(rows('item-suppliers')).toEqual([['مؤسسة الأمل', 'المفضّل'], ['شركة النورR-1', '']]);
       expect(all('button').map(words)).not.toContain('ربط مورد');
+    });
+
+    it('who may change the links and is not sent the prices still can, and never writes a price they were not shown', async () => {
+      withoutPrices();
+      await open(MANAGER.filter((p) => p !== 'Inventory.Reports.View'), 'rice', '?section=suppliers');
+      expect(words(at('item-suppliers'))).not.toContain('آخر سعر');
+      await press('جعله المفضّل');
+      await press('فك الربط');
+      await press('فك الربط', at('confirm-window')!);
+      await linkFirstOffered();
+      expect(world.sent()).toEqual([
+        'PUT /api/supplier-products/l1/preferred {}',
+        'DELETE /api/supplier-products/l2 null',
+        'POST /api/supplier-products {"supplierId":"s3","productId":"rice","supplierSku":null,"lastKnownUnitValue":null,"notes":null}',
+      ]);
     });
 
     it('sets the preferred supplier in one press', async () => {
@@ -226,8 +285,8 @@ describe('an item in one window and page', () => {
       expect(world.asked('GET /api/supplier-products/by-product/rice')).toHaveLength(2);
     });
 
-    it('links a supplier in a window of its own; one already linked cannot be picked again', async () => {
-      await open(MANAGER, 'rice', '?section=suppliers');
+    /** «ربط مورد» with the first supplier that is offered; what was offered, each with whether it is off. */
+    const linkFirstOffered = async (): Promise<string[]> => {
       await press('ربط مورد');
       const input = root().querySelector<HTMLInputElement>('[data-testid="item-supplier-link"] .ams-entity-picker__input')!;
       input.dispatchEvent(new Event('focus'));
@@ -235,10 +294,16 @@ describe('an item in one window and page', () => {
       input.dispatchEvent(new Event('input'));
       await settle();
       const options = all('[role="option"]');
-      expect(options.map((o) => `${words(o)} ${o.getAttribute('aria-disabled') === 'true'}`)).toEqual(['التوحيد للتجارة false', 'شركة النور — مرتبط بالفعل true', 'مؤسسة الأمل — مرتبط بالفعل true']);
+      const offered = options.map((o) => `${words(o)} ${o.getAttribute('aria-disabled') === 'true'}`);
       options[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
       await settle();
       await press('ربط');
+      return offered;
+    };
+
+    it('links a supplier in a window of its own; one already linked cannot be picked again', async () => {
+      await open(MANAGER, 'rice', '?section=suppliers');
+      expect(await linkFirstOffered()).toEqual(['التوحيد للتجارة false', 'شركة النور — مرتبط بالفعل true', 'مؤسسة الأمل — مرتبط بالفعل true']);
       expect(world.sent()).toEqual(['POST /api/supplier-products {"supplierId":"s3","productId":"rice","supplierSku":null,"lastKnownUnitValue":null,"notes":null}']);
     });
 

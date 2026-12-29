@@ -53,6 +53,17 @@ describe('ReferenceStore.loadNames', () => {
     });
   }
 
+  it('units come with the names for whoever may read them, and a failure rejects', async () => {
+    const ids: NameIds = { ...NONE, units: ['kg'] };
+    const reads = setup((p) => p === InventoryPermissions.StockEntries.View);
+    reads.wire.fails = true;
+    await expect(reads.store.loadNames(ids)).rejects.toMatchObject({ status: 503 });
+    TestBed.resetTestingModule();
+    const other = setup(() => false);
+    await expect(other.store.loadNames(ids)).resolves.toBeUndefined();
+    expect(other.calls).toEqual([]);
+  });
+
   it('asks for nothing when there is no id, or no source this user may read', async () => {
     const all = Object.fromEntries(KINDS.map((k) => [k, ['']])) as unknown as NameIds;
     const a = setup(everything);

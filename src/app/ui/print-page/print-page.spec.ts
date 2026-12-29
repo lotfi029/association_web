@@ -22,4 +22,15 @@ describe('AmsPrintPage', () => {
     expect(signs.textContent).toContain('مدير المطبخ: ____');
     expect([...host.querySelectorAll('.print-only')].map((e) => getComputedStyle(e).display)).toEqual(['none', 'none', 'none']);
   });
+
+  it('who hands over and who receives each have a place for the name and for the signature, on paper only', () => {
+    const f = TestBed.createComponent(AmsPrintPage);
+    f.componentRef.setInput('signers', ['سلَّم', 'استلم']);
+    f.detectChanges();
+    const host = f.nativeElement as HTMLElement;
+    document.body.append(host);
+    const places = [...host.querySelectorAll<HTMLElement>('.ams-print__signer')];
+    expect(places.map((p) => p.textContent.replace(/[\s_]+/g, ' ').trim())).toEqual(['سلَّم الاسم: التوقيع:', 'استلم الاسم: التوقيع:']);
+    expect(getComputedStyle(host.querySelector('.ams-print__signers')!).display).toBe('none');
+  });
 });

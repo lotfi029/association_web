@@ -148,7 +148,7 @@ describe('KitchenLineWindow', () => {
     it.each<[string, Partial<LineWorld>, string | null, string]>([
       ['a draft', { status: 'Draft' }, 'تفعيل', 'مسودة: لم يُفعَّل بعد'],
       ['short', { status: 'AwaitingMaterials', toBuy: 3 }, 'شراء المواد', 'ينقص صنف واحد'],
-      ['a draft order', { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'Draft' }] }, 'بدء التنفيذ', 'لم يبدأ'],
+      ['a draft order', { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'Draft' }] }, 'تأكيد الأمر', 'لم يُؤكَّد'],
       ['an order on the way', { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }] }, 'استلام', 'في الطريق'],
       ['an order being made', { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: null, status: 'Pending' }] }, null, 'يُنشأ أمر الشراء'],
       ['ready', { status: 'Ready' }, 'بدء الإنتاج', 'كل المواد في المخزن'],

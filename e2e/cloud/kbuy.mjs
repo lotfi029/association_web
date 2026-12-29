@@ -3,7 +3,7 @@
 // - Cook, phone: «شراء المواد» on the filled rows creates the order and starts it in one call; the rows to receive come by
 //   themselves; every field is 44px or more with the keyboard of digits, the button at the bottom; more than ordered is
 //   refused in words with no call; a partial receipt leaves the rest open; the rest makes the line ready.
-// - KitchenManager, desktop: a draft order raised for one of two items shows «بدء التنفيذ» here; once started its rows come
+// - KitchenManager, desktop: a draft order raised for one of two items shows «تأكيد الأمر» here; once started its rows come
 //   first and the other item under them as still short, bought without leaving; a receipt with the supplier's invoice.
 // - Cook, desktop: the answer about a purchase is lost, and the API finishes only after the window has read again: pressing
 //   again makes no second order.
@@ -171,7 +171,7 @@ async function manager(browser, d) {
   const from = s.net.length;
   await visit(page, `/kitchen/production?tab=lines&open=${d.managerLine}`);
   await main(page).waitFor({ timeout: 15000 });
-  proof.check('manager: a draft order shows «بدء التنفيذ» here', (await label(page)) === 'بدء التنفيذ', await label(page));
+  proof.check('manager: a draft order shows «تأكيد الأمر» here', (await label(page)) === 'تأكيد الأمر', await label(page));
   await sends(page, 'PUT', `${ORDERS}/${draft.id}/send`, () => main(page).click());
   await row(page, d.rice).waitFor({ timeout: 15000 });
   await settle(page);

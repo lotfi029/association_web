@@ -55,7 +55,7 @@ describe('a step whose answer is lost', () => {
       const line = await open({ status: 'AwaitingMaterials', toBuy: 3, lose: { [BUY]: status } });
       line.w.orders = [{ id: 'po1', number: 'PO_1', status: 'Draft', lines: [{ purchaseQty: 3 }] }];
       await line.click('line-main');
-      expect([line.step(), line.main()]).toEqual(['start-order', 'بدء التنفيذ']);
+      expect([line.step(), line.main()]).toEqual(['start-order', 'تأكيد الأمر']);
       expect(line.alerts()).toEqual([ORDERED]);
       expect(writes(line.w).length).toBe(1);
       // The next action takes the sentence away.
@@ -91,7 +91,7 @@ describe('a step whose answer is lost', () => {
       line.w.order = { lines: [orderLine({ quantity: 13 })] };
       vi.advanceTimersByTime(2000);
       await line.settle();
-      expect([line.main(), line.alerts()]).toEqual(['بدء التنفيذ', [JOINED]]);
+      expect([line.main(), line.alerts()]).toEqual(['تأكيد الأمر', [JOINED]]);
       expect(writes(line.w)).toMatchObject([{ body: { purchaseOrderId: 'po7' } }]);
     });
 
@@ -145,7 +145,7 @@ describe('a step whose answer is lost', () => {
 
   it.each<[string, string, Partial<LineWorld>, string]>([
     ['activating', `POST ${L1}/activate`, { status: 'Draft' }, 'البند فُعّل'],
-    ['starting an order', 'PUT /api/inventory/purchase-orders/po1/send', { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'Draft' }] }, 'تنفيذ أمر الشراء بدأ'],
+    ['starting an order', 'PUT /api/inventory/purchase-orders/po1/send', { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'Draft' }] }, 'أمر الشراء تأكَّد'],
     ['starting production', `POST ${L1}/start`, { status: 'Ready' }, 'إنتاج البند بدأ'],
   ])('%s names what may have happened, and reads the line again', async (_, call, world, done) => {
     const line = await open({ ...world, lose: { [call]: 504 } });

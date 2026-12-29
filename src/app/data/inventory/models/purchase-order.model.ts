@@ -41,6 +41,8 @@ export interface PurchaseOrderSummary {
   readonly toKitchen: boolean;
   /** Null on an order the system raised from the kitchen. */
   readonly createdByEmployeeId?: string | null;
+  /** The date the goods are needed by (`YYYY-MM-DD`); null = none was given. */
+  readonly requestedDeliveryDate: string | null;
 }
 
 export interface PurchaseOrderDetail {
@@ -117,12 +119,21 @@ export interface PurchaseOrderFilters {
   readonly source?: string;
   /** PO-6S: 'true' = orders the kitchen raised or delivered to a kitchen warehouse. */
   readonly kitchen?: string;
+  /** Part of the order's number or of its supplier's name. */
+  readonly search?: string;
+  /** True = confirmed and not wholly received; false = the others. */
+  readonly awaitingReceipt?: boolean;
+  /** The Cairo days the order was written on (`YYYY-MM-DD`), both included. */
+  readonly from?: string;
+  readonly to?: string;
 }
 
 export interface CreatePurchaseOrderCommand {
   readonly warehouseId: string;
   readonly supplierId?: string | null;
   readonly notes?: string | null;
+  /** The date the goods are needed by. In an edit: left out, the order keeps its own (the kitchen's); null clears it. */
+  readonly requestedDeliveryDate?: string | null;
 }
 
 export type UpdatePurchaseOrderHeaderRequest = CreatePurchaseOrderCommand;

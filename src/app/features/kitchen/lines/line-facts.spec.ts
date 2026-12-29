@@ -19,7 +19,7 @@ describe('what a row of the list needs', () => {
     ['Draft', {}, 'activate', 'تفعيل'],
     ['AwaitingMaterials', {}, 'buy', 'شراء المواد'],
     ['AwaitingMaterials', { requests: wholeRead([request('l1', 'Pending')]) }, 'ordering', null],
-    ['AwaitingMaterials', { requests: wholeRead([request('l1', 'Draft')]) }, 'start-order', 'بدء التنفيذ'],
+    ['AwaitingMaterials', { requests: wholeRead([request('l1', 'Draft')]) }, 'start-order', 'تأكيد الأمر'],
     ['AwaitingMaterials', { requests: wholeRead([request('l1', 'InProgress')]) }, 'receive', 'استلام'],
     ['AwaitingMaterials', { requests: wholeRead([request('other', 'InProgress')]) }, 'buy', 'شراء المواد'],
     ['Ready', {}, 'start', 'بدء الإنتاج'],

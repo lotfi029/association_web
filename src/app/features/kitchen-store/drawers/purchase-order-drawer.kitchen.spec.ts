@@ -32,7 +32,7 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
   });
 
   it.each([
-    ['Draft', [MANAGE, RECEIVE], ['بدء التنفيذ', 'طباعة التقرير', 'إلغاء الأمر']],
+    ['Draft', [MANAGE, RECEIVE], ['تأكيد الأمر', 'طباعة التقرير', 'إلغاء الأمر']],
     ['InProgress', [MANAGE, RECEIVE], ['استلام', 'طباعة التقرير', 'إلغاء الأمر']],
     ['PartiallyReceived', [MANAGE, RECEIVE], ['استلام', 'طباعة التقرير', 'إغلاق بما استُلم']],
     ['Received', [MANAGE, RECEIVE], ['طباعة التقرير']],
@@ -49,19 +49,19 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
 
   it('starts in one click, with no window on top', async () => {
     const { http, settle } = await kitchen([MANAGE]);
-    expect(windows()[0].textContent).toContain('لم يبدأ التنفيذ بعد');
-    button('بدء التنفيذ')!.click();
+    expect(windows()[0].textContent).toContain('لم يُؤكَّد الأمر بعد');
+    button('تأكيد الأمر')!.click();
     http.expectOne(`${ORDER_URL}/send`).flush(null);
     await settle();
     expect(windows()).toHaveLength(1);
     http.expectOne(ORDER_URL).flush(order({ status: 'InProgress' }));
     await settle();
-    expect(windows()[0].textContent).not.toContain('لم يبدأ التنفيذ بعد');
+    expect(windows()[0].textContent).not.toContain('لم يُؤكَّد الأمر بعد');
   });
 
   it('cannot start without items', async () => {
     await kitchen([MANAGE], { lines: [] });
-    expect(button('بدء التنفيذ')!.disabled).toBe(true);
+    expect(button('تأكيد الأمر')!.disabled).toBe(true);
   });
 
   it('receives in the order\'s rows; a partial receipt leaves the rest open', async () => {
@@ -283,7 +283,7 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
 
   it('a refused step is said beside the buttons', async () => {
     const { http, settle } = await kitchen([MANAGE]);
-    button('بدء التنفيذ')!.click();
+    button('تأكيد الأمر')!.click();
     http.expectOne(`${ORDER_URL}/send`).flush(...refusal('أضف صنفًا قبل البدء.'));
     await settle();
     expect(windows()[0].querySelector('.ams-drawer__foot [role="alert"]')!.textContent!.trim()).toBe('أضف صنفًا قبل البدء.');
@@ -295,7 +295,7 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
     ['written by hand, for a main warehouse', { source: 'Manual', kitchenRaised: false, toKitchen: false }, false],
   ])('who manages the inventory\'s orders starts here only an order of the kitchen: %s', async (_, over, starts) => {
     await kitchen(['Inventory.PurchaseOrders.Manage'], over);
-    expect(!!button('بدء التنفيذ')).toBe(starts);
+    expect(!!button('تأكيد الأمر')).toBe(starts);
   });
 
   it('the total of a receipt is «—» while an item that arrived has no price', async () => {
@@ -320,10 +320,10 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
 
     it('a refused start is not said on it, and it can be started meanwhile', async () => {
       const shown = await kitchen([MANAGE]);
-      button('بدء التنفيذ')!.click();
+      button('تأكيد الأمر')!.click();
       const late = shown.http.expectOne(`${ORDER_URL}/send`);
       await moveOn(shown);
-      expect(button('بدء التنفيذ')!.disabled).toBe(false);
+      expect(button('تأكيد الأمر')!.disabled).toBe(false);
       late.flush(...refusal('أضف صنفًا قبل البدء.'));
       await shown.settle();
       expect(alert()).toBeUndefined();

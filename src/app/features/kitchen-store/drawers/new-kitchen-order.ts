@@ -15,6 +15,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { quantityError, quantityRules } from '@util/quantity';
 import { ToastBus } from '@util/toast-bus';
+import type { StoreSide } from '../store-side';
 import { storeProductPicker, uomOptions } from './store-product-search';
 
 /** The order that was written, and what is missing from it (null = nothing is). */
@@ -34,7 +35,8 @@ interface NewLine {
 }
 
 /**
- * association_docs#97 «أمر شراء جديد» in the kitchen: supplier, store and items in one form, then «إنشاء وبدء التنفيذ» or
+ * association_docs#97 «أمر شراء جديد», in the kitchen and (association_docs#241) the inventory, whose form also asks for the date
+ * the goods are needed by: supplier, store and items in one form, then «تأكيد الأمر» or
  * «حفظ مسودة». It makes the calls the order's own window makes (the header, a call for each item, the start), which are
  * not one transaction: once the header is in, the order is never written again - a refused item or start leaves it a
  * draft, not started, and `created` carries the server's words to its window, where it is completed.
@@ -55,7 +57,8 @@ export class NewKitchenOrder {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly open = input(false);
-  /** «مخازن المطبخ», the first one chosen. */
+  readonly side = input<StoreSide>('kitchen');
+  /** The stores it may be for, the first one chosen. */
   readonly stores = input.required<readonly PurchaseOrderStore[]>();
   readonly closed = output<void>();
   readonly created = output<NewOrderResult>();
@@ -70,12 +73,13 @@ export class NewKitchenOrder {
     return id ? (this.reference.suppliers().get(id)?.nameAr ?? null) : null;
   });
   protected readonly searchSuppliers = this.reference.searchSuppliers;
+  protected readonly neededBy = signal('');
   protected readonly notes = signal('');
   protected readonly lines = signal<readonly NewLine[]>([]);
   protected readonly lineErrors = signal<Readonly<Record<string, string>>>({});
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
-  protected readonly dirty = computed(() => !!this.supplierId() || !!this.notes().trim() || this.lines().length > 0);
+  protected readonly dirty = computed(() => !!this.supplierId() || !!this.neededBy() || !!this.notes().trim() || this.lines().length > 0);
   protected readonly uomOptions = uomOptions;
 
   protected readonly products = storeProductPicker();
@@ -90,6 +94,7 @@ export class NewKitchenOrder {
       untracked(() => {
         this.storeId.set(this.stores()[0]?.id ?? null);
         this.supplierId.set(null);
+        this.neededBy.set('');
         this.notes.set('');
         this.lines.set([]);
         this.lineErrors.set({});
@@ -149,7 +154,7 @@ export class NewKitchenOrder {
     const lines = this.lines();
     if (this.busy()) return;
     if (!warehouseId) return this.error.set('اختر المخزن.');
-    if (start && !lines.length) return this.error.set('أضف صنفًا واحدًا على الأقل ليبدأ التنفيذ.');
+    if (start && !lines.length) return this.error.set('أضف صنفًا واحدًا على الأقل لتأكيد الأمر.');
     const wrong = lines.flatMap((l) => {
       const said = quantityError(l.quantity, this.fractions(l));
       return said ? [[l.productId, said] as const] : [];
@@ -160,7 +165,8 @@ export class NewKitchenOrder {
 
     this.busy.set(true);
     try {
-      const { id } = await firstValueFrom(this.api.create({ warehouseId, supplierId: this.supplierId(), notes: this.notes().trim() || null }));
+      const header = { warehouseId, supplierId: this.supplierId(), notes: this.notes().trim() || null };
+      const { id } = await firstValueFrom(this.api.create(this.side() === 'inventory' ? { ...header, requestedDeliveryDate: this.neededBy() || null } : header));
       this.finish({ id, notice: await this.complete(id, lines, start) }, start);
     } catch (error: unknown) {
       const unsure = noAnswer(error);
@@ -195,13 +201,13 @@ export class NewKitchenOrder {
       await firstValueFrom(this.api.send(id));
       return null;
     } catch (error: unknown) {
-      if (noAnswer(error)) return `حُفظ الأمر. ${mayBeDone('تنفيذ الأمر بدأ')}`;
-      return `حُفظ الأمر مسودة ولم يبدأ التنفيذ — ${this.wordsOf(error)}`;
+      if (noAnswer(error)) return `حُفظ الأمر. ${mayBeDone('الأمر تأكَّد')}`;
+      return `حُفظ الأمر مسودة ولم يُؤكَّد — ${this.wordsOf(error)}`;
     }
   }
 
   private finish(result: NewOrderResult, start: boolean): void {
-    if (!result.notice) this.toast.show(start ? 'أُنشئ أمر الشراء وبدأ تنفيذه.' : 'حُفظ أمر الشراء مسودة.', 'success');
+    if (!result.notice) this.toast.show(start ? 'أُنشئ أمر الشراء وتأكَّد.' : 'حُفظ أمر الشراء مسودة.', 'success');
     // The page was left while the calls went on: there is no window to say it in.
     else if (this.gone) this.toast.show(result.notice, 'danger');
     if (!this.gone) this.created.emit(result);

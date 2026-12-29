@@ -9,18 +9,28 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
+import { NewKitchenOrder } from './drawers/new-kitchen-order';
 import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
 import { PurchaseOrdersPage } from './purchase-orders-page';
 
-@Component({ selector: 'app-purchase-order-drawer', template: '@if (open()) { <p data-testid="po-window">{{ storeOptions().length }}</p> }' })
+@Component({ selector: 'app-purchase-order-drawer', template: '' })
 class DrawerStub {
   readonly open = input(false);
   readonly poId = input<string | null>(null);
   readonly side = input<string>('');
-  readonly storeOptions = input<readonly unknown[]>([]);
+  readonly notice = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
-  readonly created = output<string>();
+}
+
+@Component({ selector: 'app-new-kitchen-order', template: '@if (open()) { <p data-testid="po-window">{{ stores().length }}</p> }' })
+class NewOrderStub {
+  readonly open = input(false);
+  readonly side = input<string>('');
+  readonly stores = input<readonly unknown[]>([]);
+  readonly closed = output<void>();
+  readonly created = output<unknown>();
+  readonly unsure = output<void>();
 }
 
 const MAIN = { id: 'w1', nameAr: 'المخزن الرئيسي', isActive: true, isKitchenStore: false };
@@ -46,14 +56,14 @@ describe('PurchaseOrdersPage: `?new=1`', () => {
         provideHttpClientTesting(),
         provideRouter([{ path: 'orders', component: PurchaseOrdersPage, data: { context: 'inventory' } }]),
         { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), hasAny: (list: string[]) => list.some((p) => held.includes(p)) } },
-        { provide: ReferenceStore, useValue: {} },
+        { provide: ReferenceStore, useValue: { suppliers: () => new Map(), searchSuppliers: () => Promise.resolve([]) } },
         {
           provide: ScopeStore,
           useValue: { warehouseScope: () => ({ warehouses: loaded() ? [MAIN] : [] }), warehouseScopeLoaded: loaded, warehouseScopeError: failed, warehouseScopeSettled: () => loaded() || failed(), ensureWarehouseScopeLoaded: () => loads++, canOperateWarehouse: () => operable },
         },
       ],
     });
-    TestBed.overrideComponent(PurchaseOrdersPage, { remove: { imports: [PurchaseOrderDrawer] }, add: { imports: [DrawerStub] } });
+    TestBed.overrideComponent(PurchaseOrdersPage, { remove: { imports: [PurchaseOrderDrawer, NewKitchenOrder] }, add: { imports: [DrawerStub, NewOrderStub] } });
   });
 
   afterEach(() => vi.useRealTimers());

@@ -307,8 +307,8 @@ async function walk(browser, data, { role, kinds, phone }) {
   proof.check(`${s.name}: ${s.sees ? 'sees money' : 'may not see money'}`, permissions.includes(SEES_MONEY) === s.sees, `${permissions.length} permissions`);
   for (const kind of kinds) {
     await look(s, data, kind, true);
+    // An order is confirmed in one press (association_docs#241): its window has said it already.
     const short = await look(s, data, kind, false);
-    if (kind === 'store') await sends(s, short, 'po-finance-approve-dialog', s.sees ? full('store', false) : bare('store', false));
     if (kind === 'spn') await sends(s, short, 'spn-execute-window', s.sees ? full('spn', false) : bare('spn', false));
     if (kind === 'store' && !s.sees && !phone) {
       await open(s, 'store', data.store.short);

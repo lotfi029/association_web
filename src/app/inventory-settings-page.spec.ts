@@ -76,6 +76,10 @@ describe('the inventory\'s «الإعدادات»', () => {
   const search = async (text: string): Promise<void> => {
     const box = root().querySelector<HTMLInputElement>('[data-testid="section-list"] input[type="search"]')!;
     box.dispatchEvent(new Event('focus'));
+    // The focus asks for the names the search also finds a section by; they come from a file loaded on first need, which can
+    // take longer than a few turns of the loop. Wait for that file, so the names are there when the text is typed.
+    await import('@features/inventory/settings/setup-keywords');
+    await settle();
     await page.type(box, text);
   };
 

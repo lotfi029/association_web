@@ -27,6 +27,13 @@ describe('LendingUnitsTab', () => {
     expect(rows()).toEqual([expect.stringContaining('AST_000003')]);
   });
 
+  it('the figure «أجهزة لدى الأسر» of «نظرة عامة» opens it on those devices (?list=OnLoan)', async () => {
+    const { rows, press } = await openScreen(LendingUnitsTab, { answer, query: '?tab=units&list=OnLoan' });
+    expect(rows()).toEqual([expect.stringContaining('AST_000002')]);
+    await press('الكل');
+    expect(rows()).toHaveLength(4);
+  });
+
   it('a row says the device, where it is or who has it, its condition and its state', async () => {
     const { rows } = await openScreen(LendingUnitsTab, { answer });
     expect(rows()[0]).toMatch(/كرسي متحرك.*AST_000001 · SN-1.*المخزن الرئيسي.*جيد.*2.*متاح/);

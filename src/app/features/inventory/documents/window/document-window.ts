@@ -45,7 +45,8 @@ interface Note {
  * One stock document (association_docs#237), the same content in its side window (`?open=<id>`) and, `inPage`, on its own page:
  * its data, its items and its effect on the balance in one view. Its steps are the ones the server allows this reader
  * (`allowedActions`); each names the version on screen (`If-Match`), and a refusal stays here in the server's words. A window opens
- * on top only for the receipt of a transfer, a reason, and deleting a draft. Its lines are edited in the form (`?edit=1`).
+ * on top only for the receipt of a transfer, a reason, and deleting a draft. Its lines are edited in the form (`?edit=1`), and a return is typed
+ * in its own (`/new?returnOf=<id>`), which makes nothing before it is asked to.
  */
 @Component({
   selector: 'app-document-window',
@@ -165,9 +166,9 @@ export class DocumentWindow {
       case 'edit':
         return this.openForm(id);
       case 'return':
-        return void this.make(this.api.createReturn(type as 'PurchaseReceipt' | 'StockIssue', id, v), (made) => `أُنشئ المرتجع ${isolate(made)}. اكتب الكميات المرتجعة.`);
+        return void this.router.navigate(['/inventory/documents/new'], { queryParams: { returnOf: id } });
       case 'amend':
-        return void this.make(this.api.amend(type, id, v), (made) => `أُنشئت النسخة ${isolate(made)}.`);
+        return void this.correct(this.api.amend(type, id, v));
       case 'receive':
         this.receiveRefused.set(null);
         return this.receiveOpen.set(true);
@@ -236,14 +237,14 @@ export class DocumentWindow {
     void this.router.navigate(['/inventory/documents', id], { queryParams: { edit: '1' } });
   }
 
-  /** A step that makes another draft: its form opens. */
-  private async make(call: Observable<VersionedResult<DocumentCreated>>, done: (number: string) => string): Promise<void> {
+  /** A cancelled document is corrected in its copy: the form of the copy opens. */
+  private async correct(call: Observable<VersionedResult<DocumentCreated>>): Promise<void> {
     if (this.busy()) return;
     await this.calls.run(async (here) => {
       this.error.set(null);
       try {
         const { id, number } = (await firstValueFrom(call)).body;
-        this.toast.show(done(number), 'success');
+        this.toast.show(`أُنشئت النسخة ${isolate(number)}.`, 'success');
         if (here()) this.openForm(id);
       } catch (e) {
         if (here()) this.refused(e);
@@ -323,6 +324,7 @@ export class DocumentWindow {
     if (d.purchaseOrderId && this.permissions.has('Inventory.PurchaseOrders.View')) add('أمر الشراء', 'فتح أمر الشراء', ['/inventory/purchase-orders', d.purchaseOrderId]);
     if (h.returnAgainstId) add('المستند الأصلي', 'فتح المستند الأصلي', ['/inventory/documents', h.returnAgainstId]);
     if (h.amendedFromId) add('تصحيح لمستند', 'فتح المستند الملغى', ['/inventory/documents', h.amendedFromId]);
+    if (d.amendedById) add('صُحِّح في', 'فتح النسخة الجديدة', ['/inventory/documents', d.amendedById]);
     add('ملاحظات', d.notes);
     return out;
   });

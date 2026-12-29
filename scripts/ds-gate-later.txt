@@ -5,7 +5,5 @@
 # The ticket that moves a page takes its folder off, or splits the line into the folders inside it that still wait.
 
 # Inventory and suppliers. _j.scss is the inventory's own smaller sizes: it goes when those pages move.
-nothing src/app/features/inventory/dashboard
-nothing src/app/features/inventory/documents/form
 nothing src/app/features/suppliers/catalogue
 first-rules src/styles/_j.scss

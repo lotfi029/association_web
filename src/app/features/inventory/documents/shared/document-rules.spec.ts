@@ -9,7 +9,6 @@ import {
   docTypeText,
   docVerb,
   docWait,
-  flowSteps,
   parseSerials,
   poRemaining,
   primaryWarehouse,
@@ -46,13 +45,11 @@ describe('INV3-W2 document rules', () => {
     expect(primaryWarehouse({ docType: 'PurchaseReceipt', sourceWarehouseId: null, targetWarehouseId: 't' })).toBe('t');
   });
 
-  it('reads statuses, returns and the two-step flow like the prototype', () => {
+  it('reads statuses and returns like the prototype', () => {
     expect(docStatusPill('InTransit')).toEqual({ variant: 'warning', label: 'في الطريق' });
     expect(docStatusPill('Draft').label).toBe('مسودة');
     expect(docTypeText({ docType: 'PurchaseReceipt', isReturn: false, receiptKind: 'Donation' })).toBe('استلام تبرع عيني');
     expect(docTypeText({ docType: 'PurchaseReceipt', isReturn: true, receiptKind: 'Purchase' })).toBe('مرتجع للمورد');
-    expect(flowSteps(true).map((s) => s.status)).toEqual(['Draft', 'InTransit', 'Submitted']);
-    expect(flowSteps(false).map((s) => s.status)).toEqual(['Draft', 'Submitted']);
   });
 
   it('knows exactly the API action words (inv3-baseline)', () => {
@@ -61,10 +58,8 @@ describe('INV3-W2 document rules', () => {
 });
 
 describe('a finished document', () => {
-  it('is «منفَّذ», whichever way it got there', () => {
+  it('is «منفَّذ»', () => {
     expect(docStatusPill('Submitted')).toEqual({ variant: 'success', label: 'منفَّذ' });
-    expect(flowSteps(true).map((s) => s.label)).toEqual(['مسودة', 'في الطريق', 'منفَّذ']);
-    expect(flowSteps(false).map((s) => s.label)).toEqual(['مسودة', 'منفَّذ']);
   });
 });
 

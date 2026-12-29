@@ -59,6 +59,15 @@ export const OTHER_PAGES = [
   { id: 'new-document-errors', record: true, path: '/inventory/documents/new?type=StockIssue', press: '[data-testid="draft-finish"] button', states: ['normal'] },
   { id: 'new-document-window', path: '/inventory/documents?tab=pr&new=1&type=PurchaseReceipt', becomes: '/inventory/documents?tab=pr', states: ['normal', 'much'] },
   { id: 'document-draft', record: true, path: `/inventory/documents/${guid('document', 0)}?edit=1`, states: ['normal', 'much'] },
+  // What corrects the stock (association_docs#239): a count, with three items and in its window, a return, and the reason of a cancelling.
+  { id: 'new-count', record: true, path: '/inventory/documents/new?type=StockAdjustment', states: ['normal'] },
+  {
+    id: 'new-count-rows', record: true, path: `/inventory/documents/new?type=StockAdjustment&warehouseId=${guid('warehouse', 0)}`, states: ['normal', 'much'],
+    press: Array.from({ length: 3 }, () => ['app-item-picker input', 'app-item-picker [role="option"]']).flat(),
+  },
+  { id: 'new-count-window', path: '/inventory/documents?tab=sa&new=1&type=StockAdjustment', becomes: '/inventory/documents?tab=sa', states: ['normal', 'much'] },
+  { id: 'new-return', record: true, path: `/inventory/documents/new?returnOf=${guid('document', 0)}`, states: ['much'] },
+  { id: 'document-cancel', record: true, path: `/inventory/documents/${guid('document', 0)}`, states: ['much'], press: '[data-testid="doc-cancel"] button' },
   { id: 'new-family', record: true, path: '/beneficiaries/new' },
   // A form with errors, and a window over a list.
   { id: 'new-family-errors', record: true, path: '/beneficiaries/new', press: '[data-testid="new-family-save"]', states: ['normal'] },

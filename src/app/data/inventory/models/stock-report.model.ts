@@ -121,8 +121,9 @@ export interface ReceiptsBySupplierRow {
   readonly value: number;
 }
 
-/** `GET /api/inventory/dashboard` (V3): stock value in the main warehouses and in kitchen stores, item × warehouse keys
- * below their minimum, drafts per document type, transfers in transit, donations received this month. */
+/** `GET /api/inventory/dashboard` (V3). The five figures of «نظرة عامة» (association_docs#248) are each the number of rows of the list they
+ * open: `itemCount`, `belowMinimum` (an item once), `devicesWithFamilies`, `receiptsThisMonth`, `issuesThisMonth`. The others: stock value in the
+ * main warehouses and in kitchen stores, drafts per document type, transfers in transit, donations received this month. */
 export interface InventoryDashboardV3 {
   readonly stockValue: number | null;
   readonly kitchenStoreValue: number | null;
@@ -131,4 +132,8 @@ export interface InventoryDashboardV3 {
   readonly inTransit: number;
   readonly donationsThisMonth: number;
   readonly donationsThisMonthValue: number | null;
+  readonly itemCount: number;
+  readonly devicesWithFamilies: number;
+  readonly receiptsThisMonth: number;
+  readonly issuesThisMonth: number;
 }

@@ -1,12 +1,12 @@
 import { Component, computed, effect, inject, input, model, output, untracked } from '@angular/core';
 import type { DocType } from '@data/inventory/models/document.model';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { DOC_META } from '../shared/document-rules';
+import { newDocTitle } from '../shared/document-rules';
 import { DraftFields } from './draft-fields';
 import { DraftStore } from './draft-store';
 
 /**
- * «مستند جديد» (association_docs#238): a receipt, an issue, a transfer or an opening balance is typed and finished in this one window.
+ * «مستند جديد» (association_docs#238): a document of any type is typed and finished in this one window.
  * What each balance becomes shows as it is typed, before the button that finishes it.
  */
 @Component({
@@ -44,7 +44,7 @@ export class DraftWindow {
   /** Closed with a draft left behind: the list is to read itself again. */
   readonly kept = output<void>();
 
-  protected readonly title = computed(() => `${DOC_META[this.type() ?? 'PurchaseReceipt'].title} جديد`);
+  protected readonly title = computed(() => newDocTitle(this.type() ?? 'PurchaseReceipt'));
 
   constructor() {
     effect(() => {

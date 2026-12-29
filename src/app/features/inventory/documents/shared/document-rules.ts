@@ -1,4 +1,5 @@
 import type { PillVariant } from '@ui/pill/pill';
+import { countAr } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import type { DocAction, DocStatus, DocType, DocumentLine, DocumentSummary } from '@data/inventory/models/document.model';
 
@@ -78,6 +79,9 @@ export const DOC_GATES: Readonly<Record<DocType, { readonly view: string; readon
   },
 };
 
+/** The heading of a document that is not saved yet. */
+export const newDocTitle = (type: DocType): string => `${DOC_META[type].title} ${type === 'StockAdjustment' ? 'جديدة' : 'جديد'}`;
+
 export const canViewDoc = (type: DocType, has: (p: string) => boolean): boolean => has(DOC_GATES[type].view);
 export const canCreateDoc = (type: DocType, has: (p: string) => boolean): boolean => has(DOC_GATES[type].create);
 
@@ -113,6 +117,32 @@ export function docTypeText(doc: Pick<DocumentSummary, 'docType' | 'isReturn' | 
   }
   if (doc.docType === 'StockIssue' && doc.isReturn) return 'مرتجع صرف';
   return DOC_META[doc.docType].title;
+}
+
+/** The names a row needs; «—» while one is not here. */
+export interface DocNames {
+  readonly warehouse: (id: string | null) => string;
+  readonly supplier: (id: string) => string;
+  readonly family: (id: string) => string;
+}
+
+/** Who or what a document is with: the supplier, the family, the other warehouse, the reason. */
+function docParty(d: DocumentSummary, names: DocNames): string | null {
+  if (d.docType === 'StockTransfer') return names.warehouse(d.targetWarehouseId);
+  if (d.supplierId) return names.supplier(d.supplierId);
+  if (d.familyId) return names.family(d.familyId);
+  if (d.issueTo === 'Internal') return d.reason || 'استخدام داخلي';
+  return d.reason;
+}
+
+/** A row's title: «استلام مشتريات: مورد الحبوب». */
+export function docTitle(d: DocumentSummary, names: DocNames): string {
+  const party = docParty(d, names);
+  return party ? `${docTypeText(d)}: ${party}` : docTypeText(d);
+}
+
+export function itemsText(n: number): string {
+  return n === 0 ? 'بلا أصناف' : countAr(n, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا');
 }
 
 /** The SA reasons the prototype offers (`SA_REASONS`); the API takes the chosen text (free text, required). */
@@ -170,20 +200,6 @@ export function lineAmount(line: Pick<DocumentLine, 'qty' | 'rate'>): number | n
 export function linesTotal(lines: readonly Pick<DocumentLine, 'qty' | 'rate'>[]): number | null {
   const amounts = lines.map(lineAmount);
   return amounts.some((a) => a === null) ? null : amounts.reduce<number>((sum, a) => sum + (a ?? 0), 0);
-}
-
-/** The flow steps of a document (prototype `flowHtml`): two-step transfers pass «في الطريق». */
-export function flowSteps(twoStep: boolean): readonly { readonly status: DocStatus; readonly label: string }[] {
-  return twoStep
-    ? [
-        { status: 'Draft', label: 'مسودة' },
-        { status: 'InTransit', label: 'في الطريق' },
-        { status: 'Submitted', label: 'منفَّذ' },
-      ]
-    : [
-        { status: 'Draft', label: 'مسودة' },
-        { status: 'Submitted', label: 'منفَّذ' },
-      ];
 }
 
 /** The attachment kinds a document page offers (API `AttachmentKind`; Signature/Pledge belong to lending). */

@@ -157,7 +157,9 @@ export class LendingLendingsTab {
   protected readonly dueOptions = DUE_OPTIONS;
   protected readonly periodOptions = enumOptions('lendingPeriodType');
   protected readonly statusOptions = LENDING_STATUS_OPTIONS;
-  protected readonly due = signal('');
+  /** A link may name it: «عرض الكل» of the late loans in «نظرة عامة» (`?due=overdue`). */
+  private readonly linkedDue = inject(ActivatedRoute).snapshot.queryParamMap.get('due');
+  protected readonly due = signal(DUE_OPTIONS.find((o) => o.value === this.linkedDue)?.value ?? '');
   protected readonly period = signal('');
   protected readonly status = signal('');
   protected readonly from = signal('');

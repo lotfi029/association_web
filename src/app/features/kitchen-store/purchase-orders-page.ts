@@ -37,7 +37,7 @@ import { ToastBus } from '@util/toast-bus';
 import { NewKitchenOrder, type NewOrderResult } from './drawers/new-kitchen-order';
 import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
 import { addressOf, NO_FILTERS, ORDER_STATUSES, type OrderFilters, type OrderList, readFilters, wireOf } from './order-filters';
-import { lateDraftsFirst, orderIsLate, orderStep, type OrderStep } from './order-step';
+import { lateDraftsFirst, orderIsLate, orderStep, type OrderStep } from '@data/inventory/order-step';
 import { purchaseOrderSourceLabel } from './store-side';
 
 const LISTS: readonly { readonly key: OrderList; readonly label: string; readonly none: string }[] = [

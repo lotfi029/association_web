@@ -14,8 +14,8 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { isolate } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
-import { actionLabel, DOC_GATES, poRemaining, warehouseFields } from '../shared/document-rules';
-import { type DraftLine, headerInput, type LineFacts, lineInput, type Missing, missingData, missingInLine, newLine, savedLine } from './draft-rules';
+import { actionLabel, ADJUSTMENT_REASONS, DOC_GATES, poRemaining, warehouseFields } from '../shared/document-rules';
+import { type DraftLine, headerInput, type LineFacts, lineInput, type Missing, missingData, missingInLine, newLine, overLeft, returnRows, savedLine } from './draft-rules';
 
 const EMPTY_HEADER: DocumentHeaderInput = {
   postingDate: '', sourceWarehouseId: null, targetWarehouseId: null, receiptKind: null, supplierId: null, issueTo: null, familyId: null, beneficiaryId: null,
@@ -28,18 +28,21 @@ const STALE: readonly string[] = ['Doc.Stale', 'Conflict', 'Concurrency.Conflict
 /** The typing has stopped: the effect is asked for. */
 const PAUSE = 300;
 
-/** What the server is asked about: the lines that have an item and a quantity, by their keys. */
+/** What the server is asked about: the lines that have a quantity (every line of a count), by their keys. */
 interface Asked {
   readonly type: DocType;
   readonly header: DocumentHeaderInput;
   readonly keys: readonly number[];
   readonly lines: readonly DocumentLineInput[];
+  readonly returnAgainstId: string | null;
 }
 
 /** What it would do, and what stands in the way of each line, by the line's key. */
 interface Answered {
   readonly preview: DocumentPreview;
   readonly beside: ReadonlyMap<number, DocumentLineProblem>;
+  /** Of a count: what the warehouse has of each item. */
+  readonly balances: ReadonlyMap<number, number>;
 }
 
 /** The main warehouses the reader may move goods in. */
@@ -51,8 +54,7 @@ export interface DraftFile {
 }
 
 /**
- * One stock document while it is typed (association_docs#238): a receipt, an issue, a transfer or an opening balance. Its window
- * and its page each have their own.
+ * One stock document while it is typed (association_docs#238, #239). Its window and its page each have their own.
  */
 @Injectable()
 export class DraftStore {
@@ -70,6 +72,10 @@ export class DraftStore {
   readonly lines = signal<readonly DraftLine[]>([]);
   /** The saved draft; null while nothing is saved. */
   readonly doc = signal<DocumentDetail | null>(null);
+  /** The receipt or the issue that a return takes back from: its id, and the document itself once it is read. */
+  private readonly returnAgainstId = signal<string | null>(null);
+  readonly original = signal<DocumentDetail | null>(null);
+  readonly isReturn = computed(() => this.returnAgainstId() !== null);
   /** Something was typed since it was opened or saved. */
   readonly changed = signal(false);
   readonly busy = signal(false);
@@ -78,13 +84,14 @@ export class DraftStore {
   readonly tried = signal(false);
   /** How many presses were refused: each one brings what it says into sight. */
   readonly refusals = signal(0);
-  private readonly lacks = computed(() => missingData(this.type(), this.header()));
+  private readonly lacks = computed(() => missingData(this.type(), this.header(), this.isReturn()));
   readonly missing = computed<Missing>(() => (this.tried() ? this.lacks() : {}));
-  readonly fields = computed(() => warehouseFields(this.type()));
+  /** A return stays in the warehouse of its original. */
+  readonly fields = computed(() => (this.isReturn() ? { source: false, target: false } : warehouseFields(this.type())));
   /** The warehouse it goes to confirms the receipt: it is sent now, and enters there when it is received. */
   readonly twoStep = computed(() => this.type() === 'StockTransfer' && !!this.reference.warehouses().get(this.header().targetWarehouseId ?? '')?.requireReceiving);
   /** The button that finishes it names what happens. */
-  readonly verb = computed(() => actionLabel(this.twoStep() ? 'dispatch' : 'submit', { docType: this.type(), isReturn: false }));
+  readonly verb = computed(() => actionLabel(this.twoStep() ? 'dispatch' : 'submit', { docType: this.type(), isReturn: this.isReturn() }));
   readonly mayFinish = computed(() => {
     const doc = this.doc();
     return doc ? doc.allowedActions.some((a) => a === 'submit' || a === 'dispatch') : this.permissions.has(DOC_GATES[this.type()].submit);
@@ -102,6 +109,8 @@ export class DraftStore {
   /** What the server has of it, and the version the next write is made from (null: not read back yet). */
   private saved: { readonly id: string; version: string | null } | null = null;
   private nextKey = 0;
+  /** What was opened last: the answer of a slower one before it is dropped. */
+  private turn = 0;
 
   constructor() {
     effect((onCleanup) => {
@@ -116,9 +125,19 @@ export class DraftStore {
     const own = this.ownWarehouse();
     const { source, target } = warehouseFields(type);
     this.fresh(type, {
-      ...EMPTY_HEADER, postingDate: todayCairo(), sourceWarehouseId: source ? own : null, targetWarehouseId: target && !source ? own : null, receiptKind: type === 'PurchaseReceipt' ? 'Purchase' : null, issueTo: type === 'StockIssue' ? 'Family' : null, ...known,
+      ...EMPTY_HEADER, postingDate: todayCairo(), sourceWarehouseId: source ? own : null, targetWarehouseId: target && !source ? own : null, receiptKind: type === 'PurchaseReceipt' ? 'Purchase' : null, issueTo: type === 'StockIssue' ? 'Family' : null, reason: type === 'StockAdjustment' ? ADJUSTMENT_REASONS[0] : null, ...known,
     }, []);
     if (known.purchaseOrderId) void this.fillFromOrder(known.purchaseOrderId);
+  }
+
+  /** A return of this finished receipt or issue. Nothing of it is saved before it is asked for. */
+  startReturn(original: DocumentDetail): void {
+    const { id, docType, sourceWarehouseId, targetWarehouseId, supplierId, familyId } = original.header;
+    // The goods go the other way: a receipt's leave the warehouse they entered.
+    this.fresh(docType, { ...EMPTY_HEADER, postingDate: todayCairo(), sourceWarehouseId: targetWarehouseId, targetWarehouseId: sourceWarehouseId, supplierId, familyId },
+      returnRows(original, [], () => ++this.nextKey));
+    this.returnAgainstId.set(id);
+    this.original.set(original);
   }
 
   /** The warehouse the reader works in: the one chosen at the top of the app, or their only one. */
@@ -128,14 +147,21 @@ export class DraftStore {
     return mine.find((w) => w.id === chosen)?.id ?? (mine.length === 1 ? mine[0].id : null);
   }
 
-  /** A saved draft, as it was typed. */
-  load(doc: DocumentDetail): void {
+  /** A saved draft, as it was typed; a return with every row of its original again. */
+  async load(doc: DocumentDetail): Promise<void> {
     const h = doc.header;
+    const turn = ++this.turn;
+    // One the reader may not see any more leaves the saved rows: the server says what is wrong with them.
+    const original = h.returnAgainstId ? await firstValueFrom(this.api.getById(h.returnAgainstId)).catch(() => null) : null;
+    if (turn !== this.turn) return;
+    const lines = doc.lines.map((l) => savedLine(++this.nextKey, l));
     this.fresh(h.docType, {
       postingDate: h.postingDate, sourceWarehouseId: h.sourceWarehouseId, targetWarehouseId: h.targetWarehouseId, receiptKind: h.receiptKind, supplierId: h.supplierId,
       issueTo: h.issueTo, familyId: h.familyId, beneficiaryId: doc.beneficiaryId, purchaseOrderId: doc.purchaseOrderId, reason: doc.reason, referenceNumber: doc.referenceNumber,
       notes: doc.notes,
-    }, doc.lines.map((l) => savedLine(++this.nextKey, l)));
+    }, original ? returnRows(original, lines, () => ++this.nextKey) : lines);
+    this.returnAgainstId.set(h.returnAgainstId);
+    this.original.set(original);
     this.holds(doc);
   }
 
@@ -161,11 +187,14 @@ export class DraftStore {
   }
 
   private fresh(type: DocType, header: DocumentHeaderInput, lines: readonly DraftLine[]): void {
+    this.turn++;
     this.type.set(type);
     this.header.set(header);
     this.fillLines(lines);
     this.files.set([]);
     this.doc.set(null);
+    this.returnAgainstId.set(null);
+    this.original.set(null);
     this.saved = null;
     this.changed.set(false);
     this.tried.set(false);
@@ -176,6 +205,19 @@ export class DraftStore {
     this.header.update((h) => ({ ...h, ...change }));
     // The devices that were ticked stand in the warehouse before.
     if ('sourceWarehouseId' in change) this.lines.update((all) => all.map((l) => (l.unitIds.length ? { ...l, unitIds: [], qty: null } : l)));
+    this.changed.set(true);
+  }
+
+  /** The lines that are saved: a row of a return with no quantity is left out. */
+  private readonly kept = computed(() => (this.isReturn() ? this.lines().filter((l) => l.qty) : this.lines()));
+  /** What is said when it has nothing to do, once the finishing was tried. */
+  readonly noLines = computed(() => {
+    if (!this.tried() || this.kept().length) return null;
+    return this.isReturn() ? 'اكتب الكمية المرتجعة من صنف واحد على الأقل.' : 'أضف صنفًا واحدًا على الأقل.';
+  });
+  /** Everything that is left comes back. */
+  returnAll(): void {
+    this.lines.update((all) => all.map((l) => (l.remaining ? { ...l, uomId: null, qty: l.remaining } : l)));
     this.changed.set(true);
   }
 
@@ -210,7 +252,8 @@ export class DraftStore {
     return this.unitsRead().get(itemId) ?? [];
   }
   private async readUnits(itemId: string): Promise<void> {
-    if (this.unitsRead().has(itemId)) return;
+    // An item is counted in its stock unit, and a count has hundreds of them.
+    if (this.isCount() || this.unitsRead().has(itemId)) return;
     try {
       const rows = await firstValueFrom(this.items.uoms(itemId));
       this.unitsRead.update((all) => new Map(all).set(itemId, rows));
@@ -223,6 +266,27 @@ export class DraftStore {
     if (l.qty === null) return null;
     const factor = l.uomId ? (this.units(l.itemId).find((u) => u.uomId === l.uomId)?.factor ?? null) : 1;
     return factor === null ? null : Math.round(l.qty * factor * 1000) / 1000;
+  }
+  readonly isCount = computed(() => this.type() === 'StockAdjustment');
+  /** What the warehouse has of a counted item; null while it is not known. */
+  balance(l: DraftLine): number | null {
+    return this.answered()?.balances.get(l.key) ?? this.savedBalance(l);
+  }
+  /** What the warehouse had of it when the draft was saved. */
+  savedBalance(l: DraftLine): number | null {
+    const doc = this.doc();
+    if (!this.isCount() || doc?.header.targetWarehouseId !== this.header().targetWarehouseId) return null;
+    return doc?.lines.find((x) => x.itemId === l.itemId)?.systemQty ?? null;
+  }
+  /** The balance moved since the draft was saved: the server finishes only a count of the balance that is there. */
+  moved(l: DraftLine): boolean {
+    const was = this.savedBalance(l);
+    return was !== null && was !== this.balance(l);
+  }
+  /** What was counted less what is there: what the count corrects. */
+  difference(l: DraftLine): number | null {
+    const balance = this.balance(l);
+    return l.counted === null || balance === null ? null : Math.round((l.counted - balance) * 1000) / 1000;
   }
   /** What the warehouse it leaves has of the item; null when it leaves none, or nobody asked yet. */
   available(l: DraftLine): number | null {
@@ -244,13 +308,15 @@ export class DraftStore {
   /** As text, so that typing what the effect does not read asks for nothing. */
   private readonly typed = computed<string | null>(() => {
     const [type, h, f] = [this.type(), this.header(), this.fields()];
-    const lines = this.lines().filter((l) => (l.qty ?? 0) > 0);
+    const returnAgainstId = this.returnAgainstId();
+    const lines = this.lines().filter((l) => this.isCount() || (l.qty ?? 0) > 0);
     if ((f.source && !h.sourceWarehouseId) || (f.target && !h.targetWarehouseId) || !lines.length) return null;
     const asked: Asked = {
       type,
       header: { ...EMPTY_HEADER, postingDate: untracked(todayCairo), sourceWarehouseId: h.sourceWarehouseId, targetWarehouseId: h.targetWarehouseId, receiptKind: h.receiptKind },
       keys: lines.map((l) => l.key),
       lines: lines.map(this.input),
+      returnAgainstId,
     };
     return JSON.stringify(asked);
   });
@@ -260,8 +326,11 @@ export class DraftStore {
   readonly effectRead = safeRxResource({
     params: () => this.asked() ?? undefined,
     stream: ({ params }) => {
-      const { type, header, keys, lines } = JSON.parse(params) as Asked;
-      return this.api.previewDraft(type, header, lines).pipe(map((preview): Answered => ({ preview, beside: new Map(preview.lineProblems.map((p) => [keys[p.lineNo - 1], p])) })));
+      const { type, header, keys, lines, returnAgainstId } = JSON.parse(params) as Asked;
+      return this.api.previewDraft(type, header, lines, returnAgainstId).pipe(map((preview): Answered => ({
+        preview, beside: new Map(preview.lineProblems.map((p) => [keys[p.lineNo - 1], p])),
+        balances: new Map(preview.lineBalances.map((b) => [keys[b.lineNo - 1], b.qty])),
+      })));
     },
   });
   /** The last answer stays on screen while the next one is on its way. */
@@ -273,9 +342,10 @@ export class DraftStore {
   /** Something is typed whose effect is not on screen yet: nothing is finished before it is. */
   readonly waiting = computed(() => this.typed() !== this.asked() || this.effectRead.isLoading());
 
-  /** What stands in the way of one line. A shortage is said at once; what is only not typed yet, once the finishing was tried. */
+  /** What stands in the way of one line. A shortage, and more than is left to return, are said at once; what is only not typed yet, once
+   * the finishing was tried. */
   beside(l: DraftLine): string | null {
-    const missing = this.tried() ? this.lacksInLine(l) : null;
+    const missing = this.tried() && this.kept().includes(l) ? this.lacksInLine(l) : overLeft(l, this.stockQty(l));
     if (missing) return missing;
     const p = this.answered()?.beside.get(l.key);
     return p && (this.tried() || p.available !== null) ? p.message : null;
@@ -285,8 +355,11 @@ export class DraftStore {
   /** The draft as it is typed: made once, then changed by the version it was read in. With nothing new it is as it was. */
   private async store(): Promise<DocumentDetail> {
     const before = this.doc();
-    if (before && !this.changed()) return before;
-    const [type, header, lines] = [this.type(), headerInput(this.header()), this.lines().map(this.input)];
+    if (before && !this.changed() && !this.lines().some((l) => l.counted !== null && this.moved(l))) return before;
+    const [type, header, lines] = [this.type(), headerInput(this.header()), this.kept().map(this.input)];
+    const original = this.original();
+    // The server makes a return from its original; what is typed then takes the place of what it filled in.
+    if (!this.saved && original) this.saved = { id: (await firstValueFrom(this.api.createReturn(type as 'PurchaseReceipt' | 'StockIssue', original.header.id, original.version))).body.id, version: null };
     const { saved } = this;
     if (saved) {
       saved.version = (await firstValueFrom(this.api.updateHeader(type, saved.id, header, saved.version))).version;
@@ -330,24 +403,61 @@ export class DraftStore {
     });
   }
 
+  /** The items the warehouse has, of every group or of one: a row for each, in a saved draft. What is counted already stays. */
+  loadRows(groupId: string | null): Promise<string | null> {
+    return this.run(async () => {
+      // Only its data is needed yet, not its items.
+      this.tried.set(Object.keys(this.lacks()).length > 0);
+      if (this.tried()) return null;
+      const before = this.lines();
+      const { header, version } = await this.store();
+      await firstValueFrom(this.api.loadLines(header.id, groupId, null, version));
+      const doc = await firstValueFrom(this.api.getById(header.id));
+      this.holds(doc);
+      // The server puts the loaded rows in the place of those that were there.
+      const counted = new Map(before.map((l) => [l.itemId, l]));
+      const rows = doc.lines.map((l) => {
+        const line = savedLine(++this.nextKey, l);
+        const was = counted.get(l.itemId);
+        counted.delete(l.itemId);
+        return was ? { ...line, counted: was.counted, notes: was.notes } : line;
+      });
+      this.fillLines([...rows, ...counted.values()]);
+      this.changed.set(before.length > 0);
+      const loaded = doc.lines.length;
+      this.toast.show(loaded ? `حُمِّلت الأصناف (${loaded}) برصيدها. اكتب المعدود من كل صنف.` : 'لا أصناف لها رصيد هنا.', loaded ? 'success' : 'info');
+      return header.id;
+    });
+  }
+
   /** Saves it and takes its step. The id of the finished document, or null when something stands in its way. */
   finish(): Promise<string | null> {
     return this.run(async () => {
       this.tried.set(true);
-      if (Object.keys(this.lacks()).length || !this.lines().length || this.lines().some(this.lacksInLine)) return null;
+      if (Object.keys(this.lacks()).length || !this.kept().length || this.kept().some(this.lacksInLine)) return null;
       if (this.waiting()) return null;
       const stands = this.answered();
       if (stands?.preview.problems.length) {
         if (!stands.beside.size) this.error.set(stands.preview.problems[0]);
         return null;
       }
+      const seen = new Map(this.lines().filter((l) => l.counted !== null).map((l) => [l.itemId, this.balance(l)]));
       const doc = await this.store();
+      if (this.isCount() && doc.lines.some((l) => seen.has(l.itemId) && seen.get(l.itemId) !== l.systemQty)) {
+        this.effectRead.reload();
+        this.error.set('تحرك الرصيد قبل التنفيذ فتغيّر الفرق. راجع الأصناف ثم اضغط «تسوية».');
+        return null;
+      }
       await this.send(doc);
       const { docType, id, number } = doc.header;
       try {
         await firstValueFrom(doc.twoStep ? this.api.dispatch(id, doc.version) : this.api.submit(docType, id, doc.version));
       } catch (e) {
-        if (!(await this.wasDone(id, e))) throw e;
+        if (!(await this.wasDone(id, e))) {
+          // The balance may have moved under it: what the count corrects is worked out again.
+          if (this.isCount()) this.effectRead.reload();
+          throw e;
+        }
       }
       this.toast.show(doc.twoStep ? `أُرسل ${isolate(number)}، وينتظر الاستلام.` : `نُفِّذ ${isolate(number)}.`, 'success');
       return id;
@@ -381,12 +491,18 @@ export class DraftStore {
   }
   /** Somebody else changed the draft meanwhile: what is there now takes the place of what is typed, which would undo it. */
   private async reread(e: unknown): Promise<boolean> {
-    const { saved } = this;
-    if (!saved || !(e instanceof HttpErrorResponse) || e.status !== 409 || !STALE.includes(this.errors.problemOf(e)?.title ?? '')) return false;
-    const doc = await firstValueFrom(this.api.getById(saved.id)).catch(() => null);
+    const id = this.saved?.id ?? this.original()?.header.id;
+    if (!id || !(e instanceof HttpErrorResponse) || e.status !== 409 || !STALE.includes(this.errors.problemOf(e)?.title ?? '')) return false;
+    const doc = await firstValueFrom(this.api.getById(id)).catch(() => null);
     if (!doc) return false;
+    if (!this.saved) {
+      this.original.set(doc);
+      this.lines.update((all) => returnRows(doc, all, () => ++this.nextKey));
+      this.error.set('تغيّر المستند الأصلي، وهذا هو الباقي منه الآن. راجع الكميات ثم أعد المحاولة.');
+      return true;
+    }
     const files = this.files();
-    this.load(doc);
+    await this.load(doc);
     this.files.set(files);
     this.error.set('غيّر شخص آخر هذه المسودة، وهذا ما فيها الآن. راجعها ثم احفظ.');
     return true;

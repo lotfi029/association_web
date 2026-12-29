@@ -276,13 +276,37 @@ describe('app-shell: the compact size', () => {
     };
     for (const page of IA_GROUPS.find((g) => g.id === 'kit')!.pages) expect(await densityAt(page.path), page.id).toBeNull();
     expect(await densityAt('/kitchen/lines/1')).toBeNull();
-    expect(await densityAt('/inventory')).toBe('compact');
-    // association_docs#247, #238: a page of the inventory that has moved to the page frame has the normal sizes too.
+    expect(await densityAt('/inventory/items')).toBe('compact');
+    // association_docs#247, #238, #248: a page of the inventory that has moved to the page frame has the normal sizes too.
+    expect(await densityAt('/inventory')).toBeNull();
     expect(await densityAt('/inventory/documents')).toBeNull();
     expect(await densityAt('/inventory/documents/new?type=StockIssue')).toBeNull();
     expect(await densityAt('/inventory/setup?tab=uoms')).toBeNull();
     expect(await densityAt('/inventory/warehouses/0193a000-0000-7000-8000-000000000001')).toBeNull();
     expect(await densityAt('/finance')).toBeNull();
+  });
+});
+
+describe('app-shell: the warehouse in the header', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('is offered on «نظرة عامة» of the inventory, for it narrows the lists its figures open; not on a page it does not touch', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', component: Blank }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, displayName: () => 'سارة', roles: () => [], employeeId: () => null } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Shell);
+    const offered = async (url: string): Promise<boolean> => {
+      await TestBed.inject(Router).navigateByUrl(url);
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('#app-shell-warehouse-scope') !== null;
+    };
+    expect(await offered('/inventory')).toBe(true);
+    expect(await offered('/inventory/items')).toBe(false);
   });
 });
 

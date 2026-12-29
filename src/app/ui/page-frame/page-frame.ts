@@ -145,7 +145,7 @@ export function frameLayout(room: number, figures: number, phone: boolean, was: 
     @if (around?.side(); as side) {
       <div class="ams-frame__side"><ng-container [ngTemplateOutlet]="side" [ngTemplateOutletContext]="{ $implicit: folded() }" /></div>
     }
-    <div #body class="ams-frame__body" [attr.role]="around?.panelId() ? 'tabpanel' : null" [attr.id]="around?.panelId() ?? null">
+    <div #body class="ams-frame__body" [attr.tabindex]="bodyMoves() ? 0 : null" [attr.role]="around?.panelId() ? 'tabpanel' : null" [attr.id]="around?.panelId() ?? null">
       <div #content class="ams-frame__content">
         @if (figuresMove()) {
           <ng-container [ngTemplateOutlet]="figures" />
@@ -181,6 +181,12 @@ export class AmsPageFrame implements PageFrameHost {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+  /** The content itself scrolls: it takes the keyboard's focus then, so a page with nothing to press can still be read to its end. */
+  protected readonly bodyMoves = signal(false);
+  /** Measure again now (a test, or a host that changed what the frame cannot see). */
+  again(): void {
+    this.measure(null);
+  }
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
   private readonly narrow = mediaSignal(NARROW_QUERY);
   private readonly phone = mediaSignal(PHONE_QUERY);
@@ -263,6 +269,8 @@ export class AmsPageFrame implements PageFrameHost {
     }
 
     this.fitSections(scrolls);
+    const own = this.body().nativeElement;
+    this.bodyMoves.set(scrolls === own && own.scrollHeight > own.clientHeight + 1);
     if (opened) afterNextRender({ write: () => this.showField() }, { injector: this.injector });
   }
 

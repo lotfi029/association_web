@@ -96,6 +96,34 @@ describe('AmsPageFrame', () => {
     expect(el.querySelector('h1, #main, #lead, [role="tablist"], #foot')).toBeNull();
   });
 
+  it('its content can be reached with the keyboard when it scrolls and holds nothing to press (a person who only reads)', async () => {
+    @Component({ imports: [AmsPageFrame], template: `<ams-page-frame><p>سطر</p></ams-page-frame>` })
+    class Reading {}
+    let longer = 600;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: 0, bottom: 300, left: 0, right: 300, width: 300, height: 300, x: 0, y: 0, toJSON: () => ({}) }));
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(() => [{}] as unknown as DOMRectList);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => 300);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('ams-frame__body') ? longer : 300;
+    });
+    const fixture = TestBed.createComponent(Reading);
+    const body = () => (fixture.nativeElement as HTMLElement).querySelector('.ams-frame__body')!;
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) {
+        fixture.detectChanges();
+        await new Promise((done) => requestAnimationFrame(() => done(null)));
+      }
+      fixture.detectChanges();
+    };
+    await settle();
+    expect(body().getAttribute('tabindex')).toBe('0');
+    // With room for all of it nothing scrolls, and Tab does not stop on it.
+    longer = 300;
+    (fixture.debugElement.children[0].componentInstance as AmsPageFrame).again();
+    await settle();
+    expect(body().getAttribute('tabindex')).toBeNull();
+  });
+
   it('a list inside counts its rows by its own box, not by the window', () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
       return this.id === 'card' ? 101 + 76 * 7 + 20 : 0;

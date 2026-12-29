@@ -22,6 +22,7 @@ await runChecks({
     { name: 'removed kitchen routes', run: node('kv2-route-gate.mjs') },
     { name: 'need lines', run: node('nwf-route-gate.mjs') },
     { name: 'secrets', run: bash('secret-grep.sh', '--ci') },
+    { name: 'the worktree commands', run: ['node', '--test', 'scripts/worktree.test.mjs'] },
     { name: 'this command', run: ['node', '--test', 'scripts/lib/run-checks.test.mjs'] },
   ],
   heavy: [

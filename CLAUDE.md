@@ -15,6 +15,8 @@ Base every pull request on `master`. When the work depends on an open pull reque
 
 Before you push, run `npm run check` (Git Bash on Windows): every check that CI runs. The list is `scripts/check.mjs`.
 
+Make a worktree with `npm run worktree:make <branch>` and remove it with `npm run worktree:remove <branch>`, never by hand.
+
 ## Structure
 
 - `ng lint` enforces the boundaries `core` / `ui` / `util` / `layout` / `data` / `feature`. `ui` never imports `core` or

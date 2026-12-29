@@ -123,6 +123,30 @@ describe('EmployeesListPage', () => {
     expect(listed(el)).toEqual(['كل الأقسام 12', 'الفريق 1']);
   });
 
+  describe('a department manager, who may not read roles', () => {
+    const MANAGER = ['HR.Employees.View'];
+
+    it('has no role among the filters of «تصفية»', async () => {
+      const { el, settle, press } = await open(MANAGER);
+      press('تصفية');
+      await settle();
+      const labels = [...el.querySelectorAll('[role="dialog"] ams-field label')].map((l) => l.textContent?.replace(/\s+/g, ' ').trim());
+      expect(labels).toHaveLength(2);
+      expect(labels[0]).toContain('الحالة');
+      expect(labels[1]).toContain('الدخول للنظام');
+    });
+
+    it('with a role in the address, reads the list without it, looks no role up and names no filter', async () => {
+      for (const name of ['role', 'roleId']) {
+        const { el, http, lists } = await open(MANAGER, { url: `/employees?${name}=r1` });
+        expect(lists).toEqual(['page=0&pageSize=5']);
+        http.expectNone((q) => q.url.startsWith('/api/roles'));
+        expect(el.querySelector('[data-testid="facet-chips"]')).toBeNull();
+        TestBed.resetTestingModule();
+      }
+    });
+  });
+
   it('filters by a count, gives the list back on the second press, and has no count of departments', async () => {
     const { el, lists, settle, press, text } = await open(HR);
     expect([...el.querySelectorAll('ams-stat-card')].map((c) => c.querySelector('b')?.textContent)).toEqual(['9', '6', '1']);

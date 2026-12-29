@@ -119,6 +119,7 @@ async function walk(s, role, view) {
   check('«تصفية» is the side window', (await pg.locator('[data-testid="drawer-window"]').count()) === 1);
   await pg.waitForTimeout(400);
   if (phone) await fills(window, '«تصفية»');
+  if (role === 'Manager') check('no filter by a role for who may not read roles', (await window.getByLabel('الدور').count()) === 0);
   await pg.screenshot({ path: new URL(`./out/emps-${role}-${view}-filter.png`, import.meta.url).pathname.replace(/^\/(\w:)/, '$1') });
   await window.getByLabel('الحالة').selectOption('Terminated');
   await window.getByLabel('الدخول للنظام').selectOption('true');

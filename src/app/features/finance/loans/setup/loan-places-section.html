@@ -38,7 +38,7 @@
           <ul class="tree__children">
             @for (v of c.villages; track v.id) {
               <li class="tree__row" [attr.data-village]="v.nameAr">
-                <span>{{ v.nameAr }}</span>
+                <span class="tree__name" [title]="v.nameAr">{{ v.nameAr }}</span>
                 <ams-pill [variant]="v.isActive ? 'success' : 'archived'">{{ v.isActive ? 'نشطة' : 'موقوفة' }}</ams-pill>
                 @if (canSetup()) {
                   <ams-button size="sm" variant="ghost" (click)="openForm({ kind: 'village', id: v.id, centerId: c.id, saved: v.nameAr })">تعديل</ams-button>

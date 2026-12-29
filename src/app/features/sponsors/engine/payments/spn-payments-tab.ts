@@ -79,7 +79,7 @@ import { SpnPaymentForm } from './spn-payment-form';
         </ng-template>
         <ng-template amsCellTemplate="paidOn" let-row>
           {{ cellText(row, 'paidOn') }}
-          @if (row.reference) { <span class="ams-row__sub" [title]="row.reference">المرجع {{ row.reference }}</span> }
+          @if (row.reference) { <span class="ams-row__sub" [class.ams-row__sub--whole]="row.reference.length <= 16" [title]="row.reference">المرجع <bdi dir="ltr">{{ row.reference }}</bdi></span> }
         </ng-template>
         <ng-template amsCellTemplate="finance" let-row>
           @if (row.financeState) {

@@ -139,7 +139,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
               <tr>
                 <th scope="row">
                   <div class="cell">
-                    <strong>{{ name(r.item) }}@if (r.item.isTemplate) { <span class="mark"><ams-pill variant="neutral">قالب</ams-pill></span> }</strong>
+                    <strong><bdi class="mark-name">{{ name(r.item) }}</bdi>@if (r.item.isTemplate) { <span class="mark"><ams-pill variant="neutral">قالب</ams-pill></span> }</strong>
                     @if (r.item.notes) {
                       <span>{{ r.item.notes }}</span>
                     }

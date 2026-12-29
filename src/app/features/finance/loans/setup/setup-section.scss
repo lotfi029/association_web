@@ -1,3 +1,5 @@
+@use '../../../../../styles/breakpoints' as bp;
+
 // A section of «إعدادات الحسابات»: the list layout, with its «… جديد» in the title's row.
 .places {
   display: grid;
@@ -13,6 +15,39 @@
 
   > .tree:first-child {
     border-top: 0;
+  }
+
+  // The name takes the room, a village's on one line; the state and the buttons stand at the end, those of every row under each other.
+  h2 {
+    flex: 1;
+    min-width: 0;
+
+    @include bp.bp-phone {
+      flex-basis: 100%;
+    }
+  }
+
+  .tree__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @include bp.bp-phone {
+      flex-basis: 100%;
+      overflow: visible;
+      white-space: normal;
+    }
+  }
+
+  .tree__row ::ng-deep .ams-btn--ghost {
+    min-width: 72px;
+  }
+
+  .tree__row ::ng-deep .ams-pill {
+    min-width: 72px;
+    justify-content: center;
   }
 }
 

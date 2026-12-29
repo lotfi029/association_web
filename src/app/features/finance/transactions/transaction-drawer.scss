@@ -2,6 +2,7 @@
 
 // The document window: the path of the money (from, through, to), the one line under it, and the timeline.
 .tx-path {
+  container: path / inline-size;
   display: grid;
   gap: var(--s3);
   padding: var(--s4);
@@ -165,6 +166,19 @@
   color: var(--text-strong);
 }
 
+// One stop under the other, where the window is narrow.
+@container path (max-width: 420px) {
+  .tx-path__stops {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s1);
+  }
+
+  .tx-path__arrow {
+    justify-self: center;
+    rotate: -90deg;
+  }
+}
+
 @include bp.bp-phone {
   .tx-path {
     gap: var(--s2);
@@ -178,8 +192,15 @@
       font-size: var(--fs-card);
     }
 
+    // One under the other: beside each other a stop had no room for an amount.
     &__stops {
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--s1);
+    }
+
+    &__arrow {
+      justify-self: center;
+      rotate: -90deg;
     }
 
     &__stop {

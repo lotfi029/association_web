@@ -49,8 +49,8 @@ import { PartyPicker, type PickedParty } from '../shared/party-picker';
 /** `stackRole`: the place of each in a phone's card. */
 const COLUMNS: readonly TableColumn[] = [
   { key: 'title', label: 'المستند', stackRole: 'main' },
-  { key: 'type', label: 'النوع' },
-  { key: 'source', label: 'المصدر' },
+  { key: 'type', label: 'النوع', drops: 2 },
+  { key: 'source', label: 'المصدر', hideAt: 'tablet', drops: 1 },
   { key: 'place', label: 'الصندوق والحساب', stackRole: 'wide' },
   { key: 'amount', label: 'المبلغ (ج.م)', numeric: true },
   { key: 'status', label: 'الحالة', stackRole: 'end' },

@@ -167,6 +167,7 @@ export interface HubRouteData {
             <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" [variant]="main ? 'primary' : 'secondary'" />
           </ng-template>
           <ng-template #hubTabs>
+            <div class="hub__line">
             <ams-tabs label="تبويبات الصفحة" [tabs]="tabItems()" [active]="stripId()" [panels]="true" (activeChange)="select($event)" />
             <!-- BRD: the sub-screens of the tab on screen (IaTab.under); on one of them, the way back to its tab. -->
             @if (subLinks().length) {
@@ -179,6 +180,7 @@ export interface HubRouteData {
                 }
               </nav>
             }
+            </div>
           </ng-template>
           @if (!framed()) {
             <ng-container [ngTemplateOutlet]="hubTitle" />

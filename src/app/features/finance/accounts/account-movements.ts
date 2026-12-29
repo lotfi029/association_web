@@ -7,6 +7,7 @@ import { injectRecordOpener } from '@core/nav/record-window';
 import type { AccountStatement, AccountStatementRow } from '@data/finance/models/finance-report.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsOpener } from '@ui/opener/opener';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { AmsPager } from '@ui/pager/pager';
 import { safeHttpResource } from '@util/safe-resource';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
@@ -25,10 +26,11 @@ const PAGE_SIZE = 20;
  */
 @Component({
   selector: 'app-account-movements',
-  imports: [AmsDateRange, AmsOpener, AmsPager, OpeningBalanceDialog, RouterLink],
+  imports: [AmsDateRange, AmsOpener, AmsPager, AmsTableCards, OpeningBalanceDialog, RouterLink],
   template: `
     <div class="record-tab" [class.ams-frame-scroll]="onPage()">
     <ng-content />
+    <section class="moves" aria-label="حركات الحساب">
     <div class="moves__tools">
       <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setFrom($event)" (toChange)="setTo($event)" />
       <a class="btn-link" routerLink="/reports" [queryParams]="reportQuery()" data-testid="account-statement-link">كشف الحساب للطباعة والتصدير</a>
@@ -43,7 +45,7 @@ const PAGE_SIZE = 20;
       }
       @if (rows().length) {
         <div class="table-wrap">
-          <table class="lines ams-cards-phone" data-testid="account-movements">
+          <table amsCards class="lines ams-cards-phone" data-testid="account-movements">
             <thead>
               <tr>
                 <th scope="col" class="lines__name">الحركة</th>
@@ -87,10 +89,11 @@ const PAGE_SIZE = 20;
     } @else {
       <div class="drawer-loading">جارٍ التحميل…</div>
     }
-    </div>
     @if (data(); as s) {
       <ams-pager class="record-pager" [page]="page()" [pageSize]="pageSize()" [totalCount]="s.totalCount" label="صفحات الحركات" (pageChanged)="setPage($event)" />
     }
+    </section>
+    </div>
     <app-opening-balance-dialog [row]="opening()" [accountNameAr]="data()?.nameAr ?? ''" (closed)="opening.set(null)" />
   `,
   styles: `
@@ -102,9 +105,20 @@ const PAGE_SIZE = 20;
       gap: var(--s2) var(--s4);
       margin-block-end: var(--s3);
     }
+    /* A number and a date fit under the name. */
+    table:not(.ams-cards) .lines__name {
+      min-width: 230px;
+    }
+    /* The pager stays in sight with the rows, and comes with the first of them: it keeps the height of the titles and a row over itself. */
+    .table-wrap:has(+ .record-pager) {
+      --with-it: calc(2 * var(--s8) + var(--s1));
+      margin-block-end: calc(-1 * var(--with-it));
+    }
+    .table-wrap + .record-pager {
+      margin-block-start: calc(2 * var(--s8) + var(--s1));
+    }
   `,
   styleUrl: '../shared/finance.scss',
-  // In a side window the pager then sticks to the end of the whole record, not of this part of it.
   host: { style: 'display: contents' },
 })
 export class AccountMovements {

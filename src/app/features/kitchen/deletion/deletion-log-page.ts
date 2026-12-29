@@ -105,7 +105,7 @@ const MONTH_MS = 30 * 24 * 3600 * 1000;
             @if (cancelledDocs(e.item); as docs) {
               <ul>
                 @for (d of docs; track d) {
-                  <li><bdi dir="ltr">{{ d }}</bdi></li>
+                  <li><bdi>{{ d }}</bdi></li>
                 }
               </ul>
             } @else {

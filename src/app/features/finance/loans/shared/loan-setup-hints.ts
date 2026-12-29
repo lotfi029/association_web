@@ -89,7 +89,7 @@ export function loanSetupHints(
     ...(balanceOk
       ? { text: `متاح ${money(available)} — أكبر مبلغ يمكن صرفه في قرض واحد ${money(largest)}`, link: null }
       : available > 0 && minProductAmount !== null
-        ? { text: `أكبر رصيد في حساب واحد ${money(largest)} — أقل تمويل ${money(minProductAmount)}. الصرف يتم من حساب واحد`, link: fundIt.link }
+        ? { text: `أكبر رصيد في حساب واحد ${money(largest)} — أقل تمويل ${money(minProductAmount)} الصرف يتم من حساب واحد`, link: fundIt.link }
         : fundIt),
   };
 

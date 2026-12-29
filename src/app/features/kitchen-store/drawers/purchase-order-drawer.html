@@ -155,7 +155,7 @@
       }
 
       <h3 class="sechead">الأصناف</h3>
-      <ams-table class="ams-table-list" label="الأصناف" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="lineColumns()" [rows]="d.lines" [rowId]="lineId" [cellText]="lineText">
+      <ams-table [oneLine]="true" label="الأصناف" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="lineColumns()" [rows]="d.lines" [rowId]="lineId" [cellText]="lineText">
         <p amsTableEmpty class="empty">لا أصناف بعد.</p>
         <ng-template amsCellTemplate="item" let-line><span class="ams-row__name" [title]="lineText(line, 'item')">{{ lineText(line, 'item') }}</span></ng-template>
         <ng-template amsCellTemplate="action" let-line>

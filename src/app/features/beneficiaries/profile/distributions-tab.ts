@@ -59,10 +59,10 @@ const STATUS_PILL: Readonly<
                 <div>
                   @if (canOpenDocument(dst)) {
                     <a [routerLink]="['/inventory/documents', dst.id]"
-                      ><b dir="ltr">{{ dst.number }}</b></a
+                      ><b><bdi dir="ltr">{{ dst.number }}</bdi></b></a
                     >
                   } @else {
-                    <b dir="ltr">{{ dst.number }}</b>
+                    <b><bdi dir="ltr">{{ dst.number }}</bdi></b>
                   }
                   <span class="meta"
                     ><ams-date [value]="dst.postingDate" /> · {{ warehouseName(dst.warehouseId) }} ·

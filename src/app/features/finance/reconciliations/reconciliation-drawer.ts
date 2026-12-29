@@ -26,6 +26,7 @@ import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
 import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue } from '../shared/finance-errors';
 import { amountLines, checkWords, differenceText, expectedOnStatement, firstOpenDay, isAmountOnly, lockSentence, round2, savedUnticked } from './check-figures';
@@ -84,7 +85,7 @@ interface Figure {
  */
 @Component({
   selector: 'app-reconciliation-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsFundOffer, AmsFundPicker, AmsOpener, AmsPill, AmsReasonDialog, CheckTicks, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsFundOffer, AmsFundPicker, AmsOpener, AmsPill, AmsReasonDialog, AmsTableCards, CheckTicks, NgTemplateOutlet, RouterLink],
   templateUrl: './reconciliation-drawer.html',
   styleUrls: ['../shared/finance.scss', './reconciliations.scss'],
 })

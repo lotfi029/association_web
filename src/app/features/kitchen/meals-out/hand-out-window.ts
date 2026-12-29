@@ -193,7 +193,7 @@ export interface HandOutRefusal {
               <h2 class="section-h">إثبات التسليم</h2>
               @if (d.proofFileName; as name) {
                 <div class="proof">
-                  <bdi dir="ltr">{{ name }}</bdi>
+                  <bdi>{{ name }}</bdi>
                   <ams-button (click)="openProof(d)" data-testid="kmd-proof-open">فتح</ams-button>
                 </div>
               } @else if (!canConfirm()) {

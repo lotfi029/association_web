@@ -128,7 +128,7 @@
   }
 
   /* A row is a card here, so a long name takes the lines it needs; on wider windows it is cut on one line (`_list.scss`). */
-  :root:root :is(.ams-table-card, .ams-row-cards > li, table.ams-cards-phone, table.ams-cards) :is(.ams-row__name, .ams-row__sub, .ams-row__now, .ams-cell, .one-line, .one) {
+  :root:root :is(.ams-table-card, .ams-row-cards > li, table.ams-cards-phone, table.ams-cards) :is(.ams-row__name, .ams-row__sub, .ams-row__now, .ams-cell, .ams-cell > ams-opener > .ams-opener, .one-line, .one) {
     display: block;
     width: auto;
     overflow: visible;
@@ -141,6 +141,7 @@
   :root .ams-table-card .ams-pill.ams-pill,
   :root table.ams-cards-phone .ams-pill.ams-pill {
     white-space: normal;
+    overflow-wrap: break-word; // between its words: it is never narrower than one
   }
 
   /* A record's page: its main button is fixed above the module bar (`ams-record-top`), so the page's end clears both,
@@ -239,6 +240,46 @@
   @include table-cards;
 
   .ams-pill.ams-pill {
+    white-space: normal;
+  }
+}
+
+// With a table's room on a desktop, a long text is cut before the table becomes cards; the whole text is the cell's `title` (`AmsTableCards`).
+@media screen {
+  :root table.ams-fits.ams-fits--cut:not(.ams-cards) :is(.num, .n) {
+    --cell-most: max(var(--cell), 170px);
+  }
+
+  :root table.ams-fits.ams-fits--cut:not(.ams-cards) :is(td, tbody th) {
+    max-width: var(--cell-most, var(--cell));
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    > * {
+      max-width: 100%;
+    }
+
+    &:not(.num, .n) > .cell {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    > .cell > :is(strong, span) {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    > :is(b, strong, span, bdi, a, small):not(.ams-pill) {
+      display: inline-block;
+      vertical-align: bottom;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+@media screen {
+  :root table.ams-fits.ams-fits--cut:not(.ams-cards) thead th {
     white-space: normal;
   }
 }

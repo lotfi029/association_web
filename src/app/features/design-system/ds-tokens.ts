@@ -18,7 +18,7 @@ import { DsRules } from './ds-rules';
             @for (sw of surfaceSwatches; track sw.token) {
               <div class="ds__swatch">
                 <div class="ds__chip" [style.background]="'var(' + sw.token + ')'"></div>
-                <b dir="ltr">{{ sw.token }}</b>
+                <b><bdi dir="ltr">{{ sw.token }}</bdi></b>
                 <span>{{ sw.role }}</span>
               </div>
             }
@@ -27,7 +27,7 @@ import { DsRules } from './ds-rules';
             @for (sw of textSwatches; track sw.token) {
               <div class="ds__textsw">
                 <div class="ds__dot" [style.background]="'var(' + sw.token + ')'"></div>
-                <div><b dir="ltr">{{ sw.token }}</b><span>{{ sw.role }}</span></div>
+                <div><b><bdi dir="ltr">{{ sw.token }}</bdi></b><span>{{ sw.role }}</span></div>
               </div>
             }
           </div>
@@ -39,7 +39,7 @@ import { DsRules } from './ds-rules';
             @for (sw of accentSwatches; track sw.token) {
               <div class="ds__swatch">
                 <div class="ds__chip" [style.background]="'var(' + sw.token + ')'"></div>
-                <b dir="ltr">{{ sw.token }}</b>
+                <b><bdi dir="ltr">{{ sw.token }}</bdi></b>
                 <span>{{ sw.role }}</span>
               </div>
             }
@@ -58,7 +58,7 @@ import { DsRules } from './ds-rules';
             @for (tone of tones; track tone.variant) {
               <div class="ds__tone" [class]="'ds__tone ds__tone--' + tone.variant">
                 <ams-pill [variant]="tone.variant">{{ tone.label }}</ams-pill>
-                <b dir="ltr">{{ tone.variant }}</b>
+                <b><bdi dir="ltr">{{ tone.variant }}</bdi></b>
               </div>
             }
           </div>

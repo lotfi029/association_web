@@ -125,7 +125,7 @@ interface PagedTableDemoRow {
             <ams-button listActions variant="secondary">تصدير</ams-button>
             <table class="ams-rows" aria-label="الأصناف">
               <thead>
-                <tr><th scope="col">الصنف</th><th scope="col">القسم</th><th scope="col">ما يحتاجه الآن</th></tr>
+                <tr><th scope="col" [style.width.%]="42">الصنف</th><th scope="col">القسم</th><th scope="col">ما يحتاجه الآن</th></tr>
               </thead>
               <tbody>
                 @for (r of listRows; track r.code) {
@@ -383,7 +383,7 @@ interface PagedTableDemoRow {
         <ams-empty message="لا توجد بيانات لعرضها" />
       </ams-card>
 
-      <ams-card heading="جدول مقسم إلى صفحات (ams-paged-table)">
+      <ams-card heading="جدول مقسم إلى صفحات" subheading="ams-paged-table">
         <ams-paged-table [interactiveRows]="false"
           [columns]="pagedTableColumns"
           [rows]="pagedTableRows()"
@@ -396,7 +396,7 @@ interface PagedTableDemoRow {
         />
       </ams-card>
 
-      <ams-card heading="منتقي كيان (ams-entity-picker)">
+      <ams-card heading="منتقي كيان" subheading="ams-entity-picker">
         <div class="ds__narrow">
           <ams-entity-picker
             label="الصنف"
@@ -427,7 +427,7 @@ interface PagedTableDemoRow {
         </div>
       </ams-card>
 
-      <ams-card heading="رفع ملف إثبات (ams-file-drop)">
+      <ams-card heading="رفع ملف إثبات" subheading="ams-file-drop">
         <div class="ds__narrow">
           <ams-file-drop (fileSelected)="onFileSelected($event)" (cleared)="fileDropResult.set(null)" />
         </div>
@@ -436,7 +436,7 @@ interface PagedTableDemoRow {
         }
       </ams-card>
 
-      <ams-card heading="العد التنازلي لصلاحية الوجبة (ams-use-by)">
+      <ams-card heading="العد التنازلي لصلاحية الوجبة" subheading="ams-use-by">
         <div class="ds__row">
           <ams-use-by [useBy]="useBySoon" />
           <ams-use-by [useBy]="useByWarning" />

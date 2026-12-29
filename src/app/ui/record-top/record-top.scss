@@ -97,7 +97,7 @@
 .ams-top__actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start; // what a main button says under itself does not raise it over the others
   gap: var(--s2);
 }
 

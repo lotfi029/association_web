@@ -101,9 +101,9 @@ const COST_READS = 4;
           }
         </ng-template>
         <ng-template amsCellTemplate="cost" let-row>
-          <span class="ams-cell"><bdi>{{ cellText(row, 'cost') }}</bdi></span>
+          <span class="ams-cell ams-cell--whole">{{ cellText(row, 'cost') }}</span>
           @if (costOf(row)?.unpricedCount; as n) {
-            <span class="ams-row__sub">بلا سعر: {{ number(n) }}</span>
+            <span class="ams-row__sub ams-row__sub--whole">بلا سعر: {{ number(n) }}</span>
           }
         </ng-template>
         <ng-template amsCellTemplate="status" let-row>

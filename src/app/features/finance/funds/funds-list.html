@@ -49,6 +49,11 @@
         }
       </span>
     </ng-template>
+    <ng-template amsCellTemplate="waiting" let-row>
+      @for (part of waits(row); track part) {
+        <span class="fund-waits">{{ part }}</span>
+      }
+    </ng-template>
     <ng-template amsCellTemplate="status" let-row>
       <span class="row-marks">
         @for (p of fundPills(row); track p.label) {

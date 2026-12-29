@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
   display: block;
 }
@@ -30,7 +32,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
-  flex-wrap: wrap;
+  max-width: min(320px, 100%); // the number and its pill on one line: a long name is cut in the pill
+
+  @include bp.bp-phone {
+    flex-wrap: wrap;
+  }
 }
 .lookup__form {
   display: flex;

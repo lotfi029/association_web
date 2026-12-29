@@ -144,7 +144,7 @@ describe('FinanceReportsPage', () => {
   describe('the columns', () => {
     const names = (el: Element) => [...el.querySelectorAll('tbody td:first-child .ams-name > *')].map((x) => x.textContent);
     const press = async (el: Element, label: string, settle: () => Promise<void>) => {
-      [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes(label))!.click();
+      [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes(label))!.click();
       await settle();
     };
 
@@ -167,7 +167,7 @@ describe('FinanceReportsPage', () => {
     });
 
     const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', source: 'Kitchen', createdAtUtc: '2026-12-01T10:00:00Z' };
-    const sorting = (el: Element) => [...el.querySelectorAll('th button')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
+    const sorting = (el: Element) => [...el.querySelectorAll('th .ams-sort')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
 
     it('the register has the document first, its state in a pill, and every title but «المصدر» sorts, who did it included', async () => {
       answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [doc], totalCount: 1 }) : null);
@@ -259,7 +259,7 @@ describe('FinanceReportsPage', () => {
       const { el, settle } = await open('r=loan-fund');
       await settle();
       const tables = [...el.querySelectorAll('ams-table')];
-      expect(tables.map((t) => t.querySelectorAll('th button').length)).toEqual([0, 0, 3]);
+      expect(tables.map((t) => t.querySelectorAll('th .ams-sort').length)).toEqual([0, 0, 3]);
       expect([...tables[2].querySelectorAll('tbody td:first-child')].map((c) => !!c.querySelector('button'))).toEqual([true, false]);
     });
   });

@@ -142,6 +142,11 @@ section {
   > ams-pill {
     flex: none;
   }
+
+  // On a card the name takes the line, and its mark goes under it.
+  @include bp.bp-phone {
+    flex-wrap: wrap;
+  }
 }
 
 .merged-banner {
@@ -248,7 +253,18 @@ section {
 }
 
 // Several tables on one tab: inside `.ams-table-list` their rows have one height, and here a long text is cut on one line with «…».
-.even ::ng-deep .ams-tablewrap tbody td:not(:last-child) {
+.even ::ng-deep .ams-tablewrap tbody td:has(> ams-pill) {
+  white-space: nowrap;
+
+  .ams-pill {
+    max-width: 140px;
+  }
+
+  :is(ams-pill, a) + :is(ams-pill, a) .ams-pill {
+    margin-inline-start: var(--s1);
+  }
+}
+.even ::ng-deep .ams-tablewrap tbody td:not(:last-child, :has(> ams-pill)) {
   max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;

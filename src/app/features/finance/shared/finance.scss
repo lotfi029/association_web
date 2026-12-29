@@ -119,6 +119,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+// A number that names its row.
+.row-key {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .stack {
   display: flex;
   flex-direction: column;

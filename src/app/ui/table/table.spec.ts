@@ -100,7 +100,7 @@ describe('ams-table: sortable titles', () => {
   it('a click on a sortable title asks to sort by it; the mark is not read out', () => {
     const fixture = TestBed.createComponent(SortHost);
     fixture.detectChanges();
-    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('th button')];
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('th .ams-sort')];
     expect(buttons.length).toBe(2);
     buttons[1].click();
     expect(fixture.componentInstance.asked).toEqual(['qty']);
@@ -163,12 +163,79 @@ describe('ams-table: the list of its page', () => {
     expect(look()).toBe('table');
   });
 
-  it('says what stands over its rows, with the line of its own button when it has one', () => {
+  it('says what stands over its rows: the titles, whose last one holds the button of the columns', () => {
     const fixture = TestBed.createComponent<AmsTable<{ id: string }>>(AmsTable);
     for (const [name, value] of Object.entries({ asList: true, columns: [{ key: 'name', label: 'الاسم' }], rows: [], rowId: (r: { id: string }) => r.id, cellText: () => '' })) fixture.componentRef.setInput(name, value);
     const withButton = fixture.componentInstance.head();
     fixture.componentRef.setInput('customizable', false);
-    expect(withButton - fixture.componentInstance.head()).toBe(47);
+    expect([withButton, fixture.componentInstance.head()]).toEqual([43, 43]);
+    fixture.componentRef.setInput('customizable', true);
+    fixture.componentRef.setInput('rows', [{ id: '1' }]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('th:last-child button')!.getAttribute('aria-label')).toBe('تخصيص الأعمدة');
+  });
+
+  describe('with a table\'s room on a desktop', () => {
+    const WIDE = [
+      { key: 'name', label: 'الاسم', stackRole: 'main' as const },
+      { key: 'village', label: 'القرية', drops: 1 },
+      { key: 'day', label: 'التاريخ' },
+      { key: 'who', label: 'سجّله', hideAt: 'tablet' as const },
+      { key: 'note', label: 'ملاحظة' },
+      { key: 'status', label: 'الحالة', stackRole: 'end' as const },
+      { key: 'do', label: 'الإجراء', stackRole: 'action' as const },
+    ];
+    /** A table that takes 160px for each column, and 130px once its columns stand closer. */
+    function setup(room: number, inputs: Record<string, unknown> = {}) {
+      const at = { room };
+      vi.stubGlobal('innerWidth', 1366);
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => at.room);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.localName === 'table' ? Math.max(at.room, this.querySelectorAll('thead th').length * (this.closest('.ams-table-shell--close') ? 130 : 160)) : at.room;
+      });
+      const fixture = TestBed.createComponent<AmsTable<{ id: string }>>(AmsTable);
+      const set = (all: Record<string, unknown>) => {
+        for (const [name, value] of Object.entries(all)) fixture.componentRef.setInput(name, value);
+        for (let i = 0; i < 9; i++) TestBed.inject(ApplicationRef).tick();
+      };
+      TestBed.inject(ApplicationRef).attachView(fixture.componentRef.hostView);
+      set({ asList: true, columns: WIDE, rows: [{ id: '1' }], rowId: (r: { id: string }) => r.id, cellText: (_: unknown, key: string) => key, ...inputs });
+      const el = fixture.nativeElement as HTMLElement;
+      const titles = () => (el.querySelector('table') ? [...el.querySelectorAll('thead th')].map((th) => [...th.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim()) : 'cards');
+      return { at, set, titles, el };
+    }
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('leaves its least important columns out one by one, never its name, its state or its buttons, and stays a table', () => {
+      expect(setup(1100).titles()).toEqual(['الاسم', 'التاريخ', 'سجّله', 'ملاحظة', 'الحالة', 'الإجراء']);
+      expect(setup(800).titles()).toEqual(['الاسم', 'التاريخ', 'ملاحظة', 'الحالة', 'الإجراء']);
+    });
+
+    it('brings them back with the room, on paper, and for who chooses the columns', () => {
+      const t = setup(800);
+      t.at.room = 1200;
+      t.set({ rows: [{ id: '2' }] });
+      expect(t.titles().length).toBe(7);
+      const other = setup(800);
+      window.dispatchEvent(new Event('beforeprint'));
+      expect(other.titles().length).toBe(7);
+      window.dispatchEvent(new Event('afterprint'));
+    });
+
+    it('with columns that all must stay they stand closer first, and are cards only when that is not enough', () => {
+      const report = setup(950, { dropsColumns: false });
+      expect([report.titles().length, !!report.el.querySelector('.ams-table-shell--close')]).toEqual([7, true]);
+      expect(setup(800, { dropsColumns: false }).titles()).toBe('cards');
+    });
+
+    it('shows the button of its columns where a row opens nothing, so what is left out can be reached', () => {
+      const button = (inputs: Record<string, unknown>, room = 800) => !!setup(room, { customizable: false, ...inputs }).el.querySelector('[aria-label="تخصيص الأعمدة"]');
+      expect([button({ interactiveRows: false }), button({ interactiveRows: true }), button({ interactiveRows: false }, 1200)]).toEqual([true, false, false]);
+    });
+
+    it('is cards at once where the place has no room for a table', () => {
+      expect(setup(700).titles()).toBe('cards');
+    });
   });
 
   it('is a table on paper: it has turned back by the time the browser takes the paper, which waits for nothing', () => {

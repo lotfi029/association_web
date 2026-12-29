@@ -5,6 +5,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { safeRxResource } from '@util/safe-resource';
 import { KitchenDeleteDialog } from '../../shared/kitchen-delete-dialog';
@@ -13,7 +14,7 @@ import { LineStore } from './line-store';
 /** One confirmed run inside its line: its times and documents, the batch it made, its materials, and its delete. */
 @Component({
   selector: 'app-kitchen-line-run',
-  imports: [AmsButton, AmsCard, AmsLoadError, AmsLoading, KitchenDeleteDialog, RouterLink],
+  imports: [AmsButton, AmsCard, AmsLoadError, AmsLoading, AmsTableCards, KitchenDeleteDialog, RouterLink],
   template: `
     @if (res.error()) {
       <ams-load-error message="تعذّر تحميل التشغيلة." [compact]="true" (retried)="res.reload()" />
@@ -44,7 +45,7 @@ import { LineStore } from './line-store';
           }
         </dl>
         <div class="scroll">
-          <table class="mini">
+          <table amsCards class="mini">
             <thead>
               <tr>
                 <th>الصنف</th><th class="n">مخطط</th><th class="n">مستهلك</th><th class="n">هدر</th><th class="n">من المشترك</th>

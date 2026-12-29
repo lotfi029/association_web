@@ -43,11 +43,11 @@ import { viewsKey } from '../../shared/views-key';
 const ALL_COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم القرض' },
   { key: 'name', label: 'الاسم', stackRole: 'main' },
-  { key: 'nid', label: 'الرقم القومي' },
-  { key: 'place', label: 'المركز — القرية' },
-  { key: 'product', label: 'نوع التمويل' },
+  { key: 'nid', label: 'الرقم القومي', drops: 3 },
+  { key: 'place', label: 'المركز — القرية', drops: 2 },
+  { key: 'product', label: 'نوع التمويل', drops: 1 },
   { key: 'netDue', label: 'صافي المستحق', numeric: true },
-  { key: 'collected', label: 'المحصل', numeric: true },
+  { key: 'collected', label: 'المحصل', numeric: true, drops: 4 },
   { key: 'remaining', label: 'المتبقي', numeric: true },
   { key: 'late', label: 'متأخرة', numeric: true },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
@@ -185,6 +185,8 @@ export class LoansListPage {
     ...ALL_COLUMNS.filter((c) => this.shown().includes(c.key)),
     ...(this.canCollect() || this.canManage() || this.canSetup() ? [{ key: 'act', label: 'الخطوة التالية', stackRole: 'action' } as TableColumn] : []),
   ]);
+  /** The person chose the columns: all of them show, in cards where the table has no room. */
+  protected readonly choseColumns = computed(() => this.shown().join() !== DEFAULT_KEYS.join());
   protected readonly chooserOpen = signal(false);
   protected toggleColumn(key: string): void {
     const next = this.shown().includes(key) ? this.shown().filter((k) => k !== key) : [...this.shown(), key];

@@ -77,6 +77,12 @@ import { EXPORT_FORMATS, spnLabel, sponsorshipStatusVariant } from './spn-shared
         <ng-template amsCellTemplate="late" let-row>
           @if (row.late > 0) { <span class="late-value">{{ money(row.late) }} ({{ row.lateCount }})</span> } @else { — }
         </ng-template>
+        <ng-template amsCellTemplate="next" let-row>
+          @if (row.nextDueOn) {
+            <span class="ams-cell ams-cell--whole">{{ formatDateOnly(row.nextDueOn) }}</span>
+            <span class="ams-row__sub ams-row__sub--whole">{{ money(row.nextDueAmount) }}</span>
+          } @else { — }
+        </ng-template>
         <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="statusVariant(row.status)">{{ label('spnSponsorshipStatus', row.status) }}</ams-pill></ng-template>
       </ams-paged-table>
     </ams-list-frame>
@@ -90,6 +96,7 @@ export class SpnDashboardTab {
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly money = money;
+  protected readonly formatDateOnly = formatDateOnly;
   protected readonly label = spnLabel;
   protected readonly statusVariant = sponsorshipStatusVariant;
   protected readonly formats = EXPORT_FORMATS;

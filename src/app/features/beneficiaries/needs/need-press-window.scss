@@ -67,6 +67,8 @@
 }
 
 .press-num {
+  flex: none;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 

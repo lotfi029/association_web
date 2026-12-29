@@ -11,6 +11,7 @@ const INSIDE = {
   AmsFitRows: 'ams-list-frame',
   AmsRovingRadio: 'ams-segmented and ams-permission-matrix',
   AmsTableGroup: 'ams-report-shell',
+  AmsWholeRows: 'ams-list-frame',
 };
 
 const files = (dir) =>

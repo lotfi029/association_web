@@ -14,6 +14,9 @@ export const NARROW_QUERY = '(max-width: 900px)';
 /** `bp-phone` (styles/_breakpoints.scss). */
 export const PHONE_QUERY = '(max-width: 560px)';
 
+/** A small laptop: its lists stand closer (`styles/_frame.scss`). */
+export const LOW_QUERY = '(min-width: 901px) and (max-height: 768px)';
+
 /** A signal that follows a media query (injection context); `matchMedia` missing (tests) reads `fallback`. */
 export function mediaSignal(query: string, fallback = false): Signal<boolean> {
   const list = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query) : null;

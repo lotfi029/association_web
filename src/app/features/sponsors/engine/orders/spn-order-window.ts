@@ -23,6 +23,7 @@ import { formatDateOnly } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { SpnExecuteWindow } from './spn-execute-window';
 import { financeStateVariant, deliveryVariant, fundingVariant, httpError, orderStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
+import { SpnRecipientName } from '../spn-recipient-name';
 import { spnTable } from '../spn-table';
 
 const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
@@ -33,7 +34,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
  */
 @Component({
   selector: 'app-spn-order-window',
-  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsFileDrop, AmsFundNote, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsReasonDialog, AmsTable, SpnExecuteWindow],
+  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsFileDrop, AmsFundNote, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsReasonDialog, AmsTable, SpnExecuteWindow, SpnRecipientName],
   template: `
     <ams-dialog [(open)]="open" [title]="detail() ? 'أمر الصرف ' + detail()!.order.number : 'أمر الصرف'" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="spn-order-window">
       @if (detail(); as d) {
@@ -65,7 +66,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
         <h3 class="sec">البنود</h3>
             <ams-table data-testid="spn-order-lines" label="البنود" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="lineTable.columns" [cellText]="lineTable.cellText" [rows]="d.lines" [rowId]="byId">
                 <ng-template amsCellTemplate="need" let-row><span class="ams-row__name" [title]="row.needTitleAr ?? ''">{{ row.needTitleAr ?? '—' }}</span><span class="ams-row__sub"><bdi dir="ltr">{{ row.needNumber }}</bdi></span></ng-template>
-                <ng-template amsCellTemplate="recipient" let-row><a class="link" [routerLink]="recipientLink(row.recipient)" [title]="recipientText(row.recipient)">{{ recipientText(row.recipient) }}</a>@if (row.beneficiaryNameAr) { <span class="ams-row__sub">{{ row.beneficiaryNameAr }}</span> }</ng-template>
+                <ng-template amsCellTemplate="recipient" let-row><a class="link" [routerLink]="recipientLink(row.recipient)" [title]="recipientText(row.recipient)"><app-spn-recipient-name [of]="row.recipient" /></a>@if (row.beneficiaryNameAr) { <span class="ams-row__sub">{{ row.beneficiaryNameAr }}</span> }</ng-template>
                 <ng-template amsCellTemplate="amount" let-row>{{ lineTable.cellText(row, 'amount') }}@if (row.warehouseNameAr) { <span class="ams-row__sub">({{ row.warehouseNameAr }})</span> }</ng-template>
                 <ng-template amsCellTemplate="funding" let-row><ams-pill [variant]="fundingVariant(row.fundedBy)">{{ label('spnFunding', row.fundedBy) }}</ams-pill>@if (row.memberNameAr) { <span class="ams-row__sub">{{ row.memberNameAr }}</span> }</ng-template>
                 <ng-template amsCellTemplate="issue" let-row>@if (row.issueNumber) { <bdi dir="ltr">{{ row.issueNumber }}</bdi><span class="ams-row__sub">{{ label('spnIssueStatus', row.issueStatus) }}</span> } @else { — }</ng-template>
@@ -98,7 +99,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
 
     <ams-dialog [open]="!!confirming()" (openChange)="!$event && confirming.set(null)" title="تأكيد الاستلام" size="sm" saveLabel="تأكيد" [busy]="busy()" (saved)="confirm()" testId="spn-line-confirm">
       @if (confirming(); as l) {
-        <p><span dir="ltr">{{ l.needNumber }}</span> {{ l.needTitleAr }} — {{ recipientText(l.recipient) }}</p>
+        <p><span dir="ltr">{{ l.needNumber }}</span> {{ l.needTitleAr }} — <app-spn-recipient-name [of]="l.recipient" /></p>
         <div class="btnrow" role="radiogroup" aria-label="النتيجة">
           <label class="check"><input type="radio" name="spn-delivered" [checked]="delivered()" (change)="delivered.set(true)" /> سُلّم</label>
           <label class="check"><input type="radio" name="spn-delivered" [checked]="!delivered()" (change)="delivered.set(false)" /> لم يُستلم</label>

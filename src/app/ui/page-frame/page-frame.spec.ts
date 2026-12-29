@@ -6,6 +6,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer, AmsDrawerPage } from '@ui/drawer/drawer';
 import { AmsFitRows } from '@ui/fit-rows/fit-rows';
 import { AmsRecordTop } from '@ui/record-top/record-top';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AMS_PAGE_AROUND, AmsPageFrame, frameLayout, givesFrame, type PageAround } from './page-frame';
 
 const AT_REST = { figuresMove: false, tight: false };
@@ -201,5 +202,44 @@ describe('a page around the frame', () => {
     page.dialog.set(false);
     fixture.detectChanges();
     expect(page.frames()).toBe(1);
+  });
+});
+
+describe('what the page around shows at the end of the title\'s row', () => {
+  @Component({
+    imports: [AmsListFrame, AmsPageFrame],
+    template: `
+      <ng-template #aside><a id="settings">إعدادات الحسابات</a></ng-template>
+      <ams-page-frame>
+        @if (list()) {
+          <ams-list-frame heading="الحركات" testId="tx" [rowCount]="0" />
+        } @else {
+          <p>نظرة عامة</p>
+        }
+      </ams-page-frame>
+    `,
+    providers: [{ provide: AMS_PAGE_AROUND, useExisting: forwardRef(() => WithAside) }],
+  })
+  class WithAside implements PageAround {
+    readonly list = signal(true);
+    readonly aside = viewChild<TemplateRef<unknown>>('aside');
+    readonly title = signal(undefined);
+    readonly tabs = signal(undefined);
+    readonly menu = signal(undefined);
+    readonly side = signal(undefined);
+    readonly panelId = signal(null);
+    readonly frames = signal(0);
+  }
+
+  it('stands in the row of a list that has its own title, and in the frame\'s own row without one', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(WithAside);
+    const places = () => {
+      for (let i = 0; i < 4; i++) fixture.detectChanges();
+      return [...(fixture.nativeElement as HTMLElement).querySelectorAll('#settings')].map((e) => (e.closest('.ams-list__head') ? 'list' : e.closest('.ams-frame__title') ? 'frame' : 'nowhere'));
+    };
+    expect(places()).toEqual(['list']);
+    fixture.componentInstance.list.set(false);
+    expect(places()).toEqual(['frame']);
   });
 });

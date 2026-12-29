@@ -34,7 +34,7 @@ export type StatTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | '
         }
       </span>
       <span class="ams-stat__value">
-        <b class="num">{{ value() ?? '—' }}</b>
+        <b class="num" [style.--letters]="('' + (value() ?? '—')).length">{{ value() ?? '—' }}</b>
         @if (unit()) {
           <span>{{ unit() }}</span>
         }

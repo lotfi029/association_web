@@ -20,7 +20,7 @@ const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><st
   .main { background: var(--accent); color: #fff } .icon { width: 38px; padding: 0 } td button, .pager button { height: 32px } input { width: 160px }
   app-sidebar { width: 256px; flex: none } app-sidebar a { display: flex; align-items: center; height: 40px }
   main { flex: 1; min-width: 0; padding: 32px; display: flex; flex-direction: column } header, .line, .cards { display: flex; gap: 16px } header { justify-content: space-between }
-  .content { flex: 1; min-height: 0; overflow: hidden auto; position: relative } .rest { height: 900px }
+  .content { flex: 1; min-height: 0; overflow: hidden auto; position: relative } .content > :first-child { margin-top: 12px } .rest { height: 900px }
   h1 { font-size: 26px; line-height: 38px; margin: 0 } [role=tab] { height: 44px; border: 0 } label { display: block }
   .cards > section { flex: 1 1 0; min-width: 0; height: 120px; border: 1px solid #ccc; border-radius: 16px } .check { min-height: 44px } .bar { display: none }
   .name { margin-bottom: 4px } .hint { display: block; margin-top: 4px }
@@ -47,6 +47,14 @@ const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><st
 
 const WINDOW = '<div class="window" role="dialog" aria-modal="true"><h2>صنف جديد</h2><div class="form"><p class="wide"><input></p><p class="long"></p></div><div class="foot"><button class="main save">حفظ</button><button class="second-one">حفظ وإضافة</button><button class="cancel">إلغاء</button></div></div>';
 
+/** A list of its own at the top of the content. */
+const LIST = ['<label class="name"', `<div class="ams-frame-scroll area"><table class="few"><tbody>${'<tr><td>زيت</td></tr>'.repeat(9)}</tbody></table></div><label class="name"`];
+const few = (row, area) => ({ html: LIST, css: `.few tbody td { height: ${row}px } .area { height: ${area}px; overflow: hidden auto }` });
+/** Something in the first cell, and at the end of the content. */
+const cell = (html, css) => ({ html: ['>أرز مصري<', `>${html}<`], css });
+const last = (html, css) => ({ html: ['>آخر صف<', `>${html}<`], css });
+const items = (css) => ({ html: ['<table>', '<ul class="items"><li><span>أرز</span><button>تعديل</button><button>إيقاف</button></li><li><span>زيت عباد الشمس</span><button>تعديل</button><button>إيقاف</button></li></ul><table>'], css: `.items { list-style: none; padding: 0 } .items li { display: flex; gap: 8px } ${css}` });
+
 /** `[rule, what is broken, how, the size, what is said]`: `css` is added, `html` changes the page, `move` puts the first part at the
  * start of the second. One for each thing a rule says; where one rule says many, the words tell which was found. */
 const BROKEN = [
@@ -71,6 +79,28 @@ const BROKEN = [
   ['cells', 'a number that runs out of its cell', { html: ['>أرز مصري<', '><b class="on">120.00</b><'], css: '.on { position: relative; right: -30px }' }, DESKTOP, /out of its cell/],
   ['cells', 'a number broken into lines', { html: ['>أرز مصري<', '><b class="on">9,876,543.21</b><'], css: '.on { display: block; width: 40px; overflow-wrap: anywhere }' }, DESKTOP, /broken into lines/],
   ['cells', 'a cut number', { html: ['>أرز مصري<', '><b class="on">9,876,543.21</b><'], css: '.on { display: block; width: 40px; overflow: hidden; white-space: nowrap }' }, DESKTOP, /is cut/],
+  ['text', 'a code broken after its hyphen', cell('<b class="on">REC-000001</b>', '.on { display: block; width: 60px }'), DESKTOP, /^the number or code .* is broken/],
+  ['text', 'a word broken into letters', cell('<b class="on">الرئيسية</b>', '.on { display: block; width: 20px; overflow-wrap: anywhere }'), DESKTOP, /^the word .* is broken/],
+  ['text', 'a name that stands one word a line', cell('<b class="on">كرتونة مواد غذائية متكاملة للأسر</b>', '.on { display: block; width: 50px }'), DESKTOP, /^a text of 5 words stands on/],
+  ['text', 'a currency on a line of its own', cell('<b class="on">9,876,543.21 ج.م.</b>', '.on { display: block; width: 90px }'), DESKTOP, /on a line of its own/],
+  ['text', 'a currency on the right of its number', cell('<b class="on">120.00 ج.م.</b>', '.on { direction: ltr; unicode-bidi: isolate }'), DESKTOP, /the currency stands on the right/],
+  ['text', 'a phone number at the left of its place', last('01012345678', '.last { direction: ltr }'), DESKTOP, /from the right edge of its place/],
+  ['text', 'a code cut with «…»', cell('<b class="on">REC-000001</b>', '.on { display: block; width: 60px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }'), DESKTOP, /is cut in its middle/],
+  ['text', 'a short text that hides its number', cell('<b class="on">المستلم منها 1,234</b>', '.on { display: block; width: 50px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }'), DESKTOP, /hides the number/],
+  ['text', 'a pill cut to its dot', cell('<b class="ams-pill">مرتجع جزئيًا</b>', '.ams-pill { display: block; width: 8px; overflow: hidden; white-space: nowrap }'), DESKTOP, /a pill that shows none/],
+  ['text', 'a text over the line of its row', cell('<b class="on">120.00</b>', '.on { position: relative; top: -795px }'), DESKTOP, /runs out of its row/],
+  ['lists', 'a list with two whole rows in sight', few(56, 120), DESKTOP, /^2 whole rows/],
+  ['lists', 'a row half shown at the end of a list', few(56, 200), DESKTOP, /^a row half shown/],
+  ['lists', 'rows of three lines', few(100, 420), DESKTOP, /one fixed height/],
+  ['lists', 'cards where a table has its room', last('<b class="ams-table-cards">أرز مصري</b>', '.ams-table-cards { display: block }'), DESKTOP, /^a table drawn as cards/],
+  ['lists', 'one icon on a line of its own', { html: ['<label class="check">', '<p><button class="icon" aria-label="الأعمدة"><svg width="18" height="18"></svg></button></p><label class="check">'] }, DESKTOP, /^an icon alone/],
+  ['place', 'a name that runs out of its card', { html: ['<h2>الرصيد</h2>', `<h2 class="wide-name">${'كرتونة مواد غذائية متكاملة '.repeat(6)}</h2>`], css: '.wide-name { white-space: nowrap }' }, DESKTOP, /out of its card/],
+  ['place', 'a text right under the tabs', { css: '.content > :first-child { margin-top: 0 }' }, DESKTOP, /under the tabs/],
+  ['place', 'a mark underlined with its link', last('<a href="#" class="back">كل الأصناف</a>', '.back { text-decoration: underline } .back::after { content: "/" }'), DESKTOP, /^the mark/],
+  ['place', 'numbers away from their title', { html: ['<td>أرز مصري</td>', '<td class="far">1234</td>'], css: '.far { text-align: end }' }, DESKTOP, /from the edges of the title/],
+  ['place', 'buttons of a list that start at two lines', items(''), DESKTOP, /where the buttons of the other items start/],
+  ['place', 'a button of a list on a line of its own', items('.items li { flex-wrap: wrap } .items span { flex: 1 } .items button + button { flex-basis: 100% }'), DESKTOP, /on a line of its own/],
+  ['place', 'a pager over the rows it pages through', { window: true, html: ['<p class="long"></p>', '<div><ams-pager><nav class="pager"><button>التالي</button></nav></ams-pager><ul class="long"><li>أرز</li></ul></div>'] }, DESKTOP, /no row of its list/],
   ['titles', 'column titles that scroll away', { css: 'thead th { position: static }' }],
   ['titles', 'column titles that scroll away on a phone', { css: 'thead th { position: static }' }, PHONE],
   ['figures', 'a figure higher than the one beside it', { css: '.figures { align-items: flex-start } .other-figure { height: 110px }' }],
@@ -143,7 +173,9 @@ const KEPT = [
   ['a window drawn inside the part that moves', { window: true, move: ['.window', '.content'] }, DESKTOP],
   ['a pager that stays with the rows of a window', { window: true, css: '.form ams-pager { position: sticky; bottom: 0; display: block; background: #fff }', html: ['<p class="long"></p>', '<div><ul class="long"><li>أرز</li></ul><ams-pager><nav class="pager"><button>التالي</button></nav></ams-pager></div>'] }, DESKTOP],
   ['the hidden lines of a cut name', { css: '.last { position: absolute; bottom: 0; margin: 0; width: 60px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden }', html: ['>آخر صف<', '><a href="#">كرتونة مواد غذائية متكاملة للأسر</a><'] }, DESKTOP],
-  ['the figures in a record, which are a part of its content', { move: ['.figures', '.content'] }, DESKTOP, { ...PAGE, record: true }],
+  ['a long text cut before its number', cell('<b class="on">كرتونة مواد غذائية متكاملة للأسر الأولى بالرعاية 1,234</b>', '.on { display: block; width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }'), DESKTOP],
+  ['buttons of a list that start at one line', items('.items span { flex: 1 }'), DESKTOP],
+  ['the figures in a record, which are a part of its content', { move: ['.figures', '.content'], css: 'ams-pager { display: none }' }, DESKTOP, { ...PAGE, record: true }],
 ];
 
 /** Broken on the built app itself, whose font and shared button the rule is about. */

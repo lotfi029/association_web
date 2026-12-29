@@ -36,6 +36,76 @@
   }
 }
 
+// Over cards on a wide window the button of the columns stands beside them: a line of its own would take the room of a row.
+// (`!important`: the page frame lays out whatever is around a part that scrolls.)
+@media (min-width: 901px) {
+  .ams-table-shell--beside:not(:has(> .ams-table-shell__selbar, > .ams-table-shell__toolbar > [amsTableToolbar])) {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch;
+
+    > .ams-table-shell__toolbar {
+      order: 1;
+      flex: none;
+      align-self: flex-start;
+      padding: var(--s3);
+      border: 0;
+    }
+
+    > :not(.ams-table-shell__toolbar) {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+}
+
+// What names a row keeps the room of a few words, or of a number and a date; the least important columns go first (`dropsColumns`).
+@media (min-width: 901px) {
+  .ams-col--names {
+    min-width: 196px;
+  }
+}
+@media (min-width: 1181px) {
+  .ams-col--names {
+    min-width: 232px;
+  }
+}
+
+// Closer columns, before the table is cards (a report, whose columns all stay).
+.ams-table-shell--close :is(th, td):not(:first-child) {
+  padding-inline-start: var(--s2);
+}
+.ams-table-shell--close :is(th, td):not(:last-child) {
+  padding-inline-end: var(--s2);
+}
+
+// The button of the columns stands in the last title's cell, at the end of the row (`position: sticky` makes the cell its frame). The numbers under
+// that title keep its edge.
+.ams-td--tools.ams-td--tools {
+  padding-inline-end: calc(var(--ctl-h) + var(--s4));
+}
+
+.ams-th--tools.ams-th--tools {
+  padding-inline-end: calc(var(--ctl-h) + var(--s4));
+
+  &:has(.ams-pop) {
+    z-index: var(--z-over); // its list opens over the pager and the bars around the table
+  }
+
+  .ams-popwrap {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--s2);
+    display: flex;
+    align-items: center;
+  }
+
+  .ams-pop {
+    color: var(--text);
+    font-weight: 400;
+  }
+}
+
 // Placed on the screen by `useFixedPopup`: a list with few rows would cut it off.
 .ams-pop {
   position: fixed;
@@ -365,7 +435,7 @@ tbody tr:last-child > * {
 // Beside the name, and never past the card: a long word goes on to another line.
 .ams-stack-end {
   flex: 0 1 auto;
-  max-width: 60%;
+  max-width: 45%;
   min-width: 0;
   overflow-wrap: anywhere;
 }

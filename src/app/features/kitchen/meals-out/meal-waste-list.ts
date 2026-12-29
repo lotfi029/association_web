@@ -31,7 +31,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'servings', label: 'الحصص', stackRole: 'end' },
   { key: 'reason', label: 'السبب' },
   { key: 'source', label: 'المصدر' },
-  { key: 'by', label: 'سجّله' },
+  { key: 'by', label: 'سجّله', hideAt: 'drawer' },
   { key: 'created', label: 'التاريخ' },
 ];
 

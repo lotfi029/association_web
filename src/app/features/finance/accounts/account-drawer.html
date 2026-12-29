@@ -39,11 +39,11 @@
       <div class="acc-figures" data-testid="account-figures">
         <div class="tx-figure" data-testid="account-balance">
           <span class="tx-figure__label">الرصيد</span>
-          <b class="tx-figure__num" dir="ltr">{{ money(d.balance) }}</b>
+          <b class="tx-figure__num num">{{ money(d.balance) }}</b>
         </div>
         <div class="tx-figure" data-testid="account-after-drafts">
           <span class="tx-figure__label">بعد ترحيل المسودات</span>
-          <b class="tx-figure__num" dir="ltr">{{ money(afterDrafts()) }}</b>
+          <b class="tx-figure__num num">{{ money(afterDrafts()) }}</b>
         </div>
       </div>
       @if (d.funds; as funds) {
@@ -52,7 +52,7 @@
           <dl class="deflist">
             @for (f of funds; track f.fundId) {
               <dt>{{ f.nameAr }}</dt>
-              <dd><span class="num" dir="ltr">{{ money(f.amount) }}</span></dd>
+              <dd><span class="num">{{ money(f.amount) }}</span></dd>
             } @empty {
               <dt class="muted">الحساب فارغ الآن.</dt>
             }

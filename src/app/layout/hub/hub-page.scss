@@ -34,13 +34,38 @@
   }
 }
 
-// BRD: the sub-screens of a tab (`IaTab.under`) - a quiet row of links under the tab strip.
+// BRD: the sub-screens of a tab (`IaTab.under`) - quiet links at the end of the tabs' own line, and under it where there is no room for both.
+.hub__line {
+  display: flex;
+  align-items: stretch;
+
+  > ams-tabs {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .hub__subs {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hub__sub {
+    margin-bottom: -1px; // as the tabs: the line under both is one
+  }
+
+  @include bp.bp-tablet {
+    display: block;
+
+    .hub__subs {
+      border: 0;
+    }
+  }
+}
+
 .hub__subs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--s4);
-  margin-top: calc(-1 * var(--s3));
   font-size: var(--fs-sm);
 }
 
@@ -57,21 +82,18 @@
   }
 }
 
-.hub__sub--back::after {
-  content: '/';
-  margin-inline-start: var(--s4);
-  color: var(--text-3);
-  font-weight: 400;
-}
-
 // The way to a module's settings that its menu does not list (`IaPage.unlisted`).
 .hub__settings {
   display: inline-flex;
   align-self: flex-end;
   align-items: center;
   gap: var(--s2);
-  min-height: var(--ctl-h-touch);
+  min-height: var(--ctl-h);
   color: var(--accent-fg);
   font-size: var(--fs-sm);
   font-weight: 700;
+
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
 }

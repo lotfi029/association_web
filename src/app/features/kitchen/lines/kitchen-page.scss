@@ -66,6 +66,14 @@
   .n {
     text-align: end;
   }
+  // An amount and its currency, in a card too (`!important`: the cards let every cell wrap).
+  td.n:not([dir='ltr']) {
+    white-space: nowrap !important;
+
+    &::before {
+      white-space: normal;
+    }
+  }
   // The end of a right-to-left heading is the start of its left-to-right figures.
   .n[dir='ltr'] {
     text-align: start;

@@ -20,7 +20,7 @@
                 }}</ams-pill>
               </dd>
               <dt>الهاتف</dt>
-              <dd dir="ltr">{{ d.phone || '—' }}</dd>
+              <dd><bdi dir="ltr">{{ d.phone || '—' }}</bdi></dd>
               <dt>البريد</dt>
               <dd>{{ d.email || '—' }}</dd>
               <dt>العنوان</dt>
@@ -125,7 +125,7 @@
                   <div>
                     <b>{{ productName(item.productId) }}</b>
                     <span class="meta">
-                      {{ item.supplierSku ? 'كود المورد ' + item.supplierSku + ' · ' : '' }}
+                      @if (item.supplierSku) { كود المورد <bdi dir="ltr">{{ item.supplierSku }}</bdi> · }
                       {{
                         item.lastKnownUnitValue !== null
                           ? 'آخر قيمة ' + item.lastKnownUnitValue

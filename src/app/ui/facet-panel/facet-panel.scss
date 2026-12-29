@@ -1,7 +1,4 @@
 .ams-facets {
-  position: sticky;
-  top: calc(var(--topbar-h) + var(--s3));
-  max-height: calc(100dvh - var(--topbar-h) - 2 * var(--s3));
   overflow: auto;
   background: var(--surface);
   border: 1px solid var(--border-card);

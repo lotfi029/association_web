@@ -560,7 +560,6 @@ export function detailRoutes(): Route[] {
     {
       ...detail('finance/loans', {
         title: 'قرض حسن',
-        frame: true,
         pageId: 'floan',
         tabId: 'loans',
         read: (id) => `/api/finance/loans/${id}`,
@@ -576,7 +575,6 @@ export function detailRoutes(): Route[] {
     {
       ...record('poInventory', {
         title: 'أمر شراء',
-        frame: true,
         read: (id) => `/api/inventory/purchase-orders/${id}`,
         numberKey: 'number',
         idInput: 'poId',
@@ -588,7 +586,6 @@ export function detailRoutes(): Route[] {
     {
       ...detail('kitchen/supply/purchase-orders', {
         title: 'أمر شراء',
-        frame: true,
         pageId: 'ksupply',
         tabId: 'purchase-orders',
         // The kitchen tab also opens with Kitchen.Store.View, which the PO read refuses - so the page has its own guard.
@@ -614,7 +611,6 @@ export function detailRoutes(): Route[] {
     {
       ...record('warehouse', {
         title: 'مخزن',
-        frame: true,
         // Without `kind` the API leaves out the kitchen stores and the warehouses outside the main stock.
         read: () => '/api/inventory/warehouses?includeInactive=true&kind=All',
         pick: { rowInput: 'warehouse' },
@@ -628,7 +624,6 @@ export function detailRoutes(): Route[] {
     {
       ...record('transaction', {
         title: 'مستند مالي',
-        frame: true,
         read: (id) => `/api/finance/transactions/${id}`,
         numberKey: 'number',
         idInput: 'transactionId',
@@ -641,7 +636,6 @@ export function detailRoutes(): Route[] {
     {
       ...record('account', {
         title: 'خزينة أو حساب',
-        frame: true,
         read: (id) => `/api/finance/accounts/${id}`,
         numberKey: 'nameAr',
         idInput: 'accountId',
@@ -653,7 +647,6 @@ export function detailRoutes(): Route[] {
     {
       ...record('fund', {
         title: 'صندوق',
-        frame: true,
         read: (id) => `/api/finance/funds/${id}`,
         numberKey: 'nameAr',
         idInput: 'fundId',
@@ -666,7 +659,6 @@ export function detailRoutes(): Route[] {
     {
       ...record('reconciliation', {
         title: 'جرد أو مطابقة',
-        frame: true,
         read: (id) => `/api/finance/reconciliations/${id}`,
         numberKey: 'number',
         idInput: 'reconciliationId',

@@ -32,8 +32,6 @@ export interface DetailRouteData {
   /** SFW: the page's own guard when its list tab's any-of is wider than the record's read (the kitchen PO page: the
    * kitchen tab opens with `Kitchen.Store.View`, which the PO read refuses). Used for the route and for `allowed`. */
   readonly anyOf?: readonly Permission[];
-  /** association_docs#254: the page is on the page frame: its title, tabs and buttons stay, and only the record scrolls. */
-  readonly frame?: boolean;
 }
 
 /**
@@ -64,7 +62,7 @@ export interface DetailRouteData {
     @if (notFound()) {
       <ng-container [ngTemplateOutlet]="crumbs" />
       <div class="missing" role="status">{{ data.missingText ?? 'غير موجود أو خارج نطاقك.' }}</div>
-    } @else if (data.frame) {
+    } @else {
       <!-- The drawer gives the frame its tabs and buttons; only its content scrolls. -->
       <ams-page-frame>
         <div frameTitle class="top">
@@ -79,16 +77,6 @@ export interface DetailRouteData {
           }
         </div>
       </ams-page-frame>
-    } @else {
-      <ng-container [ngTemplateOutlet]="crumbs" />
-      <ng-container [ngTemplateOutlet]="head" />
-      <div amsDrawerPage>
-        @if (component(); as c) {
-          @if (!data.pick || record()) {
-            <ng-container *ngComponentOutlet="c; inputs: inputs()" />
-          }
-        }
-      </div>
     }
   `,
   styles: `

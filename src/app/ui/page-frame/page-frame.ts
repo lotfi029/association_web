@@ -85,8 +85,8 @@ export function frameLayout(room: number, figures: number, phone: boolean, was: 
 
 /**
  * association_docs#252: the one owner of the window's height. A page inside it is exactly as tall and as wide as the window and
- * never scrolls: a fixed top, one area for the content, a fixed bottom. The layout is in `styles/_frame.scss`, where the app
- * shell also takes the window's height as soon as the page on screen has a frame; a page without one scrolls as a whole.
+ * never scrolls: a fixed top, one area for the content, a fixed bottom. The layout is in `styles/_frame.scss`; the app
+ * shell around it always has the window's height (`styles/_shell.scss`).
  *
  * Slots: `[frameTitle]` the title, `[frameActions]` other buttons and `[frameMain]` the main one at the end of its row,
  * `[frameFigures]`, `[frameTabs]`, `[frameFind]` the search and filters, the default slot the content, `[framePager]` the pager, or what else

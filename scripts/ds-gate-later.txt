@@ -1,5 +1,0 @@
-# What the design-system gate (scripts/ds-gate.sh) does not cover yet, and nothing else. The gate fails when this list grows.
-#   nothing <folder>      no rule is on there yet
-#   first-rules <folder>  colours, font sizes, spacing (20px still allowed), sides, inline styles and `any` are checked; control heights,
-#                         weights, 20px and plain buttons are not
-# The ticket that moves a page takes its folder off, or splits the line into the folders inside it that still wait.

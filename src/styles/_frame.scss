@@ -2,26 +2,12 @@
 @use 'main-action';
 
 // association_docs#252: the page frame (`ui/page-frame`). A page inside it is exactly as tall and as wide as the window, and
-// only its content scrolls. The app shell takes the window's height as soon as the page on screen has a frame (`:has`); a page
-// without one is not touched and scrolls as a whole. No `transform` and no `contain` anywhere here: the phone's main button and
-// the side windows are fixed to the window from inside the frame.
+// only its content scrolls. The app shell always has the window's height (`_shell.scss`). No `transform` and no `contain` anywhere
+// here: the phone's main button and the side windows are fixed to the window from inside the frame.
 
-// ─── the shell, and what lies between it and the frame ─────────────────────────────────────────────────────────────────
-.app-shell:has(.ams-frame) {
-  height: 100dvh;
-  min-height: 0;
-}
-
-.app-shell__main:has(.ams-frame) {
-  min-height: 0;
-  overflow: clip;
-}
-
+// ─── what lies between the shell and the frame ─────────────────────────────────────────────────────────────────────────
 .app-shell__content:has(.ams-frame) {
   --page-end: var(--s6); // the page's own room at its end, which a scrolling area runs through to the window's edge
-
-  flex: 1;
-  min-height: 0;
 
   // The bottom bar, and a little air.
   @include bp.bp-narrow {
@@ -475,8 +461,9 @@
 // ─── paper has no window ─────────────────────────────────────────────────────────────────────────────────────────────────
 @media print {
   // Beside the menu it stays as wide as the sheet: wider, and the browser would shrink the whole print to fit.
-  .app-shell:has(.ams-frame),
-  .app-shell__main:has(.ams-frame) {
+  .app-shell,
+  .app-shell__main,
+  .app-shell__content {
     height: auto !important;
     overflow: visible !important;
   }

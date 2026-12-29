@@ -1,8 +1,8 @@
 // The design-system gate is tested itself: in a folder of its own, one good file passes, and each thing it forbids is written once and must
-// be found. `git` is a stand-in there that gives the list as it was before the change.
+// be found.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -15,23 +15,20 @@ const put = (path, text) => {
   writeFileSync(join(root, path), text);
 };
 cpSync(fileURLToPath(new URL('ds-gate.sh', import.meta.url)), join(root, 'scripts/ds-gate.sh'), { recursive: true });
-put('bin/git', '#!/usr/bin/env bash\ncase "$1" in show) cat before.txt ;; cat-file) ;; *) echo base ;; esac\n');
-chmodSync(join(root, 'bin/git'), 0o755);
 
 const PART = 'src/app/ui/part/part.scss';
 const MOVED = 'src/app/features/moved/page.html';
 const GOOD = '.part { height: var(--ctl-h); padding: 4px 48px; margin-bottom: -1px; font-size: var(--fs-body); font-weight: 700 }\n';
 
 /** What the gate says about the good files with `files` written over them. */
-function gate(files = {}, { later = '', before = later } = {}) {
+function gate(files = {}) {
   rmSync(join(root, 'src'), { recursive: true, force: true });
   const all = {
     [PART]: GOOD, [MOVED]: '<ams-button>حفظ</ams-button>\n', 'src/app/ui/part/part.html': '<button type="button"></button>\n', 'src/app/layout/shell.html': '<button type="button"></button>\n',
-    'src/app/features/waits/page.html': '<p></p>\n', 'src/styles/_tokens.scss': ':root { --accent: #0e7c86; --fs-body: 14px; --s8: 48px; --ctl-h: 38px }\n', 'src/styles.scss': '',
-    'scripts/ds-gate-later.txt': later, 'before.txt': before, ...files,
+    'src/styles/_tokens.scss': ':root { --accent: #0e7c86; --fs-body: 14px; --s8: 48px; --ctl-h: 38px }\n', 'src/styles.scss': '', ...files,
   };
   for (const [path, text] of Object.entries(all)) put(path, text);
-  const { status, stdout, stderr } = spawnSync('bash', ['scripts/ds-gate.sh'], { cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${join(root, 'bin')}:${process.env.PATH}`, GITHUB_ACTIONS: '', RULES_BASE: '' } });
+  const { status, stdout, stderr } = spawnSync('bash', ['scripts/ds-gate.sh'], { cwd: root, encoding: 'utf8' });
   assert.equal(stderr, '');
   return { status, rules: [...new Set([...stdout.matchAll(/^\[([a-z-]+)\]/gm)].map((m) => m[1]))] };
 }
@@ -59,20 +56,16 @@ for (const [rule, what, files] of [
   ['any', 'any in a page', { [MOVED]: '<p (click)="pick($any($event))"></p>' }],
 ]) test(`fails on ${what}`, () => assert.deepEqual(gate(files), { status: 1, rules: [rule] }));
 
-const WAITS = 'src/app/features/waits';
-const old = { [`${WAITS}/page.html`]: '<button type="button">حفظ</button>', [`${WAITS}/page.scss`]: '.page { padding: 20px }' };
-test('a folder that waits keeps its plain buttons and its 20px, and nothing worse', () => {
-  assert.deepEqual(gate(old, { later: `first-rules ${WAITS}\n` }).rules, []);
-  assert.deepEqual(gate({ ...old, [`${WAITS}/page.scss`]: '.page { padding: 6px; font-size: 13px }' }, { later: `first-rules ${WAITS}\n` }).rules, ['font-size', 'spacing']);
-  assert.deepEqual(gate({ ...old, [`${WAITS}/page.scss`]: '.page { padding: 6px }' }, { later: `nothing ${WAITS}\n` }).rules, []);
-  assert.deepEqual(gate(old).rules, ['spacing', 'plain-button']);
-});
-test('the list only gets shorter', () => {
-  const list = (later, before) => gate({ [`${WAITS}/inner/page.html`]: '<p></p>' }, { later, before }).rules;
-  assert.deepEqual(list('', `nothing ${WAITS}\n`), []);
-  assert.deepEqual(list(`first-rules ${WAITS}\n`, `nothing ${WAITS}\n`), []);
-  assert.deepEqual(list(`first-rules ${WAITS}/inner\n`, `first-rules ${WAITS}\n`), []);
-  assert.deepEqual(list(`first-rules ${WAITS}\n`, ''), ['later']);
-  assert.deepEqual(list(`nothing ${WAITS}\n`, `first-rules ${WAITS}\n`), ['later']);
-  assert.deepEqual(list('first-rules src/app/features/gone\n', 'first-rules src/app/features/gone\n'), ['later']);
+for (const path of ['src/app/core/nav/part.ts', 'src/app/data/finance/part.ts', 'src/app/util/part.ts', 'src/app/app.html', 'src/app/window-host.ts', 'src/app/made-today/part.html', 'src/index.html', 'src/main.ts', 'src/styles/_list.scss', 'src/styles.scss']) {
+  test(`reads ${path}`, () => assert.deepEqual(gate({ [path]: '<p class="x">.x { margin-left: 8px }</p>\n' }), { status: 1, rules: ['physical-side'] }));
+}
+
+test('a folder made today follows every rule, and no list of what waits excuses it', () => {
+  const folder = 'src/app/features/made-today';
+  const page = { [`${folder}/page.html`]: '<button type="button">حفظ</button>', [`${folder}/page.scss`]: '.page { padding: 20px }' };
+  for (const much of ['nothing', 'first-rules']) {
+    assert.deepEqual(gate({ ...page, 'scripts/ds-gate-later.txt': `${much} ${folder}\n` }), { status: 1, rules: ['spacing', 'plain-button'] });
+  }
+  rmSync(join(root, 'scripts/ds-gate-later.txt'));
+  assert.deepEqual(gate(page), { status: 1, rules: ['spacing', 'plain-button'] });
 });

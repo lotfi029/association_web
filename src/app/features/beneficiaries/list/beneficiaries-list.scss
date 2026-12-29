@@ -31,8 +31,6 @@
   gap: var(--s5);
 
   &__facets ::ng-deep .ams-facets {
-    position: static;
-    max-height: none;
     box-shadow: none;
   }
   &__more h3 {

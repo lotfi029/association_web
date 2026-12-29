@@ -150,7 +150,11 @@ const cards = (where) =>
       await settle(page);
       return part.evaluate((e) => ({ table: !!e.querySelector('table'), out: e.scrollWidth - e.clientWidth }));
     };
-    const [narrow, wide] = [await isTable('300px'), await isTable('700px')];
+    const narrow = await isTable('300px');
+    await isTable('700px');
+    // The table comes back in a few rounds of drawing (whole, then with closer columns): wait for it, not for the first rest.
+    await part.locator('table').waitFor({ timeout: 3000 }).catch(() => {});
+    const wide = await isTable('700px');
     if (narrow.table || narrow.out > 0) say(`in 300px it is ${narrow.table ? 'still a table' : 'cards'}, ${narrow.out}px too wide`);
     if (!wide.table) say('with 700px again it stays cards');
   });

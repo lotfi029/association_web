@@ -1,28 +1,7 @@
-@use '../../../../styles/breakpoints' as bp;
-
 .reach {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s1) var(--s4);
   color: var(--text-2);
-
-  button {
-    min-height: 32px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    cursor: pointer;
-
-    &:hover {
-      color: var(--accent-h);
-    }
-
-    @include bp.bp-phone {
-      min-height: 44px;
-    }
-  }
 }

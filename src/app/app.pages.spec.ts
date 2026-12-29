@@ -548,7 +548,7 @@ describe('the inventory routes', () => {
     ['/inventory/purchase-orders?tab=purchase-orders&new=1', null],
     ['/inventory/lending?tab=lendings&new=1', null],
     ['/inventory/items?new=1', null],
-    ['/suppliers', 'إضافة مورد'],
+    ['/suppliers', 'مورد جديد'],
     ['/inventory/setup?tab=warehouses', 'مخزن جديد'],
     ['/inventory/setup?tab=categories', 'فئة جديدة'],
     ['/inventory/setup?tab=groups', 'قسم جديد'],

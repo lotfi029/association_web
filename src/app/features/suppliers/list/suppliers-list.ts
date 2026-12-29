@@ -1,197 +1,158 @@
-import { clientPage } from '@core/paging/client-page';
-import { PagingQuery } from '@core/paging/paging-query';
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { Component, computed, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { number } from '@core/format/format';
+import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
-import { SuppliersPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
-import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
-import type { CreateSupplierCommand, SupplierSummary, SupplierType } from '@data/suppliers/models/supplier.model';
-import { ReferenceStore } from '@data/reference/reference-store';
-import { enumLabel } from '@util/enum-labels';
-import { ToastBus } from '@util/toast-bus';
+import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
+import type { SupplierSummary } from '@data/suppliers/models/supplier.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField } from '@ui/field/field';
-import { AmsPill, PillVariant } from '@ui/pill/pill';
-import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
-import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { SupplierDrawer } from '../drawer/supplier-drawer';
-import { safeHttpResource } from '@util/safe-resource';
+import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsOpener } from '@ui/opener/opener';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
+import { AmsPager } from '@ui/pager/pager';
+import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { countAr } from '@util/date';
+import { telHref } from '@util/phone';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
+import { totalCount } from '@util/server-paging';
+import { SupplierForm } from '../drawer/supplier-form';
+import { SupplierWindow } from '../drawer/supplier-window';
 
-const BASE_COLUMNS: readonly TableColumn[] = [
-  { key: 'name', label: 'الاسم' },
-  { key: 'supplierType', label: 'النوع' },
-  { key: 'phone', label: 'الهاتف' },
-  { key: 'contactPerson', label: 'مسؤول التواصل' },
-];
-const CATALOGUE_COUNT_COLUMN: TableColumn = { key: 'catalogueCount', label: '#أصناف الكتالوج', numeric: true };
-const STATUS_COLUMN: TableColumn = { key: 'isActive', label: 'الحالة' };
-
-/** Prototype `SUPT` map (`design/association-prototype.html`, search that exact string), ported
- * verbatim: variant + Arabic label per `SupplierType`. */
-const SUPPLIER_TYPE_INFO: Record<SupplierType, { readonly variant: PillVariant; readonly label: string }> = {
-  Vendor: { variant: 'accent', label: 'مورد' },
-  DonorOrganisation: { variant: 'success', label: 'متبرع مؤسسي' },
-  DonorIndividual: { variant: 'success', label: 'متبرع فرد' },
-  Government: { variant: 'info', label: 'جهة حكومية' },
-  Other: { variant: 'archived', label: 'أخرى' },
-};
-
-
-interface CreateFormModel {
-  nameAr: string;
-  supplierType: SupplierType;
-  phone: string;
-  email: string;
-  contactPerson: string;
+type SupplierList = 'all' | 'off';
+interface Filters {
+  readonly list: SupplierList;
+  readonly q: string;
 }
+const LISTS: readonly { readonly key: SupplierList; readonly label: string; readonly none: string }[] = [
+  { key: 'all', label: 'الكل', none: 'لا يوجد موردون بعد.' },
+  { key: 'off', label: 'موقوفون', none: 'لا يوجد مورد موقوف.' },
+];
 
-const EMPTY_FORM: CreateFormModel = {
-  nameAr: '',
-  supplierType: 'Vendor',
-  phone: '',
-  email: '',
-  contactPerson: '',
-};
+/** What a list asks for. «Vendor» is every type the purchase orders take, so a donor is never here; a stopped vendor is in «الكل» too. */
+const wireOf = ({ list, q }: Filters): Record<string, string | boolean> => ({
+  supplierType: 'Vendor', ...(list === 'off' ? { active: false } : { includeInactive: true }), ...(q ? { search: q } : {}),
+});
 
-/** M2 — `/suppliers/list` (prototype `vSups`). "لا توجد قراءة لمورد منفرد؛ التفاصيل من سطر القائمة
- * + أصنافه" — there's no `GET /api/suppliers/{id}` (confirmed against the real endpoints), so the
- * drawer reads the row this list already has (same `product`/`warehouse`-input pattern M1 settled
- * on after finding the duplicate-fetch staleness bug), plus its own catalogue fetch for the
- * second tab. */
+/** «الموردون» (association_docs#246): the vendors only. The ready list, the search and the page are the server's, and in the address. */
 @Component({
   selector: 'app-suppliers-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsPagedTable, AmsCellTemplateDirective, SupplierDrawer],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, SupplierForm, SupplierWindow],
   templateUrl: './suppliers-list.html',
   styleUrl: './suppliers-list.scss',
 })
 export class SuppliersListPage {
-  private readonly api = inject(SuppliersApiService);
-  private readonly referenceStore = inject(ReferenceStore);
-  private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
-  protected readonly permissions = inject(PermissionService);
-  protected readonly SuppliersPermissions = SuppliersPermissions;
-  /** M9 F8/R13: the "#أصناف الكتالوج" column (and the per-row fetch below) only for a caller who
-   * holds `SupplierProducts.View` — see `WarehousesListPage`'s identical comment. */
-  protected readonly columns = computed<readonly TableColumn[]>(() =>
-    this.permissions.has(SuppliersPermissions.SupplierProducts.View)
-      ? [...BASE_COLUMNS, CATALOGUE_COUNT_COLUMN, STATUS_COLUMN]
-      : [...BASE_COLUMNS, STATUS_COLUMN],
-  );
-  protected readonly drawer = drawerParam();
-
-  protected readonly includeInactive = signal(false);
-
-  /** FIX-S2: the page is «الموردون» — vendors only (`supplierType=Vendor`); donors and sponsors live on «الكفلاء
-   * والمتبرعون» (`/sponsors`), and a non-vendor opened here by id (an old link, a search hit) is sent to its sponsor page. */
-  protected readonly suppliers = safeHttpResource<readonly SupplierSummary[]>(() => ({
-    url: '/api/suppliers',
-    params: { includeInactive: this.includeInactive(), supplierType: 'Vendor' },
-  }));
-  protected readonly items = computed(() => this.suppliers.value() ?? []);
-
-  /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
-  protected readonly paging = new PagingQuery(() => [this.includeInactive()], { total: (): number => this.items().length });
-  protected readonly pageRows = computed(() => clientPage(this.items(), this.paging.page(), this.paging.pageSize()));
-  /** The drawer's supplier: from the list already read; RVF - a second read (inactive included) only when the opened
-   *  supplier is not in it (an inactive one while «غير النشطين» is off). */
-  private readonly openInList = computed(() => this.items().find((s) => s.id === this.drawer.id()) ?? null);
-  protected readonly allSuppliers = safeHttpResource<readonly SupplierSummary[]>(() =>
-    this.drawer.id() && !this.openInList() && !this.suppliers.isLoading() ? '/api/suppliers?includeInactive=true' : undefined);
-  protected readonly openSupplier = computed(
-    () => this.openInList() ?? (this.allSuppliers.value() ?? []).find((s) => s.id === this.drawer.id()) ?? null);
-
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly permissions = inject(PermissionService);
+  private readonly orders = inject(PurchaseOrdersApiService);
+  protected readonly telHref = telHref;
 
-  constructor() {
-    // FIX-S2: a donor / sponsor id opened on the vendors page goes to its own page under «الكفلاء والمتبرعون».
-    effect(() => {
-      const s = this.openSupplier();
-      if (s && s.supplierType !== 'Vendor') {
-        void this.router.navigate(['/sponsors', s.id], { replaceUrl: true });
-      }
+  // ─── the list and what narrows it, from the address ───
+  private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  protected readonly filters = computed<Filters>(() => ({ list: this.query().get('list') === 'off' ? 'off' : 'all', q: (this.query().get('q') ?? '').trim() }), {
+    equal: (a, b) => a.list === b.list && a.q === b.q,
+  });
+  protected readonly picked = computed(() => LISTS.find((l) => l.key === this.filters().list) ?? LISTS[0]);
+  /** What was asked for last: the address follows only later. */
+  private readonly wanted = linkedSignal(() => this.filters());
+  protected change(changes: Partial<Filters>): void {
+    this.wanted.update((f) => ({ ...f, ...changes }));
+    const { list, q } = this.wanted();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { list: list === 'all' ? null : list, q: q || null, [PAGE_PARAM]: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
+  /** What is in the search box; the address has what is searched for once the typing stops. */
+  protected readonly typed = linkedSignal(() => this.filters().q);
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  protected onSearch(value: string): void {
+    this.typed.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.change({ q: value.trim() }), 300);
+  }
+  protected showAll(): void {
+    clearTimeout(this.searchTimer);
+    this.change({ q: '' });
+  }
+  protected readonly emptyTitle = computed(() => (this.filters().q ? 'لا يوجد مورد بهذا البحث.' : this.picked().none));
 
-  protected readonly rowId = (row: SupplierSummary) => row.id;
-  protected readonly cellText = (row: SupplierSummary, key: string): string => {
-    switch (key) {
-      case 'name':
-        return row.nameAr;
-      case 'supplierType':
-        return row.supplierTypeNameAr || SUPPLIER_TYPE_INFO[row.supplierType as SupplierType]?.label || enumLabel('supplierType', row.supplierType);
-      case 'phone':
-        return row.phone ?? '—';
-      case 'contactPerson':
-        return row.contactPerson ?? '—';
-      case 'catalogueCount':
-        return row.catalogueCount == null ? '—' : String(row.catalogueCount); // RVF: counted by the list read (was one read per row)
-      case 'isActive':
-        return row.isActive ? 'نشط' : 'غير نشط';
-      default:
-        return '';
-    }
-  };
-
-  protected typeVariant(row: SupplierSummary): PillVariant {
-    return SUPPLIER_TYPE_INFO[row.supplierType as SupplierType]?.variant ?? 'neutral';
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
   }
 
+  protected readonly paging = new PagingQuery(() => this.filters(), { total: (): number => this.total(), fit: true });
+  protected readonly suppliers = safeHttpResource<readonly SupplierSummary[]>(() =>
+    this.paging.sizeReady() ? { url: '/api/suppliers', params: { ...wireOf(this.filters()), ...this.paging.params() } } : undefined,
+  );
+  protected readonly rows = computed(() => this.suppliers.value() ?? []);
+  protected readonly total = computed(() => totalCount(this.suppliers.headers(), this.rows().length));
 
+  /** Each count is what its list would show; one that did not come is «—». */
+  private readonly counts = LISTS.map(({ key }) =>
+    safeHttpResource<readonly SupplierSummary[]>(() => ({ url: '/api/suppliers', params: { ...wireOf({ ...this.filters(), list: key }), page: 0, pageSize: 1 } })),
+  );
+  protected readonly lists = computed<readonly ReadyList<SupplierList>[]>(() =>
+    LISTS.map(({ key, label }, i) => ({ key, label, on: key === this.filters().list, count: this.counts[i].hasValue() ? totalCount(this.counts[i].headers(), 0) : null })),
+  );
 
-  // ─── create ───────────────────────────────────────────────────────────────────────────────
-  protected readonly showCreateForm = signal(false);
-  protected readonly createForm = signal<CreateFormModel>(EMPTY_FORM);
+  protected readonly columns = computed<readonly TableColumn[]>(() => [
+    { key: 'supplier', label: 'المورد', stackRole: 'main', rowHeader: true },
+    { key: 'phone', label: 'الهاتف' },
+    ...(this.permissions.has(SuppliersPermissions.SupplierProducts.View) ? [{ key: 'items', label: 'أصنافه', drops: 1 }] : []),
+    { key: 'status', label: 'الحالة', stackRole: 'end' },
+    ...(this.canSeeOrders() ? [{ key: 'orders', label: 'يحتاج إلى' }] : []),
+  ]);
+  protected readonly rowId = (s: SupplierSummary): string => s.id;
+  protected readonly cellText = (s: SupplierSummary, key: string): string => (key === 'items' && s.catalogueCount != null ? number(s.catalogueCount) : '—');
+
+  // ─── the orders that wait for receipt: one read for the rows on screen ───
+  private readonly canSeeOrders = computed(() => this.permissions.has(InventoryPermissions.PurchaseOrders.View));
+  private readonly shownIds = computed(() => (this.canSeeOrders() ? this.rows().map((s) => s.id) : []));
+  private readonly waitingRes = safeRxResource({
+    params: () => (this.shownIds().length ? this.shownIds() : undefined),
+    stream: ({ params }) => this.orders.awaitingBySupplier(params),
+  });
+  /** By supplier; one with none is not in it. Null while it is not here. */
+  protected readonly waiting = computed(() => {
+    const rows = this.waitingRes.value();
+    return rows ? new Map(rows.map((r) => [r.supplierId, r.count])) : null;
+  });
+  protected ordersText(n: number): string {
+    return countAr(n, 'أمر ينتظر الاستلام', 'أمران ينتظران الاستلام', 'أوامر تنتظر الاستلام', 'أمرًا ينتظر الاستلام');
+  }
+  protected openOrders(supplierId: string): void {
+    void this.router.navigate(['/inventory/purchase-orders'], { queryParams: { supplierId, list: 'waiting' } });
+  }
+
+  protected readonly canCreate = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Create));
   protected readonly creating = signal(false);
-  protected readonly createError = signal<string | null>(null);
-
-  protected updateCreateField<K extends keyof CreateFormModel>(key: K, value: CreateFormModel[K]): void {
-    this.createForm.set({ ...this.createForm(), [key]: value });
+  protected onCreated(id: string): void {
+    this.reread();
+    this.show(id);
   }
-
-  protected async submitCreate(): Promise<void> {
-    const f = this.createForm();
-    if (!f.nameAr.trim()) {
-      this.createError.set('الاسم بالعربية مطلوب.');
-      return;
-    }
-    const command: CreateSupplierCommand = {
-      nameAr: f.nameAr.trim(),
-      supplierType: f.supplierType,
-      phone: f.phone.trim() || null,
-      email: f.email.trim() || null,
-      contactPerson: f.contactPerson.trim() || null,
-    };
-    this.creating.set(true);
-    this.createError.set(null);
-    try {
-      const { id } = await firstValueFrom(this.api.create(command));
-      this.toast.show('تمت الإضافة.', 'success');
-      this.showCreateForm.set(false);
-      this.createForm.set(EMPTY_FORM);
-      this.suppliers.reload();
-      this.allSuppliers.reload();
-      this.referenceStore.invalidateAll();
-      this.drawer.open(id);
-    } catch (error: unknown) {
-      this.createError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.creating.set(false);
-    }
+  /** An old link or a search hit may name a donor: the donors are not here. */
+  protected openSponsor(id: string): void {
+    void this.router.navigate(['/sponsors', id], { replaceUrl: true });
   }
-
-  protected onSupplierSaved(): void {
+  /** Something was done to a supplier: the rows, their orders and the counts may have changed. */
+  protected reread(): void {
     this.suppliers.reload();
-    this.allSuppliers.reload();
-    // M9 F17: a supplier name/status change must invalidate `ReferenceStore`'s own cache too — it
-    // has no way to know a write happened here otherwise.
-    this.referenceStore.invalidateAll();
+    this.waitingRes.reload();
+    for (const count of this.counts) count.reload();
+  }
+
+  // ─── the supplier's window ───
+  protected readonly drawer = drawerParam();
+  protected readonly section = drawerParam('section');
+  /** Another supplier, or none: the tab leaves the address with the one before. */
+  protected show(id: string | null): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { open: id, section: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 }

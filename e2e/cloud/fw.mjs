@@ -180,7 +180,7 @@ if (want('people')) {
   const s = await login(browser, 'Admin');
   try {
     await sweep(s, [
-      ['supplier', '/suppliers', 'إضافة مورد أو متبرع', ['الاسم بالعربية', 'النوع'], 'الهاتف'],
+      ['supplier', '/suppliers', 'مورد جديد', ['اسم المورد', 'الهاتف (اختياري)', 'مسؤول التواصل (اختياري)'], 'البريد (اختياري)'],
       ['sponsor', '/sponsors', 'إضافة كافل', ['الاسم', 'نوع الكافل', 'الهاتف'], 'البريد الإلكتروني'],
     ]);
     await proof.axe(s, 'people windows').catch(() => {});

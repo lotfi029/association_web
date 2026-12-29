@@ -16,7 +16,7 @@ import '@features/finance/transactions/transaction-drawer';
 import '@features/inventory/documents/window/document-window';
 import '@features/kitchen/lines/line-window';
 import '@features/kitchen/meals-out/meal-batch-window';
-import '@features/suppliers/drawer/supplier-drawer';
+import '@features/suppliers/drawer/supplier-window';
 import { recordWindow } from './record-window';
 
 @Component({ template: '' })

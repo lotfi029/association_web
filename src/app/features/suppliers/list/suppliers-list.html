@@ -1,54 +1,55 @@
-<div class="pagehead">
-  <div>
-    <h1>الموردون</h1>
-    <p>موردو المخزن والمشتريات. الكفلاء والمتبرعون في «الكفلاء والمتبرعون».</p>
-  </div>
-  @if (permissions.has(SuppliersPermissions.Suppliers.Create)) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(true)">
-        إضافة مورد
-      </ams-button>
-    </div>
-  }
-</div>
-
-<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="إضافة مورد" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
-  <div class="formgrid">
-    <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-  </div>
-  @if (createError(); as msg) {
-    <p class="inline-error">{{ msg }}</p>
-  }
-  <div qcDetails class="formgrid">
-    <ams-field label="الهاتف (اختياري)" [value]="createForm().phone" (valueChange)="updateCreateField('phone', $any($event))" />
-    <ams-field label="البريد (اختياري)" [value]="createForm().email" (valueChange)="updateCreateField('email', $any($event))" />
-    <ams-field
-      label="مسؤول التواصل (اختياري)"
-      [value]="createForm().contactPerson"
-      (valueChange)="updateCreateField('contactPerson', $any($event))"
-    />
-  </div>
-</ams-quick-create>
-
-<ams-card [flush]="true">
-  <label class="checkbox-row toolbar-check">
-    <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
-    عرض غير النشط أيضًا
-  </label>
-  @if (suppliers.isLoading()) {
-    <div class="loading">جارٍ التحميل…</div>
-  } @else if (items().length === 0) {
-    <ams-empty message="لا يوجد موردون أو متبرعون." />
-  } @else {
-    <ams-paged-table [columns]="columns()" [rows]="pageRows().rows" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="pageRows().totalCount" (pageChanged)="paging.changed($event)" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
-      <ng-template amsCellTemplate="supplierType" let-row>
-        <ams-pill [variant]="typeVariant(row)">{{ cellText(row, 'supplierType') }}</ams-pill>
+<ams-page-frame>
+  <ams-list-frame
+    heading="الموردون"
+    testId="suppliers"
+    searchLabel="ابحث عن مورد"
+    searchPlaceholder="ابحث بالاسم أو الهاتف"
+    [searchMax]="100"
+    [search]="typed()"
+    [lists]="lists()"
+    [loading]="!paging.sizeReady() || suppliers.isLoading()"
+    [failed]="!!suppliers.error()"
+    [rowCount]="rows().length"
+    errorMessage="تعذّر تحميل الموردين."
+    [emptyTitle]="emptyTitle()"
+    [canShowAll]="!!filters().q"
+    (searchTyped)="onSearch($event)"
+    (allShown)="showAll()"
+    (listPicked)="change({ list: $event })"
+    (retried)="suppliers.reload()"
+    (fitRows)="paging.fitTo($event)"
+  >
+    @if (canCreate()) {
+      <ams-button listCreate variant="primary" data-testid="supplier-new" (click)="creating.set(true)">مورد جديد</ams-button>
+    }
+    <ams-table label="الموردون" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns()" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="show($event.id)">
+      <ng-template amsCellTemplate="supplier" let-row>
+        <strong class="ams-row__name" [title]="row.nameAr">{{ row.nameAr }}</strong>
+        @if (row.contactPerson) {
+          <span class="ams-row__sub">{{ row.contactPerson }}</span>
+        }
       </ng-template>
-      <ng-template amsCellTemplate="isActive" let-row>
-        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+      <ng-template amsCellTemplate="phone" let-row>
+        @if (telHref(row.phone); as tel) {
+          <a class="tel" dir="ltr" [href]="tel" [attr.aria-label]="'اتصال ' + row.phone">{{ row.phone }}</a>
+        } @else {
+          <span class="ams-cell"><bdi>{{ row.phone || '—' }}</bdi></span>
+        }
       </ng-template>
-    </ams-paged-table>
-  }
-</ams-card>
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'موقوف' }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="orders" let-row>
+        @if (waiting()?.get(row.id); as n) {
+          <ams-opener [testId]="'supplier-orders-' + row.id" (click)="openOrders(row.id)">{{ ordersText(n) }}</ams-opener>
+        } @else {
+          <span class="ams-row__now is-none">{{ waiting() ? 'لا شيء' : '—' }}</span>
+        }
+      </ng-template>
+    </ams-table>
+    <ams-pager listPager label="صفحات الموردين" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="total()" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
+  </ams-list-frame>
+</ams-page-frame>
 
-<app-supplier-drawer [supplierId]="drawer.id()" [supplier]="openSupplier()" (closed)="drawer.close()" (saved)="onSupplierSaved()" />
+<app-supplier-form [(open)]="creating" (created)="onCreated($event)" />
+<app-supplier-window [supplierId]="drawer.id()" [tab]="section.id()" (tabChange)="section.open($event!)" (closed)="show(null)" (changed)="reread()" (sponsorFound)="openSponsor($event)" />

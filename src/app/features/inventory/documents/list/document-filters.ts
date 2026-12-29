@@ -14,23 +14,25 @@ export interface DocumentFilters {
   readonly warehouseId: string;
   readonly supplierId: string;
   readonly familyId: string;
+  /** The documents with a line of this item or of one of its variants (opened from the item's «الحركات»). */
+  readonly itemId: string;
 }
 
-export const NO_FILTERS: DocumentFilters = { list: 'waiting', q: '', status: '', from: '', to: '', warehouseId: '', supplierId: '', familyId: '' };
+export const NO_FILTERS: DocumentFilters = { list: 'waiting', q: '', status: '', from: '', to: '', warehouseId: '', supplierId: '', familyId: '', itemId: '' };
 
 const STATUSES: readonly DocStatus[] = ['Draft', 'InTransit', 'Submitted', 'Cancelled'];
 const isFinished = (status: DocStatus | ''): boolean => status === 'Submitted' || status === 'Cancelled';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** A tab opens on what waits; a link that names a status, a supplier or a family means all of theirs. */
-const opensOn = (f: Pick<DocumentFilters, 'status' | 'supplierId' | 'familyId'>): DocumentList => (f.status || f.supplierId || f.familyId ? 'all' : 'waiting');
+/** A tab opens on what waits; a link that names a status, a supplier, a family or an item means all of theirs. */
+const opensOn = (f: Pick<DocumentFilters, 'status' | 'supplierId' | 'familyId' | 'itemId'>): DocumentList => (f.status || f.supplierId || f.familyId || f.itemId ? 'all' : 'waiting');
 
 export function readFilters(query: Pick<ParamMap, 'get'>): DocumentFilters {
   const text = (key: string): string => (query.get(key) ?? '').trim();
   const day = (key: string): string => (DAY.test(text(key)) ? text(key) : '');
   const f = {
     q: text('q'), status: STATUSES.find((s) => s === text('status')) ?? ('' as const), from: day('from'), to: day('to'),
-    warehouseId: text('warehouseId'), supplierId: text('supplierId'), familyId: text('familyId'),
+    warehouseId: text('warehouseId'), supplierId: text('supplierId'), familyId: text('familyId'), itemId: text('itemId'),
   };
   const asked = text('list');
   return { ...f, list: isFinished(f.status) ? 'all' : asked === 'all' || asked === 'waiting' ? asked : opensOn(f) };

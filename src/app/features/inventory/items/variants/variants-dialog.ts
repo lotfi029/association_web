@@ -78,7 +78,7 @@ import { variantSelection } from '../item-rules';
   styles: `
     .attr {
       border: 1px solid var(--border);
-      border-radius: var(--radius, 8px);
+      border-radius: var(--r-btn);
       padding: var(--s2) var(--s3);
       margin: 0 0 var(--s3);
     }
@@ -95,10 +95,11 @@ import { variantSelection } from '../item-rules';
       display: inline-flex;
       align-items: center;
       gap: var(--s1);
-      padding: 2px var(--s2);
+      min-height: var(--ctl-h-touch);
+      padding: 0 var(--s3);
       border: 1px solid var(--border);
       border-radius: 999px;
-      font-size: 13px;
+      font-size: var(--fs-sm);
       cursor: pointer;
     }
     .chip--on {
@@ -116,11 +117,12 @@ import { variantSelection } from '../item-rules';
       list-style: none;
       margin: 0;
       padding: 0;
-      max-height: 280px;
-      overflow: auto;
       li {
-        padding: var(--s1) 0;
-        font-size: 13px;
+        font-size: var(--fs-sm);
+      }
+      label {
+        min-height: var(--ctl-h-touch);
+        cursor: pointer;
       }
       label,
       .rows__head {
@@ -131,7 +133,7 @@ import { variantSelection } from '../item-rules';
       }
       .rows__head {
         color: var(--text-3);
-        font-size: 12px;
+        font-size: var(--fs-label);
         border-bottom: 1px solid var(--border);
       }
       .unit {
@@ -141,7 +143,7 @@ import { variantSelection } from '../item-rules';
     }
     .error {
       margin: var(--s2) 0 0;
-      font-size: 13px;
+      font-size: var(--fs-sm);
       color: var(--danger);
     }
   `,

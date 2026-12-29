@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DocumentSummary } from '@data/inventory/models/document.model';
-import { BRANCH, DOC_ID, FAMILY, KEEPER, MAIN, MANAGER, VENDOR, VIEW, detail, documentProviders, effect, oil, reader, screen, summary, words } from '../document.fixture';
+import { BRANCH, DOC_ID, FAMILY, OIL, KEEPER, MAIN, MANAGER, VENDOR, VIEW, detail, documentProviders, effect, oil, reader, screen, summary, words } from '../document.fixture';
 import { DocumentsListPage } from './documents-list';
 
 const ALL = '/api/inventory/documents';
@@ -183,6 +183,7 @@ describe('DocumentsListPage: the stock documents', () => {
       [`?supplierId=${VENDOR}`, { supplierId: VENDOR }, 'المورد أو المتبرع:مورد الحبوب'],
       [`?tab=si&familyId=${FAMILY}`, { familyId: FAMILY }, 'الأسرة:سعاد علي'],
       ['?status=Draft', { status: 'Draft' }, 'الحالة:مسودة'],
+      [`?tab=pr&itemId=${OIL}`, { itemId: OIL }, 'الصنف:زيت'],
     ])('a link of another page (%s) opens all of what it asks for', async (address, asked, chip) => {
       expect(query(await open(MANAGER, address))).toEqual(asked);
       expect(on()).toMatch(/^الكل/);

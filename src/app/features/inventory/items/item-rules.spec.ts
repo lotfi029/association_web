@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { ITEM_KIND_LABELS, UOM_SOURCE_LABELS, createItemProblem, hasUnitAttribute, itemListParams, variantSelection } from './item-rules';
 
-const base = { search: '', groupId: '', includeSubgroups: true, kind: 'all' as const, includeInactive: false, templateId: '' };
+const base = { search: '', groupId: '', includeSubgroups: true, kind: '' as const };
 
 describe('INV3-W3 item rules', () => {
-  it('the list query: kind segment → kind, group with sub-groups, nothing for the defaults', () => {
-    expect(itemListParams(base)).toEqual({});
-    expect(itemListParams({ ...base, kind: 'templates' })).toEqual({ kind: 'Template' });
-    expect(itemListParams({ ...base, kind: 'plain', search: 'رز' })).toEqual({ kind: 'Plain', search: 'رز' });
-    expect(itemListParams({ ...base, groupId: 'g1', includeSubgroups: false })).toEqual({ groupId: 'g1', includeSubgroups: false });
-    expect(itemListParams({ ...base, includeInactive: true })).toEqual({ includeInactive: true });
+  it('each ready list asks for its rows, an item with variants as one', () => {
+    expect(itemListParams('all', base)).toEqual({ active: true, kind: 'Main' });
+    expect(itemListParams('low', base)).toEqual({ active: true, belowMinimum: true, kind: 'Main' });
+    expect(itemListParams('lend', base)).toEqual({ lendable: true, includeInactive: true, kind: 'Main' });
+    expect(itemListParams('off', base)).toEqual({ active: false, kind: 'Main' });
   });
 
-  it("a template's variants: templateId alone (the kind segment and the group are ignored)", () => {
-    expect(itemListParams({ ...base, templateId: 't1', kind: 'plain', groupId: 'g1' })).toEqual({ templateId: 't1' });
+  it('the search and the filters narrow every one of them', () => {
+    expect(itemListParams('all', { ...base, search: 'رز', kind: 'plain' })).toEqual({ active: true, kind: 'Plain', search: 'رز' });
+    expect(itemListParams('off', { ...base, groupId: 'g1', includeSubgroups: false, kind: 'templates' })).toEqual({ active: false, kind: 'Template', groupId: 'g1', includeSubgroups: false });
   });
 
   it('the variants dialog preselects only the combinations that do not exist yet', () => {

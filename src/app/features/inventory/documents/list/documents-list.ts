@@ -206,6 +206,7 @@ export class DocumentsListPage {
     add('to', 'إلى تاريخ', () => formatDateOnly(f.to));
     add('supplierId', 'المورد أو المتبرع', () => this.supplierName(f.supplierId));
     add('familyId', 'الأسرة', () => this.familyName(f.familyId));
+    add('itemId', 'الصنف', () => this.reference.items().get(f.itemId)?.nameAr ?? '—');
     return out;
   });
   protected readonly chosenGroups = computed<readonly FacetGroup[]>(() => this.chosen().map((c) => ({ key: c.key, label: c.label, options: [{ value: c.key, label: c.text }] })));
@@ -236,7 +237,7 @@ export class DocumentsListPage {
       ['type'],
     );
     effect(() => {
-      const { supplierId, familyId } = this.filters();
+      const { supplierId, familyId, itemId } = this.filters();
       const rows = this.items();
       const ids = (more: string, of: (d: DocumentSummary) => string | null): string[] => [...new Set([more, ...rows.map(of)].filter((id): id is string => !!id))];
       untracked(() => {
@@ -244,6 +245,7 @@ export class DocumentsListPage {
         const families = ids(familyId, (d) => d.familyId);
         if (suppliers.length) this.reference.resolveSuppliers(suppliers);
         if (families.length) this.reference.resolveBeneficiaries(families);
+        if (itemId) this.reference.resolveItems([itemId]);
       });
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));

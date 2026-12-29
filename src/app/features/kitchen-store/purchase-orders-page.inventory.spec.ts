@@ -1,7 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -17,7 +17,8 @@ const row = {
 describe('PurchaseOrdersPage on the inventory side stays as it was', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('lists every order in eight columns, narrows by one status and opens a row in the window', async () => {
+  /** The page at `address`, behind the shell's stores. */
+  async function open(address: string) {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     const warehouses = [{ id: 'w1', nameAr: 'المخزن الرئيسي', isActive: true, isKitchenStore: false }];
     TestBed.configureTestingModule({
@@ -30,7 +31,7 @@ describe('PurchaseOrdersPage on the inventory side stays as it was', () => {
         },
       ],
     });
-    const harness = await RouterTestingHarness.create('/orders');
+    const harness = await RouterTestingHarness.create(address);
     const el = harness.routeNativeElement!;
     const http = TestBed.inject(HttpTestingController);
     const settle = async (): Promise<void> => {
@@ -38,6 +39,25 @@ describe('PurchaseOrdersPage on the inventory side stays as it was', () => {
       await new Promise((r) => setTimeout(r));
       harness.detectChanges();
     };
+    return { el, http, settle };
+  }
+
+  it('opened from an item it lists the orders of that item, and all of them again at one press', async () => {
+    const { el, http, settle } = await open('/orders?itemId=i1');
+    http.expectOne('/api/inventory/purchase-orders?kind=All&itemId=i1').flush([row]);
+    await settle();
+    const chip = el.querySelector('[data-testid="orders-item-chip"]')!;
+    expect(chip.textContent).toContain('الصنف:');
+    chip.querySelector('button')!.click();
+    await settle();
+    http.expectOne('/api/inventory/purchase-orders?kind=All').flush([row]);
+    await settle();
+    expect(el.querySelector('[data-testid="orders-item-chip"]')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/orders');
+  });
+
+  it('lists every order in eight columns, narrows by one status and opens a row in the window', async () => {
+    const { el, http, settle } = await open('/orders');
     http.expectOne('/api/inventory/purchase-orders?kind=All').flush([row]);
     await settle();
     expect([...el.querySelectorAll('thead th')].map((h) => h.textContent!.trim())).toEqual(['الرقم', 'المخزن', 'للمطبخ', 'المورد', 'المصدر', 'المستلم / المطلوب', 'التاريخ', 'الحالة']);

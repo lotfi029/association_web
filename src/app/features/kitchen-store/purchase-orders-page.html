@@ -27,6 +27,12 @@
         (valueChange)="status.set($event ?? '')"
       />
     </div>
+    @if (itemId()) {
+      <p class="chip-row" data-testid="orders-item-chip">
+        <span>الصنف: <b>{{ itemName() }}</b></span>
+        <ams-button variant="ghost" (click)="allItems()">كل أوامر الشراء</ams-button>
+      </p>
+    }
   </ams-card>
 
   <ams-card [flush]="true">

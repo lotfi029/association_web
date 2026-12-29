@@ -16,7 +16,7 @@ export const BRANCH = '0193a000-0000-7000-8000-0000000000a2';
 export const FAMILY = '0193a000-0000-7000-8000-0000000000f1';
 export const VENDOR = '0193a000-0000-7000-8000-0000000000e1';
 const RICE = '0193a000-0000-7000-8000-0000000000b1';
-const OIL = '0193a000-0000-7000-8000-0000000000b2';
+export const OIL = '0193a000-0000-7000-8000-0000000000b2';
 const KG = 'kg';
 const BAG = 'bag';
 
@@ -74,7 +74,7 @@ export function documentProviders(held: readonly string[]): Provider[] {
       provide: ReferenceStore,
       useValue: {
         warehouses: signal(warehouses), activeWarehouses: signal(warehouses), beneficiaries: signal(families), activeBeneficiaries: signal(families),
-        suppliers: signal(suppliers), units: signal(units), items: signal(new Map()), activeItems: signal(new Map()), categoryOptions: signal([]),
+        suppliers: signal(suppliers), units: signal(units), items: signal(new Map([[OIL, { id: OIL, nameAr: 'زيت' }]])), activeItems: signal(new Map()), categoryOptions: signal([]),
         canLookupSuppliers: signal(true), canNameBeneficiaries: signal(true), resolveItems: nothing, resolveSuppliers: nothing, resolveBeneficiaries: nothing,
         searchSuppliers: () => Promise.resolve([{ id: VENDOR, nameAr: 'مورد الحبوب', supplierType: 'Vendor', isActive: true }]),
       },

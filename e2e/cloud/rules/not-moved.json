@@ -34,5 +34,6 @@
   "purchase-order",
   "warehouse",
   "item",
-  "document"
+  "document",
+  "new-document"
 ]

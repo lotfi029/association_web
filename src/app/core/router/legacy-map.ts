@@ -238,11 +238,12 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/suppliers/catalogue', to: '/inventory/items' },
   { from: '/suppliers', to: '/inventory/items', when: (q) => q['tab'] === 'catalogue', drop: ['tab'] },
   { from: '/suppliers', to: '/inventory/setup', query: { tab: 'supplier-types' }, when: (q) => q['tab'] === 'types' },
-  // RD2 (P10): the FC-era /families URLs land on the families list. BRD: the waiting list is one of its ready lists, the
-  // sponsors a tab of «الكفالات». Query parameters are kept.
+  // RD2 (P10): the FC-era /families URLs land on the families list. BRD: the waiting list is one of its ready lists.
+  // Query parameters are kept.
   { from: '/families', to: '/beneficiaries', query: { 'f.onWaitingList': 'yes' }, when: (q) => q['tab'] === 'waiting', drop: ['tab'] },
   { from: '/beneficiaries/waiting', to: '/beneficiaries', query: { 'f.onWaitingList': 'yes' }, drop: ['tab'] },
-  { from: '/sponsors', to: '/sponsorships', query: { tab: 'people' }, drop: ['tab'] },
+  // association_docs#270: the sponsors were a tab of «الكفالات»; they are a page again.
+  { from: '/sponsorships', to: '/sponsors', when: (q) => q['tab'] === 'people', drop: ['tab'] },
   { from: '/families', to: '/beneficiaries' },
   { from: '/families/list', to: '/beneficiaries' },
   { from: '/beneficiaries/list', to: '/beneficiaries' },

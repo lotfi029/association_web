@@ -10,6 +10,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, InventoryPermissions, KitchenPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { LendingApiService } from '@data/inventory/lending-api.service';
+import { legacyUrl } from '@core/router/legacy-map';
 import { TERMS } from '@core/terms/terms';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnExportFormat, SpnNeedSummary, SpnSponsorFamily, SpnSponsorMonth, SpnSponsorshipSummary, SpnStatementPayment } from '@data/sponsors/models/spn.model';
@@ -35,6 +36,7 @@ import { SpnNeedForm } from '../engine/needs/spn-need-form';
 import { SpnNeedWindow } from '../engine/needs/spn-need-window';
 import { needStatusVariant } from '../engine/spn-shared';
 import { spnTable } from '../engine/spn-table';
+import { injectSponsorActions, sponsorMissing } from '../sponsor-record';
 import { safeRxResource } from '@util/safe-resource';
 
 const TABS = [
@@ -97,15 +99,14 @@ export class SponsorProfilePage {
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id') ?? '')), { initialValue: this.route.snapshot.paramMap.get('id') ?? '' });
   private readonly tabParam = toSignal(this.route.paramMap.pipe(map((p) => p.get('tab'))), { initialValue: this.route.snapshot.paramMap.get('tab') });
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
-  /** The list it was opened from, with its filters. */
+  /** The list it was opened from, with its filters; an old link may name the tab the list was. */
   protected readonly backLink = computed(() => {
-    const r = this.query().get('returnUrl');
-    return this.router.parseUrl(r && r.startsWith('/sponsors') ? r : '/sponsorships?tab=people');
+    const from = legacyUrl(this.query().get('returnUrl') ?? '');
+    return this.router.parseUrl(from.split('?')[0] === '/sponsors' ? from : '/sponsors');
   });
 
   protected readonly canMoney = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.View));
   protected readonly canManage = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.Manage));
-  protected readonly canPay = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorPayments.Record));
   protected readonly canEdit = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Update));
   protected readonly canKitchen = computed(() =>
     [KitchenPermissions.Production.View, KitchenPermissions.MealDistributions.View].some((p) => this.permissions.has(p)),
@@ -115,13 +116,10 @@ export class SponsorProfilePage {
   private readonly reload = signal(0);
   private readonly sponsorRes = safeRxResource({ params: () => ({ id: this.id(), t: this.reload() }), stream: ({ params }) => this.sponsorsApi.get(params.id) });
   protected readonly sponsor = computed(() => (this.sponsorRes.hasValue() ? this.sponsorRes.value() : null));
-  protected readonly notFound = computed(() => {
-    const e = this.sponsorRes.error();
-    if (e) return e instanceof HttpErrorResponse && (e.status === 404 || e.status === 400);
-    return !!this.sponsor() && this.sponsor()!.supplierType === 'Vendor';
-  });
+  protected readonly notFound = computed(() => sponsorMissing(this.sponsorRes.error(), this.sponsor()));
   /** There is a sponsor to act on. */
   protected readonly shown = computed(() => !!this.sponsor() && !this.notFound());
+  protected readonly actions = injectSponsorActions(() => (this.shown() ? this.sponsor() : null));
   protected readonly loadFailed = computed(() => !!this.sponsorRes.error() && !this.notFound());
 
   protected readonly sponsorships = safeRxResource({
@@ -339,14 +337,5 @@ export class SponsorProfilePage {
   }
   protected onSaved(): void {
     this.reload.update((n) => n + 1);
-  }
-  private goEngine(tab: string, extra: Record<string, string>): void {
-    void this.router.navigate(['/sponsorships'], { queryParams: { tab, ...extra } });
-  }
-  protected recordPayment(): void {
-    this.goEngine('payments', { new: '1', supplierId: this.id() });
-  }
-  protected newSponsorship(): void {
-    this.goEngine('sponsorships', { new: '1', sponsorId: this.id() });
   }
 }

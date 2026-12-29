@@ -145,11 +145,25 @@ describe('legacy routes (D1)', () => {
     });
   }
 
-  it('BRD: the waiting list is a ready list of the families, the sponsors a tab of «الكفالات»', () => {
+  it('BRD: the waiting list is a ready list of the families', () => {
     expect(legacyUrl('/beneficiaries/waiting')).toBe('/beneficiaries?f.onWaitingList=yes');
     expect(legacyUrl('/families?tab=waiting')).toBe('/beneficiaries?f.onWaitingList=yes');
     expect(legacyUrl('/families')).toBe('/beneficiaries');
-    expect(legacyUrl('/sponsors?new=1')).toBe('/sponsorships?new=1&tab=people');
+  });
+
+  it.each([
+    ['/sponsorships?tab=people', '/sponsors'],
+    ['/sponsorships?tab=people&new=1', '/sponsors?new=1'],
+    ['/sponsorships?tab=people&f.money=late&f.supplierType=Government&page=3&pageSize=50', '/sponsors?f.money=late&f.supplierType=Government&page=3&pageSize=50'],
+    // The page, a sponsor beside it, a sponsor's own page and the sponsorships are no old addresses.
+    ['/sponsors', '/sponsors'],
+    ['/sponsors?f.kitchen=yes&new=1', '/sponsors?f.kitchen=yes&new=1'],
+    ['/sponsors?open=s1', '/sponsors?open=s1'],
+    ['/sponsors/s1', '/sponsors/s1'],
+    ['/sponsorships', '/sponsorships'],
+    ['/sponsorships?tab=payments&new=1&supplierId=s1', '/sponsorships?tab=payments&new=1&supplierId=s1'],
+  ])('ticket 270: the sponsors left «الكفالات»: %s → %s', (from, to) => {
+    expect(legacyUrl(from)).toBe(to);
   });
 
   it('RD2 (A4): the old beneficiaries settings land on «إعدادات الوحدة», the old section param dropped', () => {

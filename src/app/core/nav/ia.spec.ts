@@ -8,10 +8,10 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 /** D1 (design v2): the IA table — the nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
   it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34; INV3-W2: − حركات المخزون − الجرد − طلبات المطابخ + المستندات = 32; KW0: − الإنتاج − المواد − الوجبات والوصفات + تخطيط الموسم + طلبات الإنتاج + بنود الإنتاج + التوريد والشراء + الوجبات والوصفات + سجل الحذف = 35; J5: + إعداد المخزون = 36; K-R1: kitchen 10 → 6 pages)', () => {
-    expect(IA_PAGES.length).toBe(28); // Ticket 234: − الأرصدة والحركات. + الصناديق (fin). BRD: − قائمة الانتظار − الكفلاء والمتبرعون. NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
+    expect(IA_PAGES.length).toBe(29); // Ticket 270: + الكفلاء. Ticket 234: − الأرصدة والحركات. + الصناديق (fin). BRD: − قائمة الانتظار − الكفلاء والمتبرعون. NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(28);
-    expect(IA_GROUPS.find((g) => g.id === 'bensup')!.pages.map((p) => p.label)).toEqual(['الأسر', 'الاحتياجات', 'الكفالات', 'الإعدادات']);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(29);
+    expect(IA_GROUPS.find((g) => g.id === 'bensup')!.pages.map((p) => p.label)).toEqual(['الأسر', 'الاحتياجات', 'الكفالات', 'الكفلاء', 'الإعدادات']);
     expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'items', 'sups', 'invsetup']);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset']);
   });
@@ -234,23 +234,31 @@ describe('IA (D1)', () => {
     expect(resolveTab(page('spn'), null, viewer)?.id).toBe('now');
     expect(resolveTab(page('spn'), null, viewer, true)?.id).toBe('sponsorships');
     expect(resolveTab(page('spn'), 'dashboard', viewer, true)?.id).toBe('dashboard');
-    // BRD: who only sees suppliers keeps the sponsors, now a tab.
-    expect(resolveTab(page('spn'), null, holder('Inventory.Suppliers.View'))?.id).toBe('people');
-    expect(pageForPath('/sponsors/abc')?.id).toBe('spn');
     expect(page('spn').tabs.filter((t) => tabAllowed(t, viewer)).map((t) => t.id)).not.toContain('settings');
   });
 
-  it('BRD: «الكفالات» lists four tabs; the engine\'s other screens are sub-screens that keep their address', () => {
+  it('ticket 270: «الكفلاء» is a page of its own, for who saw the tab; a sponsor\'s page belongs to it', () => {
+    const sponsors = page('sponsors');
+    expect([sponsors.label, sponsors.path, sponsors.icon]).toEqual(['الكفلاء', '/sponsors', 'users']);
+    const menu = (...held: string[]) => IA_GROUPS.find((g) => g.id === 'bensup')!.pages.filter((p) => pageInMenu(p, holder(...held))).map((p) => p.label);
+    expect(menu('Inventory.Suppliers.View')).toEqual(['الكفلاء']);
+    expect(menu('Beneficiaries.Sponsorships.View')).toEqual(['الكفالات', 'الكفلاء']);
+    expect(menu('Inventory.Beneficiaries.View')).toEqual(['الأسر', 'الاحتياجات']);
+    expect(pageForPath('/sponsors')?.id).toBe('sponsors');
+    expect(pageForPath('/sponsors/abc')?.id).toBe('sponsors');
+    // «كفيل جديد» is that page's own button now.
+    expect(page('spn').actions!.map((a) => a.label)).toEqual(['كفالة جديدة', 'تسجيل دفعة']);
+  });
+
+  it('«الكفالات» lists three tabs; the engine\'s other screens are sub-screens that keep their address', () => {
     const spn = page('spn');
-    expect(spn.tabs.filter((t) => !t.under).map((t) => t.id)).toEqual(['now', 'sponsorships', 'people', 'reports']);
+    expect(spn.tabs.filter((t) => !t.under).map((t) => t.id)).toEqual(['now', 'sponsorships', 'reports']);
     const strip = new Set(spn.tabs.filter((t) => !t.under).map((t) => t.id));
     for (const t of spn.tabs.filter((x) => x.under)) expect(strip.has(t.under as string), t.id).toBe(true);
     const viewer = holder('Beneficiaries.Sponsorships.View');
     for (const id of ['due', 'orders', 'payments', 'dashboard', 'needs']) expect(resolveTab(spn, id, viewer)?.id).toBe(id);
     expect(canOpen('/sponsorships', viewer, 'orders')).toBe(true);
     expect(canOpen('/sponsorships', viewer, 'settings')).toBe(false);
-    // The sponsors tab keeps the sponsors list's own gate.
-    expect(resolveTab(spn, null, holder('Inventory.Suppliers.View'))?.id).toBe('people');
     expect(pageForPath('/sponsorships/0f8fad5b-d9cb-469f-a165-70867728950e')?.id).toBe('spn');
   });
 

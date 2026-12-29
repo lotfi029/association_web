@@ -1,0 +1,100 @@
+// A sponsor's side window: what is due in one box, then a line for each sponsorship and each payment.
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s5);
+}
+
+.due {
+  // «المستحق الآن» on a line of its own, then the other three: beside each other, or two in a narrow window.
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(140px, (100% - 3 * var(--s3)) / 3), 1fr));
+  gap: var(--s3);
+  margin: 0;
+  padding: var(--s4);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-card);
+  background: var(--accent-bg);
+
+  dt {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .due__now {
+    font-size: var(--fs-card);
+  }
+
+  &.is-late {
+    border-color: var(--danger-bd);
+    background: var(--danger-bg);
+
+    .due__now {
+      color: var(--danger);
+    }
+  }
+}
+
+h3 {
+  margin: 0 0 var(--s1);
+  font-size: var(--fs-card);
+  color: var(--heading);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  text-decoration: none;
+
+  &__what {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &__money {
+    white-space: nowrap;
+  }
+}
+
+a.line:hover {
+  background: var(--hover);
+}
+
+.none {
+  padding: var(--s2) 0;
+  color: var(--text-3);
+}
+
+.all {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ctl-h-auto);
+  margin-top: var(--s2);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
+.foot {
+  display: contents;
+}

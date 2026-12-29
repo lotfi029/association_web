@@ -32,7 +32,7 @@ interface Draft {
 }
 
 /**
- * RD2 (R6.2, M1 md): «إضافة / تعديل كافل» - a non-vendor supplier (`POST` / `PUT /api/suppliers`, the existing gates). The
+ * RD2 (R6.2, M1 md): «كفيل جديد» / «تعديل الكفيل» - a non-vendor supplier (`POST` / `PUT /api/suppliers`, the existing gates). The
  * type list leaves out «مورد». SPN: the grace days are one engine setting («الكفالات» › الإعدادات), not per sponsor.
  */
 @Component({
@@ -42,7 +42,7 @@ interface Draft {
     <ams-quick-create [(open)]="open" [startDetailed]="editing()" [title]="title()" [subtitle]="source()?.nameAr ?? null" [busy]="busy()" [dirty]="dirty()" testId="sponsor-dialog" (saved)="save()">
       <div class="dlg-form">
         <ams-field label="الاسم" [value]="draft().nameAr" [error]="errors()['nameAr'] ?? null" (valueChange)="patch('nameAr', $event ?? '')" data-testid="sponsor-name" />
-        <ams-field label="نوع الكافل" kind="select" [options]="typeOptions()" [value]="draft().supplierType" [error]="errors()['supplierType'] ?? null" (valueChange)="patch('supplierType', $event ?? '')" data-testid="sponsor-type" />
+        <ams-field label="نوع الكفيل" kind="select" [options]="typeOptions()" [value]="draft().supplierType" [error]="errors()['supplierType'] ?? null" (valueChange)="patch('supplierType', $event ?? '')" data-testid="sponsor-type" />
         <ams-field label="الهاتف" [optional]="true" hint="يفضل إضافة رقم للتواصل" [value]="draft().phone" [error]="errors()['phone'] ?? null" (valueChange)="patch('phone', $event ?? '')" data-testid="sponsor-phone" />
         @if (error(); as e) {
           <p class="inline-error" role="alert" data-testid="sponsor-error">{{ e }}</p>
@@ -66,7 +66,7 @@ export class SponsorDialog {
   private readonly referenceStore = inject(ReferenceStore);
 
   readonly open = model(false);
-  /** null = «إضافة كافل». */
+  /** null = «كفيل جديد». */
   readonly source = input<SponsorDraftSource | null>(null);
   readonly saved = output<string>();
 
@@ -82,7 +82,7 @@ export class SponsorDialog {
   });
   /** FW: a new sponsor starts with the name, type and the phone it asks for; editing shows every field. */
   protected readonly editing = computed(() => !!this.source()?.id);
-  protected readonly title = computed(() => (this.source()?.id ? 'تعديل كافل' : 'إضافة كافل'));
+  protected readonly title = computed(() => (this.source()?.id ? 'تعديل الكفيل' : 'كفيل جديد'));
   protected readonly draft = signal<Draft>({ nameAr: '', supplierType: '', phone: '', email: '', contactPerson: '' });
   protected readonly errors = signal<Readonly<Record<string, string>>>({});
   protected readonly error = signal<string | null>(null);
@@ -119,7 +119,7 @@ export class SponsorDialog {
     const d = this.draft();
     const e: Record<string, string> = {};
     if (!d.nameAr.trim()) e['nameAr'] = 'الاسم مطلوب.';
-    if (!d.supplierType) e['supplierType'] = 'اختر نوع الكافل.';
+    if (!d.supplierType) e['supplierType'] = 'اختر نوع الكفيل.';
     if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) e['email'] = 'البريد الإلكتروني غير صحيح.';
     this.errors.set(e);
     return Object.keys(e).length === 0;
@@ -153,7 +153,7 @@ export class SponsorDialog {
     }
     this.referenceStore.invalidateAll();
     this.busy.set(false);
-    this.done(id, s?.id ? 'تم حفظ الكافل.' : 'تمت إضافة الكافل.');
+    this.done(id, s?.id ? 'تم حفظ الكفيل.' : 'تمت إضافة الكفيل.');
   }
 
   private done(id: string, message: string): void {

@@ -36,7 +36,7 @@ export const TERMS = {
   statusInactive: 'غير نشطة',
   // module (the nav labels themselves stay in `core/nav/ia.ts`, which the e2e scripts read with Node's type stripping and so
   // may not import values)
-  sponsors: 'الكفلاء والمتبرعون',
+  sponsors: 'الكفلاء',
   waitingList: 'قائمة الانتظار',
 } as const;
 

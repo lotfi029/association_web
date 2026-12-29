@@ -3,6 +3,13 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 
+/** The query a record's page takes to come back to the list on screen, with its filters and page and the window (`?open=`) closed. */
+export function backToList(router: Router): { readonly returnUrl: string } {
+  const list = router.parseUrl(router.url);
+  delete list.queryParams['open'];
+  return { returnUrl: list.toString() };
+}
+
 export interface DrawerParam {
   /** The currently-open id, or `null` when the drawer is closed. A signal, so a list page can read
    * it directly in its template/computed to decide which row is highlighted and which drawer

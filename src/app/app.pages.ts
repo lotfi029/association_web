@@ -1,11 +1,12 @@
-import { Type } from '@angular/core';
-import { Route, UrlMatcher } from '@angular/router';
+import { inject, Type } from '@angular/core';
+import { CanMatchFn, Route, Router, UrlMatcher } from '@angular/router';
 import { permissionGuard } from '@core/permissions/permission.guard';
+import { PermissionService } from '@core/permissions/permission.service';
 import { leaveGuard } from '@core/router/leave-guard';
 import type { Permission } from '@core/permissions/permissions';
 import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
-import { IA_GROUPS, IaPage, tabAnyOf } from '@core/nav/ia';
+import { IA_GROUPS, IA_PAGES, IaPage, pageAllowed, tabAnyOf } from '@core/nav/ia';
 import { RECORD_PAGES, recordPageAnyOf, RecordPageKind } from '@core/nav/record-pages';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { runInItsLine } from '@features/kitchen/lines/run-address';
@@ -126,10 +127,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     board: () => import('@features/beneficiaries/needs/needs-board').then((m) => m.NeedsBoardPage),
   },
   // SPN: the sponsorship engine - one body per tab, every record in a floating window.
-  // BRD: four tabs («المطلوب الآن», «كل الكفالات», «الكفلاء», «التقارير»); the rest are their sub-screens (`IaTab.under`).
+  // Three tabs («المطلوب الآن», «كل الكفالات», «التقارير»); the rest are their sub-screens (`IaTab.under`).
   spn: {
     now: () => import('@features/sponsors/engine/spn-now-tab').then((m) => m.SpnNowTab),
-    people: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
     dashboard: () => import('@features/sponsors/engine/spn-dashboard').then((m) => m.SpnDashboardTab),
     needs: () => import('@features/sponsors/engine/needs/spn-needs-tab').then((m) => m.SpnNeedsTab),
     sponsorships: () =>
@@ -139,6 +139,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     payments: () => import('@features/sponsors/engine/payments/spn-payments-tab').then((m) => m.SpnPaymentsTab),
     reports: () => import('@features/sponsors/engine/reports/spn-reports-tab').then((m) => m.SpnReportsTab),
     settings: () => import('@features/sponsors/engine/settings/spn-settings-tab').then((m) => m.SpnSettingsTab),
+  },
+  sponsors: {
+    list: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
   },
   // RD2 (A4): one body for every list section - it reads the section from the path. «فترات الكفالة» is the engine's.
   bset: {
@@ -317,7 +320,7 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
  * (association_docs#88), then the finance pages, then «الموظفون» and «الأدوار والصلاحيات» («الأقسام» stays centred, the
  * owner's word), then the inventory with its suppliers (association_docs#234). */
 const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
-  ...['bens', 'bneeds', 'spn', 'bset'],
+  ...['bens', 'bneeds', 'spn', 'sponsors', 'bset'],
   ...['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup'],
   ...['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset'],
   ...['emps', 'roles'],
@@ -341,6 +344,21 @@ export function hubRoutes(): Route[] {
 
 function hubRoute(page: IaPage): Route {
   return hubRouteAt(page, page.path.slice(1));
+}
+
+/** A page opens for who may open one of its tabs. Its bare address, which names no tab and no record, leads who may open none to the page
+ * that left it (`IaPage.leftFor`), with its filters. */
+function pageGuard(page: IaPage, union: readonly Permission[]): CanMatchFn {
+  const guard = permissionGuard(union);
+  const left = IA_PAGES.find((p) => p.id === page.leftFor);
+  if (!left) return guard;
+  return (...args) => {
+    const router = inject(Router);
+    const permissions = inject(PermissionService);
+    const query = router.currentNavigation()?.extractedUrl.queryParams ?? {};
+    const moved = !(page.tabParam in query) && !('open' in query) && !permissions.hasAny(union) && pageAllowed(left, (p) => permissions.has(p));
+    return moved ? router.createUrlTree([left.path], { queryParams: query }) : guard(...args);
+  };
 }
 
 /** RD2 (A4): a `tabFromPath` page also answers at `<path>/:section`. */
@@ -367,7 +385,7 @@ function hubRouteAt(page: IaPage, path: string): Route {
   return {
     path,
     pathMatch: 'full',
-    canMatch: [permissionGuard(union)],
+    canMatch: [pageGuard(page, union)],
     component: HubPage,
     ...(SIDE_WINDOW_PAGES.has(page.id) ? { providers: SIDE_WINDOWS } : {}),
     ...(ASKS_BEFORE_LEAVING.has(page.id) ? { canDeactivate: [leaveGuard], runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const } : {}),

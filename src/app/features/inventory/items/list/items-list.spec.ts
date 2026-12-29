@@ -132,10 +132,10 @@ describe('«الأصناف»: the list', () => {
     expect(names()).toContain('زيت طعام');
   });
 
-  it('«شراء» on a row writes an order for what is short, only for who may order', async () => {
+  it('«شراء» on a row opens an order filled with what is short, only for who may order', async () => {
     await open(STOREKEEPER);
     await press('شراء');
-    expect(all('[data-order-item] input[type="number"]').map((i) => (i as HTMLInputElement).value)).toEqual(['7', '4']);
+    expect(world.bought).toEqual([{ rows: ['أرز مصري · w1', 'أرز مصري · w2'] }]);
     TestBed.resetTestingModule();
     await open(STOREKEEPER.filter((p) => p !== 'Inventory.PurchaseOrders.Manage'));
     expect(all('button').map(words)).not.toContain('شراء');

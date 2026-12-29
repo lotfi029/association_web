@@ -10,6 +10,7 @@ import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { canOpen, IA_GROUPS, tabAnyOf } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { RECORD_PAGES, RecordPageKind, recordPageAnyOf, recordPageLink } from '@core/nav/record-pages';
+import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { RECORD_WINDOW } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, HrPermissions, IdentityPermissions, InventoryPermissions, KitchenPermissions, SettingsPermissions, SuppliersPermissions } from '@core/permissions/permissions';
@@ -639,6 +640,7 @@ describe('the inventory routes', () => {
         { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
         { provide: HttpBackend, useValue: { handle: (req: HttpRequest<unknown>) => of(new HttpResponse({ body: body(req.urlWithParams) })) } },
         { provide: RECORD_WINDOW, useValue: { open: () => undefined } },
+        { provide: PURCHASE_ORDER_WINDOW, useValue: { open: () => undefined, buy: () => undefined } },
         { provide: PermissionService, useValue: { employeeId: signal('sara'), has, hasAny: (ps: readonly string[]) => ps.some(has) } },
         { provide: NavBadgeService, useValue: { count: () => null } },
       ],

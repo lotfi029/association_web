@@ -79,7 +79,7 @@
           }
           @if (!inKitchen()) {
             <dt>مطلوب قبل</dt>
-            <dd>{{ formatDateOnly(requestedDeliveryDate()) }}</dd>
+            <dd>{{ formatDateOnly(requestedDeliveryDate()) }}@if (draftLate()) {&ngsp;<span class="draft-late" data-testid="po-draft-late">{{ DRAFT_LATE }}</span>}</dd>
           } @else if (requestedDeliveryDate(); as rd) {
             <dt>التوريد المطلوب في</dt>
             <dd>{{ formatDateOnly(rd) }}</dd>

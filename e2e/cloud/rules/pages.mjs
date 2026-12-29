@@ -79,6 +79,8 @@ export const OTHER_PAGES = [
     ['unit-refused', 'data', '[data-testid="item-unit-add"] button', '[data-testid="item-unit-dialog"] [data-testid="dialog-save"] button'],
     ['levels', 'data', '[data-testid="item-levels-edit"] button'],
   ].map(([id, at, ...press]) => ({ id: `item-${id}`, path: `/inventory/items/${guid('item', 0)}?section=${at}`, record: true, states: ['much'], press })),
+  // «شراء» of an item under «حد الطلب» (association_docs#242): the order it opens, already filled.
+  { id: 'item-buy', path: `/inventory/items/${guid('item', 0)}`, record: true, states: ['normal', 'much'], press: '[data-testid="item-buy"] button' },
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

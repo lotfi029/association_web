@@ -113,11 +113,23 @@ describe('an item in one window and page', () => {
     expect(all('button').map(words)).toContain('إيقاف');
   });
 
-  it('«شراء» writes an order for what is short in that warehouse only', async () => {
+  it('«شراء» beside a warehouse opens the order there, with the item\'s other shortages behind it', async () => {
     await open(MANAGER);
     await press('شراء', at('item-balances')!.querySelectorAll('tbody tr')[1]);
-    expect(all('[data-order-item] input[type="number"]').map((i) => (i as HTMLInputElement).value)).toEqual(['4']);
-    expect(root().querySelector('[role="dialog"]')).not.toBeNull();
+    expect(world.bought).toEqual([{ rows: ['أرز مصري · w1', 'أرز مصري · w2'], at: 'w2' }]);
+  });
+
+  it('«شراء» is only for a warehouse whose orders the person may write', async () => {
+    world.warehouses = world.warehouses.map((w) => ({ ...w, canOperate: w.id === 'w2' }));
+    world.answer = (req) => (req.url === '/api/inventory/warehouses/mine' ? ok({ hasAll: true, canOperateAll: false, warehouses: world.warehouses }) : null);
+    await open(STOREKEEPER);
+    expect(rows('item-balances').map((r) => [r[0], r.at(-1)])).toEqual([['المخزن الرئيسيمطلوب شراء 3', ''], ['مخزن الفرع', 'شراء']]);
+    await press('شراء', at('item-buy')!);
+    expect(world.bought).toEqual([{ rows: ['أرز مصري · w2'] }]);
+    TestBed.resetTestingModule();
+    world.warehouses = world.warehouses.map((w) => ({ ...w, canOperate: false }));
+    await open(STOREKEEPER);
+    expect(all('button').map(words)).not.toContain('شراء');
   });
 
   it('a value the reader is not sent is not on the screen, neither as 0 nor as a column', async () => {

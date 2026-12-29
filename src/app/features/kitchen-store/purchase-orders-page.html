@@ -59,7 +59,7 @@
     <ng-template amsCellTemplate="action" let-row>
       @if (step(row); as next) {
         @if (next.waitsFor) {
-          <span class="ams-row__now is-mine" data-testid="order-lacks">{{ next.waitsFor }}</span>
+          <span class="ams-row__now is-mine" [title]="next.waitsFor" data-testid="order-lacks">{{ next.waitsFor }}</span>
         }
         @if (next.do) {
           <ams-button [variant]="next.do === 'complete' ? 'secondary' : 'primary'" size="sm" [disabled]="confirming() || orders.isLoading()" (click)="act(row, next)" [attr.data-testid]="'order-' + next.do + '-' + row.number">{{ next.label }}</ams-button>

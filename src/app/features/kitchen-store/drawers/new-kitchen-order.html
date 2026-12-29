@@ -18,7 +18,7 @@
     [value]="supplierId()"
     (valueChange)="supplierId.set($event)"
   />
-  <ams-field label="يُستلم في" kind="select" [options]="storeOptions()" [value]="storeId()" (valueChange)="storeId.set($event)" />
+  <ams-field label="يُستلم في" kind="select" [options]="storeOptions()" [value]="storeId()" (valueChange)="pickStore($event)" />
   @if (side() === 'inventory') {
     <ams-field label="مطلوب قبل (اختياري)" kind="date" [value]="neededBy()" (valueChange)="neededBy.set($event ?? '')" />
   }
@@ -26,20 +26,37 @@
   <section class="items" aria-label="الأصناف">
     @for (line of lines(); track line.productId) {
       <div class="item" role="group" [attr.aria-label]="line.nameAr" [attr.data-item-id]="line.productId">
-        <strong class="item__name">{{ line.nameAr }}</strong>
+        <div class="item__head">
+          <strong class="item__name">{{ line.nameAr }}</strong>
+          <ams-button variant="ghost" [aria-label]="'حذف ' + line.nameAr" (click)="remove(line)">حذف</ams-button>
+        </div>
+        @if (line.shortage; as s) {
+          <div class="item__says" data-testid="order-item-says">
+            <p>الرصيد <bdi dir="ltr">{{ number(s.qty) }}</bdi> · حد الطلب <bdi dir="ltr">{{ number(s.minQty) }}</bdi>@if (s.onOrder) { · في أوامر مؤكدة <bdi dir="ltr">{{ number(s.onOrder) }}</bdi>}</p>
+            @if (covered(s)) {
+              <p class="item__note">ما في الأوامر المؤكدة يغطي النقص. اكتب كمية إذا أردت شراء المزيد.</p>
+            }
+            @if (draftsOf(line); as found) {
+              @if (found.length) {
+                <p class="item__note">هذا الصنف في مسودة لم تُؤكَّد: @for (number of found; track number; let last = $last) {<bdi dir="ltr">{{ number }}</bdi>{{ last ? '.' : '، ' }}} لم تُطرح كميتها.</p>
+              }
+            } @else if (drafts.hasValue()) {
+              <p class="item__note">تعذّر التحقق من المسودات التي فيها هذا الصنف. راجع أوامر الشراء قبل التأكيد.</p>
+            }
+          </div>
+        }
         <ams-field
           label="الكمية"
           kind="number"
           [step]="rules(line).step"
           [minValue]="rules(line).minValue"
           [error]="lineErrors()[line.productId] ?? null"
-          [value]="line.quantity"
+          [value]="quantityOf(line)"
           (valueChange)="edit(line, { quantity: $event })"
         />
         @if (line.uoms.length) {
-          <ams-field label="الوحدة" kind="select" [options]="uomOptions(line.uoms)" [value]="line.uomId" (valueChange)="edit(line, { uomId: $event })" />
+          <ams-field label="الوحدة" kind="select" [options]="uomOptions(line.uoms)" [value]="line.uomId" (valueChange)="pickUnit(line, $event)" />
         }
-        <ams-button variant="ghost" size="sm" [aria-label]="'حذف ' + line.nameAr" (click)="remove(line)">حذف</ams-button>
       </div>
     }
     @for (n of [picks()]; track n) {

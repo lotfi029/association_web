@@ -1,8 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { type HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, effect, inject, linkedSignal, signal, type Signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
+import { catchError, firstValueFrom, forkJoin, from, map, of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
 import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
@@ -10,7 +10,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
-import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
+import type { PurchaseOrderFilters, PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { injectMayStartOrder } from '@data/kitchen/purchase-order-start';
 import { inventoryOrderStores, type PurchaseOrderStore } from '@data/kitchen/purchase-order-stores';
@@ -30,13 +30,14 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { cairoDateOf, countAr, formatDateOnly, formatDateRange, isolate, todayCairo } from '@util/date';
+import { pageThrough } from '@util/page-through';
 import { safeRxResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
 import { NewKitchenOrder, type NewOrderResult } from './drawers/new-kitchen-order';
 import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
 import { addressOf, NO_FILTERS, ORDER_STATUSES, type OrderFilters, type OrderList, readFilters, wireOf } from './order-filters';
-import { orderIsLate, orderStep, type OrderStep } from './order-step';
+import { lateDraftsFirst, orderIsLate, orderStep, type OrderStep } from './order-step';
 import { purchaseOrderSourceLabel } from './store-side';
 
 const LISTS: readonly { readonly key: OrderList; readonly label: string; readonly none: string }[] = [
@@ -54,6 +55,14 @@ interface Chosen {
   readonly without: Partial<OrderFilters>;
 }
 
+/** What a read of the list gave; `whole` = every row, not one page. */
+interface OrdersRead {
+  readonly rows: readonly PurchaseOrderSummary[];
+  readonly total: number;
+  readonly whole?: boolean;
+}
+const counted = (res: HttpResponse<readonly PurchaseOrderSummary[]>): OrdersRead => ({ rows: res.body ?? [], total: totalCount(res.headers, res.body?.length ?? 0) });
+
 const COLUMNS: readonly TableColumn[] = [
   { key: 'supplier', label: 'المورد', stackRole: 'main' },
   { key: 'items', label: 'الأصناف' },
@@ -65,7 +74,7 @@ const COLUMNS: readonly TableColumn[] = [
 
 /**
  * «أوامر الشراء» of the inventory (association_docs#241): every order in the person's scope (`kind=All`), opening on what waits
- * for receipt. The ready lists, the search, the filters and the pages are the server's, and all of it is in the address. A row opens the order's window (`?open=`).
+ * for receipt. «مسودات» has the drafts whose day has passed first. The ready lists, the search, the filters and the pages are the server's, and all of it is in the address. A row opens the order's window (`?open=`).
  * The kitchen has its own list (`kitchen-orders-page.ts`), on the same window.
  */
 @Component({
@@ -150,12 +159,32 @@ export class PurchaseOrdersPage {
 
   protected readonly paging = new PagingQuery(() => this.filters(), { total: () => this.total(), fit: true });
   protected readonly orders = safeRxResource({
-    // Read once, with as many rows as the window holds.
-    params: () => (this.paging.sizeReady() ? { ...wireOf(this.filters()), page: this.paging.page() - 1, pageSize: this.paging.pageSize() } : undefined),
-    stream: ({ params }) => this.api.listPage(params),
+    params: () => {
+      // Read once, with as many rows as the window holds.
+      if (!this.paging.sizeReady()) return undefined;
+      const filters = wireOf(this.filters());
+      return this.filters().list === 'drafts' ? { filters, page: null } : { filters, page: { page: this.paging.page() - 1, pageSize: this.paging.pageSize() } };
+    },
+    stream: ({ params: { filters, page } }) => (page ? this.api.listPage({ ...filters, ...page }).pipe(map(counted)) : from(this.everyDraft(filters))),
   });
-  protected readonly rows = computed<readonly PurchaseOrderSummary[]>(() => this.orders.value()?.body ?? []);
-  protected readonly total: Signal<number> = computed((): number => totalCount(this.orders.value()?.headers, this.rows().length));
+  /** «مسودات» is read whole and cut into pages here: the API cannot put the drafts whose day has passed first. */
+  private async everyDraft(filters: PurchaseOrderFilters): Promise<OrdersRead> {
+    const { items, totalCount: total } = await pageThrough(
+      async (page, pageSize) => {
+        const { rows, total: all } = counted(await firstValueFrom(this.api.listPage({ ...filters, page, pageSize })));
+        return { items: rows, totalCount: all };
+      },
+      { firstPage: 0 },
+    );
+    return { rows: lateDraftsFirst(items, todayCairo()), total, whole: true };
+  }
+  protected readonly rows = computed<readonly PurchaseOrderSummary[]>(() => {
+    const read = this.orders.value();
+    if (!read?.whole) return read?.rows ?? [];
+    const from = (this.paging.page() - 1) * this.paging.pageSize();
+    return read.rows.slice(from, from + this.paging.pageSize());
+  });
+  protected readonly total: Signal<number> = computed((): number => this.orders.value()?.total ?? 0);
 
   /** Each count is what its list would show; one that did not come is «—». */
   private readonly counts = safeRxResource({
@@ -217,7 +246,7 @@ export class PurchaseOrdersPage {
       confirm: this.mayConfirm(o),
       edit: this.permissions.has(InventoryPermissions.PurchaseOrders.Manage) && this.scopeStore.canOperateWarehouse(o.warehouseId),
       receive: this.mayReceiveInStock(o) || this.mayReceiveInKitchen(o),
-    });
+    }, todayCairo());
   }
 
   protected readonly confirming = signal(false);

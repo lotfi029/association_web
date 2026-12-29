@@ -55,7 +55,7 @@
               <span>
                 <b>{{ l.row.itemNameAr }}</b>
                 <bdi class="order__code" dir="ltr">{{ l.row.itemCode }}</bdi>
-                <span class="order__facts">الرصيد <bdi dir="ltr">{{ number(l.row.qty) }}</bdi> · الحد الأدنى <bdi dir="ltr">{{ number(l.row.minQty) }}</bdi></span>
+                <span class="order__facts">الرصيد <bdi dir="ltr">{{ number(l.row.qty) }}</bdi> · حد الطلب <bdi dir="ltr">{{ number(l.row.minQty) }}</bdi></span>
               </span>
             </label>
             @if (l.onOrder) {

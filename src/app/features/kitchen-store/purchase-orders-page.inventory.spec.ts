@@ -121,6 +121,25 @@ describe('PurchaseOrdersPage on the inventory side', () => {
     expect(['late', 'late2', 'soon', 'none', 'done'].filter((id) => needed(id).classList.contains('is-late'))).toEqual(['late', 'late2']);
   });
 
+  it('«مسودات» puts the drafts whose day has passed first, whatever page they were on, and they are never red', async () => {
+    const drafts = Array.from({ length: 24 }, (_, i) => row(`d${i + 1}`, 'Draft'));
+    const past = { requestedDeliveryDate: '2026-01-05' };
+    await open(KEEPER, { address: '/orders?list=drafts&pageSize=20', rows: [...drafts, row('late', 'Draft', past), row('later', 'Draft', { requestedDeliveryDate: '2025-12-01' })] });
+    expect(shown().slice(0, 3)).toEqual(['later', 'late', 'd1']);
+    expect(shown()).toHaveLength(20);
+    expect(words(rowOf('late').querySelector('[data-testid="order-lacks"]'))).toBe('فات موعده ولم يُؤكَّد');
+    expect(rowOf('late').querySelector('[data-testid="order-lacks"]')!.classList.contains('is-mine')).toBe(true);
+    expect(words(rowOf('late').querySelector('ams-button'))).toBe('تأكيد الأمر');
+    expect(words(rowOf('late').querySelector('[data-testid="order-needed"]'))).toBe('05/01/2026');
+    expect(rowOf('late').querySelector('.is-late')).toBeNull();
+    expect(lists()[1]).toBe('مسودات 26');
+
+    await TestBed.inject(Router).navigateByUrl('/orders?list=drafts&pageSize=20&page=2');
+    await wait();
+    await answer();
+    expect(shown()).toEqual(['d19', 'd20', 'd21', 'd22', 'd23', 'd24']);
+  });
+
   describe('the next step of a row', () => {
     /** Every row on screen: what it says it waits for, and its button. */
     const steps = () =>

@@ -3,7 +3,7 @@ import type { LowStockRow } from '@data/inventory/models/stock-report.model';
 import { balanceText, shortagesByItem, shortageText } from './item-shortage';
 
 const row = (itemId: string, warehouseNameAr: string, qty: number, minQty: number, templateId: string | null = null): LowStockRow => ({
-  itemId, itemCode: itemId, itemNameAr: itemId, warehouseId: warehouseNameAr, warehouseNameAr, qty, minQty, shortfall: minQty - qty, templateId,
+  itemId, itemCode: itemId, itemNameAr: itemId, warehouseId: warehouseNameAr, warehouseNameAr, qty, minQty, shortfall: minQty - qty, onOrder: 0, templateId,
 });
 const plain = (n: number): string => String(n);
 

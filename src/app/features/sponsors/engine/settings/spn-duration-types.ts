@@ -7,12 +7,13 @@ import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnDurationTypeItem, SpnUnit } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable } from '@ui/table/table';
+import { checkedOf } from '@util/dom';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { spnTable } from '../spn-table';
@@ -25,39 +26,41 @@ import { options, spnLabel } from '../spn-shared';
  */
 @Component({
   selector: 'app-spn-duration-types',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDialog, AmsEmpty, AmsField, AmsPill, AmsTable],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPill, AmsTable],
   template: `
-    <ams-card heading="فترات الكفالة">
-      <div class="sec">
-        <span class="muted">تُستخدم للاحتياجات المتكررة ودفعات الكفلاء.</span>
-        <span class="spacer"></span>
-        @if (canEdit()) {
-          <ams-button variant="primary" size="sm" (click)="openNew()" data-testid="spn-duration-new">إضافة</ams-button>
-        }
-      </div>
-      @if (durations.value()?.length) {
-        <ams-table
-          data-testid="spn-durations"
-          label="فترات الكفالة"
-          [stack]="true"
-          [customizable]="false"
-          [interactiveRows]="canEdit()"
-          [columns]="durationTable.columns"
-          [rows]="durations.value() ?? []"
-          [rowId]="durationId"
-          [cellText]="durationTable.cellText"
-          (rowClicked)="openEdit($event)"
-        >
-          <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></ng-template>
-        </ams-table>
-      } @else if (durations.error()) {
-        <p class="error" role="alert">تعذّر تحميل القائمة. <button class="linkbtn" (click)="durations.reload()">إعادة المحاولة</button></p>
-      } @else if (durations.isLoading()) {
-        <p class="muted">جارٍ التحميل…</p>
-      } @else {
-        <ams-empty message="لا توجد فترات بعد." />
+    <ams-page-frame>
+    <ams-list-frame
+      heading="فترات الكفالة"
+      testId="spn-durations"
+      [loading]="durations.isLoading()"
+      [failed]="!!durations.error()"
+      [rowCount]="durations.value()?.length ?? 0"
+      errorMessage="تعذّر تحميل القائمة."
+      emptyTitle="لا توجد فترات بعد."
+      (retried)="durations.reload()"
+    >
+      <span listSummary><strong class="section">فترات الكفالة</strong> تُستخدم للاحتياجات المتكررة ودفعات الكفلاء.</span>
+      @if (canEdit()) {
+        <ams-button listCreate variant="primary" (click)="openNew()" data-testid="spn-duration-new">إضافة</ams-button>
       }
-    </ams-card>
+      <ams-table
+        data-testid="spn-durations"
+        label="فترات الكفالة"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [interactiveRows]="canEdit()"
+        [columns]="durationTable.columns"
+        [rows]="durations.value() ?? []"
+        [rowId]="durationId"
+        [cellText]="durationTable.cellText"
+        (rowClicked)="openEdit($event)"
+      >
+        <ng-template amsCellTemplate="name" let-row><span class="one" [title]="row.nameAr">{{ row.nameAr }}</span></ng-template>
+        <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></ng-template>
+      </ams-table>
+    </ams-list-frame>
+    </ams-page-frame>
 
     <ams-dialog [(open)]="dialogOpen" [title]="editId() ? 'تعديل فترة' : 'إضافة فترة'" saveLabel="حفظ" [busy]="busy()" (saved)="saveDuration()" testId="spn-duration-dialog">
       <div class="grid2">
@@ -65,13 +68,20 @@ import { options, spnLabel } from '../spn-shared';
         <ams-field kind="number" label="كل" [(value)]="dEvery" />
         <ams-field kind="select" label="الوحدة" [options]="unitOptions" [(value)]="dUnit" />
         <ams-field kind="number" label="الترتيب" [(value)]="dOrder" />
-        <label class="check"><input type="checkbox" [checked]="dActive()" (change)="dActive.set($any($event.target).checked)" /> نشط</label>
+        <label class="check"><input type="checkbox" [checked]="dActive()" (change)="dActive.set(checkedOf($event))" /> نشط</label>
       </div>
     </ams-dialog>
   `,
   styleUrl: '../spn.scss',
+  styles: `
+    /* The name takes what the other columns leave, on one line; the row's window shows it whole. */
+    ams-table ::ng-deep .ams-tablewrap :is(th, td):first-child { width: 100%; max-width: 0; }
+    ams-table ::ng-deep .ams-tablewrap .one { white-space: nowrap; }
+    .one { display: block; overflow: hidden; text-overflow: ellipsis; }
+  `,
 })
 export class SpnDurationTypes {
+  protected readonly checkedOf = checkedOf;
   private readonly api = inject(SpnApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);

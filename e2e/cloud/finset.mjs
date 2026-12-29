@@ -21,7 +21,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { IA_GROUPS, IA_PAGES } from '../../src/app/core/nav/ia.ts';
 import { client, must, tokenFor } from './api.mjs';
-import { failedCalls, hubTabs, latinWords, launch, log, login, Proof, readUntil, settled, visit } from './login.mjs';
+import { closeSideList, failedCalls, hubTabs, latinWords, launch, log, login, openSideList, Proof, readUntil, settled, visit } from './login.mjs';
 import { field, loanWorld, newTag, registerLoan } from './r2lib.mjs';
 
 const proof = new Proof('finset');
@@ -97,7 +97,7 @@ async function wayIn(s, name) {
     await settled(page);
     const link = tid(page, 'module-settings-link').filter({ visible: true });
     const box = (await link.count()) === 1 ? await link.boundingBox() : null;
-    proof.check(`${label}: «${from.label}» links to it`, !!box && box.height >= 43.5 && (await words(link)) === SETUP.label, JSON.stringify(box));
+    proof.check(`${label}: «${from.label}» links to it`, !!box && box.height >= (name === 'phone' ? 43.5 : 37.5) && (await words(link)) === SETUP.label, JSON.stringify(box));
     if (!box) continue;
     await link.click();
     await page.locator('.hub[data-page-id="fset"]').waitFor({ timeout: 15000 });
@@ -118,7 +118,7 @@ async function sections(s, name) {
   /** What each section must show: a selector, and how many of it at least (the other width adds rows meanwhile). */
   const holds = {
     categories: ['main [data-row-id]', categories.length],
-    'loan-types': ['main tr[data-product]', products.length],
+    'loan-types': ['main [data-row-id]:has([data-product])', products.length],
     projects: ['main [data-row-id]', projects.length],
     centers: ['main [data-center]', centers.length],
     settings: ['main [data-setting]', settings.filter((x) => !x.key.startsWith('Finance.Loans.')).length],
@@ -129,7 +129,9 @@ async function sections(s, name) {
     const [selector, least] = holds[t.id];
     const shown = await readUntil(() => page.locator(selector).filter({ visible: true }).count(), (n) => n >= least);
     proof.check(`${label}: the API's rows`, shown >= least && least > 0, `${shown} of ${least}`);
+    const opened = await openSideList(page);
     const current = await words(page.locator('[data-testid="section-list"] [aria-current="page"]'));
+    if (opened) await closeSideList(page);
     proof.check(`${label}: is the current section`, current === t.label, current);
     if (t.id === 'loan-types') {
       const typed = await tid(page, 'loan-days').locator('input').evaluateAll((els) => els.map((e) => Number(e.value)));
@@ -176,7 +178,7 @@ async function lists(s, name) {
   // a loan type
   const type = named('تمويل');
   const TYPE = '[data-testid="product-form"]';
-  const typeRow = (nameAr) => page.locator(`main tr[data-product="${nameAr}"]`);
+  const typeRow = (nameAr) => page.locator(`main [data-row-id]:has([data-product="${nameAr}"])`);
   await openSection(page, 'loan-types');
   await tid(page, 'product-new').locator('button').click();
   await field(page, TYPE, 'اسم التمويل', type);
@@ -257,11 +259,13 @@ async function leaving(s, name) {
   const saved = await grace.inputValue();
   const typed = String(Number(saved) + 1);
   await grace.fill(typed);
+  await openSideList(page);
   await page.locator('[data-section="projects"]').click();
   proof.check(`${label}: another section asks first`, (await asked()) && at(page) === section('loan-types'), at(page));
   await proof.axe(s, `${label}: the question`);
   await stay();
   proof.check(`${label}: staying keeps what was typed`, (await grace.inputValue()) === typed && at(page) === section('loan-types'));
+  await openSideList(page);
   await page.locator('[data-section="projects"]').click();
   await asked();
   await leave();
@@ -422,15 +426,15 @@ async function typesTable(s) {
     const label = `the loan types @${width}`;
     await page.setViewportSize({ width, height: 900 });
     await openSection(page, 'loan-types');
-    const row = page.locator('main tr[data-product]').filter({ hasText: type.nameAr }).filter({ hasText: 'مستخدم' }).first();
+    const row = page.locator('main [data-testid="products-table"] [data-row-id]').filter({ hasText: type.nameAr }).filter({ hasText: 'مستخدم' }).first();
     await row.waitFor({ timeout: 10000 });
     await row.scrollIntoViewIfNeeded();
-    const box = await page.locator('.table-wrap:has([data-testid="products-table"])').evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
+    const box = await page.locator('[data-testid="products-table"]').evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
     proof.check(`${label}: the table is no wider than its card`, box.scroll <= box.client, `${box.scroll}/${box.client}`);
     const buttons = await row.locator('button').evaluateAll((els) =>
       els.map((e) => {
         const r = e.getBoundingClientRect();
-        const card = e.closest('.table-wrap').getBoundingClientRect();
+        const card = e.closest('[data-testid="products-table"]').getBoundingClientRect();
         const inside = r.width > 0 && r.left >= Math.max(0, card.left) && r.right <= Math.min(innerWidth, card.right) && r.top >= 0 && r.bottom <= innerHeight;
         return { name: e.textContent.trim(), inside, x: `${Math.round(r.left)}..${Math.round(r.right)}` };
       }),

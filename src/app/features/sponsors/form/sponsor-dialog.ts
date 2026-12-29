@@ -41,16 +41,16 @@ interface Draft {
   template: `
     <ams-quick-create [(open)]="open" [startDetailed]="editing()" [title]="title()" [subtitle]="source()?.nameAr ?? null" [busy]="busy()" [dirty]="dirty()" testId="sponsor-dialog" (saved)="save()">
       <div class="dlg-form">
-        <ams-field label="الاسم" [value]="draft().nameAr" [error]="errors()['nameAr'] ?? null" (valueChange)="patch('nameAr', $any($event) ?? '')" data-testid="sponsor-name" />
-        <ams-field label="نوع الكافل" kind="select" [options]="typeOptions()" [value]="draft().supplierType" [error]="errors()['supplierType'] ?? null" (valueChange)="patch('supplierType', $any($event) ?? '')" data-testid="sponsor-type" />
-        <ams-field label="الهاتف" [optional]="true" hint="يفضل إضافة رقم للتواصل" [value]="draft().phone" [error]="errors()['phone'] ?? null" (valueChange)="patch('phone', $any($event) ?? '')" data-testid="sponsor-phone" />
+        <ams-field label="الاسم" [value]="draft().nameAr" [error]="errors()['nameAr'] ?? null" (valueChange)="patch('nameAr', $event ?? '')" data-testid="sponsor-name" />
+        <ams-field label="نوع الكافل" kind="select" [options]="typeOptions()" [value]="draft().supplierType" [error]="errors()['supplierType'] ?? null" (valueChange)="patch('supplierType', $event ?? '')" data-testid="sponsor-type" />
+        <ams-field label="الهاتف" [optional]="true" hint="يفضل إضافة رقم للتواصل" [value]="draft().phone" [error]="errors()['phone'] ?? null" (valueChange)="patch('phone', $event ?? '')" data-testid="sponsor-phone" />
         @if (error(); as e) {
           <p class="inline-error" role="alert" data-testid="sponsor-error">{{ e }}</p>
         }
       </div>
       <div qcDetails class="dlg-form">
-        <ams-field label="البريد الإلكتروني" [optional]="true" [value]="draft().email" [error]="errors()['email'] ?? null" (valueChange)="patch('email', $any($event) ?? '')" />
-        <ams-field label="مسؤول التواصل" [optional]="true" [value]="draft().contactPerson" (valueChange)="patch('contactPerson', $any($event) ?? '')" />
+        <ams-field label="البريد الإلكتروني" [optional]="true" [value]="draft().email" [error]="errors()['email'] ?? null" (valueChange)="patch('email', $event ?? '')" />
+        <ams-field label="مسؤول التواصل" [optional]="true" [value]="draft().contactPerson" (valueChange)="patch('contactPerson', $event ?? '')" />
       </div>
     </ams-quick-create>
   `,

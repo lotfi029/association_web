@@ -1,43 +1,45 @@
+@use '../../../styles/breakpoints' as bp;
+
 .ams-checks {
   border: 0;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s1);
   min-width: 0;
 
   legend {
-    font-size: 13px;
+    font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--text);
     padding: 0;
-    margin-bottom: 6px;
-  }
-
-  &__search {
-    height: 34px;
+    margin-bottom: var(--s1);
   }
 
   &__list {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--s2);
     max-height: 168px;
     overflow-y: auto;
-    padding: 2px;
+    padding: var(--s1);
   }
 
   &__row {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--s2);
     border: 1px solid var(--border-2);
     border-radius: var(--r-pill);
-    padding: 4px 10px;
-    font-size: 13px;
+    padding: var(--s1) var(--s3);
+    font-size: var(--fs-sm);
     background: var(--surface);
     cursor: pointer;
+
+    @include bp.bp-narrow {
+      min-height: var(--ctl-h-touch);
+    }
 
     &:has(input:checked) {
       background: var(--accent-bg);
@@ -67,7 +69,7 @@
   }
 
   &__empty {
-    font-size: 13px;
+    font-size: var(--fs-sm);
     color: var(--text-3);
   }
 
@@ -83,7 +85,7 @@
   &--rows &__row {
     display: flex;
     gap: var(--s3);
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
     padding: var(--s2) var(--s4);
     border: 0;
     border-radius: 0;

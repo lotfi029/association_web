@@ -158,7 +158,7 @@ describe('InventoryReportsPage', () => {
       const { el, settle } = await open('r=lending-by-donor');
       await settle();
       const press = async (label: string) => {
-        [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes(label))!.click();
+        [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes(label))!.click();
         await settle();
       };
       await press('الوحدات');
@@ -171,7 +171,7 @@ describe('InventoryReportsPage', () => {
     });
 
     /** The titles that can be pressed. */
-    const sorting = (el: HTMLElement) => [...el.querySelectorAll('th button')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
+    const sorting = (el: HTMLElement) => [...el.querySelectorAll('th .ams-sort')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
 
     it('a paged report asks the server for the order of a pressed title, from page 1, and shows the rows as they come', async () => {
       // The figures are not in order: rows sorted again here would show.
@@ -186,7 +186,7 @@ describe('InventoryReportsPage', () => {
       expect(sorting(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'الحد الأدنى', 'العجز', 'الحالة']);
       expect(first(el)).toEqual(served['']);
       const press = async () => {
-        [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes('الرصيد'))!.click();
+        [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes('الرصيد'))!.click();
         await settle();
         await settle();
       };
@@ -247,7 +247,7 @@ describe('InventoryReportsPage', () => {
       expect(titles(el).slice(0, 3)).toEqual(['الحركة', 'التاريخ', 'الصنف']);
       const [doc, other] = el.querySelectorAll('tbody tr');
       expect(doc.querySelector('td .ams-name__code')!.textContent).toBe('PR-7');
-      doc.querySelector<HTMLElement>('td .ams-name__open')!.click();
+      doc.querySelector<HTMLElement>('td .ams-name .ams-opener')!.click();
       expect(opened).toEqual([{ kind: 'document', id: 'v1', tab: 'pr' }]);
       expect(other.querySelector('button')).toBeNull();
     });
@@ -257,7 +257,7 @@ describe('InventoryReportsPage', () => {
       answer = (req) => (req.url.endsWith('/receipts-by-supplier') ? ok(rows, 1) : null);
       const { el, settle, harness } = await open('r=receipts-by-supplier');
       await settle();
-      el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
+      el.querySelector<HTMLElement>('tbody .ams-name .ams-opener')!.click();
       expect(opened).toEqual([{ kind: 'supplier', id: 's1' }]);
       denied = [SuppliersPermissions.Suppliers.View];
       await harness.navigateByUrl('/reports?m=inventory&r=low-stock');
@@ -346,7 +346,7 @@ describe('InventoryReportsPage', () => {
       await settle();
       button('تصدير CSV').click();
       await vi.waitFor(() => expect(exported().length).toBe(1));
-      [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes('تاريخ الإعارة'))!.click();
+      [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes('تاريخ الإعارة'))!.click();
       await settle();
       expect(address()['sort']).toBe('-lentOn');
       await vi.waitFor(() => expect(files.length).toBe(1));

@@ -1,105 +1,81 @@
-<div class="pagehead pagehead--spaced">
-  <div [class.sr-only]="inTab">
-    <h1>{{ T.sponsors }}</h1>
-    <p>كل من يكفل أو يتبرع للجمعية، مرتبين بما عليهم من مستحقات.</p>
-  </div>
-  <div class="pagehead__actions">
-    @if (canCreate()) {
-      <ams-button variant="primary" (click)="dialogOpen.set(true)" data-testid="sponsor-create-open">إضافة كافل</ams-button>
-    }
-  </div>
-</div>
-
-<ams-kpi-row [items]="kpis()" label="مؤشرات الكفلاء" data-testid="sponsors-kpis" />
-
-<ams-card class="board" [flush]="true">
-  <div class="toolbar">
-    <input class="ams-field toolbar__search" aria-label="بحث" placeholder="ابحث بالاسم أو الهاتف أو مسؤول التواصل" [value]="searchText()" (input)="typed($any($event.target).value)" data-testid="sponsor-search" />
-    <button type="button" class="toolbar__filters" [class.is-on]="otherChosen() > 0" (click)="filtersOpen.set(true)" data-testid="filters-open">
-      <ams-icon name="sliders" [size]="16" />
-      <span>الفلاتر</span>
-      @if (otherChosen() > 0) {
-        <span class="toolbar__badge" dir="ltr">{{ otherChosen() }}</span>
-      }
-    </button>
-  </div>
-
-  <div class="chips" role="group" aria-label="الحالة">
-    @for (c of quickChips(); track c.key) {
-      <button type="button" class="chip" [class.is-on]="c.on" [attr.aria-pressed]="c.on" (click)="pickChip(c.key)" [attr.data-testid]="'sponsor-chip-' + c.key">
-        {{ c.label }}
-        @if (c.count !== null) {
-          <span class="chip__n" dir="ltr">{{ c.count }}</span>
-        }
-      </button>
-    }
-    <span class="chips__count" data-testid="sponsors-count"><span dir="ltr">{{ total() }}</span> كافل</span>
-  </div>
-
+<ams-page-frame>
+<ams-list-frame
+  [heading]="T.sponsors"
+  testId="sponsors"
+  searchLabel="بحث"
+  searchPlaceholder="ابحث بالاسم أو الهاتف أو مسؤول التواصل"
+  [search]="searchText()"
+  [hasFilters]="true"
+  [filtersChosen]="otherChosen()"
+  [lists]="quickChips()"
+  listsLabel="الحالة"
+  [loading]="loading()"
+  [failed]="failed()"
+  [rowCount]="items().length"
+  errorMessage="تعذّر تحميل الكفلاء."
+  [emptyTitle]="emptyText()"
+  (searchTyped)="typed($event)"
+  (filtersOpened)="filtersOpen.set(true)"
+  (listPicked)="pickChip($event)"
+  (retried)="reload()"
+  (fitRows)="paging.fitTo($event)"
+>
+  <span listSummary data-testid="sponsors-count"><span dir="ltr">{{ loading() && !items().length ? '—' : total() }}</span> كافل</span>
+  @if (canCreate()) {
+    <ams-button listCreate variant="primary" (click)="dialogOpen.set(true)" data-testid="sponsor-create-open">إضافة كافل</ams-button>
+  }
+  <ams-kpi-row listFigures class="figures" [items]="kpis()" label="مؤشرات الكفلاء" data-testid="sponsors-kpis" />
   @if (otherChosen() > 0) {
-    <div class="chosen">
+    <div class="chosen" listChosen>
       <ams-facet-chips [groups]="chipGroups()" [selected]="selection()" (selectedChange)="setSelection($event)" />
     </div>
   }
 
-  <div class="rows" amsFitRows [rowHeight]="narrow() ? 96 : 60" [reserve]="narrow() ? 88 : 130" (fitRows)="fitSize.set($event)">
-    @if (loading() && !items().length) {
-      <div class="loading">جارٍ التحميل…</div>
-    } @else if (failed()) {
-      <ams-empty message="تعذّر تحميل الكفلاء." />
-    } @else if (items().length === 0) {
-      <ams-empty [message]="chosenCount() || searchText() ? 'لا نتائج لهذه الفلاتر.' : 'لا يوجد كفلاء بعد.'" />
-    } @else {
-      <ams-paged-table
-        data-testid="sponsors-table"
-        label="الكفلاء والمتبرعون"
-        [stack]="true"
-        [customizable]="false"
-        [columns]="columns()"
-        [rows]="items()"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [fitSize]="paging.fitSize()"
-        [fitting]="paging.fitting()"
-        [totalCount]="total()"
-        (pageChanged)="paging.changed($event)"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        (rowClicked)="open($event.id)"
-      >
-        <ng-template amsCellTemplate="sponsor" let-row>
-          <span class="who">
-            <span class="who__avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
-            <span class="who__text">
-              <span class="who__line">
-                <b class="who__name" [title]="row.nameAr">{{ row.nameAr }}</b>
-                @if (row.sponsorsKitchen) {
-                  <ams-pill variant="info">يرعى المطبخ</ams-pill>
-                }
-              </span>
-              <span class="who__sub">{{ typeLabel(row.supplierType) }}@if (row.contactPerson) { · {{ row.contactPerson }} }</span>
-            </span>
+    <ams-paged-table
+      data-testid="sponsors-table"
+      label="الكفلاء والمتبرعون"
+      [asList]="true"
+      [stack]="true"
+      [customizable]="false"
+      [columns]="columns()"
+      [rows]="items()"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [fitSize]="paging.fitSize()"
+      [fitting]="paging.fitting()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      (rowClicked)="open($event.id)"
+    >
+      <ng-template amsCellTemplate="sponsor" let-row>
+        <span class="who">
+          <span class="who__avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
+          <span class="who__text">
+            <b class="ams-row__name" [title]="row.nameAr">{{ row.nameAr }}</b>
+            <span class="ams-row__sub">{{ typeLabel(row.supplierType) }}@if (row.contactPerson) { · {{ row.contactPerson }} }@if (row.sponsorsKitchen) { · يرعى المطبخ }</span>
           </span>
-        </ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          @if (row.isLate) {
-            <ams-pill variant="danger" [attr.data-testid]="'sponsor-late-' + row.id">متأخر</ams-pill>
-          } @else {
-            <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
-          }
-        </ng-template>
-        <ng-template amsCellTemplate="contact" let-row>
-          <ams-contact-links [phone]="row.phone" [email]="row.email" [name]="row.nameAr" [compact]="true" />
-        </ng-template>
-        <ng-template amsCellTemplate="totalDue" let-row>
-          <b [class.neg]="(row.lateEarlierMonths ?? 0) > 0">{{ cellText(row, 'totalDue') }}</b>
-        </ng-template>
-      </ams-paged-table>
-    }
-  </div>
-</ams-card>
+        </span>
+      </ng-template>
+      <ng-template amsCellTemplate="status" let-row>
+        @if (row.isLate) {
+          <ams-pill variant="danger" [attr.data-testid]="'sponsor-late-' + row.id">متأخر</ams-pill>
+        } @else {
+          <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="contact" let-row>
+        <ams-contact-links [phone]="row.phone" [email]="row.email" [name]="row.nameAr" [compact]="true" />
+      </ng-template>
+      <ng-template amsCellTemplate="totalDue" let-row>
+        <b [class.neg]="(row.lateEarlierMonths ?? 0) > 0">{{ cellText(row, 'totalDue') }}</b>
+      </ng-template>
+    </ams-paged-table>
+</ams-list-frame>
+</ams-page-frame>
 
-<ams-dialog [(open)]="filtersOpen" title="الفلاتر" size="md" [showSave]="false" [closeLabel]="'عرض النتائج (' + total() + ')'" testId="sponsors-filters">
+<ams-dialog [(open)]="filtersOpen" title="تصفية" size="md" [showSave]="false" [closeLabel]="'عرض النتائج (' + total() + ')'" testId="sponsors-filters">
   <ams-facet-panel class="filters__facets" [groups]="groups()" [selected]="selection()" [counts]="counts()" (selectedChange)="setSelection($event)" />
   <span amsDialogFooter>
     @if (chosenCount() > 0) {

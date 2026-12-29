@@ -3,7 +3,7 @@ import { AmsIcon } from '@ui/icon/icon';
 
 /**
  * Pins the thing beside it, or unpins it. It shows always; a list that wants it quiet with a mouse sets `--pin-rest: 0`
- * on its row and `1` on the row's hover. A pinned one, a focused one and any one on a touch screen (44px) stay visible.
+ * on its row and `1` on the row's hover. A pinned one, a focused one and any one on a touch screen stay visible.
  * A list at its limit disables it and says why in `note`. Inside a `role="menu"` (`inMenu`) it is an item of the menu.
  */
 @Component({
@@ -22,7 +22,7 @@ import { AmsIcon } from '@ui/icon/icon';
       [disabled]="disabled()"
       (click)="toggled.emit()"
     >
-      <ams-icon [name]="on() ? 'pinOff' : 'pin'" [size]="16" />
+      <ams-icon [name]="on() ? 'pinOff' : 'pin'" [size]="18" />
     </button>
   `,
   styleUrl: './pin-button.scss',

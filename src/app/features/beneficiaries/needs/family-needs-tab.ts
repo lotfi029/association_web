@@ -52,7 +52,7 @@ import { NeedsTable } from './needs-table';
     } @else {
     <div class="needs-actions">
       @if (ready().length) {
-        <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="need-execute-ready">تنفيذ الجاهز ({{ ready().length }})</ams-button>
+        <ams-button variant="secondary" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="need-execute-ready">تنفيذ الجاهز ({{ ready().length }})</ams-button>
       }
       <a class="linklike" routerLink="/beneficiaries/needs" [queryParams]="{ family: family().id, done: 1 }" data-testid="need-board-link">عرض في صفحة الاحتياجات</a>
     </div>
@@ -76,10 +76,10 @@ import { NeedsTable } from './needs-table';
       >
         <div amsTableBulkActions class="needs-actions">
           @if (bulk().execute) {
-            <ams-button variant="primary" size="sm" [disabled]="press.busy()" (click)="runPress('execute', selectedRows())" data-testid="needs-bulk-execute">تنفيذ</ams-button>
+            <ams-button variant="secondary" [disabled]="press.busy()" (click)="runPress('execute', selectedRows())" data-testid="needs-bulk-execute">تنفيذ</ams-button>
           }
           @if (bulk().buy) {
-            <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress('buy', selectedRows())" data-testid="needs-bulk-buy">شراء</ams-button>
+            <ams-button variant="secondary" [disabled]="press.busy()" (click)="runPress('buy', selectedRows())" data-testid="needs-bulk-buy">شراء</ams-button>
           }
           @if (!bulk().execute && !bulk().buy) {
             <small class="muted">لا إجراء واحد يصلح لكل المحدد.</small>

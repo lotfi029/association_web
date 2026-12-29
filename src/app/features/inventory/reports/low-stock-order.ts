@@ -15,6 +15,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import type { ReadAllRows } from '@ui/report-shell/report-view-model';
 import { countAr } from '@util/date';
@@ -71,7 +72,7 @@ const orderDone = (o: Order): boolean => o.id !== null && o.lines.every((l) => l
  */
 @Component({
   selector: 'app-low-stock-order',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsLoadError, AmsLoading, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsLoadError, AmsLoading, AmsOpener, AmsPill],
   templateUrl: './low-stock-order.html',
   styleUrl: './low-stock-order.scss',
 })

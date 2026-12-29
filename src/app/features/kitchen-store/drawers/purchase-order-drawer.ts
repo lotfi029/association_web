@@ -62,9 +62,11 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsReceiveRows, type ReceiveEntry, type ReceiveRow } from '@ui/receive-rows/receive-rows';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
 import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { storeProductPicker, uomOptions } from './store-product-search';
+import { Paper } from '@util/paper';
 import { safeHttpResource } from '@util/safe-resource';
 
 /** A store the new PO can be for. */
@@ -96,6 +98,7 @@ const RECEIVED = 'الاستلام سُجّل';
   selector: 'app-purchase-order-drawer',
   imports: [
     AmsButton,
+    AmsCellTemplateDirective,
     AmsDialog,
     AmsFileDrop,
     AmsDrawer,
@@ -108,6 +111,7 @@ const RECEIVED = 'الاستلام سُجّل';
     AmsReceiveRows,
     AmsStatusFlow,
     AmsSupplierLookupPicker,
+    AmsTable,
     RouterLink,
   ],
   templateUrl: './purchase-order-drawer.html',
@@ -433,6 +437,37 @@ export class PurchaseOrderDrawer {
       this.reread(here);
     });
   }
+
+  private readonly onPaper = inject(Paper).on;
+  /** The estimates only when there are any, and the button only on a draft of who may change it, never on paper. */
+  protected readonly lineColumns = computed<readonly TableColumn[]>(() => [
+    { key: 'item', label: 'الصنف', stackRole: 'main' },
+    { key: 'unit', label: 'الوحدة' },
+    { key: 'quantity', label: 'المطلوب', numeric: true },
+    { key: 'received', label: 'المستلم', numeric: true },
+    { key: 'remaining', label: 'المتبقي', numeric: true },
+    ...(this.hasEstimates() ? [{ key: 'estimate', label: 'تكلفة تقديرية', numeric: true }] : []),
+    ...(this.isDraft() && this.canManage() && !this.onPaper() ? [{ key: 'action', label: 'الإجراء', stackRole: 'action' as const }] : []),
+  ]);
+  protected readonly lineId = (line: PurchaseOrderLineDetail): string => line.id;
+  protected readonly lineText = (line: PurchaseOrderLineDetail, key: string): string => {
+    switch (key) {
+      case 'item':
+        return line.productNameAr ?? this.referenceStore.items().get(line.productId)?.nameAr ?? '—';
+      case 'unit':
+        return this.lineUnit(line);
+      case 'quantity':
+        return number(line.quantity);
+      case 'received':
+        return number(line.receivedQuantity);
+      case 'remaining':
+        return number(this.remaining(line));
+      case 'estimate':
+        return line.estimatedUnitCost == null ? '' : money(line.estimatedUnitCost);
+      default:
+        return '';
+    }
+  };
 
   /** A line's unit, «× factor» when it isn't the stock unit (AF-9). */
   protected lineUnit(line: PurchaseOrderLineDetail): string {

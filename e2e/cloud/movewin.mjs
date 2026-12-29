@@ -125,7 +125,7 @@ async function walk(s, size, w, fin, admin) {
   const settingsOf = async () => {
     await visit(page, `/finance/funds?open=${a.id}`);
     await tid(page, 'fund-figures').waitFor({ timeout: 15000 });
-    await page.locator('#tab-fund-settings').click();
+    await page.getByRole('tab', { name: 'الإعدادات', exact: true }).last().click();
     await tid(page, 'fund-stop').waitFor({ timeout: 15000 });
     await settled(page);
   };

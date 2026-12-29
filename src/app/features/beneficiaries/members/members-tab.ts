@@ -150,24 +150,21 @@ export class FamilyMembersTab {
   protected readonly canHealth = this.memberLookups.canHealth;
 
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { key: 'number', label: 'الرقم' },
-    { key: 'name', label: 'الاسم' },
+    { key: 'name', label: 'الاسم', stackRole: 'main' },
     { key: 'relation', label: 'صلة القرابة' },
-    { key: 'age', label: 'العمر · النوع' },
     { key: 'social', label: 'الحالة الاجتماعية' },
     { key: 'identity', label: 'الهوية' },
-    { key: 'education', label: 'التعليم' },
-    { key: 'work', label: 'العمل' },
-    ...(this.canHealth() ? [{ key: 'health', label: 'الصحة' }] : []),
-    { key: 'orphan', label: 'يتيم' },
-    { key: 'status', label: 'الحالة' },
-    { key: 'actions', label: 'إجراءات' },
+    { key: 'education', label: 'التعليم', drops: 3 },
+    { key: 'work', label: 'العمل', drops: 2 },
+    ...(this.canHealth() ? [{ key: 'health', label: 'الصحة', drops: 1 }] : []),
+    { key: 'status', label: 'الحالة', stackRole: 'end' },
+    { key: 'actions', label: 'إجراءات', stackRole: 'action' },
   ]);
+  /** The columns of one plain text. */
+  protected readonly oneLine: readonly string[] = ['education', 'work', 'health'];
   protected readonly rowId = (m: FamilyMemberDto) => m.id;
   protected readonly cellText = (m: FamilyMemberDto, key: string): string => {
     switch (key) {
-      case 'number':
-        return m.beneficiaryNumber;
       case 'name':
         return m.fullNameAr;
       case 'relation':
@@ -189,8 +186,6 @@ export class FamilyMembersTab {
           [m.healthStatus?.nameAr, m.hasDisability ? 'إعاقة' : null].filter(Boolean).join(' — ') ||
           '—'
         );
-      case 'orphan':
-        return m.isOrphan ? 'يتيم' : '—';
       case 'status':
         return m.statusAr;
       default:

@@ -47,7 +47,7 @@
 
   // These two are words of the report as well as buttons: a column's title, and the name that opens a row's record.
   .ams-print .ams-sort,
-  .ams-print .ams-name__open {
+  .ams-print .ams-name .ams-opener {
     display: inline !important;
   }
 
@@ -72,6 +72,20 @@
     background: var(--print-navy) !important;
     color: #fff !important;
     font-weight: 700;
+  }
+
+  // A name that is cut on the screen is whole on paper.
+  .ams-print :is(.ams-cell, .ams-row__name, .ams-row__sub, .ams-row__now) {
+    display: block !important;
+    overflow: visible !important;
+    white-space: normal !important;
+  }
+
+  // An `ams-table`'s cell that names its row is a cell like the others.
+  .ams-print .ams-table-row th {
+    background: none !important;
+    color: inherit !important;
+    font-weight: 400;
   }
 
   .ams-print tbody tr:nth-child(even) td {

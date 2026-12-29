@@ -121,7 +121,7 @@ describe('KitchenReportsPage', () => {
     expect([...el.querySelectorAll('th')].slice(0, 2).map((h) => h.textContent!.replace('↕', '').trim())).toEqual(['الوجبة', 'الحالة']);
     expect([...el.querySelectorAll('tbody .ams-name > *')].map((x) => x.textContent)).toEqual(['أرز ودجاج', 'PL-1']);
     expect(el.querySelector('tbody ams-pill')!.textContent!.trim()).not.toBe('—');
-    el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
+    el.querySelector<HTMLElement>('tbody .ams-name .ams-opener')!.click();
     expect(opened).toEqual([{ kind: 'kitchenLine', id: 'l1' }]);
   });
 
@@ -132,7 +132,7 @@ describe('KitchenReportsPage', () => {
     const { el, settle } = await open('r=expiry');
     await settle();
     const press = async (label: string) => {
-      [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes(label))!.click();
+      [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes(label))!.click();
       await settle();
       return [...el.querySelectorAll('tbody .ams-name__code')].map((c) => c.textContent);
     };
@@ -151,7 +151,7 @@ describe('KitchenReportsPage', () => {
       const body = names.map((itemNameAr, i) => ({ itemNameAr, storeNameAr: 'مخزن', qty: 9 - i, attributed: 0, shared: 0, rate: null, value: null }));
       return of(new HttpResponse({ body, headers: new HttpHeaders({ 'X-Total-Count': '60' }) }));
     };
-    const titles = (el: HTMLElement) => [...el.querySelectorAll('th button')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
+    const titles = (el: HTMLElement) => [...el.querySelectorAll('th .ams-sort')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
     const sent = () => calls.filter((c) => c.url.endsWith('/store-stock')).map((c) => c.params.get('sort'));
 
     it('a pressed title is one request, from page 1, and the rows stay as they come', async () => {
@@ -159,7 +159,7 @@ describe('KitchenReportsPage', () => {
       const { el, settle } = await open('r=store-stock&page=2&pageSize=20');
       await settle();
       expect(titles(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'المحتجز للبنود', 'المشترك', 'السعر', 'القيمة']);
-      [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes('الرصيد'))!.click();
+      [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes('الرصيد'))!.click();
       await settle();
       await settle();
       expect(address()).toEqual({ m: 'kitchen', r: 'store-stock', pageSize: '20', sort: 'qty' });

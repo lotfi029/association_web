@@ -70,6 +70,14 @@ describe('PagingQuery', () => {
     expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { page: null, pageSize: 50 } }));
   });
 
+  it('fit: true keeps the measured rows itself, and is not ready before them', () => {
+    query.next(convertToParamMap({}));
+    const p = create(undefined, { fit: true });
+    expect([p.sizeReady(), p.pageSize()]).toEqual([false, DEFAULT_PAGE_SIZE]);
+    p.fitTo(8);
+    expect([p.sizeReady(), p.fitting(), p.pageSize()]).toEqual([true, true, 8]);
+  });
+
   it('does not navigate when nothing changed', () => {
     create().changed({ page: 3, pageSize: 20 });
     expect(navigate).not.toHaveBeenCalled();

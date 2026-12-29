@@ -17,6 +17,7 @@ import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/enti
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { docTypeAr, documentLink } from './need-actions';
 import { NeedPressRunner, type NeedPressRequest } from './need-press';
 import { type MadeRow, NeedPressFinish } from './need-press-finish';
@@ -24,6 +25,8 @@ import { curedBy, executePageLink, fileAsk, mayAttach, planKey, planNeedIds, pre
 import { executeManyTitle } from './need-words';
 
 type Stage = 'loading' | 'confirm' | 'running' | 'result';
+
+type PlanLine = NonNullable<NeedPressPlan['lines']>[number];
 
 interface PlanRow {
   readonly kind: NeedPressKind;
@@ -49,7 +52,7 @@ interface LeftOut {
  */
 @Component({
   selector: 'app-need-press-window',
-  imports: [NgTemplateOutlet, AmsButton, AmsDialog, AmsEntityPicker, AmsFileDrop, AmsFundOffer, AmsPill],
+  imports: [NgTemplateOutlet, AmsButton, AmsCellTemplateDirective, AmsDialog, AmsEntityPicker, AmsFileDrop, AmsFundOffer, AmsPill, AmsTable],
   templateUrl: './need-press-window.html',
   styleUrl: './need-press-window.scss',
   host: { '[class.press--page]': '!!needs()' },
@@ -349,6 +352,14 @@ export class NeedPressWindow {
   protected docName(t: string): string {
     return docTypeAr(t);
   }
+  protected readonly lineId = (l: PlanLine): string => l.needId;
+  protected readonly lineColumns = computed<readonly TableColumn[]>(() => [
+    { key: 'item', label: 'الصنف', stackRole: 'main' },
+    { key: 'qty', label: this.buying() ? 'الناقص' : 'الكمية' },
+    ...(this.buying() ? [] : [{ key: 'before', label: 'المتاح قبل' }, { key: 'after', label: 'بعد' }]),
+  ]);
+  protected readonly lineText = (l: PlanLine, key: string): string =>
+    this.quantity(key === 'before' ? l.before : key === 'after' ? l.after : l.qty, this.needOf(l.needId));
   protected quantity(value: number | null | undefined, n: NeedDto | undefined): string {
     return qty(value, n?.unitNameAr);
   }

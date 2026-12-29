@@ -1,6 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AmsButton } from '@ui/button/button';
 import { AmsCellTemplateDirective, AmsTable, TableSort } from './table';
 
@@ -100,11 +100,190 @@ describe('ams-table: sortable titles', () => {
   it('a click on a sortable title asks to sort by it; the mark is not read out', () => {
     const fixture = TestBed.createComponent(SortHost);
     fixture.detectChanges();
-    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('th button')];
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('th .ams-sort')];
     expect(buttons.length).toBe(2);
     buttons[1].click();
     expect(fixture.componentInstance.asked).toEqual(['qty']);
     expect(buttons[1].querySelector('[aria-hidden="true"]')!.textContent).toBe('↕');
+  });
+});
+
+@Component({
+  imports: [AmsButton, AmsCellTemplateDirective, AmsTable],
+  template: `
+    <ams-table [asList]="true" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
+      <ng-template amsCellTemplate="do"><ams-button>صرف</ams-button></ng-template>
+    </ams-table>
+  `,
+})
+class ListHost {
+  readonly columns = [{ key: 'name', label: 'الاسم' }, { key: 'note', label: 'ملاحظة' }, { key: 'do', label: 'الإجراء', stackRole: 'action' as const }];
+  readonly rows = signal([{ id: '1' }]);
+  readonly rowId = (r: { id: string }) => r.id;
+  readonly cellText = (_: unknown, key: string) => (key === 'name' ? 'سكر' : 'تمت المراجعة مع مسؤول المخزن ومندوب الجمعية');
+}
+
+describe('ams-table: the list of its page', () => {
+  beforeEach(() => {
+    window.matchMedia ??= ((query: string) =>
+      ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps a short text whole and cuts a long one, which its title then shows; the buttons of a row stand together', () => {
+    const fixture = TestBed.createComponent(ListHost);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect([...el.querySelectorAll('.ams-cell')].map((c) => [c.classList.contains('ams-cell--whole'), c.getAttribute('title')])).toEqual([[true, ''], [false, 'تمت المراجعة مع مسؤول المخزن ومندوب الجمعية']]);
+    expect(el.querySelector('td:last-child .ams-table__acts button')!.textContent!.trim()).toBe('صرف');
+    // Its own scrolling area on a page frame: it stands in no `ams-list-frame`.
+    expect(el.querySelector('.ams-tablewrap')!.classList.contains('ams-frame-scroll')).toBe(true);
+  });
+
+  it('is cards while its room is narrower than it needs, and a table again when there is enough', () => {
+    let room = 400;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => room);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.localName === 'table' ? Math.max(room, 520) : room;
+    });
+    const fixture = TestBed.createComponent(ListHost);
+    const look = () => {
+      fixture.componentInstance.rows.set([{ id: '1' }]);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('table') ? 'table' : 'cards';
+    };
+    expect(look()).toBe('cards');
+    room = 519;
+    expect(look()).toBe('cards');
+    room = 520;
+    expect(look()).toBe('table');
+  });
+
+  it('says what stands over its rows: the titles, whose last one holds the button of the columns', () => {
+    const fixture = TestBed.createComponent<AmsTable<{ id: string }>>(AmsTable);
+    for (const [name, value] of Object.entries({ asList: true, columns: [{ key: 'name', label: 'الاسم' }], rows: [], rowId: (r: { id: string }) => r.id, cellText: () => '' })) fixture.componentRef.setInput(name, value);
+    const withButton = fixture.componentInstance.head();
+    fixture.componentRef.setInput('customizable', false);
+    expect([withButton, fixture.componentInstance.head()]).toEqual([43, 43]);
+    fixture.componentRef.setInput('customizable', true);
+    fixture.componentRef.setInput('rows', [{ id: '1' }]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('th:last-child button')!.getAttribute('aria-label')).toBe('تخصيص الأعمدة');
+  });
+
+  describe('with a table\'s room on a desktop', () => {
+    const WIDE = [
+      { key: 'name', label: 'الاسم', stackRole: 'main' as const },
+      { key: 'village', label: 'القرية', drops: 1 },
+      { key: 'day', label: 'التاريخ' },
+      { key: 'who', label: 'سجّله', hideAt: 'tablet' as const },
+      { key: 'note', label: 'ملاحظة' },
+      { key: 'status', label: 'الحالة', stackRole: 'end' as const },
+      { key: 'do', label: 'الإجراء', stackRole: 'action' as const },
+    ];
+    /** A table that takes 160px for each column, and 130px once its columns stand closer. */
+    function setup(room: number, inputs: Record<string, unknown> = {}) {
+      const at = { room };
+      vi.stubGlobal('innerWidth', 1366);
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => at.room);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.localName === 'table' ? Math.max(at.room, this.querySelectorAll('thead th').length * (this.closest('.ams-table-shell--close') ? 130 : 160)) : at.room;
+      });
+      const fixture = TestBed.createComponent<AmsTable<{ id: string }>>(AmsTable);
+      const set = (all: Record<string, unknown>) => {
+        for (const [name, value] of Object.entries(all)) fixture.componentRef.setInput(name, value);
+        for (let i = 0; i < 9; i++) TestBed.inject(ApplicationRef).tick();
+      };
+      TestBed.inject(ApplicationRef).attachView(fixture.componentRef.hostView);
+      set({ asList: true, columns: WIDE, rows: [{ id: '1' }], rowId: (r: { id: string }) => r.id, cellText: (_: unknown, key: string) => key, ...inputs });
+      const el = fixture.nativeElement as HTMLElement;
+      const titles = () => (el.querySelector('table') ? [...el.querySelectorAll('thead th')].map((th) => [...th.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim()) : 'cards');
+      return { at, set, titles, el };
+    }
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('leaves its least important columns out one by one, never its name, its state or its buttons, and stays a table', () => {
+      expect(setup(1100).titles()).toEqual(['الاسم', 'التاريخ', 'سجّله', 'ملاحظة', 'الحالة', 'الإجراء']);
+      expect(setup(800).titles()).toEqual(['الاسم', 'التاريخ', 'ملاحظة', 'الحالة', 'الإجراء']);
+    });
+
+    it('brings them back with the room, on paper, and for who chooses the columns', () => {
+      const t = setup(800);
+      t.at.room = 1200;
+      t.set({ rows: [{ id: '2' }] });
+      expect(t.titles().length).toBe(7);
+      const other = setup(800);
+      window.dispatchEvent(new Event('beforeprint'));
+      expect(other.titles().length).toBe(7);
+      window.dispatchEvent(new Event('afterprint'));
+    });
+
+    it('with columns that all must stay they stand closer first, and are cards only when that is not enough', () => {
+      const report = setup(950, { dropsColumns: false });
+      expect([report.titles().length, !!report.el.querySelector('.ams-table-shell--close')]).toEqual([7, true]);
+      expect(setup(800, { dropsColumns: false }).titles()).toBe('cards');
+    });
+
+    it('shows the button of its columns where a row opens nothing, so what is left out can be reached', () => {
+      const button = (inputs: Record<string, unknown>, room = 800) => !!setup(room, { customizable: false, ...inputs }).el.querySelector('[aria-label="تخصيص الأعمدة"]');
+      expect([button({ interactiveRows: false }), button({ interactiveRows: true }), button({ interactiveRows: false }, 1200)]).toEqual([true, false, false]);
+    });
+
+    it('is cards at once where the place has no room for a table', () => {
+      expect(setup(700).titles()).toBe('cards');
+    });
+  });
+
+  it('is a table on paper: it has turned back by the time the browser takes the paper, which waits for nothing', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 400);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.localName === 'table' ? 520 : 400;
+    });
+    const fixture = TestBed.createComponent(ListHost);
+    TestBed.inject(ApplicationRef).tick();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('table')).toBeNull();
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(el.querySelector('table')).not.toBeNull();
+    window.dispatchEvent(new Event('afterprint'));
+    TestBed.inject(ApplicationRef).tick();
+    expect(el.querySelector('table')).toBeNull();
+  });
+
+  it('as cards the scrolling part has the name of the table and takes the keyboard, as the table has', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 400);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => 520);
+    const fixture = TestBed.createComponent(ListHost);
+    TestBed.inject(ApplicationRef).tick();
+    const region = (fixture.nativeElement as HTMLElement).querySelector('.ams-table-cards')!.parentElement!;
+    expect(['role', 'aria-label', 'tabindex'].map((a) => region.getAttribute(a))).toEqual(['region', 'جدول البيانات', '0']);
+  });
+});
+
+@Component({
+  imports: [AmsTable],
+  template: `<ams-table [columns]="columns" [rows]="rows" [rowId]="rowId" [cellText]="cellText" />`,
+})
+class RowHeadHost {
+  readonly columns = [{ key: 'name', label: 'الاسم', rowHeader: true }, { key: 'qty', label: 'الرصيد' }];
+  readonly rows = [{ id: '1' }];
+  readonly rowId = (r: { id: string }) => r.id;
+  readonly cellText = (_: unknown, key: string) => key;
+}
+
+describe('ams-table: the column that names its row', () => {
+  it('is the title of the row for a screen reader', () => {
+    window.matchMedia ??= ((query: string) =>
+      ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
+    const fixture = TestBed.createComponent(RowHeadHost);
+    fixture.detectChanges();
+    const cells = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr > *')];
+    expect(cells.map((c) => [c.localName, c.getAttribute('scope'), c.textContent!.trim()])).toEqual([['th', 'row', 'name'], ['td', null, 'qty']]);
+    TestBed.resetTestingModule();
   });
 });
 
@@ -124,7 +303,7 @@ class StackHost {
 describe('ams-table: a phone\'s stacked cards', () => {
   const before = window.matchMedia;
   beforeEach(() => {
-    window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+    window.matchMedia = ((query: string) => ({ matches: query !== 'print', media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
   });
   afterEach(() => {
     window.matchMedia = before;

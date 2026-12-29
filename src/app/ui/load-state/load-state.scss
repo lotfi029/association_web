@@ -44,6 +44,28 @@ ams-button {
   color: var(--danger);
 }
 
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// As many rows as will come, each as high as they will be.
+:host(.ams-load--rows) {
+  padding: 0;
+
+  .ams-load__text,
+  .ams-load__row {
+    align-content: center;
+    padding: 0 var(--s5);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ams-load__row:last-child {
+    border-bottom: 0;
+  }
+}
+
 .ams-load__row {
   display: grid;
   gap: var(--s2);

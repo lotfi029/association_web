@@ -1,5 +1,7 @@
-// W8: the Finance pages' shared bits (list + drawer, the kitchen seasons pattern). Grid children are
-// `minmax(0, 1fr)` and every table sits in an `overflow-x: auto` wrapper — no page scroll at 390px.
+@use '../../../../styles/breakpoints' as bp;
+
+// W8: the Finance pages' shared bits: the rows of the lists, the records' windows and pages, the forms. Grid children are
+// `minmax(0, 1fr)`: nothing here widens the page at 390px.
 .formgrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
@@ -10,14 +12,6 @@
 // FRD: a field across the whole form grid («البيان»).
 .formgrid__full {
   grid-column: 1 / -1;
-}
-
-.form-actions,
-.doc-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  margin-top: var(--s3);
 }
 
 .filters {
@@ -64,6 +58,11 @@
   border-collapse: collapse;
   font-size: var(--fs-sm);
 
+  // The column that names the row takes what the figures leave.
+  .lines__name {
+    width: 45%;
+  }
+
   th,
   td {
     padding: var(--s2) var(--s3);
@@ -73,7 +72,7 @@
 
   th {
     color: var(--text-2);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .num {
@@ -120,44 +119,34 @@
   font-variant-numeric: tabular-nums;
 }
 
+// A number that names its row.
+.row-key {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .stack {
   display: flex;
   flex-direction: column;
   gap: var(--s4);
 }
 
-// Vertical rhythm between the page's stacked blocks (a filter card, the list, a group of cards).
-ams-card + ams-card,
-ams-card + .stack,
-ams-card + .half,
-ams-card + .loading,
-ams-card + ams-empty {
-  display: block;
-  margin-top: var(--s4);
-}
-
 // R2W6/R2W7: a link that reads as a button (a route with query params — «سداد الآن», «سجّل الأصل»).
 .btn-link {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--ctl-h-auto);
   padding: 0 var(--s3);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 // SE-2: a shortage figure in the program's due list.
 .danger {
   color: var(--danger);
-  font-weight: 600;
+  font-weight: 700;
 }
 
-// FRD lists: breadcrumb, the search + «الفلاتر» row, the title cell (bold line, then a muted line) and the signed amount.
-.frd-crumb {
-  font-size: var(--fs-body);
-  color: var(--accent-fg);
-  text-decoration: none;
-}
-
+// The search of a record's list, with its filters beside it.
 .frd-tools {
   display: flex;
   flex-wrap: wrap;
@@ -178,8 +167,112 @@ ams-card + ams-empty {
   }
 }
 
+// A list's row: its name (two lines) with its marks beside it, so every row has one height.
+.row-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--s2);
+
+  > :first-child {
+    min-width: 0;
+  }
+
+  > .one-line {
+    flex: 1;
+  }
+
+  > ams-pill {
+    flex: none;
+  }
+}
+
+// The marks of a row, on one line.
+.row-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  white-space: nowrap;
+}
+
+// Rows that start at the top of their card keep its corners (`clip`: the column titles still stick).
+.card-rows {
+  display: block;
+  overflow: clip;
+  border-radius: calc(var(--r-card) - 1px);
+}
+
+// One line, cut with «…»: it takes the width the other columns leave and asks for none.
+.one-line {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  // In a card it stands beside its label.
+  @include bp.bp-phone {
+    width: auto;
+    min-width: 0;
+  }
+}
+
+.ams-cards .one-line {
+  width: auto;
+  min-width: 0;
+}
+
+// The open tab of a record's page scrolls inside its card (`ams-frame-scroll`), and the pager of its list stays under it.
+.record-tab {
+  &.ams-frame-scroll {
+    margin: calc(-1 * var(--s1)) calc(-1 * var(--s4)) 0;
+    padding: var(--s1) var(--s4) 0;
+  }
+
+  // The column titles stay, here and in a side window.
+  .table-wrap {
+    overflow: visible;
+  }
+
+  .lines thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+
+  // What sticks stands inside the room a side window keeps around its content: over it, nothing shows past it.
+  &:not(.ams-frame-scroll) .lines thead th {
+    top: calc(-1 * var(--s5));
+  }
+}
+
+// In a side window the whole record scrolls: its pager stays at the end of what is in sight.
+.record-pager {
+  position: sticky;
+  bottom: calc(-1 * var(--s5));
+  z-index: 1;
+  display: block;
+  background: var(--surface);
+}
+
+// The cards of one list are as high as the highest of them.
+.ams-cards-phone tbody {
+  grid-auto-rows: 1fr;
+}
+
+// The ready lists of a list frame.
+.list-views {
+  display: block;
+  margin-bottom: var(--s3);
+}
+
 .frd-title {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
   gap: var(--s1);
 
   &__sub {
@@ -240,6 +333,23 @@ ams-card + ams-empty {
 
   &__far {
     margin-inline-start: auto;
+  }
+
+  // What went wrong, over the buttons.
+  &__line {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  // On a record's page a phone fixes them over the bottom bar: the first line, with the main button, is the lowest.
+  @include bp.bp-narrow {
+    &--page {
+      flex-wrap: wrap-reverse;
+    }
+
+    &--page &__line {
+      order: 1;
+    }
   }
 }
 

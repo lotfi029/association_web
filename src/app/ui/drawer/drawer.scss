@@ -91,7 +91,7 @@
       position: relative;
       inset: auto;
       width: 100%;
-      height: 28px;
+      height: var(--s6);
       flex: none;
       cursor: row-resize;
 
@@ -167,7 +167,7 @@
     display: flex;
     align-items: center;
     gap: var(--s3);
-    padding: 20px var(--s5);
+    padding: var(--s4) var(--s5);
     min-width: 0;
 
     h2 {
@@ -187,8 +187,10 @@
     color: var(--text-2);
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    flex: none;
+    width: var(--ctl-h-auto);
+    height: var(--ctl-h-auto);
+    padding: 0;
     border-radius: var(--r-btn);
 
     &:hover {
@@ -199,7 +201,6 @@
 
   // On the title's line, close to it.
   &__back {
-    flex: none;
     margin-inline-start: calc(var(--s2) * -1);
   }
 
@@ -219,35 +220,16 @@
     }
   }
 
-  &__tabs {
+  // The strip of tabs, on the window's own ground from edge to edge.
+  > ams-tabs {
     flex: none;
-    display: flex;
-    gap: var(--s5);
-    padding: 0 var(--s5);
+    padding-inline: var(--s5);
     border-bottom: 1px solid var(--border);
-    background: var(--surface);
-    overflow-x: auto;
-
-    button {
-      border: 0;
-      background: transparent;
-      height: var(--ctl-h-touch);
-      padding: 0;
-      font-size: var(--fs-body);
-      font-weight: 500;
-      color: var(--text-2);
-      border-bottom: 2px solid transparent;
-      white-space: nowrap;
-      margin-bottom: calc(var(--s1) / -4);
-
-      &[aria-selected='true'] {
-        color: var(--accent);
-        border-bottom-color: var(--accent);
-      }
-    }
   }
 
   &__body {
+    --page-end: var(--s5); // the room at its end, which a pager that stays reaches over (`_frame.scss`)
+
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -262,12 +244,6 @@
   &--full &__head {
     border-bottom: 1px solid var(--band-bd);
     padding-block: var(--s3);
-  }
-
-  &--full &__back,
-  &--full &__close {
-    width: var(--ctl-h-touch);
-    height: var(--ctl-h-touch);
   }
 
   // FRD: the header with chips, title, meta line, and the figure on the far side.
@@ -298,6 +274,17 @@
     }
   }
 
+  // Made narrow on a wide screen: the figure goes under the title, which else wraps one word to a line.
+  &--narrow:not(&--sheet) &__head--band {
+    flex-wrap: wrap;
+
+    .ams-drawer__figure {
+      order: 2;
+      flex-basis: 100%;
+      justify-items: start;
+    }
+  }
+
   // A step has two buttons and a short title: one line on a phone too.
   &--sheet &__head--step {
     flex-wrap: nowrap;
@@ -312,7 +299,7 @@
     }
   }
 
-  // `lineOnPhone`: the band is one line on the sheet, the title cut short beside the buttons.
+  // `lineOnPhone`: the band is only the title on the sheet, beside the buttons and whole: a long one takes another line.
   &--sheet &__head--line {
     flex-wrap: nowrap;
     align-items: center;
@@ -321,12 +308,6 @@
     .ams-drawer__titles {
       order: 0;
       flex-basis: 0;
-
-      h2 {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
     }
 
     ~ .ams-drawer__body {
@@ -352,6 +333,12 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s1);
+    min-width: 0;
+
+    // A window says a stored word whole.
+    ::ng-deep .ams-pill {
+      white-space: normal;
+    }
   }
 
   &__title-link {
@@ -398,6 +385,13 @@
     border-top: 0;
     padding-inline: 0;
   }
+
+  // At the end of the title's row of a page frame; up to 900px it is the bar over the bottom one (`_frame.scss`).
+  &__foot--frame {
+    padding: 0;
+    border-top: 0;
+    background: none;
+  }
 }
 
 // D3: the drawer rendered as a page section (`AMS_DRAWER_PAGE`) — a card, no scrim, no header; the body grows with the
@@ -420,10 +414,6 @@
     border-radius: var(--r-card);
   }
 
-  > ams-tabs {
-    padding-inline: var(--s5);
-  }
-
   min-width: 0;
 
   > .ams-drawer__lead {
@@ -431,6 +421,8 @@
   }
 
   > .ams-drawer__body {
+    --page-end: inherit; // the page's own
+
     // a wide table scrolls inside the card, never the page (390px)
     overflow-x: auto;
     padding: var(--s5) var(--s6);
@@ -447,8 +439,10 @@
   background: transparent;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  flex: none;
+  width: var(--ctl-h-auto);
+  height: var(--ctl-h-auto);
+  padding: 0;
   border-radius: var(--r-btn);
   color: var(--text-2);
 

@@ -20,7 +20,7 @@
 }
 
 .ams-status-flow__label {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   white-space: nowrap;
 }
 
@@ -34,7 +34,7 @@
 
 .ams-status-flow__step--current {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 700;
 
   .ams-status-flow__dot {
     background: var(--accent);

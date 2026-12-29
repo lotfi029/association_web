@@ -63,9 +63,7 @@
     <h2 id="home-create-h">ماذا تريد أن تضيف؟</h2>
     @if (!phone()) {
       <ng-container [ngTemplateOutlet]="search" [ngTemplateOutletContext]="{ $implicit: 'اكتب اسم المستند: صرف، قبض، هدر…' }" />
-      <button #toggle type="button" class="add__all" [attr.aria-expanded]="open()" (click)="setOpen(!open())" data-testid="home-create-all">
-        {{ open() ? 'إغلاق القائمة' : 'كل الأنواع' }}
-      </button>
+      <ams-button #toggle [expanded]="open()" (click)="setOpen(!open())" data-testid="home-create-all">{{ open() ? 'إغلاق القائمة' : 'كل الأنواع' }}</ams-button>
     }
   </div>
 
@@ -117,14 +115,19 @@
     <ng-container [ngTemplateOutlet]="under" />
   }
   @if (phone()) {
-    <button type="button" class="add__all add__all--phone" (click)="setOpen(true)" data-testid="home-create-all">
-      <ams-icon name="search" [size]="20" />ابحث في كل الأنواع
-    </button>
+    <div>
+      <ams-button (click)="setOpen(true)" data-testid="home-create-all"><ams-icon name="search" [size]="18" />ابحث في كل الأنواع</ams-button>
+    </div>
   }
 </section>
 
 @if (phone()) {
   <ng-container [ngTemplateOutlet]="under" />
+  @if (ownSheet()) {
+    <ng-container [ngTemplateOutlet]="sheet" />
+  }
+}
+<ng-template #sheet>
   <ams-drawer sizeKey="home-create" title="كل الأنواع" [open]="open()" [tallOnPhone]="true" (closed)="setOpen(false)">
     @if (open()) {
       <div class="sheet__find">
@@ -143,4 +146,4 @@
     }
     <div amsDrawerFoot><ng-container [ngTemplateOutlet]="count" /></div>
   </ams-drawer>
-}
+</ng-template>

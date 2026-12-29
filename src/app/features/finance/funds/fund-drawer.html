@@ -1,10 +1,27 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="fund" [open]="fundId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [lineOnPhone]="true" (closed)="close()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="fund" [tallOnPhone]="true" [open]="fundId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [lineOnPhone]="true" [tabs]="strip()" [activeTabId]="tab() ?? ''" (activeTabIdChange)="activeTab.set($event)" (closed)="close()">
+  @if (d(); as d) {
+    <div amsDrawerFoot class="tx-foot" [class.tx-foot--page]="onPage">
+      @if (saves() && error()?.part === 'form') {
+        <div class="tx-foot__line"><ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'form' }" /></div>
+      }
+      @if (saves()) {
+        <ams-button variant="primary" [disabled]="busy() || !dirty()" data-testid="fund-save" (click)="save()">حفظ</ams-button>
+      }
+      @if (d.isActive && canMove()) {
+        <ams-button variant="secondary" data-testid="fund-transfer" (click)="transferring.set(true)">{{ isPocket() ? 'تحويل إلى الجيب' : 'تحويل بين الصناديق' }}</ams-button>
+      }
+      @if (d.isActive && canCloseProgram()) {
+        <span class="tx-foot__far"><ams-button variant="danger" data-testid="fund-close-program" (click)="closeProgram()">إغلاق البرنامج</ams-button></span>
+      }
+    </div>
+  }
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detailError(); as msg) {
     <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
   } @else if (d(); as d) {
-    <!-- The figures are first, in the window and on the page. -->
+    <!-- The figures are first, in the window and on the page, where the open tab scrolls with them. -->
+    <div class="record-tab" [class.ams-frame-scroll]="onPage">
     <div class="fund-state" [class.fund-state--window]="!onPage">
       @for (p of fundPills(d); track p.label) {
         <ams-pill [variant]="p.variant">{{ p.label }}</ams-pill>
@@ -21,23 +38,8 @@
     @if (isPocket() && !d.isActive) {
       <p class="note" data-testid="fund-pocket-closed">أُغلق هذا البرنامج، ونُقل ما بقي في جيبه.</p>
     }
-    @if (d.isActive) {
-      <div class="fund-status fund-acts">
-        @if (canMove()) {
-          <ams-button class="fund-move" variant="secondary" size="sm" data-testid="fund-transfer" (click)="transferring.set(true)">{{ isPocket() ? 'تحويل إلى الجيب' : 'تحويل بين الصناديق' }}</ams-button>
-        }
-        @if (canCloseProgram()) {
-          <ams-button variant="danger" size="sm" data-testid="fund-close-program" (click)="closeProgram()">إغلاق البرنامج</ams-button>
-        }
-      </div>
-    }
-
-    @if (tabs().length > 1) {
-      <ams-tabs class="fund-tabs" label="أقسام الصندوق" idPrefix="fund-" [panels]="true" [tabs]="tabs()" [active]="tab() ?? ''" (activeChange)="activeTab.set($event)" />
-    }
-
     @if (tab() === 'pockets') {
-      <section id="tabpanel-fund-pockets" role="tabpanel" aria-labelledby="tab-fund-pockets" data-testid="fund-pockets">
+      <section class="fund-part-of" [attr.role]="strip().length ? 'tabpanel' : null" aria-label="الجيوب" data-testid="fund-pockets">
         <p class="muted">لكل برنامج جيبه، ولا يصرف برنامج من جيب غيره.</p>
         @if (pocketsError(); as msg) {
           <ams-load-error [compact]="true" [message]="msg" (retried)="pockets.reload()" />
@@ -46,23 +48,22 @@
         } @else {
           <ul class="fund-pocket-list">
             @for (p of pocketRows(); track p.id) {
-              <li>
-                <button type="button" data-testid="fund-pocket-open" (click)="pocketId.set(p.id)">
-                  <span>
-                    <strong>{{ p.nameAr }}</strong>&ngsp;
-                    @if (!p.isActive) {
-                      <ams-pill variant="archived">مغلق</ams-pill>
-                    }
-                  </span>&ngsp;
+              <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -- the whole row is pressed; the keyboard presses the button in it, whose press is the row's own -->
+              <li [attr.data-row-id]="p.id" tabindex="-1" (click)="pocketId.set(p.id)">
+                <ams-opener testId="fund-pocket-open">{{ p.nameAr }}</ams-opener>&ngsp;
+                <span class="fund-pocket-list__end">
+                  @if (!p.isActive) {
+                    <ams-pill variant="archived">مغلق</ams-pill>&ngsp;
+                  }
                   <span class="fund-balance">{{ money(p.balance) }}</span>
-                </button>
+                </span>
               </li>
             }
           </ul>
         }
       </section>
     } @else if (tab() === 'docs') {
-      <section id="tabpanel-fund-docs" role="tabpanel" aria-labelledby="tab-fund-docs" data-testid="fund-documents">
+      <section class="fund-part-of" [attr.role]="strip().length ? 'tabpanel' : null" aria-label="المستندات" data-testid="fund-documents">
         <div class="frd-tools">
           <ams-field class="frd-tools__search" aria-label="بحث في مستندات الصندوق" placeholder="ابحث برقم المستند أو البيان أو المرجع" [value]="searchText()" (valueChange)="onSearch($event)" />
           <ams-phone-filters>
@@ -77,11 +78,11 @@
           <ams-empty [message]="filtered() ? 'لا مستندات بهذا البحث.' : 'لا مستندات على هذا الصندوق بعد.'" />
         } @else {
           <div class="table-wrap" tabindex="0" role="region" aria-label="مستندات الصندوق">
-            <table class="lines fund-docs ams-cards-phone">
+            <table amsCards class="lines fund-docs ams-cards-phone">
               <thead>
                 <tr>
-                  <th scope="col">المستند</th>
-                  <th scope="col">الحساب</th>
+                  <th scope="col" class="lines__name">المستند</th>
+                  <th scope="col" class="fund-docs__account">الحساب</th>
                   <th scope="col">أثره على الصندوق</th>
                   <th scope="col">الحالة</th>
                 </tr>
@@ -90,18 +91,20 @@
                 @for (r of documentRows(); track r.id) {
                   @let effect = documentEffect(r);
                   <!-- The keyboard opens the row by the button in it; the button's press is the row's own. -->
-                  <tr class="fund-doc" [attr.data-doc]="r.number" (click)="documentId.set(r.id)">
+                  <tr class="fund-doc" [attr.data-doc]="r.number" [attr.data-row-id]="r.id" tabindex="-1" (click)="documentId.set(r.id)">
                     <td>
                       <div class="frd-title">
-                        <button type="button" class="fund-doc__open" [attr.data-row-id]="r.id" data-testid="fund-doc-open">{{ documentTitle(r) }}</button>
-                        @if (otherFund(r); as other) {
-                          <span class="fund-doc__other" data-testid="fund-doc-other">{{ other }}</span>
-                        }
-                        <span class="frd-title__sub">{{ enumLabel('transactionType', r.type) }} <bdi dir="ltr">{{ r.number }}</bdi> · {{ formatDateOnly(r.date) }}</span>
-                        <span class="frd-title__sub">{{ documentNote(r) }}</span>
+                        <div class="one-line"><ams-opener look="name" testId="fund-doc-open" [hover]="documentTitle(r)">{{ documentTitle(r) }}</ams-opener></div>
+                        <span class="frd-title__sub one-line">
+                          <bdi dir="ltr">{{ r.number }}</bdi> · {{ formatDateOnly(r.date) }} · {{ enumLabel('transactionType', r.type) }}
+                          @if (otherFund(r); as other) {
+                            · <span class="fund-doc__other" data-testid="fund-doc-other">{{ other }}</span>
+                          }
+                        </span>
+                        <span class="frd-title__sub one-line" [title]="documentNote(r)">{{ documentNote(r) }}&nbsp;</span>
                       </div>
                     </td>
-                    <td data-label="الحساب">{{ documentAccounts(r) }}</td>
+                    <td data-label="الحساب"><span class="one-line" [title]="documentAccounts(r)">{{ documentAccounts(r) }}</span></td>
                     <td data-label="أثره على الصندوق">
                       <span class="fund-effect" data-testid="fund-doc-effect">
                         @if (effect.figure; as figure) {
@@ -111,7 +114,7 @@
                       </span>
                     </td>
                     <td data-label="الحالة">
-                      <span class="fund-doc__pills">
+                      <span class="row-marks">
                         <ams-pill [variant]="statusPill(r.status).variant">{{ statusPill(r.status).label }}</ams-pill>
                         @if (r.needsReview) {
                           <ams-pill variant="warning">مراجعة</ams-pill>
@@ -123,11 +126,10 @@
               </tbody>
             </table>
           </div>
-          <ams-pager label="صفحات مستندات الصندوق" [showSize]="false" [page]="page()" [pageSize]="pageSize" [totalCount]="documentsTotal()" (pageChanged)="page.set($event.page)" />
         }
       </section>
     } @else if (tab() === 'settings') {
-      <section class="fund-settings" [attr.id]="tabs().length > 1 ? 'tabpanel-fund-settings' : null" [attr.role]="tabs().length > 1 ? 'tabpanel' : null" [attr.aria-labelledby]="tabs().length > 1 ? 'tab-fund-settings' : null" data-testid="fund-settings">
+      <section class="fund-part-of fund-settings" [attr.role]="strip().length ? 'tabpanel' : null" aria-label="الإعدادات" data-testid="fund-settings">
         <h3>بيانات الصندوق</h3>
         <dl class="deflist">
           <dt>الكود</dt>
@@ -148,8 +150,6 @@
             <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $event)" />
             <ams-field class="formgrid__full" label="ملاحظات" kind="textarea" [value]="form().notes" (valueChange)="setField('notes', $event)" />
           </div>
-          <ams-button variant="primary" size="sm" [disabled]="busy() || !dirty()" data-testid="fund-save" (click)="save()">حفظ</ams-button>
-          <ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'form' }" />
         }
 
         <h3>حالة الصندوق</h3>
@@ -158,12 +158,12 @@
           <ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'موقوف' }}</ams-pill>
           @if (!d.isActive) {
             @if (canManage()) {
-              <ams-button variant="primary" size="sm" [disabled]="busy()" data-testid="fund-start" (click)="start()">تشغيل الصندوق</ams-button>
+              <ams-button variant="secondary" [disabled]="busy()" data-testid="fund-start" (click)="start()">تشغيل الصندوق</ams-button>
             }
           } @else if (stop.kind === 'never') {
             <span class="muted" data-testid="fund-never-stops">{{ stop.message }}</span>
           } @else if (canManage()) {
-            <ams-button variant="danger" size="sm" [disabled]="busy() || stop.kind === 'blocked'" data-testid="fund-stop" (click)="askStop()">إيقاف الصندوق</ams-button>
+            <ams-button variant="danger" [disabled]="busy() || stop.kind === 'blocked'" data-testid="fund-stop" (click)="askStop()">إيقاف الصندوق</ams-button>
             @if (stop.kind === 'blocked') {
               <span class="muted" data-testid="fund-stop-blocked">{{ stop.message }}</span>
             }
@@ -193,7 +193,7 @@
         <div class="fund-status" data-testid="fund-negative">
           <ams-pill [variant]="d.allowNegative ? 'warning' : 'neutral'">{{ d.allowNegative ? 'مسموح' : 'غير مسموح' }}</ams-pill>
           @if (canAllowNegative()) {
-            <ams-button variant="secondary" size="sm" [disabled]="busy()" data-testid="fund-negative-set" (click)="setAllowNegative(!d.allowNegative)">{{
+            <ams-button variant="secondary" [disabled]="busy()" data-testid="fund-negative-set" (click)="setAllowNegative(!d.allowNegative)">{{
               d.allowNegative ? 'منع الرصيد تحت الصفر' : 'السماح برصيد تحت الصفر'
             }}</ams-button>
           }
@@ -209,41 +209,21 @@
           } @else if (!access.hasValue()) {
             <ams-loading [compact]="true" />
           } @else {
-            <div class="table-wrap" tabindex="0" role="region" aria-label="من يستخدم الصندوق">
-              <table class="lines ams-cards-phone" data-testid="fund-access">
-                <thead>
-                  <tr>
-                    <th scope="col">الموظف</th>
-                    <th scope="col">الرقم</th>
-                    <th scope="col">أُضيف بواسطة</th>
-                    <th scope="col">التاريخ</th>
-                    <th scope="col"><span class="sr-only">إزالة</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (a of accessRows(); track a.employeeId) {
-                    <tr>
-                      <td>
-                        {{ a.fullNameAr }}
-                        @if (!a.isActive) {
-                          <ams-pill variant="archived">غير نشط</ams-pill>
-                        }
-                      </td>
-                      <td data-label="الرقم">{{ a.employeeNumber }}</td>
-                      <td class="muted" data-label="أُضيف بواسطة">{{ grantorName(a.grantedBy) }}</td>
-                      <td class="muted" data-label="التاريخ">{{ formatInstantCairo(a.grantedAtUtc) }}</td>
-                      <td>
-                        <ams-button variant="ghost" size="sm" [disabled]="accessHeld()" (click)="removeAccess(a)">إزالة</ams-button>
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="5" class="empty">أصحاب «كل الصناديق» فقط.</td>
-                    </tr>
+            <ams-table [oneLine]="true" data-testid="fund-access" label="من يستخدم الصندوق" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="accessColumns" [rows]="accessRows()" [rowId]="accessId" [cellText]="accessText">
+              <ng-template amsCellTemplate="number" let-a><bdi dir="ltr">{{ accessText(a, 'number') }}</bdi></ng-template>
+              <ng-template amsCellTemplate="name" let-a>
+                <span class="row-name">
+                  <span class="one-line" [title]="a.fullNameAr">{{ a.fullNameAr }}</span>
+                  @if (!a.isActive) {
+                    <ams-pill variant="archived">غير نشط</ams-pill>
                   }
-                </tbody>
-              </table>
-            </div>
+                </span>
+              </ng-template>
+              <ng-template amsCellTemplate="remove" let-a>
+                <ams-button variant="ghost" size="sm" [disabled]="accessHeld()" (click)="removeAccess(a)">إزالة</ams-button>
+              </ng-template>
+              <p amsTableEmpty class="hint">أصحاب «كل الصناديق» فقط.</p>
+            </ams-table>
             <div class="formgrid fund-add">
               <app-finance-employee-picker
                 label="إضافة موظف"
@@ -253,7 +233,7 @@
                 (picked)="newEmployee.set($event)"
               />
             </div>
-            <ams-button variant="secondary" size="sm" [disabled]="accessHeld() || !newEmployee()" (click)="addAccess()">إضافة</ams-button>
+            <ams-button variant="secondary" [disabled]="accessHeld() || !newEmployee()" (click)="addAccess()">إضافة</ams-button>
           }
           <ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'access' }" />
         }
@@ -276,6 +256,10 @@
           </ul>
         }
       </section>
+    }
+    </div>
+    @if (tab() === 'docs' && !documentsError() && documentsTotal() > 0) {
+      <ams-pager class="record-pager" label="صفحات مستندات الصندوق" [showSize]="false" [page]="page()" [pageSize]="pageSize" [totalCount]="documentsTotal()" (pageChanged)="page.set($event.page)" />
     }
   }
 

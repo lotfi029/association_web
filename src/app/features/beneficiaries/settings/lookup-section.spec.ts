@@ -70,7 +70,7 @@ describe('LookupSection', () => {
     const { el, settle, window } = await show();
     const create = el.querySelector<HTMLButtonElement>('[data-testid="ben-settings-add-ct"] button')!;
     expect(create.textContent?.trim()).toBe('نوع حالة جديد');
-    expect(el.querySelector('.ams-card__sub')?.textContent).toBe('2 قيمة');
+    expect(el.querySelector('[data-testid="ben-settings-count"]')?.textContent).toBe('2 قيمة');
     create.click();
     await settle();
     expect(window()?.querySelector('h2')?.textContent?.trim()).toBe('نوع حالة جديد');
@@ -81,14 +81,14 @@ describe('LookupSection', () => {
     list = () => NEVER;
     const { el } = await show();
     expect(el.querySelector('ams-loading')).not.toBeNull();
-    expect(el.querySelector('.ams-card__sub')?.textContent).toBe('—');
+    expect(el.querySelector('[data-testid="ben-settings-count"]')?.textContent).toBe('—');
   });
 
   it('a failed list offers «إعادة المحاولة», which reads it again', async () => {
     list = () => throwError(() => new Error('down'));
     const { el, settle, button, rows } = await show();
     expect(el.querySelector('ams-load-error')).not.toBeNull();
-    expect(el.querySelector('.ams-card__sub')?.textContent).toBe('—');
+    expect(el.querySelector('[data-testid="ben-settings-count"]')?.textContent).toBe('—');
     list = () => of(ROWS);
     button('إعادة المحاولة')!.click();
     await settle();

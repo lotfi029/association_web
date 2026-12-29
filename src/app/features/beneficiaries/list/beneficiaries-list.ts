@@ -26,6 +26,8 @@ import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
 import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { facetCount, type FacetCounts, type FacetGroup, type FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsOpener } from '@ui/opener/opener';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { familyPlace, familyWaits } from '../family/family-now';
@@ -78,6 +80,8 @@ type ReadyKey = (typeof READY)[number]['key'];
     AmsDialog,
     AmsField,
     AmsListFrame,
+    AmsOpener,
+    AmsPageFrame,
     AmsPager,
     AmsPill,
     AmsFacetChips,
@@ -105,12 +109,8 @@ export class BeneficiariesListPage {
   protected readonly canCreate = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Create));
 
   protected readonly narrow = mediaSignal(NARROW_QUERY);
-  /** On a phone the create button is fixed under the rows, so fewer fit. */
-  protected readonly phone = mediaSignal('(max-width: 560px)');
   /** The «تصفية» side window. */
   protected readonly filtersOpen = signal(false);
-  /** BEN-A: how many rows fit the screen (`amsFitRows`); the page size until the user picks 20 / 50 / 100. */
-  protected readonly fitSize = signal<number | null>(null);
 
   /** The family beside the list. */
   protected readonly drawer = drawerParam();
@@ -263,7 +263,7 @@ export class BeneficiariesListPage {
   protected readonly paging = new PagingQuery(() => this.filterParams(), {
     firstPage: 0,
     total: (): number => this.total(),
-    fit: () => this.fitSize(),
+    fit: true,
   });
 
   // ─── M3: one stream - debounce 250 ms, list + facets together, a stale pair cancelled ───────────────────────────

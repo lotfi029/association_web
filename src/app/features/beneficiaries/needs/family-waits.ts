@@ -7,6 +7,7 @@ import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
+import { AmsOpener } from '@ui/opener/opener';
 import { daysAgo } from '@util/date';
 import { familyWaits, lastReceived, needTitle, waitActionLabel, waitingNeeds } from '../family/family-now';
 import { type NeedRowAction, rowAction } from './need-actions';
@@ -19,7 +20,7 @@ import { needState } from './need-rules';
  */
 @Component({
   selector: 'app-family-waits',
-  imports: [RouterLink, AmsButton, AmsCard, AmsDate],
+  imports: [RouterLink, AmsButton, AmsCard, AmsDate, AmsOpener],
   template: `
     <ams-card heading="ما تنتظره الأسرة" data-testid="family-waits">
       <ul class="waits">
@@ -36,7 +37,7 @@ import { needState } from './need-rules';
         @for (r of rows(); track r.need.id) {
           <li class="wait" [class.is-ready]="r.need.turn === 'Now'" [attr.data-testid]="'family-wait-' + r.need.number">
             <div class="wait__text">
-              <button type="button" class="wait__title" (click)="opened.emit(r.need)">{{ r.title }}</button>
+              <ams-opener look="name" [hover]="r.title" (click)="opened.emit(r.need)">{{ r.title }}</ams-opener>
               <span>{{ r.detail }}</span>
               @if (refusals()[r.need.id]; as why) {
                 <span class="wait__refused" role="alert">{{ why }}</span>
@@ -56,7 +57,6 @@ import { needState } from './need-rules';
     <ams-card heading="آخر ما وصلها" data-testid="family-received">
       <a amsCardActions class="more" [routerLink]="['/beneficiaries', family().id, 'aid']" data-testid="family-all-aid">كل المساعدات</a>
       @if (received().length) {
-        <div class="table-wrap">
           <table class="received">
             <thead>
               <tr>
@@ -69,15 +69,14 @@ import { needState } from './need-rules';
               @for (n of received(); track n.id) {
                 <tr>
                   <th scope="row">
-                    <button type="button" class="wait__title" (click)="opened.emit(n)">{{ title(n) }}</button>
+                    <ams-opener look="name" [hover]="title(n)" (click)="opened.emit(n)">{{ title(n) }}</ams-opener>
                   </th>
                   <td><ams-date [value]="n.statusDate" /></td>
-                  <td>{{ value(n) }}</td>
+                  <td [title]="value(n)">{{ value(n) }}</td>
                 </tr>
               }
             </tbody>
           </table>
-        </div>
       } @else {
         <p class="none">
           لم يكتمل لها احتياج بعد.

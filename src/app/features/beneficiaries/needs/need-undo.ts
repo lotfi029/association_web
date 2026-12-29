@@ -7,6 +7,7 @@ import type { NeedDto, NeedUndoNeed, NeedUndoResult } from '@data/beneficiaries/
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
@@ -20,7 +21,7 @@ import { docTypeAr } from './need-actions';
  */
 @Component({
   selector: 'app-need-undo',
-  imports: [AmsDialog, AmsField, AmsFundOffer],
+  imports: [AmsLoading, AmsDialog, AmsField, AmsFundOffer],
   template: `
     <ams-dialog
       [open]="need() !== null"
@@ -66,7 +67,7 @@ import { docTypeAr } from './need-actions';
           }
         </div>
       } @else if (!error()) {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading [compact]="true" />
       }
       @if (ask.short(); as short) {
         <ams-fund-offer [short]="short" [money]="money" [busy]="busy()" action="عكس" nothingDone="لم يُعكس شيء، ولم يتحرك مال." (accepted)="ask.accept($event)" (declined)="ask.clear()" />

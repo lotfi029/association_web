@@ -14,6 +14,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 
 /** The API's own bounds (`UpdatePasswordPolicyValidator`), checked here first so a bad value never leaves the form. */
@@ -57,7 +58,7 @@ const FLAGS: readonly { readonly key: FlagKey; readonly label: string }[] = [
  */
 @Component({
   selector: 'app-password-policy-page',
-  imports: [AmsCard, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsSettingsCard],
+  imports: [AmsCard, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPageFrame, AmsSettingsCard],
   templateUrl: './password-policy-page.html',
   styleUrl: './password-policy-page.scss',
 })

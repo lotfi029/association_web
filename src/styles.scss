@@ -7,6 +7,7 @@
 @use 'styles/list';
 @use 'styles/j';
 @use 'styles/phone';
+@use 'styles/frame';
 
 // Base resets, ported from the prototype's own body/heading/.num rules.
 * {
@@ -36,6 +37,16 @@ body {
 .num {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
+}
+
+// An amount keeps its currency beside it. (A `dd` may also hold names.)
+.num:not(dd) {
+  white-space: nowrap;
+}
+
+// A code, a date or a phone number is never broken into lines: «RCV-000087» would break after its hyphen.
+[dir='ltr']:is(bdi, span, a, b, strong) {
+  white-space: nowrap;
 }
 
 h1,
@@ -173,6 +184,16 @@ svg {
   }
 }
 
+// A side window made narrow has the room of a phone, however wide the screen is.
+.ams-drawer--narrow :is(.formgrid, .split, .half) {
+  grid-template-columns: minmax(0, 1fr);
+
+  // Two cells wide elsewhere: here that would make a second column of its own.
+  > ams-date-range {
+    grid-column: auto;
+  }
+}
+
 // End-aligned action buttons inside a table row or list row.
 .cell-actions {
   display: flex;
@@ -190,7 +211,7 @@ svg {
   padding: var(--s5);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--s4);
   min-width: 0;
 
   > h2 {

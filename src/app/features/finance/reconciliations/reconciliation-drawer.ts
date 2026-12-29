@@ -1,4 +1,3 @@
-import type { DrawerChip } from '@ui/drawer/drawer';
 import { checkedToday, mayCheckAccounts, reconciliationResult } from '../shared/next-step';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -21,11 +20,13 @@ import { enumLabel } from '@util/enum-labels';
 import { PICK_PROGRAM, needsProgram } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AMS_DRAWER_PAGE, AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue } from '../shared/finance-errors';
 import { amountLines, checkWords, differenceText, expectedOnStatement, firstOpenDay, isAmountOnly, lockSentence, round2, savedUnticked } from './check-figures';
@@ -84,11 +85,12 @@ interface Figure {
  */
 @Component({
   selector: 'app-reconciliation-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsFundOffer, AmsFundPicker, AmsPill, AmsReasonDialog, CheckTicks, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsFundOffer, AmsFundPicker, AmsOpener, AmsPill, AmsReasonDialog, AmsTableCards, CheckTicks, NgTemplateOutlet, RouterLink],
   templateUrl: './reconciliation-drawer.html',
   styleUrls: ['../shared/finance.scss', './reconciliations.scss'],
 })
 export class ReconciliationDrawer {
+  protected readonly onPage = inject(AMS_DRAWER_PAGE, { optional: true }) !== null;
   private readonly api = inject(ReconciliationsApiService);
   private readonly lookups = inject(FinanceLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);

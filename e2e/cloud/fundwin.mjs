@@ -72,7 +72,7 @@ async function openFund(page, id, address = `/finance/funds?open=${id}`) {
 }
 
 const openSettings = async (page) => {
-  await page.locator('#tab-fund-settings').click();
+  await page.getByRole('tab', { name: 'الإعدادات', exact: true }).last().click();
   await tid(page, 'fund-settings').waitFor({ timeout: 10000 });
   await settled(page);
 };
@@ -243,7 +243,7 @@ async function fundPage(s, name, d) {
   await tid(page, 'fund-figures').waitFor({ timeout: 15000 });
   await settled(page);
   await content(page, label, d);
-  const tabs = (await page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map(flat);
+  const tabs = (await page.locator('.ams-frame [role="tab"]').allInnerTexts()).map(flat);
   proof.check(`${label}: the two tabs`, tabs.join('|') === 'المستندات|الإعدادات', tabs.join('|'));
   await page.screenshot({ path: join(OUT, `fundwin-page-${name}.png`) });
   await proof.axe(s, label);
@@ -341,7 +341,7 @@ async function settings(s, name, d, people) {
   await openSettings(page);
 
   const picker = page.locator('app-finance-employee-picker');
-  const row = (person) => tid(page, 'fund-access').locator('tr', { hasText: person.employeeNumber });
+  const row = (person) => tid(page, 'fund-access').locator('[data-row-id]', { hasText: person.employeeNumber });
   const removal = (person) => row(person).getByRole('button', { name: 'إزالة' });
   const access = async () => (await must('Admin', 'GET', `${F}/${d.a}/access`)).map((a) => a.employeeId);
   for (const person of people) {

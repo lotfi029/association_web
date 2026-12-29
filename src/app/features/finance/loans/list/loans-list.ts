@@ -18,8 +18,11 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { totalCount } from '@util/server-paging';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
@@ -31,7 +34,6 @@ import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { LOAN_FUND_INACTIVE, LOAN_READINESS_ERROR, NO_LOAN_FUND_ACCESS, displayStatusPill, loanStatusPill, percent } from '../shared/loan-view';
 import { safeHttpResource } from '@util/safe-resource';
-import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
 import { loanNextStep, type NextStep } from '../../shared/next-step';
 import { viewCounts } from '../../shared/view-counts';
@@ -40,15 +42,15 @@ import { viewsKey } from '../../shared/views-key';
 /** The sheet's columns (prototype `lnlist`); the first 10 are shown by default (the column chooser keeps the rest). */
 const ALL_COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم القرض' },
-  { key: 'name', label: 'الاسم' },
-  { key: 'nid', label: 'الرقم القومي' },
-  { key: 'place', label: 'المركز — القرية' },
-  { key: 'product', label: 'نوع التمويل' },
+  { key: 'name', label: 'الاسم', stackRole: 'main' },
+  { key: 'nid', label: 'الرقم القومي', drops: 3 },
+  { key: 'place', label: 'المركز — القرية', drops: 2 },
+  { key: 'product', label: 'نوع التمويل', drops: 1 },
   { key: 'netDue', label: 'صافي المستحق', numeric: true },
-  { key: 'collected', label: 'المحصل', numeric: true },
+  { key: 'collected', label: 'المحصل', numeric: true, drops: 4 },
   { key: 'remaining', label: 'المتبقي', numeric: true },
   { key: 'late', label: 'متأخرة', numeric: true },
-  { key: 'status', label: 'الحالة' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
   { key: 'project', label: 'المشروع' },
   { key: 'amount', label: 'القيمة', numeric: true },
   { key: 'discount', label: 'الخصم', numeric: true },
@@ -79,13 +81,14 @@ function storedColumns(): readonly string[] {
  * R2W2 (G1-B), the tab «القروض» (prototype `lnlist`): `GET /api/finance/loans?centerId&villageId&projectId&
  * productId&status&lifecycle&search&page&pageSize` (`Finance.Loans.View`), server paging (`PagingQuery`, 0-based,
  * `X-Total-Count`). The village filter follows the center. CSV (`?format=csv`) needs `Finance.Reports.Export`.
+ * «المزيد» holds what is done with the list: its columns, «ملخص القروض» and the CSV.
  * A row opens the loan's window here (`?open=<id>`), which has «فتح كصفحة». «ملخص القروض» (`?summary=`) sums the loans up by
  * centre, village and project.
  * No access to the loan fund → the access message (R3) instead of an empty list.
  */
 @Component({
   selector: 'app-loans-list',
-  imports: [AmsPhoneFilters, AmsSavedViews, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanSummaryWindow, NewLoan, CollectDialog, RouterLink],
+  imports: [AmsSavedViews, AmsButton, AmsCard, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanSummaryWindow, NewLoan, CollectDialog, RouterLink],
   templateUrl: './loans-list.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
 })
@@ -126,7 +129,7 @@ export class LoansListPage {
   private readonly search = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
-  protected readonly paging = new PagingQuery(() => [this.centerId(), this.villageId(), this.projectId(), this.productId(), this.status(), this.lifecycle(), this.search()], { total: (): number => this.total() });
+  protected readonly paging = new PagingQuery(() => [this.centerId(), this.villageId(), this.projectId(), this.productId(), this.status(), this.lifecycle(), this.search()], { total: (): number => this.total(), fit: true });
 
   private readonly products = safeHttpResource<readonly LoanProductItem[]>(() => ({ url: '/api/finance/loans/products', params: { includeInactive: true } }));
   protected readonly centerOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'الكل' }, ...this.store.centers().map((c) => ({ value: c.id, label: c.nameAr }))]);
@@ -146,7 +149,12 @@ export class LoansListPage {
     search: this.search(),
   }));
 
+  /** The «تصفية» side window, and how many of its filters are set. */
+  protected readonly filtersOpen = signal(false);
+  protected readonly chosen = computed(() => [this.centerId(), this.villageId(), this.projectId(), this.productId(), this.status(), this.lifecycle()].filter(Boolean).length);
+
   protected readonly loans = safeHttpResource<readonly LoanListItem[]>(() => {
+    if (!this.paging.sizeReady()) return undefined;
     const f = this.filters();
     const params: Record<string, string> = { ...this.paging.params() };
     for (const [k, v] of Object.entries(f)) if (v) params[k] = v;
@@ -158,6 +166,8 @@ export class LoansListPage {
    * is out of its scope; never an inference from an empty account lookup. Re-read on entry (C-4). */
   protected readonly readiness = inject(LoanReadinessStore);
   protected readonly readinessError = LOAN_READINESS_ERROR;
+  /** Why the page's buttons wait. */
+  protected readonly notReady = computed(() => (this.readiness.state() === 'error' ? this.readinessError : null));
   /** LD-4: one-line banner when a «ابدأ هنا» line is ⚠️ (links to the dashboard tab, C-8). */
   protected readonly hints = injectLoanSetupHints();
   protected readonly blocked = computed(() => {
@@ -173,8 +183,10 @@ export class LoansListPage {
   protected readonly shown = signal<readonly string[]>(storedColumns());
   protected readonly columns = computed(() => [
     ...ALL_COLUMNS.filter((c) => this.shown().includes(c.key)),
-    ...(this.canCollect() || this.canManage() || this.canSetup() ? [{ key: 'act', label: 'الخطوة التالية' } as TableColumn] : []),
+    ...(this.canCollect() || this.canManage() || this.canSetup() ? [{ key: 'act', label: 'الخطوة التالية', stackRole: 'action' } as TableColumn] : []),
   ]);
+  /** The person chose the columns: all of them show, in cards where the table has no room. */
+  protected readonly choseColumns = computed(() => this.shown().join() !== DEFAULT_KEYS.join());
   protected readonly chooserOpen = signal(false);
   protected toggleColumn(key: string): void {
     const next = this.shown().includes(key) ? this.shown().filter((k) => k !== key) : [...this.shown(), key];
@@ -185,6 +197,27 @@ export class LoansListPage {
     } catch {
       // per-viewer convenience only
     }
+  }
+
+  /** «المزيد»: what is done with the list, beside what is done with a loan. */
+  protected readonly more = computed<readonly MenuItem[]>(() => {
+    const item = (id: string, label: string): MenuItem => ({ id, label, path: null, query: null });
+    return [
+      item('columns', `الأعمدة (${this.shown().length})`),
+      ...(this.readiness.state() === 'ok' ? [item('summary', 'ملخص القروض')] : []),
+      ...(this.canExport() ? [{ ...item('csv', 'تصدير CSV'), disabled: this.exporting() }] : []),
+    ];
+  });
+  protected chooseMore(id: string): void {
+    if (id === 'columns') this.chooserOpen.set(true);
+    else if (id === 'summary') this.summary.open('center');
+    else if (id === 'csv') void this.exportCsv();
+  }
+  protected pressNew(): void {
+    if (this.readiness.state() === 'ok') this.openNew('new');
+  }
+  protected pressCollect(): void {
+    if (this.readiness.state() === 'ok') this.collect.set({ loanId: null });
   }
 
   // ─── the ready lists: مفتوحة، متأخرة، مسدَّدة، الكل + the user's own ─────────────────────────────────────────
@@ -324,10 +357,9 @@ export class LoansListPage {
     this.searchTimer = setTimeout(() => this.search.set(this.searchText().trim()), 300);
   }
 
+  /** Everything but the search, which stays written in its box. */
   protected clear(): void {
     for (const s of [this.centerId, this.villageId, this.projectId, this.productId, this.status, this.lifecycle]) s.set(null);
-    this.searchText.set('');
-    this.search.set('');
   }
 
   protected readonly exporting = signal(false);

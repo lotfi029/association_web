@@ -1,7 +1,7 @@
 // The module cards and «آخر النشاط» of «الرئيسية», live (association_docs#79), as Admin and as the storekeeper, through the real
 // /login. Read-only: one failure is answered in the browser, nothing is written.
 //   1. A card for each module the role may open, in the approved order, all of one height.
-//   2. The rows are the bell's: a module's two largest, «الكل (n)» for the kinds beyond them, and the greeting says the
+//   2. The rows are the bell's: a module's two largest, «الكل (n)» for the kinds not in sight (a small window shows one), and the greeting says the
 //      bell's total. Each row opens its page, «الكل» the module's home.
 //   3. The figures are the API's; without the permission «—», and the call is not made.
 //   4. «آخر النشاط» is the API's last three, or the plain line.
@@ -53,7 +53,7 @@ const readCards = (page) =>
     els.map((c) => ({
       id: c.getAttribute('data-home-card'),
       height: Math.round(c.getBoundingClientRect().height),
-      rows: [...c.querySelectorAll('[data-work]')].map((a) => ({ key: a.getAttribute('data-work'), count: Number(a.querySelector('.num').textContent.replace(/,/g, '')), href: a.getAttribute('href') })),
+      rows: [...c.querySelectorAll('[data-work]')].filter((a) => a.checkVisibility()).map((a) => ({ key: a.getAttribute('data-work'), count: Number(a.querySelector('.num').textContent.replace(/,/g, '')), href: a.getAttribute('href') })),
       more: Number(c.querySelector('[data-testid="home-card-all"]')?.textContent.match(/\((\d+)\)/)?.[1] ?? 0),
       figures: [...c.querySelectorAll('[data-testid="home-figure"] dd')].map((d) => d.textContent.trim()),
       failed: c.querySelectorAll('[data-testid="load-retry"]').length,
@@ -76,7 +76,7 @@ async function checkWork(s) {
   const known = new Map(bell.map((b) => [b.key, b]));
   const strange = cards.flatMap((c) => c.rows).filter((r) => known.get(r.key)?.count !== r.count || known.get(r.key)?.href !== r.href);
   proof.check(`${role}: each row has the bell's count and link`, strange.length === 0, strange.map((r) => r.key).join(', '));
-  proof.check(`${role}: two rows at most, the larger first, «الكل» only beyond two`, cards.every((c) => c.rows.length <= 2 && (c.more === 0 || c.rows.length === 2) && (c.rows.length < 2 || c.rows[0].count >= c.rows[1].count)));
+  proof.check(`${role}: two rows at most, the larger first, «الكل» for the others`, cards.every((c) => c.rows.length <= 2 && (c.more === 0 || c.rows.length > 0) && (c.rows.length < 2 || c.rows[0].count >= c.rows[1].count)));
   const total = bell.reduce((n, b) => n + b.count, 0);
   const line = await greeting(page);
   proof.check(`${role}: the greeting says the bell's total`, saysTotal(line, total), `${total}: ${line}`);

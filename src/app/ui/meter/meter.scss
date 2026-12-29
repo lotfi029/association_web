@@ -1,17 +1,17 @@
 .ams-meter {
   display: grid;
-  gap: 6px;
+  gap: var(--s1);
   min-width: 150px;
 
   &__top {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    font-size: 13px;
+    font-size: var(--fs-sm);
     gap: var(--s3);
 
     b {
-      font-weight: 600;
+      font-weight: 700;
     }
 
     span {

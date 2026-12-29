@@ -1,15 +1,13 @@
 @use '../../../styles/breakpoints' as bp;
 
 :host {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
+  display: block;
 }
 
-// Every card is as tall as the tallest.
+// Every card is as tall as the tallest. From 1560px of width the six stand on one line (under that the least width is 290px).
 .home-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(250px, min(290px, calc((1560px - 100%) * 999)))), 1fr));
   grid-auto-rows: 1fr;
   gap: var(--s4);
 
@@ -31,8 +29,8 @@
     display: flex;
     align-items: center;
     gap: var(--s2);
-    min-height: 48px;
-    padding: var(--s2);
+    min-height: var(--ctl-h-auto);
+    padding: var(--s1) var(--s3);
     border: 1px solid var(--border);
     border-radius: var(--r-btn);
     color: var(--text);
@@ -46,14 +44,7 @@
     }
   }
 
-  &__icon {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--r-sm);
-    display: grid;
-    place-items: center;
-    background: var(--accent-bg);
+  ams-icon {
     color: var(--accent-fg);
-    flex: none;
   }
 }

@@ -152,7 +152,7 @@ async function admin(browser, d) {
   await proof.step(s, 'the window before confirming');
 
   await confirm(page).click();
-  await orderWindow(page).locator('.order__open').nth(1).waitFor({ timeout: 30000 });
+  await orderWindow(page).locator('.ams-opener').nth(1).waitFor({ timeout: 30000 });
   proof.check('Admin: the app names no supplier', made.length === 2 && made.every((m) => m.body.supplierId === null), JSON.stringify(made.map((m) => m.body)));
   const byStore = (store) => made.find((m) => m.body.warehouseId === store.id)?.id;
   await checkOrder('Admin, first order', byStore(d.first), d.first, [[d.lentils, 12], [d.rice, 7.5]]);

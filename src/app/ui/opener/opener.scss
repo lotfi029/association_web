@@ -1,0 +1,59 @@
+@use '../../../styles/breakpoints' as bp;
+
+// The card's look is the list's own (`.ams-row-cards` in `src/styles/_list.scss`).
+.ams-opener--inline {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  // A finger's height, whatever the size of its letters, taken back by the margins: the row keeps its own.
+  @include bp.bp-narrow {
+    --finger: calc((var(--ctl-h-touch) - 1.55em) / 2);
+    padding-block: var(--finger);
+    margin-block: calc(-1 * var(--finger));
+    line-height: 1.55;
+    // The sum above can come to a hair under the height.
+    box-sizing: border-box;
+    min-height: var(--ctl-h-touch);
+  }
+
+  // On a tablet a name is cut on one line, and what is cut would show in that padding: its one line is as high as the finger instead. On a
+  // phone it wraps (`styles/_phone.scss`).
+  &.ams-row__name {
+    @include bp.bp-narrow {
+      padding-block: 0;
+      line-height: var(--ctl-h-touch);
+    }
+
+    @include bp.bp-phone {
+      padding-block: var(--finger);
+      line-height: 1.55;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.ams-opener--text {
+  color: var(--accent-fg);
+  font-size: inherit;
+  font-weight: 700;
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  @media print {
+    color: inherit;
+  }
+}

@@ -12,6 +12,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -49,8 +50,9 @@ const HOURS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ value: Strin
  */
 @Component({
   selector: 'app-kitchen-meal-batches-list',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPager, AmsPill, AmsTable, AmsUseBy, MealBatchWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsTable, AmsUseBy, MealBatchWindow],
   template: `
+    <ams-page-frame>
     <ams-list-frame
       heading="الوجبات الجاهزة"
       testId="kmb"
@@ -69,27 +71,22 @@ const HOURS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ value: Strin
       (filtersOpened)="filtersOpen.set(true)"
       (listPicked)="list.set($event)"
       (retried)="batches.reload()"
+      (fitRows)="paging.fitTo($event)"
     >
-      @if (batches.hasValue()) {
-        <span listSummary>{{ number(servings()) }} حصة جاهزة للصرف</span>
-      }
+      <span listSummary>{{ batches.hasValue() ? number(servings()) + ' حصة جاهزة للصرف' : '—' }}</span>
       @if (canHandOut()) {
         <ams-button listCreate variant="primary" (click)="handOut(null)" data-testid="kmb-new">صرف وجبات</ams-button>
       }
-      <ams-table label="الوجبات الجاهزة" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-table label="الوجبات الجاهزة" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
         <ng-template amsCellTemplate="meal" let-row>
-          <div class="cell">
-            <strong>{{ row.mealNameAr ?? '—' }}</strong>
-            <span><bdi dir="ltr">{{ row.number }}</bdi></span>
-          </div>
+          <strong class="ams-row__name" [title]="row.mealNameAr ?? ''">{{ row.mealNameAr ?? '—' }}</strong>
+          <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
         </ng-template>
         <ng-template amsCellTemplate="remaining" let-row>
-          <div class="cell">
-            <div><b>{{ number(row.remaining) }}</b> من {{ number(row.produced) }}</div>
-            @if (row.inWarehouse > 0) {
-              <span>{{ number(row.inWarehouse) }} في المخازن</span>
-            }
-          </div>
+          <span class="ams-cell"><b>{{ number(row.remaining) }}</b> من {{ number(row.produced) }}</span>
+          @if (row.inWarehouse > 0) {
+            <span class="ams-row__sub">{{ number(row.inWarehouse) }} في المخازن</span>
+          }
         </ng-template>
         <ng-template amsCellTemplate="useBy" let-row>
           @if (row.status === 'Depleted') {
@@ -107,8 +104,9 @@ const HOURS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ value: Strin
           }
         </ng-template>
       </ams-table>
-      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" (pageChanged)="paging.changed($event)" />
+      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
     </ams-list-frame>
+    </ams-page-frame>
 
     <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="kmb-filters">
       <div class="fields">
@@ -153,7 +151,7 @@ export class MealBatchesList {
     this.all().filter((b) => this.picked().holds(b) && matchesSearch(this.search(), b.number, b.mealNameAr, b.lineNumber, b.lineNameAr)),
   );
   protected readonly empty = computed(() => (this.search() || this.mealId() || this.hours() ? 'لا توجد دفعات بهذا البحث.' : this.picked().empty));
-  protected readonly paging = new PagingQuery(() => [this.list(), this.search(), this.mealId(), this.hours()], { total: () => this.shown().length });
+  protected readonly paging = new PagingQuery(() => [this.list(), this.search(), this.mealId(), this.hours()], { total: () => this.shown().length, fit: true });
   protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
 
   /** The meals there are batches of, by the batches' own names; kept while a filter narrows the read. */

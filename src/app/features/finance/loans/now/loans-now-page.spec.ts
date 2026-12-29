@@ -77,8 +77,8 @@ describe('LoansNowPage', () => {
       }
     };
     await settle();
-    const row = (id: string) => el.querySelector<HTMLElement>(`tr[data-loan="LN_${id}"]`);
-    const order = () => [...el.querySelectorAll('tr[data-loan]')].map((r) => r.getAttribute('data-loan'));
+    const row = (id: string) => el.querySelector<HTMLElement>(`tr[data-row-id="${id}"]`);
+    const order = () => [...el.querySelectorAll('tr [data-loan]')].map((r) => r.getAttribute('data-loan'));
     const press = async (target: Element | null | undefined) => {
       (target?.querySelector('button') ?? (target as HTMLElement)).click();
       await settle();
@@ -132,14 +132,14 @@ describe('LoansNowPage', () => {
     held = [View];
     const { order, el } = await open();
     expect(order()).toHaveLength(5);
-    expect(el.querySelectorAll('[data-next], [data-testid="contact-toggle"], [data-testid="worklist-edit-borrower"], .pagehead__actions')).toHaveLength(0);
+    expect(el.querySelectorAll('[data-next], [data-testid="contact-toggle"], [data-testid="worklist-edit-borrower"], [data-testid="dash-collect"], [data-testid="now-new-loan"]')).toHaveLength(0);
   });
 
   it('a failed read says so, never an empty list', async () => {
     failing = true;
     const { el, order } = await open();
     expect(order()).toEqual([]);
-    expect(el.querySelector('[data-testid="now-empty"]')).toBeNull();
-    expect(el.querySelector('ams-empty')).not.toBeNull();
+    expect(el.querySelector('[data-testid="now-none"]')).toBeNull();
+    expect(el.querySelector('[data-testid="now-error"]')).not.toBeNull();
   });
 });

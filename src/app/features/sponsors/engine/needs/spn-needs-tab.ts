@@ -8,108 +8,132 @@ import { openOnNewParam } from '@core/router/new-param';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnNeedSummary, SpnPendingItem } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { formatDateOnly } from '@util/date';
 import { PagingQuery } from '@core/paging/paging-query';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
+import { checkedOf } from '@util/dom';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { queryValue, useOpenParam } from '../spn-open-param';
 import { httpError, needStatusVariant, options, recipientText, spnLabel } from '../spn-shared';
+import { SpnRecipientName } from '../spn-recipient-name';
 import { SpnLookupPicker } from '../spn-lookup-picker';
 import { SpnSearches } from '../spn-searches';
 import { SpnNeedForm } from './spn-need-form';
 import { SpnNeedWindow } from './spn-need-window';
 
-/** SPN «الاحتياجات» (`/api/spn/needs`): the decisions waiting for the caller, the needs list, the form and the need window. */
+/** SPN «الاحتياجات» (`/api/spn/needs`): the needs list, the form and the need window. The decisions waiting for the caller
+ * («بانتظار التفعيل») are its second ready list, there while something waits. */
 @Component({
   selector: 'app-spn-needs-tab',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnLookupPicker, SpnNeedForm, SpnNeedWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnLookupPicker, SpnNeedForm, SpnNeedWindow, SpnRecipientName],
   template: `
-    @if (canActivatePending() && pending.value()?.length) {
-      <ams-card heading="بانتظار التفعيل">
+    <ams-page-frame>
+    <ams-list-frame
+      heading="الاحتياجات"
+      testId="spn-needs"
+      searchLabel="بحث"
+      searchPlaceholder="الرقم، العنوان، المستفيد"
+      [search]="search() ?? ''"
+      (searchTyped)="setSearch($event)"
+      [lists]="lists()"
+      (listPicked)="pickedList.set($event)"
+      [hasFilters]="true"
+      [filtersChosen]="filtersChosen()"
+      [loading]="!onWaiting() && loading()"
+      [failed]="!onWaiting() && !!list.error()"
+      [rowCount]="onWaiting() ? waiting().length : (list.value()?.items?.length ?? 0)"
+      errorMessage="تعذّر تحميل الاحتياجات."
+      emptyTitle="لا احتياجات مطابقة."
+      (filtersOpened)="filtersOpen.set(true)"
+      (retried)="list.reload()"
+      (fitRows)="paging.fitTo($event)"
+    >
+      @if (canManage()) {
+        <ams-button listCreate variant="primary" (click)="openCreate()" data-testid="spn-need-new">احتياج جديد</ams-button>
+      }
+      @if (onWaiting()) {
         <ams-table
+          class="even"
           data-testid="spn-pending"
           label="بانتظار التفعيل"
+          [asList]="true"
           [stack]="true"
           [customizable]="false"
           [columns]="pendingColumns"
-          [rows]="pending.value() ?? []"
+          [rows]="waiting()"
           [rowId]="pendingId"
           [cellText]="pendingText"
           (rowClicked)="open.show($event.needId)"
         >
-          <ng-template amsCellTemplate="need" let-row><span dir="ltr">{{ row.needNumber }}</span> {{ row.titleAr }}</ng-template>
+          <ng-template amsCellTemplate="need" let-row>
+            <span class="ams-row__name" [title]="row.titleAr">{{ row.titleAr }}</span>
+            <span class="ams-row__sub"><bdi dir="ltr">{{ row.needNumber }}</bdi></span>
+          </ng-template>
           <ng-template amsCellTemplate="actions" let-row>
-            <span class="btnrow">
-              @if (row.canDecide) {
-                <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="$event.stopPropagation(); decide(row, true)" (keydown.enter)="$event.stopPropagation()">{{ row.costId ? 'تطبيق' : 'تفعيل' }}</ams-button>
-                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="$event.stopPropagation(); refusing.set(row)" (keydown.enter)="$event.stopPropagation()">{{ row.costId ? 'سحب' : 'إرجاع' }}</ams-button>
-              }
-            </span>
+            @if (row.canDecide) {
+              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="$event.stopPropagation(); decide(row, true)" (keydown.enter)="$event.stopPropagation()">{{ row.costId ? 'تطبيق' : 'تفعيل' }}</ams-button>
+              <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="$event.stopPropagation(); refusing.set(row)" (keydown.enter)="$event.stopPropagation()">{{ row.costId ? 'سحب' : 'إرجاع' }}</ams-button>
+            }
           </ng-template>
         </ams-table>
-      </ams-card>
-    }
+      } @else {
+      <ams-paged-table
+        data-testid="spn-needs"
+        label="الاحتياجات"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [columns]="columns"
+        [rows]="list.value()?.items ?? []"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [fitSize]="paging.fitSize()"
+        [fitting]="paging.fitting()"
+        [totalCount]="list.value()?.totalCount ?? 0"
+        (pageChanged)="paging.changed($event)"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        (rowClicked)="open.show($event.id)"
+      >
+        <ng-template amsCellTemplate="title" let-row>
+          <span class="ams-row__name" [title]="row.titleAr">{{ row.titleAr }}</span>
+          <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
+        </ng-template>
+        <ng-template amsCellTemplate="family" let-row>
+          <span class="ams-cell" [title]="cellText(row, 'family')"><app-spn-recipient-name [of]="row.recipient" /></span>
+          @if (row.beneficiaryNameAr) { <span class="ams-row__sub" [title]="row.beneficiaryNameAr">{{ row.beneficiaryNameAr }}</span> }
+        </ng-template>
+        <ng-template amsCellTemplate="kind" let-row>
+          <span class="ams-cell">{{ cellText(row, 'kind') }}</span>
+          <span class="ams-row__sub">{{ label('spnNature', row.nature) }}</span>
+        </ng-template>
+        <ng-template amsCellTemplate="sponsorship" let-row>
+          @if (row.sponsorshipNumber) { <bdi dir="ltr">{{ row.sponsorshipNumber }}</bdi> } @else { — }
+        </ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="statusVariant(row.status)">{{ label('spnNeedStatus', row.status) }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+      }
+    </ams-list-frame>
+    </ams-page-frame>
 
-    <ams-card class="board" [flush]="true">
-      <div class="toolbar">
-        <ams-field label="بحث" placeholder="الرقم، العنوان، المستفيد" [value]="search()" (valueChange)="setSearch($event)" />
+    <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="spn-needs-filters">
+      <div class="grid2">
         <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
         <ams-field kind="select" label="الطبيعة" [options]="natureOptions" [value]="nature()" (valueChange)="nature.set($event)" />
-        <app-spn-lookup-picker label="مستفيد كفيل" [search]="searches.sponsor" [(value)]="supplierId" [(selectedLabel)]="supplierLabel" data-testid="spn-needs-recipient-sponsor" />
-        <label class="check"><input type="checkbox" [checked]="unassigned()" (change)="unassigned.set($any($event.target).checked)" /> بلا كفيل فقط</label>
-        <span class="spacer"></span>
-        @if (canManage()) {
-          <ams-button variant="primary" (click)="openCreate()" data-testid="spn-need-new">احتياج جديد</ams-button>
-        }
+        <app-spn-lookup-picker class="full" label="مستفيد كفيل" [search]="searches.sponsor" [(value)]="supplierId" [(selectedLabel)]="supplierLabel" data-testid="spn-needs-recipient-sponsor" />
+        <label class="check"><input type="checkbox" [checked]="unassigned()" (change)="unassigned.set(checkedOf($event))" /> بلا كفيل فقط</label>
       </div>
-
-      <div class="rows" amsFitRows [rowHeight]="56" [reserve]="150" (fitRows)="fitSize.set($event)">
-        @if (list.value(); as l) {
-          @if (l.items.length) {
-            <ams-paged-table
-              data-testid="spn-needs"
-              label="الاحتياجات"
-              [stack]="true"
-              [customizable]="false"
-              [columns]="columns"
-              [rows]="l.items"
-              [page]="paging.page()"
-              [pageSize]="paging.pageSize()"
-              [fitSize]="paging.fitSize()"
-              [fitting]="paging.fitting()"
-              [totalCount]="l.totalCount"
-              (pageChanged)="paging.changed($event)"
-              [rowId]="rowId"
-              [cellText]="cellText"
-              (rowClicked)="open.show($event.id)"
-            >
-              <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
-              <ng-template amsCellTemplate="sponsorship" let-row>
-                @if (row.sponsorshipNumber) { <span dir="ltr">{{ row.sponsorshipNumber }}</span> } @else { — }
-              </ng-template>
-              <ng-template amsCellTemplate="status" let-row>
-                <ams-pill [variant]="statusVariant(row.status)">{{ label('spnNeedStatus', row.status) }}</ams-pill>
-              </ng-template>
-            </ams-paged-table>
-          } @else {
-            <ams-empty message="لا احتياجات مطابقة." />
-          }
-        } @else if (list.error()) {
-          <p class="error" role="alert">تعذّر تحميل الاحتياجات. <button class="linkbtn" (click)="list.reload()">إعادة المحاولة</button></p>
-        } @else {
-          <div class="loading">جارٍ التحميل…</div>
-        }
-      </div>
-    </ams-card>
-
+    </ams-dialog>
     <app-spn-need-form [(open)]="formOpen" [needId]="formNeedId()" [presetFamilyId]="presetFamily" (saved)="afterSave($event)" />
     <app-spn-need-window [open]="!!open.id()" (openChange)="!$event && open.close()" [needId]="open.id()" (changed)="refresh()" (edit)="editNeed($event)" />
     <ams-reason-dialog [open]="!!refusing()" (openChange)="!$event && refusing.set(null)" [title]="refusing()?.costId ? 'سحب التكلفة المقترحة' : 'إرجاع الاحتياج'" fieldLabel="السبب" confirmLabel="تأكيد" (confirmed)="refuse($event)" />
@@ -151,20 +175,21 @@ export class SpnNeedsTab {
     familyId: this.presetFamily,
     supplierId: this.supplierId(),
   }));
-  protected readonly fitSize = signal<number | null>(null);
-  protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: () => this.fitSize() });
+  protected readonly checkedOf = checkedOf;
+  protected readonly filtersOpen = signal(false);
+  protected readonly filtersChosen = computed(() => [this.status(), this.nature(), this.unassigned(), this.supplierId()].filter(Boolean).length);
+  protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: true });
   protected readonly list = safeRxResource({
     params: () => (this.paging.sizeReady() ? { ...this.filters(), ...this.paging.params() } : undefined),
     stream: ({ params }) => this.api.needs(params),
   });
 
+  protected readonly loading = computed(() => this.list.isLoading() || !this.paging.sizeReady());
+
   protected readonly columns: readonly TableColumn[] = [
-    { key: 'number', label: 'الرقم', stackRole: 'end' },
     { key: 'title', label: 'العنوان', stackRole: 'main' },
     { key: 'family', label: 'المستفيد' },
-    { key: 'person', label: 'الفرد', hideAt: 'drawer' },
     { key: 'kind', label: 'النوع', hideAt: 'tablet' },
-    { key: 'nature', label: 'الطبيعة', hideAt: 'drawer' },
     { key: 'due', label: 'الاستحقاق', hideAt: 'tablet' },
     { key: 'amount', label: 'التكلفة', numeric: true },
     { key: 'sponsorship', label: 'الكفالة', hideAt: 'tablet' },
@@ -173,18 +198,12 @@ export class SpnNeedsTab {
   protected readonly rowId = (r: SpnNeedSummary): string => r.id;
   protected readonly cellText = (r: SpnNeedSummary, key: string): string => {
     switch (key) {
-      case 'number':
-        return r.number;
       case 'title':
         return r.titleAr;
       case 'family':
         return recipientText(r.recipient);
-      case 'person':
-        return r.beneficiaryNameAr ?? '—';
       case 'kind':
         return spnLabel('spnNeedKind', r.kind) + (r.durationNameAr ? ` (${r.durationNameAr})` : '');
-      case 'nature':
-        return spnLabel('spnNature', r.nature);
       case 'due':
         return formatDateOnly(r.dueDate);
       case 'amount':
@@ -224,6 +243,18 @@ export class SpnNeedsTab {
     }
   };
   protected readonly pending = safeRxResource({ params: () => ({ on: this.canActivatePending() }), stream: () => this.api.pending() });
+  /** What waits for the caller, all of it: this list has no pages. */
+  protected readonly waiting = computed<readonly SpnPendingItem[]>(() => (this.canActivatePending() ? (this.pending.value() ?? []) : []));
+  protected readonly pickedList = signal<'all' | 'waiting'>('all');
+  protected readonly onWaiting = computed(() => this.pickedList() === 'waiting' && this.waiting().length > 0);
+  protected readonly lists = computed<readonly ReadyList<'all' | 'waiting'>[]>(() =>
+    this.waiting().length
+      ? [
+          { key: 'all', label: 'الكل', count: this.list.value()?.totalCount ?? null, on: !this.onWaiting() },
+          { key: 'waiting', label: 'بانتظار التفعيل', count: this.waiting().length, on: this.onWaiting() },
+        ]
+      : [],
+  );
 
   protected readonly formOpen = signal(false);
   protected readonly formNeedId = signal<string | null>(null);

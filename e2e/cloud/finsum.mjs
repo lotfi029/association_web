@@ -220,7 +220,7 @@ async function periods(s, name) {
 
 async function fundWindow(s, name, answer) {
   const { page } = s;
-  await page.locator(`${VIEW} .ams-name__open`).first().click();
+  await page.locator(`${VIEW} .ams-name .ams-opener`).first().click();
   const win = page.locator('[data-testid="drawer-window"]').filter({ hasText: answer.funds[0].fundNameAr }).first();
   const opened = await win.waitFor({ timeout: 15000 }).then(() => true, () => false);
   await settled(page);
@@ -251,12 +251,12 @@ async function paper(s, name, answer) {
     const visible = (e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0;
     const seen = (selector) => [...document.querySelectorAll(selector)].filter(visible);
     // A sorted column's title and a record's name are buttons on screen and plain words on paper.
-    const pressed = seen('button, a').filter((b) => !b.matches('.ams-sort, .ams-name__open'));
+    const pressed = seen('button, a').filter((b) => !b.matches('.ams-sort, .ams-name .ams-opener'));
     return {
       printed: window.__printed,
       tables: seen(`${view} table`).length,
       titles: [...document.querySelectorAll(`${view} th`)].map((th) => seen('.ams-sort').some((b) => th.contains(b)) || !th.querySelector('button')).every(Boolean),
-      names: seen(`${view} tbody td:first-child .ams-name > :first-child`).length,
+      names: seen(`${view} tbody td:first-child .ams-name`).length,
       notes: seen(`${view} [data-testid="report-summary"]`).length,
       heading: seen('.ams-print__title').length,
       buttons: pressed.map((b) => b.textContent.trim()).slice(0, 5),

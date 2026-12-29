@@ -35,7 +35,7 @@
 }
 
 .ams-date__title {
-  height: var(--ctl-h-row);
+  height: var(--ctl-h-auto);
   padding: 0 var(--s3);
   font-weight: 700;
   color: var(--heading);
@@ -48,8 +48,8 @@
 }
 
 .ams-date__nav {
-  width: var(--ctl-h-row);
-  height: var(--ctl-h-row);
+  width: var(--ctl-h-auto);
+  height: var(--ctl-h-auto);
   border-color: var(--border);
   color: var(--text-2);
   display: inline-flex;
@@ -72,14 +72,14 @@
 .ams-date__wd {
   text-align: center;
   font-size: var(--fs-label);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-3);
   padding-block: 4px;
 }
 
 .ams-date__day,
 .ams-date__month {
-  height: var(--ctl-h);
+  height: var(--ctl-h-auto);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 
@@ -108,7 +108,7 @@
 .ams-date__day--today {
   border-color: var(--accent);
   color: var(--accent-fg);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .ams-date__day--sel {

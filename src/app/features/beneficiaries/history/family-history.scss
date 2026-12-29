@@ -34,26 +34,8 @@
 
 // LR W4: the category filter and the «الإعارة» tag.
 .history-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
+  display: block;
   margin-bottom: var(--s3);
-
-  button {
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    padding: var(--s1) var(--s3);
-    font: inherit;
-    font-size: var(--fs-sm);
-    cursor: pointer;
-
-    &.is-on {
-      border-color: var(--accent);
-      color: var(--accent);
-      font-weight: 600;
-    }
-  }
 }
 
 .history-cat {

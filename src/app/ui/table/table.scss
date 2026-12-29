@@ -36,32 +36,103 @@
   }
 }
 
-.ams-popwrap {
-  position: relative;
+// Over cards on a wide window the button of the columns stands beside them: a line of its own would take the room of a row.
+// (`!important`: the page frame lays out whatever is around a part that scrolls.)
+@media (min-width: 901px) {
+  .ams-table-shell--beside:not(:has(> .ams-table-shell__selbar, > .ams-table-shell__toolbar > [amsTableToolbar])) {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch;
+
+    > .ams-table-shell__toolbar {
+      order: 1;
+      flex: none;
+      align-self: flex-start;
+      padding: var(--s3);
+      border: 0;
+    }
+
+    > :not(.ams-table-shell__toolbar) {
+      flex: 1;
+      min-width: 0;
+    }
+  }
 }
 
+// What names a row keeps the room of a few words, or of a number and a date; the least important columns go first (`dropsColumns`).
+@media (min-width: 901px) {
+  .ams-col--names {
+    min-width: 196px;
+  }
+}
+@media (min-width: 1181px) {
+  .ams-col--names {
+    min-width: 232px;
+  }
+}
+
+// Closer columns, before the table is cards (a report, whose columns all stay).
+.ams-table-shell--close :is(th, td):not(:first-child) {
+  padding-inline-start: var(--s2);
+}
+.ams-table-shell--close :is(th, td):not(:last-child) {
+  padding-inline-end: var(--s2);
+}
+
+// The button of the columns stands in the last title's cell, at the end of the row (`position: sticky` makes the cell its frame). The numbers under
+// that title keep its edge.
+.ams-td--tools.ams-td--tools {
+  padding-inline-end: calc(var(--ctl-h) + var(--s4));
+}
+
+.ams-th--tools.ams-th--tools {
+  padding-inline-end: calc(var(--ctl-h) + var(--s4));
+
+  &:has(.ams-pop) {
+    z-index: var(--z-over); // its list opens over the pager and the bars around the table
+  }
+
+  .ams-popwrap {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: var(--s2);
+    display: flex;
+    align-items: center;
+  }
+
+  .ams-pop {
+    color: var(--text);
+    font-weight: 400;
+  }
+}
+
+// Placed on the screen by `useFixedPopup`: a list with few rows would cut it off.
 .ams-pop {
-  position: absolute;
-  z-index: var(--z-pop);
-  inset-inline-end: 0;
-  top: calc(100% + 4px);
+  position: fixed;
+  z-index: var(--z-over);
+  top: 0;
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--s4));
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-card);
   box-shadow: var(--shadow-pop);
   padding: var(--s2);
-  min-width: 200px;
-  // R3, six-more #4: clamp near the screen edge rather than overflow.
-  max-width: min(280px, calc(100vw - var(--s5) * 2));
 
   &__item {
     display: flex;
     align-items: center;
     gap: var(--s3);
+    min-height: var(--ctl-h-menu);
     padding: var(--s2) var(--s3);
     border-radius: 6px;
     font-size: var(--fs-sm);
     cursor: pointer;
+
+    @include bp.bp-narrow {
+      min-height: var(--ctl-h-touch);
+    }
 
     &:hover {
       background: var(--hover);
@@ -76,10 +147,10 @@
 table {
   border-collapse: collapse;
   width: 100%;
-  min-width: 760px;
+  min-width: min(760px, var(--columns, 7) * 110px); // with less room it is cards (`fitWidth`)
 }
 
-// Design v2 table: head 42px, 12/700 in --th-fg on --th-bg with a --th-bd rule; rows 56px, hover --row-hover.
+// Design v2 table: head 44px, 12/700 in --th-fg on --th-bg with a --th-bd rule; rows 56px, hover --row-hover.
 // Outer columns 24px padding, inner 16px.
 th,
 td {
@@ -104,7 +175,7 @@ th {
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--th-fg);
-  height: 42px;
+  height: var(--ctl-h-touch);
   background: var(--th-bg);
   border-bottom-color: var(--th-bd);
   position: sticky;
@@ -113,13 +184,25 @@ th {
   white-space: nowrap;
 }
 
+// The cell that names its row looks like the others.
+tbody th {
+  position: static;
+  height: 56px;
+  background: none;
+  border-bottom-color: var(--border);
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  white-space: normal;
+}
+
 // A sortable title: the whole title is the button. The mark of a title not in use is still text to read (--text-2 is
 // 5.35:1 on the head); --text-4 is not.
 .ams-sort {
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  min-height: 40px;
+  min-height: var(--ctl-h-touch);
   padding: 0;
   border: 0;
   background: none;
@@ -253,7 +336,7 @@ tfoot td {
   }
 }
 
-tbody tr:last-child td {
+tbody tr:last-child > * {
   border-bottom: 0;
 }
 
@@ -349,8 +432,12 @@ tbody tr:last-child td {
   color: var(--heading);
 }
 
+// Beside the name, and never past the card: a long word goes on to another line.
 .ams-stack-end {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 45%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .ams-stack-body {

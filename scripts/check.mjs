@@ -16,6 +16,7 @@ await runChecks({
     { name: 'English names', run: bash('nameen-gate.sh') },
     { name: 'resources', run: bash('resource-gate.sh') },
     { name: 'design system', run: bash('ds-gate.sh') },
+    { name: 'the design-system gate itself', run: ['node', '--test', 'scripts/ds-gate.test.mjs'] },
     { name: 'design-system page', run: node('ds-page-gate.mjs') },
     { name: 'removed inventory routes', run: node('inv3-route-gate.mjs') },
     { name: 'removed kitchen routes', run: node('kv2-route-gate.mjs') },
@@ -27,6 +28,8 @@ await runChecks({
     { name: 'lint', run: ng('lint') },
     { name: 'unit tests', run: ng('test', '--watch=false') },
     { name: 'build', run: ng('build', '--configuration', 'production') },
+    // Needs Playwright and its Chromium: npm ci --prefix e2e/cloud, or AMS_CHROMIUM_PATH (e2e/cloud/rules.mjs).
+    { name: 'design rules in a browser', run: ['node', 'e2e/cloud/rules.mjs'], needs: 'build' },
   ],
   ciOnly: ['the production image'],
 });

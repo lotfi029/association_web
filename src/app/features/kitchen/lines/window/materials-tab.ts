@@ -7,6 +7,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { enumLabel } from '@util/enum-labels';
 import { kitchenPill } from '../../shared/kitchen-pill';
 import { LineExtraRows } from './line-extra-rows';
@@ -23,7 +24,7 @@ const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purch
 /** «المواد»: what the line needs, its extra materials in rows, then its balance and its supply. */
 @Component({
   selector: 'app-kitchen-line-materials-pane',
-  imports: [AmsCard, AmsDate, AmsPill, LineExtraRows, LineNeeds, RouterLink],
+  imports: [AmsTableCards, AmsCard, AmsDate, AmsPill, LineExtraRows, LineNeeds, RouterLink],
   template: `
     @let c = store.card()!;
     @let d = store.detail()!;
@@ -34,7 +35,7 @@ const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purch
     @if (extras().length) {
       <ams-card heading="استهلاك المواد الإضافية">
         <div class="scroll">
-          <table class="mini" data-testid="line-extras">
+          <table amsCards class="mini" data-testid="line-extras">
             <thead><tr><th>الصنف</th><th>الوحدة</th><th>الحالة</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">مستهلك</th><th class="n">محتفظ به</th><th class="n">قيمة الاستهلاك</th></tr></thead>
             <tbody>
               @for (m of extras(); track m.itemId) {
@@ -60,7 +61,7 @@ const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purch
     <ams-card heading="رصيد المواد">
       <p class="muted">المستلم − المُرجَع − المستهلك − الهدر = المحتفظ به. صافي المنصرف = المستلم − المُرجَع.</p>
       <div class="scroll">
-        <table class="mini" data-testid="line-materials">
+        <table amsCards class="mini" data-testid="line-materials">
           <thead>
             <tr>
               <th>الصنف</th><th>الوحدة</th><th>الحالة</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">من المشترك</th><th class="n">مُرجَع</th>
@@ -98,7 +99,7 @@ const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purch
 
     @if (c.oneServing.length) {
       <ams-card heading="الحصة الواحدة">
-        <table class="mini" data-testid="line-one-serving">
+        <table amsCards class="mini" data-testid="line-one-serving">
           <thead><tr><th>الصنف</th><th class="n">في الوصفة</th><th class="n">الفعلي</th></tr></thead>
           <tbody>
             @for (m of c.oneServing; track m.itemId) {
@@ -115,7 +116,7 @@ const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purch
 
     <ams-card heading="التوريد">
       <div class="scroll">
-        <table class="mini" data-testid="line-supply">
+        <table amsCards class="mini" data-testid="line-supply">
           <thead><tr><th>النوع</th><th>الرقم</th><th>الحالة</th><th class="n">مرسل</th><th class="n">مستلم</th><th class="n">فاقد النقل</th><th class="n">قيمة الفاقد</th></tr></thead>
           <tbody>
             @for (s of c.supply; track $index) {
@@ -137,7 +138,7 @@ const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purch
       @if (d.materialRequests.length) {
         <h3 class="sechead">طلبات المواد</h3>
         <div class="scroll">
-          <table class="mini" data-testid="line-material-requests">
+          <table amsCards class="mini" data-testid="line-material-requests">
             <thead><tr><th>الطلب</th><th>الحالة</th><th>التحويل</th><th>أمر الشراء</th><th>مطلوب قبل</th></tr></thead>
             <tbody>
               @for (r of d.materialRequests; track r.id) {
@@ -165,7 +166,7 @@ const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purch
     @if (d.movements.length) {
       <ams-card heading="حركات المواد">
         <div class="scroll">
-          <table class="mini" data-testid="line-movements">
+          <table amsCards class="mini" data-testid="line-movements">
             <thead><tr><th>الوقت</th><th>الصنف</th><th>الحركة</th><th class="n">الكمية</th><th class="n">القيمة</th><th>المستند</th></tr></thead>
             <tbody>
               @for (m of d.movements; track m.id) {

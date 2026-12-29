@@ -193,7 +193,7 @@ describe('ams-report-shell (UIA-R)', () => {
     it('a title sorts its own table and no other, and the address counts the tables of the whole report', async () => {
       const { el, host, render } = open();
       const press = async (key: string, table: number) => {
-        [...section(el, key).querySelectorAll('ams-table')][table].querySelectorAll<HTMLElement>('th button')[1].click();
+        [...section(el, key).querySelectorAll('ams-table')][table].querySelectorAll<HTMLElement>('th .ams-sort')[1].click();
         await render();
       };
       await press('made', 1);
@@ -547,7 +547,7 @@ describe('ams-report-shell (UIA-R)', () => {
       host.query.sort.set({ table: 0, key: 'name', descending: false });
       await render();
       expect(names(el)).toEqual(['زيت', 'أرز', 'سكر']);
-      expect(el.querySelector('th button, th[aria-sort]')).toBeNull();
+      expect(el.querySelector('th .ams-sort, th[aria-sort]')).toBeNull();
     });
 
     describe('of a paged report the server sorts', () => {
@@ -562,7 +562,7 @@ describe('ams-report-shell (UIA-R)', () => {
       it('the titles it sorts by show ↕, then ↑, then ↓; the others stay plain and the rows stay as they came', async () => {
         const { el, render } = served();
         expect(marks(el)).toEqual(['الصنف↕ none', 'المبلغ null']);
-        expect(title(el, 'المبلغ').querySelector('button')).toBeNull();
+        expect(title(el, 'المبلغ').querySelector('.ams-sort')).toBeNull();
         title(el, 'الصنف').querySelector('button')!.click();
         await render();
         expect(marks(el)).toEqual(['الصنف↑ ascending', 'المبلغ null']);
@@ -629,7 +629,7 @@ describe('ams-report-shell (UIA-R)', () => {
 
     it('a table that gives nothing to order by keeps plain titles', () => {
       const { el } = setup((h) => h.model.set(vm({ totalCount: undefined })));
-      expect(el.querySelector('th button, th[aria-sort]')).toBeNull();
+      expect(el.querySelector('th .ams-sort, th[aria-sort]')).toBeNull();
     });
 
     it('cards have no titles to press, so their rows are not sorted', async () => {

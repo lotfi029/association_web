@@ -9,6 +9,7 @@
   label {
     font-size: var(--fs-sm);
     font-weight: 500;
+    line-height: 20px; // with the gap under it 24px, which `.ams-field-line` counts on
     color: var(--text);
   }
 

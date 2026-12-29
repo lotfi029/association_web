@@ -10,7 +10,7 @@
   border: 1px solid var(--border-card);
   border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
-  padding: 20px var(--s5);
+  padding: var(--s4) var(--s5);
   color: var(--text);
   text-decoration: none;
 }
@@ -66,8 +66,8 @@ a.ams-stat:hover,
 }
 
 .ams-stat__icon {
-  width: 36px;
-  height: 36px;
+  width: var(--s7);
+  height: var(--s7);
   border-radius: var(--r-btn);
   display: grid;
   place-items: center;
@@ -104,18 +104,17 @@ a.ams-stat:hover,
 
 .ams-stat__value {
   display: flex;
+  flex-wrap: wrap; // a unit with no room goes under the figure
   align-items: baseline;
-  gap: 6px;
+  gap: var(--s1);
 
   b {
-    // R2W-FU7: a long money value («644,716.67 ج.م.») wraps inside its card at 390px instead of widening the page.
-    // WT: it breaks at the space before the currency first, never inside the number unless nothing else fits; the
-    // figure shrinks with its card (container width), so a narrow card keeps «634,400.00» whole.
+    // A long money value («644,716.67 ج.م.») shrinks with its card and stays on one line.
     min-width: 0;
-    overflow-wrap: break-word;
+    white-space: nowrap;
     color: var(--heading);
     font-size: var(--fs-page);
-    font-size: clamp(var(--fs-card), 10cqi, var(--fs-page));
+    font-size: clamp(var(--fs-label), 100cqi / (var(--letters, 17) * 0.56), var(--fs-page));
     font-weight: 700;
     letter-spacing: -0.025em;
     line-height: 1.2;

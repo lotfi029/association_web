@@ -57,7 +57,7 @@
     @for (l of d.linked ?? []; track l.id) {
       <p class="note banner" [attr.data-testid]="l.isWhole ? 'tx-part-of' : 'tx-rest-from'">
         {{ linkedText(d, l) }}
-        <button type="button" class="linkbtn" (click)="openDocument(l.id)"><bdi dir="ltr">{{ l.number }}</bdi></button>
+        <ams-opener (click)="openDocument(l.id)"><bdi dir="ltr">{{ l.number }}</bdi></ams-opener>
       </p>
     }
     @if (d.belowZeroConfirmedBy) {
@@ -95,7 +95,7 @@
       <p class="note note--danger banner banner--action" data-testid="needs-review-banner">
         <span>يحتاج مراجعة: {{ d.needsReviewReason || (waiting() ? 'راجع المستند قبل ترحيله.' : 'راجع المستند.') }}</span>
         @if (reviewStep()) {
-          <ams-button variant="secondary" size="sm" [disabled]="busy()" data-testid="tx-review" (click)="review()">تمت المراجعة</ams-button>
+          <ams-button variant="secondary" [disabled]="busy()" data-testid="tx-review" (click)="review()">تمت المراجعة</ams-button>
         }
       </p>
     }
@@ -176,7 +176,7 @@
           <div class="tx-step__head">
             <strong>{{ s.title }}</strong>
             @if (s.other; as other) {
-              <button type="button" class="linkbtn" [attr.data-testid]="other.link + '-link'" (click)="openDocument(other.id)"><bdi dir="ltr">{{ other.number }}</bdi></button>
+              <ams-opener [testId]="other.link + '-link'" (click)="openDocument(other.id)"><bdi dir="ltr">{{ other.number }}</bdi></ams-opener>
             }
           </div>
           @if (s.by || s.atUtc) {
@@ -201,9 +201,9 @@
       }
     </ol>
 
-    <button type="button" class="linkbtn tx-history-toggle" data-testid="history-toggle" [attr.aria-expanded]="showHistory()" (click)="showHistory.set(!showHistory())">
-      {{ showHistory() ? 'إخفاء سجل التغييرات' : 'عرض سجل التغييرات' }}
-    </button>
+    <p class="tx-history-toggle">
+      <ams-opener testId="history-toggle" [expanded]="showHistory()" (click)="showHistory.set(!showHistory())">{{ showHistory() ? 'إخفاء سجل التغييرات' : 'عرض سجل التغييرات' }}</ams-opener>
+    </p>
     @if (showHistory()) {
       <div class="table-wrap" data-testid="transaction-history" tabindex="0" role="region" aria-label="سجل التغييرات">
         <table class="lines">
@@ -239,7 +239,7 @@
   }
 
   @if (d(); as d) {
-    <div amsDrawerFoot class="tx-foot" data-testid="tx-actions">
+    <div amsDrawerFoot class="tx-foot" [class.tx-foot--page]="onPage" data-testid="tx-actions">
       @if (error(); as msg) {
         <p class="inline-error tx-foot__line" data-testid="transaction-error" role="alert">{{ msg }}</p>
       }

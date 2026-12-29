@@ -10,6 +10,12 @@
   gap: var(--s2);
 }
 
+// A place with nothing in it takes no gap of its row: what stands before it ends at the page's edge.
+.ams-list__create:empty,
+.ams-list__actions:not(:has(> :not(:empty))) {
+  display: none;
+}
+
 .ams-list__head {
   flex-wrap: wrap;
   justify-content: space-between;
@@ -19,6 +25,20 @@
   h1 {
     font-size: var(--fs-page);
     line-height: 1.4;
+  }
+}
+
+// The way to the module's settings, beside the buttons.
+.ams-list__aside {
+  margin-inline-start: auto;
+}
+.ams-list__head:has(> .ams-list__aside) > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+
+  // A long line under the title wraps in its place, and moves no button.
+  &:has(.ams-list__summary > *) {
+    flex-basis: 280px;
   }
 }
 
@@ -54,7 +74,7 @@
 
   input {
     width: 100%;
-    height: 50px;
+    height: var(--ctl-h);
     padding: 0 var(--s8);
     border: 1px solid var(--border-2);
     border-radius: var(--r-card);
@@ -86,7 +106,7 @@
 }
 
 .ams-list__filter {
-  height: 50px;
+  height: var(--ctl-h);
   padding: 0 var(--s4);
   border-radius: var(--r-card);
 
@@ -130,6 +150,10 @@
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
+
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
 }
 
 // The rows' own corners follow the card's (its border is 1px).
@@ -140,6 +164,11 @@
   &:last-child {
     border-radius: calc(var(--r-card) - 1px);
   }
+}
+
+// The figures of a phone, over the rows in their card.
+.ams-list__rolls:not(:empty) {
+  padding: var(--s4) var(--s4) 0;
 }
 
 .ams-list__none {
@@ -161,7 +190,7 @@
 
 @include bp.bp-phone {
   .ams-list__filter {
-    width: 50px;
+    width: var(--ctl-h-touch);
     padding: 0;
   }
 
@@ -172,10 +201,6 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-
-  .ams-list__pick {
-    height: var(--ctl-h-touch);
   }
 }
 

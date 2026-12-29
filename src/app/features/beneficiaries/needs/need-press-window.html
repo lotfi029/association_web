@@ -11,7 +11,7 @@
               <span class="press-done__name">{{ docName(m.doc.docType) }} <bdi dir="ltr">{{ m.doc.number }}</bdi> · {{ families(m.doc.needIds) }}</span>
               <ams-pill [variant]="m.doc.status === 'Draft' ? 'warning' : 'success'">{{ madeState(m) }}</ams-pill>
               @if (mayOpen(m.doc)) {
-                <ams-button variant="ghost" size="sm" (click)="openDocument(m.doc)" data-testid="press-open">فتح</ams-button>
+                <ams-button variant="ghost" (click)="openDocument(m.doc)" data-testid="press-open">فتح</ams-button>
               }
               @if (m.problem) {
                 <small class="press-why" role="alert">بقي المستند مسودة: {{ m.problem }}</small>
@@ -72,33 +72,14 @@
                 <small class="press-why" role="status" data-testid="press-account-kept">يُصرف من {{ r.plan.accountNameAr }} حتى تختار حسابًا غيره.</small>
               }
             } @else {
-              <table class="press-table">
-                <thead>
-                  <tr>
-                    <th scope="col">الصنف</th>
-                    <th scope="col">{{ buying() ? 'الناقص' : 'الكمية' }}</th>
-                    @if (!buying()) {
-                      <th scope="col">المتاح قبل</th>
-                      <th scope="col">بعد</th>
-                    }
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (l of r.plan.lines; track $index) {
-                    <tr>
-                      <td>
-                        {{ needOf(l.needId)?.itemNameAr }}
-                        <small class="muted"><bdi dir="ltr">{{ needOf(l.needId)?.number }}</bdi></small>
-                      </td>
-                      <td>{{ quantity(l.qty, needOf(l.needId)) }}</td>
-                      @if (!buying()) {
-                        <td>{{ quantity(l.before, needOf(l.needId)) }}</td>
-                        <td>{{ quantity(l.after, needOf(l.needId)) }}</td>
-                      }
-                    </tr>
-                  }
-                </tbody>
-              </table>
+              <div class="ams-table-list">
+                <ams-table label="الأصناف" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="lineColumns()" [rows]="r.plan.lines ?? []" [rowId]="lineId" [cellText]="lineText">
+                  <ng-template amsCellTemplate="item" let-l>
+                    <span class="ams-cell" [title]="needOf(l.needId)?.itemNameAr ?? ''">{{ needOf(l.needId)?.itemNameAr }}</span>
+                    <span class="ams-row__sub"><bdi dir="ltr">{{ needOf(l.needId)?.number }}</bdi></span>
+                  </ng-template>
+                </ams-table>
+              </div>
               <label class="press-field">
                 <span>المخزن</span>
                 <select class="ams-field" [disabled]="stage() === 'running' || refreshing()" (change)="chooseWarehouse(needIds(r.plan), $event)" data-testid="press-warehouse">

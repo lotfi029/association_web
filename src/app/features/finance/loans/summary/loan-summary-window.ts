@@ -5,8 +5,9 @@ import { drawerParam } from '@core/router/drawer-param';
 import type { LoanDashboard, LoanGroupRow } from '@data/finance/models/loan.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { AmsDrawer } from '@ui/drawer/drawer';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { safeHttpResource } from '@util/safe-resource';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
@@ -20,6 +21,18 @@ const TABS: readonly TabItem[] = [
   { id: 'fund', label: 'صندوق القرض' },
 ];
 
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'name', label: 'الاسم' },
+  { key: 'count', label: 'القروض', numeric: true },
+  { key: 'funding', label: 'التمويل', numeric: true },
+  { key: 'netDue', label: 'المستحق', numeric: true },
+  { key: 'collected', label: 'المحصل', numeric: true },
+  { key: 'remaining', label: 'المتبقي', numeric: true },
+  { key: 'rate', label: 'الإنجاز', numeric: true },
+  { key: 'required', label: 'مطلوب الشهر', numeric: true },
+  { key: 'late', label: 'متأخرة', numeric: true },
+];
+
 /**
  * «ملخص القروض»: what the old loans board summed up, in the side window over «القروض» (`?summary=<tab>`). Four figures, the
  * loans by centre, village and project (`GET /api/finance/loans/dashboard`, `Finance.Loans.View`), and the loan fund
@@ -28,7 +41,7 @@ const TABS: readonly TabItem[] = [
  */
 @Component({
   selector: 'app-loan-summary-window',
-  imports: [AmsDrawer, AmsEmpty, AmsStatCard, AmsTabs, LoanFundSummaryView],
+  imports: [AmsCellTemplateDirective, AmsDrawer, AmsLoadError, AmsLoading, AmsStatCard, AmsTable, AmsTabs, LoanFundSummaryView],
   templateUrl: './loan-summary-window.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-summary-window.scss'],
 })
@@ -71,8 +84,42 @@ export class LoanSummaryWindow {
     return tab === 'village' ? d.byVillage : tab === 'project' ? d.byProject : d.byCenter;
   });
   /** The groups' total line: the API's own sums, and the two counts it gives per group only. */
-  protected readonly counts = computed(() => ({
-    loans: this.groups().reduce((n, g) => n + g.count, 0),
-    late: this.groups().reduce((n, g) => n + g.late, 0),
-  }));
+  protected readonly totals = computed((): Readonly<Record<string, string>> => {
+    const d = this.d();
+    if (!d) return {};
+    const sum = (of: (g: LoanGroupRow) => number): string => String(this.groups().reduce((n, g) => n + of(g), 0));
+    return {
+      name: 'الإجمالي',
+      count: sum((g) => g.count),
+      funding: money(d.overall.funding),
+      netDue: money(d.overall.netDue),
+      collected: money(d.overall.collected),
+      remaining: money(d.overall.remaining),
+      rate: percent(d.overall.collectionRate),
+      required: money(d.month.amountRequired),
+      late: sum((g) => g.late),
+    };
+  });
+  protected readonly columns = COLUMNS;
+  protected readonly rowId = (g: LoanGroupRow): string => g.id;
+  protected readonly cellText = (g: LoanGroupRow, key: string): string => {
+    switch (key) {
+      case 'name':
+        return g.nameAr;
+      case 'count':
+        return String(g.count);
+      case 'funding':
+        return money(g.funding);
+      case 'netDue':
+        return money(g.netDue);
+      case 'collected':
+        return money(g.collected);
+      case 'remaining':
+        return money(g.remaining);
+      case 'required':
+        return money(g.requiredThisMonth);
+      default:
+        return '';
+    }
+  };
 }

@@ -38,6 +38,32 @@ describe('app-hub-side', () => {
     expect(report.hasAttribute('data-side-tab')).toBe(false);
   });
 
+  it('folded: one button that names the open section and opens the list, search and all; a choice or Escape closes it', () => {
+    @Component({ imports: [HubSide], template: `<app-hub-side [groups]="groups" active="gov" [searchable]="true" [folds]="true" [folded]="true" (picked)="picked = $event.id" />` })
+    class Folded {
+      readonly groups = GROUPS;
+      picked = '';
+    }
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Folded);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="side-fold"]')!;
+    const press = (target: HTMLElement) => (target.click(), fixture.detectChanges());
+    expect(button.textContent!.replace(/\s+/g, ' ').trim()).toBe('القسمالمحافظات');
+    expect(el.querySelector('nav, select')).toBeNull();
+    press(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(el.querySelector('nav input[type="search"]')).not.toBeNull();
+    press(el.querySelector<HTMLElement>('[data-tab-id="ct"]')!);
+    expect(fixture.componentInstance.picked).toBe('ct');
+    expect(el.querySelector('nav')).toBeNull();
+    press(button);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(el.querySelector('nav')).toBeNull();
+  });
+
   it('the search finds a section by its name or by a value inside it, and shows that value under the name', () => {
     @Component({ imports: [HubSide], template: `<app-hub-side [groups]="groups" [searchable]="true" (searchFocused)="asked = asked + 1" />` })
     class Searchable {

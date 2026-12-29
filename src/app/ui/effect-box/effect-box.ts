@@ -61,7 +61,7 @@ export interface EffectFigure {
     }
     .ams-effect__fig {
       display: grid;
-      gap: 2px;
+      gap: var(--s1);
     }
     .ams-effect__fig dt {
       font-size: var(--fs-label);

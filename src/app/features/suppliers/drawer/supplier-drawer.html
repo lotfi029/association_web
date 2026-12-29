@@ -20,7 +20,7 @@
                 }}</ams-pill>
               </dd>
               <dt>الهاتف</dt>
-              <dd dir="ltr">{{ d.phone || '—' }}</dd>
+              <dd><bdi dir="ltr">{{ d.phone || '—' }}</bdi></dd>
               <dt>البريد</dt>
               <dd>{{ d.email || '—' }}</dd>
               <dt>العنوان</dt>
@@ -40,14 +40,13 @@
             </dl>
             <div class="form-actions">
               @if (permissions.has(SuppliersPermissions.Suppliers.Update)) {
-                <ams-button variant="secondary" size="sm" (click)="startEditInfo()"
+                <ams-button variant="secondary" (click)="startEditInfo()"
                   >تعديل</ams-button
                 >
               }
               @if (permissions.has(SuppliersPermissions.Suppliers.ChangeStatus)) {
                 <ams-button
                   variant="ghost"
-                  size="sm"
                   [disabled]="togglingActive()"
                   (click)="toggleActive()"
                 >
@@ -104,10 +103,10 @@
               <p class="inline-error">{{ msg }}</p>
             }
             <div class="form-actions">
-              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()"
+              <ams-button variant="primary" [disabled]="savingInfo()" (click)="saveInfo()"
                 >حفظ</ams-button
               >
-              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)"
+              <ams-button variant="ghost" (click)="editingInfo.set(false)"
                 >إلغاء</ams-button
               >
             </div>
@@ -126,7 +125,7 @@
                   <div>
                     <b>{{ productName(item.productId) }}</b>
                     <span class="meta">
-                      {{ item.supplierSku ? 'كود المورد ' + item.supplierSku + ' · ' : '' }}
+                      @if (item.supplierSku) { كود المورد <bdi dir="ltr">{{ item.supplierSku }}</bdi> · }
                       {{
                         item.lastKnownUnitValue !== null
                           ? 'آخر قيمة ' + item.lastKnownUnitValue
@@ -142,7 +141,6 @@
                     ) {
                       <ams-button
                         variant="ghost"
-                        size="sm"
                         [disabled]="settingPreferredId() === item.id"
                         (click)="setPreferred(item)"
                       >
@@ -152,7 +150,6 @@
                     @if (permissions.has(SuppliersPermissions.SupplierProducts.Unlink)) {
                       <ams-button
                         variant="ghost"
-                        size="sm"
                         [disabled]="unlinkingId() === item.id"
                         (click)="unlink(item)"
                         >فك الربط</ams-button
@@ -167,7 +164,7 @@
 
             @if (permissions.has(SuppliersPermissions.SupplierProducts.Link)) {
               @if (!showLinkForm()) {
-                <ams-button variant="secondary" size="sm" (click)="openLinkForm()"
+                <ams-button variant="secondary" (click)="openLinkForm()"
                   >+ ربط صنف</ams-button
                 >
               } @else {
@@ -187,12 +184,11 @@
                   <div class="form-actions">
                     <ams-button
                       variant="primary"
-                      size="sm"
                       [disabled]="linking()"
                       (click)="submitLink()"
                       >ربط</ams-button
                     >
-                    <ams-button variant="ghost" size="sm" (click)="showLinkForm.set(false)"
+                    <ams-button variant="ghost" (click)="showLinkForm.set(false)"
                       >إلغاء</ams-button
                     >
                   </div>

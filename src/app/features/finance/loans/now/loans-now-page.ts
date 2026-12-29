@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -16,14 +17,18 @@ import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanListItem } from '@data/finance/models/loan.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsLoading } from '@ui/load-state/load-state';
 import { useFixedPopup } from '@ui/overlay/fixed-popup';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
-import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSavedViews, type SavedView } from '@ui/saved-views/saved-views';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { pageThrough } from '@util/page-through';
 import { telHref, waHref } from '@util/phone';
@@ -44,6 +49,18 @@ import { LoanStartPanel } from '../start/loan-start-panel';
 type Row = NowRow<LoanListItem>;
 
 const OPEN_CONTACT = '.contact--open';
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'borrower', label: 'المستفيد', stackRole: 'main' },
+  { key: 'place', label: 'المركز — القرية', drops: 3 },
+  { key: 'product', label: 'نوع التمويل', drops: 1 },
+  { key: 'required', label: 'المطلوب', numeric: true },
+  { key: 'due', label: 'الموعد' },
+  { key: 'paidMonth', label: 'مدفوع الشهر', numeric: true, drops: 2 },
+  { key: 'remaining', label: 'الباقي على القرض', numeric: true, drops: 4 },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+  { key: 'contact', label: 'تواصل' },
+  { key: 'next', label: 'الخطوة التالية', stackRole: 'action' },
+];
 /** The ready lists; the query is this page's own `show`. */
 const VIEWS: readonly SavedView[] = [
   { id: 'all', label: 'الكل', query: '' },
@@ -59,14 +76,18 @@ const VIEWS: readonly SavedView[] = [
  * - `GET /api/finance/loans?lifecycle=` (`Finance.Loans.View`), every page of the active and the waiting loans: an
  *   installment due next week may fall in the next month, which `/loans/dashboard` leaves out. The rules are in
  *   `shared/loans-now.ts`; every figure is the API's.
- * - The list, the centre and the village stay in the URL (`show`, `center`, `village`); the search does not.
+ * - The list, the centre and the village (in «تصفية») stay in the URL (`show`, `center`, `village`); the search does not.
+ * - While the setup is not complete its steps come first and scroll with the rows (`ownCards`).
  * - A row: the loan's window (`?open=`); `tel:` and `wa.me` links (C8), or «لا يوجد رقم» with «تعديل المستفيد»
  *   (Loans.Manage); its next step (`loanNextStep`); «نتيجة التواصل» → `POST /loans/{id}/contacts` (Loans.Collect; reason
  *   Overdue when late, else DueThisMonth), then «آخر تواصل: …» on the row.
  */
 @Component({
   selector: 'app-loans-now',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPager, AmsPhoneFilters, AmsPill, AmsSavedViews, BorrowerEdit, CollectDialog, LoanDrawer, LoanStartPanel, RouterLink],
+  imports: [
+    AmsButton, AmsCard, AmsCellTemplateDirective, AmsDialog, AmsEmpty, AmsField, AmsListFrame, AmsLoading, AmsPageFrame, AmsPager, AmsPill, AmsSavedViews, AmsTable,
+    BorrowerEdit, CollectDialog, LoanDrawer, LoanStartPanel, NgTemplateOutlet, RouterLink,
+  ],
   templateUrl: './loans-now-page.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loans-now-page.scss'],
   host: { '(document:click)': 'onDocumentClick($event)', '(document:keydown.escape)': 'onEscape()' },
@@ -100,6 +121,8 @@ export class LoansNowPage {
   });
   protected readonly currentQuery = computed(() => (this.show() ? `show=${this.show()}` : ''));
   protected readonly searchText = signal('');
+  /** The «تصفية» side window. */
+  protected readonly filtersOpen = signal(false);
   protected readonly centerOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'الكل' }, ...this.store.centers().map((c) => ({ value: c.id, label: c.nameAr }))]);
   protected readonly villageOptions = computed<readonly FieldOption[]>(() => [{ value: '', label: 'الكل' }, ...this.store.villagesOf(this.centerId()).map((v) => ({ value: v.id, label: v.nameAr }))]);
 
@@ -149,7 +172,7 @@ export class LoansNowPage {
     const show = this.show();
     return show ? this.found().filter((r) => r.group === show) : this.found();
   });
-  protected readonly paging = new PagingQuery(() => this.searchText(), { total: (): number => this.rows().length });
+  protected readonly paging = new PagingQuery(() => this.searchText(), { total: (): number => this.rows().length, fit: true });
   protected readonly pageRows = computed(() => {
     const from = (this.paging.page() - 1) * this.paging.pageSize();
     return this.rows().slice(from, from + this.paging.pageSize());
@@ -159,6 +182,25 @@ export class LoansNowPage {
     return e ? financeErrorMessage(e, this.errorDisplay) : null;
   });
 
+  protected readonly loading = computed(() => this.readiness.state() === 'loading' || (this.loans.isLoading() && !this.loans.hasValue()));
+  protected readonly nothing = 'لا شيء مطلوب بهذه التصفية.';
+
+  protected readonly columns = COLUMNS;
+  protected readonly rowId = (row: Row): string => row.loan.id;
+  protected readonly cellText = ({ loan, group }: Row, key: string): string => {
+    switch (key) {
+      case 'place':
+        return `${loan.centerNameAr} — ${loan.villageNameAr}`;
+      case 'product':
+        return loan.productNameAr;
+      case 'paidMonth':
+        return group === 'wait' ? '—' : money(loan.figures.paidThisMonth);
+      case 'remaining':
+        return money(loan.figures.remaining);
+      default:
+        return '';
+    }
+  };
   protected readonly required = requiredNow;
   protected due(loan: LoanListItem): string {
     return dueText(loan, this.today);
@@ -170,6 +212,8 @@ export class LoansNowPage {
   /** W-1 / C-5: the readiness read decides; never an empty account lookup. Re-read on entry (C-4). */
   protected readonly readiness = inject(LoanReadinessStore);
   protected readonly readinessError = LOAN_READINESS_ERROR;
+  /** Why the page's buttons wait. */
+  protected readonly notReady = computed(() => (this.readiness.state() === 'error' ? this.readinessError : null));
   /** LD-4: «ابدأ هنا» — the five readiness lines (shown in scope with a ⚠️ line). */
   protected readonly hints = injectLoanSetupHints();
   protected readonly blocked = computed(() => {
@@ -188,11 +232,11 @@ export class LoansNowPage {
   protected readonly collect = signal<CollectRequest | null>(null);
   /** The head's «تحصيل قسط»: the collection form with the borrower picker. */
   protected collectAny(): void {
-    if (this.canCollect()) this.collect.set({ loanId: null });
+    if (this.canCollect() && this.readiness.state() === 'ok') this.collect.set({ loanId: null });
   }
   /** The head's «قرض جديد»: the registration form is on «القروض». */
   protected newLoan(): void {
-    void this.router.navigate(['/finance/loans'], { queryParams: { tab: 'loans', new: '1' } });
+    if (this.readiness.state() === 'ok') void this.router.navigate(['/finance/loans'], { queryParams: { tab: 'loans', new: '1' } });
   }
   /** The loan's window then shows what the collection made of it. */
   protected onCollected(loanId: string): void {

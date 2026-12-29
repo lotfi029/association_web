@@ -15,8 +15,9 @@ import { enumOptions } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
@@ -34,7 +35,7 @@ const columns = (lastCheck: string): readonly TableColumn[] => [
   { key: 'name', label: 'الحساب' },
   { key: 'balance', label: 'الرصيد', numeric: true },
   { key: 'reconciled', label: lastCheck },
-  { key: 'next', label: 'الخطوة التالية' },
+  { key: 'next', label: 'الخطوة التالية', stackRole: 'action' },
 ];
 
 /** One of the page's two groups. */
@@ -77,7 +78,7 @@ interface AccountForm {
  */
 @Component({
   selector: 'app-accounts-list-page',
-  imports: [AmsSavedViews, AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, AccountDrawer, FinanceEmployeePicker, ReconciliationDrawer],
+  imports: [AmsSavedViews, AmsQuickCreate, AmsButton, AmsCard, AmsField, AmsListFrame, AmsPageFrame, AmsPill, AmsTable, AmsCellTemplateDirective, AccountDrawer, FinanceEmployeePicker, ReconciliationDrawer],
   templateUrl: './accounts-list.html',
   styleUrls: ['../shared/finance.scss', './accounts-list.scss'],
 })

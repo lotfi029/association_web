@@ -23,9 +23,9 @@
       </ul>
     }
     @if (rest().length) {
-      <button type="button" class="drafts__more" [attr.aria-expanded]="open()" (click)="open.set(!open())" data-testid="home-drafts-more">
-        {{ open() ? 'إخفاء الباقي' : 'عرض الباقي (' + rest().length + ')' }}
-      </button>
+      <div>
+        <ams-button variant="ghost" [expanded]="open()" (click)="open.set(!open())" data-testid="home-drafts-more">{{ open() ? 'إخفاء الباقي' : 'عرض الباقي (' + rest().length + ')' }}</ams-button>
+      </div>
       @if (open()) {
         <ul class="drafts__rest" data-testid="home-drafts-rest">
           <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: rest() }" />
@@ -33,7 +33,7 @@
       }
     }
     @if (failed()) {
-      <ams-load-error class="drafts__failed" message="تعذّر تحميل بعض مسوداتك." hint="" (retried)="retry()" />
+      <ams-load-error class="drafts__failed" [compact]="true" message="تعذّر تحميل بعض مسوداتك." (retried)="retry()" />
     }
   </section>
 }

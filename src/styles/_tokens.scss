@@ -1,3 +1,5 @@
+@use 'breakpoints' as bp;
+
 // Design v2 tokens — ported from design/v2/DesignSystem.dc.html (the artboard's inline styles are the spec;
 // docs/DESIGN-V2-PLAN.md D0). Components use these variables only: no hex value lives in a component.
 // Names kept from v1 keep their meaning (--bg, --surface, --accent*, the tone triples, --s1..8, --r-*), so every
@@ -92,6 +94,7 @@
   --side-edge: #b5deda;
   --side-grip: rgba(14, 124, 134, 0.22);
   --topbar-h: 64px;
+  --modbar-h: 57px; // the bottom bar up to 900px wide, with its line
   --topbar-bg: #e6f4f3;
   --topbar-bd: #b5deda;
   --on-dark: #ffffff;
@@ -131,7 +134,7 @@
   --fs-page: 26px;
   --fs-card: 18px;
   --fs-search: 16px; // DS: the search box and a record's name in a list
-  --fs-desc: 15px;
+  --fs-desc: 14px; // the line under a title is text like any other (association_docs#232: no 15px in the scale)
   --fs-body: 14px;
   --fs-sm: 13px;
   --fs-label: 12px;
@@ -145,6 +148,10 @@
   --ctl-h: 38px;
   --ctl-h-row: 32px;
   --ctl-h-touch: 44px;
+  --ctl-h-menu: 40px; // an item of a menu: not a button
+  // The two heights at any width, for a part that has no reason to name its own: 38 and 32, and 44 up to 900px.
+  --ctl-h-auto: var(--ctl-h);
+  --ctl-h-row-auto: var(--ctl-h-row);
   --letters-drop: 2px; // room above a button's letters, which this font draws high: they stand 1px lower
 
   // Layers, from the page up. Inside one component a small local number (0-5) is enough; what covers the page uses a name.
@@ -158,7 +165,7 @@
   --z-dialog-2: 72;
   --z-dialog-3: 73;
   --z-dialog-4: 74;
-  --z-over: 80; // a picker's list, the search and the toast
+  --z-over: 80; // a picker's list, a menu, the search and the toast
   --z-picker: 90; // the calendar
   --z-notice: 1000; // the session notice
 
@@ -171,4 +178,11 @@
   --modal-w: 480px;
 
   color-scheme: light;
+}
+
+@include bp.bp-narrow {
+  :root {
+    --ctl-h-auto: var(--ctl-h-touch);
+    --ctl-h-row-auto: var(--ctl-h-touch);
+  }
 }

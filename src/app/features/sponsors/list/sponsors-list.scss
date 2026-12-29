@@ -1,112 +1,11 @@
-@use '../../../../styles/breakpoints' as bp;
-
-ams-kpi-row {
+// «الكفلاء»: the frame is `ams-list-frame` and the rows are an `ams-table`; here only the name's cell and the «تصفية» window.
+.figures {
   display: block;
-  margin-bottom: var(--s4);
-}
-
-// Design A (the beneficiaries list's): one card - toolbar, quick chips, the table and the pager. Every toolbar control is
-// the system height (38px; 44px on a phone).
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  padding: var(--s3) var(--s4);
-  border-bottom: 1px solid var(--border);
-
-  &__search {
-    flex: 1;
-    min-width: 0;
-  }
-  &__filters {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s2);
-    height: 38px;
-    padding: 0 var(--s4);
-    border: 1px solid var(--border-2);
-    border-radius: var(--r-btn);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    font-size: var(--fs-body);
-    font-weight: 600;
-    cursor: pointer;
-    &:hover {
-      background: var(--hover);
-    }
-    &.is-on {
-      border-color: var(--accent-bd);
-      color: var(--accent-fg);
-    }
-    @include bp.bp-phone {
-      height: 44px;
-    }
-  }
-  &__badge {
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    display: inline-grid;
-    place-items: center;
-    border-radius: var(--r-pill);
-    background: var(--accent);
-    color: var(--on-accent);
-    font-size: var(--fs-label);
-    font-weight: 700;
-  }
-}
-
-.chips {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  padding: var(--s3) var(--s4);
-  overflow-x: auto;
-  scrollbar-width: none;
-
-  &__count {
-    margin-inline-start: auto;
-    flex: none;
-    color: var(--text-3);
-    font-size: var(--fs-sm);
-    white-space: nowrap;
-  }
-}
-
-.chip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 var(--s3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--text-2);
-  font: inherit;
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-  cursor: pointer;
-  &:hover {
-    background: var(--hover);
-  }
-  &.is-on {
-    background: var(--accent-bg);
-    border-color: var(--accent-bd);
-    color: var(--accent-fg);
-    font-weight: 700;
-  }
-  &__n {
-    opacity: 0.75;
-    font-family: var(--font-num);
-  }
+  margin-bottom: var(--s3);
 }
 
 .chosen {
-  padding: 0 var(--s4) var(--s3);
+  margin-bottom: var(--s3);
 }
 
 .filters__facets ::ng-deep .ams-facets {
@@ -115,85 +14,35 @@ ams-kpi-row {
   box-shadow: none;
 }
 
-.loading {
-  padding: var(--s8) var(--s5);
-  text-align: center;
-  color: var(--text-3);
-  font-size: 14px;
-}
-
-// The «المستفيد» cell: initials, name, the head and the number.
 .who {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--s2);
   min-width: 0;
-  max-width: 100%;
+
   &__avatar {
     flex: none;
     display: inline-grid;
     place-items: center;
     width: 32px;
-    height: 32px;
+    aspect-ratio: 1;
     border-radius: 50%;
     background: var(--accent-bg);
     color: var(--accent-fg);
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 700;
   }
+
   &__text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
     min-width: 0;
   }
-  &__line {
-    display: flex;
-    align-items: center;
-    gap: var(--s1);
-    min-width: 0;
-    ams-pill {
-      flex: none;
-    }
-  }
-  &__name {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text-strong);
-  }
-  &__sub {
-    font-size: 12px;
-    color: var(--text-3);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.badges {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--s1);
-}
-
-.matched {
-  font-size: 12px;
-  color: var(--text-3);
 }
 
 .neg {
   color: var(--danger);
 }
 
-// One line per row: money never wraps, the contact buttons sit side by side.
-.rows ::ng-deep {
-  td.num,
-  th.num {
-    white-space: nowrap;
-  }
-  .ams-contact {
-    flex-wrap: nowrap;
-  }
+// The buttons of a row stand side by side.
+ams-contact-links ::ng-deep .ams-contact {
+  flex-wrap: nowrap;
 }

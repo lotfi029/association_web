@@ -14,15 +14,26 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { draftOver } from '@util/draft-over';
 import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { percent } from '../shared/loan-view';
 import { LoanProductDrawer, ProductDrawerMode } from './loan-product-drawer';
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'name', label: 'اسم التمويل', stackRole: 'main' },
+  { key: 'due', label: 'المستحق', stackRole: 'wide', drops: 2 },
+  { key: 'borrowers', label: 'المستفيدون والتحصيل', stackRole: 'wide', drops: 1 },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+const ACTIONS: TableColumn = { key: 'actions', label: 'إجراءات', stackRole: 'action' };
 
 /** The loan days as typed: a cleared field has none. */
 interface LoanDays {
@@ -41,7 +52,10 @@ const isDays = (value: number | null): value is number => value !== null && Numb
  */
 @Component({
   selector: 'app-loan-types-section',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPill, AmsSettingsCard, LoanProductDrawer],
+  imports: [
+    AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsLeaveConfirm, AmsListFrame, AmsLoadError, AmsLoading, AmsPageFrame, AmsPill,
+    AmsSettingsCard, AmsTable, LoanProductDrawer,
+  ],
   templateUrl: './loan-types-section.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './setup-section.scss', './loan-types-section.scss'],
 })
@@ -59,6 +73,10 @@ export class LoanTypesSection implements AsksBeforeLeaving {
   // ─── the types ─────────────────────────────────────────────────────────────────────────────
   protected readonly products = safeHttpResource<readonly LoanProductItem[]>(() => ({ url: '/api/finance/loans/products', params: { includeInactive: true } }));
   protected readonly rows = computed(() => this.products.value() ?? []);
+  protected readonly columns = computed(() => (this.canSetup() ? [...COLUMNS, ACTIONS] : COLUMNS));
+  protected readonly rowId = (p: LoanProductItem): string => p.id;
+  /** Every column has a cell of its own. */
+  protected readonly cellText = (): string => '';
   protected readonly drawerMode = signal<ProductDrawerMode | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

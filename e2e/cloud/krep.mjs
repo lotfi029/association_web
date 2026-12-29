@@ -84,13 +84,13 @@ async function names(s, name) {
   const first = await page.$$eval('[data-report-view] ams-table', (tables) =>
     tables.flatMap((t, table) => {
       const row = t.querySelector('tbody tr');
-      return [...(row?.querySelectorAll('.ams-name__open') ?? [])].map((_, cell) => ({ table, cell }));
+      return [...(row?.querySelectorAll('.ams-name .ams-opener') ?? [])].map((_, cell) => ({ table, cell }));
     }));
   proof.check(`${name}: names that open a record (${first.length})`, first.length > 0, 'no record in the last seven days: run the kitchen proof of the API first');
   for (const { table, cell } of first) {
     await openReport(page);
     const from = net.length;
-    const button = page.locator('[data-report-view] ams-table').nth(table).locator('tbody tr').first().locator('.ams-name__open').nth(cell);
+    const button = page.locator('[data-report-view] ams-table').nth(table).locator('tbody tr').first().locator('.ams-name .ams-opener').nth(cell);
     const text = (await button.innerText()).trim();
     await button.click();
     const opened = await page

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, of, type Observable } from 'rxjs';
@@ -33,16 +34,22 @@ import { AmsDateRange } from '@ui/field/date-range';
 import { AmsCellTemplateDirective, AmsTable } from '@ui/table/table';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsIcon } from '@ui/icon/icon';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsSegmented } from '@ui/segmented/segmented';
 import { addDays, formatDateOnly, formatMonth, todayCairo } from '@util/date';
+import { checkedOf } from '@util/dom';
+import { mediaSignal, PHONE_QUERY } from '@util/media';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { SpnSearches } from '../spn-searches';
 import { spnTable } from '../spn-table';
 import { EXPORT_FORMATS, httpError, needStatusVariant, paymentStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
+import { SpnRecipientName } from '../spn-recipient-name';
 
 type ReportKind = 'overall' | 'sponsorship' | 'sponsor' | 'family' | 'statement';
 
@@ -58,12 +65,11 @@ interface Run {
  */
 @Component({
   selector: 'app-spn-reports-tab',
-  imports: [RouterLink, AmsButton, AmsCard, AmsCellTemplateDirective, AmsDate, AmsDateRange, AmsEmpty, AmsTable, AmsField, AmsKpiRow, AmsPill, AmsSegmented, SpnLookupPicker],
+  imports: [NgTemplateOutlet, RouterLink, AmsIcon, AmsLoadError, AmsLoading, AmsPageFrame, AmsButton, AmsCard, AmsCellTemplateDirective, AmsDate, AmsDateRange, AmsEmpty, AmsTable, AmsField, AmsKpiRow, AmsPill, AmsSegmented, SpnLookupPicker, SpnRecipientName],
   template: `
-    <div class="toolbar">
-      <ams-segmented label="التقرير" [options]="kindOptions" [value]="kind()" (valueChange)="setKind($event)" />
-    </div>
-
+    <ng-template #choices>
+    <div class="choices">
+    <ams-segmented label="التقرير" [options]="kindOptions" [value]="kind()" (valueChange)="setKind($event)" />
     <div class="toolbar">
       @switch (kind()) {
         @case ('overall') {
@@ -74,7 +80,7 @@ interface Run {
         }
         @case ('sponsor') {
           <app-spn-lookup-picker label="الكفيل" [search]="searches.sponsor" [(value)]="supplierId" [(selectedLabel)]="supplierLabel" />
-          <label class="check"><input type="checkbox" [checked]="hideNames()" (change)="hideNames.set($any($event.target).checked)" /> إخفاء أسماء الأسر</label>
+          <label class="check"><input type="checkbox" [checked]="hideNames()" (change)="hideNames.set(checkedOf($event))" /> إخفاء أسماء الأسر</label>
         }
         @case ('family') {
           <app-spn-lookup-picker label="الأسرة" [search]="searches.family" [(value)]="familyId" [(selectedLabel)]="familyLabel" />
@@ -86,33 +92,45 @@ interface Run {
           @if (beneficiaries() === 'selected') {
             <app-spn-lookup-picker label="إضافة أسرة" [search]="searches.family" [value]="null" (valueChange)="addFamily($event)" [(selectedLabel)]="pickedFamilyLabel" />
           }
-          <label class="check"><input type="checkbox" [checked]="hideNames()" (change)="hideNames.set($any($event.target).checked)" /> إخفاء أسماء الأسر</label>
+          <label class="check"><input type="checkbox" [checked]="hideNames()" (change)="hideNames.set(checkedOf($event))" /> إخفاء أسماء الأسر</label>
         }
       }
       <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
-      <ams-button variant="primary" [disabled]="!canRun()" (click)="load()" data-testid="spn-report-run">عرض</ams-button>
-      <span class="spacer"></span>
-      @if (canExport() && run(); as r) {
-        @for (f of formats; track f.id) {
-          <ams-button variant="ghost" size="sm" [disabled]="exporting()" (click)="exportAs(r, f.id)" [attr.data-testid]="'spn-report-export-' + f.id"><span dir="ltr">{{ f.label }}</span></ams-button>
-        }
-      }
     </div>
 
     @if (kind() === 'statement' && beneficiaries() === 'selected') {
       <div class="chips">
         @for (f of pickedFamilies(); track f.id) {
-          <span class="chip">{{ f.label }} <button class="linkbtn" (click)="removeFamily(f.id)" [attr.aria-label]="'إزالة ' + f.label">✕</button></span>
+          <span class="chip">{{ f.label }} <ams-button variant="ghost" [icon]="true" (click)="removeFamily(f.id)" [aria-label]="'إزالة ' + f.label"><ams-icon name="x" [size]="16" /></ams-button></span>
         } @empty {
           <span class="muted">اختر الأسر التي يظهر بيانها.</span>
         }
       </div>
     }
 
+    </div>
+    </ng-template>
+
+    <ams-page-frame>
+    @if (canExport() && run(); as r) {
+      <span frameActions class="btnrow">
+        @for (f of formats; track f.id) {
+          <ams-button variant="ghost" [disabled]="exporting()" (click)="exportAs(r, f.id)" [attr.data-testid]="'spn-report-export-' + f.id"><span dir="ltr">{{ f.label }}</span></ams-button>
+        }
+      </span>
+    }
+    <ams-button frameMain variant="primary" [disabled]="!canRun()" (click)="load()" data-testid="spn-report-run">عرض</ams-button>
+    @if (!rolls()) {
+      <ng-container frameFind [ngTemplateOutlet]="choices" />
+    } @else {
+      <ng-container [ngTemplateOutlet]="choices" />
+    }
+
+    <div class="ams-table-list even results">
     @if (!run()) {
       <ams-empty message="اختر التقرير ثم «عرض»." />
     } @else if (report.error()) {
-      <p class="error" role="alert">{{ errorText() }} <button class="linkbtn" (click)="report.reload()">إعادة المحاولة</button></p>
+      <ams-load-error [message]="errorText()" hint="" (retried)="report.reload()" />
     } @else if (report.value(); as v) {
       @switch (v.kind) {
         @case ('overall') {
@@ -154,7 +172,7 @@ interface Run {
             <h3 class="sec">الاحتياجات</h3>
             <ams-card [flush]="true">
               <ams-table label="الاحتياجات" [stack]="true" [customizable]="false" [columns]="t.spNeeds.columns" [cellText]="t.spNeeds.cellText" [rows]="s.needs" [rowId]="byNeed" (rowClicked)="openRecipient($event.recipient)">
-                <ng-template amsCellTemplate="family" let-row>{{ recipientText(row.recipient) }}</ng-template>
+                <ng-template amsCellTemplate="family" let-row><app-spn-recipient-name [of]="row.recipient" /></ng-template>
                 <ng-template amsCellTemplate="need" let-row><span dir="ltr">{{ row.needNumber }}</span> {{ row.titleAr }}</ng-template>
               </ams-table>
             </ams-card>
@@ -236,8 +254,10 @@ interface Run {
         }
       }
     } @else {
-      <p class="loading">جارٍ التحميل…</p>
+      <ams-loading />
     }
+    </div>
+    </ams-page-frame>
   `,
   styleUrl: '../spn.scss',
 })
@@ -248,6 +268,9 @@ export class SpnReportsTab {
   private readonly toast = inject(ToastBus);
   protected readonly searches = inject(SpnSearches);
   protected readonly money = money;
+  protected readonly checkedOf = checkedOf;
+  /** What the report is about moves with its rows on a phone. */
+  protected readonly rolls = mediaSignal(PHONE_QUERY);
   protected readonly month = formatMonth;
   protected readonly label = spnLabel;
   protected readonly needVariant = needStatusVariant;
@@ -376,7 +399,6 @@ export class SpnReportsTab {
     if (id) void this.router.navigate(['/beneficiaries', id]);
   }
 
-  protected readonly recipientText = recipientText;
 
   /** SPN-R: a need row opens its family's page, or its sponsor's when the sponsor is the recipient. */
   protected openRecipient(r: SpnRecipient | null | undefined): void {

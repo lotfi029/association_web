@@ -41,6 +41,36 @@
   }
 }
 
+.rshell__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s5);
+}
+
+// One line, cut with «…»; it is whole in its title and in the catalogue of the reports.
+.rshell__about--line.rshell__about--line {
+  display: flex;
+  gap: var(--s2);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+
+  p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  p + p {
+    flex: none;
+
+    &::before {
+      content: '· ';
+    }
+  }
+}
+
 .rshell__head {
   background: var(--surface);
   border: 1px solid var(--border-card);
@@ -50,6 +80,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--s3);
+}
+
+// A button of the report itself (`[reportPeriod]`) is as wide as its text.
+.rshell__head ::ng-deep > ams-button > .ams-btn {
+  align-self: flex-start;
 }
 
 .rshell__title {
@@ -77,8 +112,8 @@
 
 .rshell__icon {
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: var(--s7);
+  height: var(--s7);
   border-radius: var(--r-btn);
   display: grid;
   place-items: center;
@@ -90,10 +125,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
-
-  ams-icon {
-    margin-inline-end: var(--s1);
-  }
 }
 
 // The fields are laid out here: above bp-phone `ams-phone-filters` takes no box of its own.
@@ -124,8 +155,15 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  min-height: var(--ctl-h);
+  min-height: var(--ctl-h-auto);
   cursor: pointer;
+}
+
+.rshell__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
 }
 
 .rshell__body {
@@ -133,10 +171,88 @@
 }
 
 .rshell__metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--s3);
   margin-bottom: var(--s4);
+}
+
+// On a page frame the rows get the room: the parts over them are few and close.
+.rshell__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+
+  h2 {
+    font-size: var(--fs-page);
+    line-height: 1.4;
+
+    @include bp.bp-phone {
+      font-size: var(--fs-page-phone);
+    }
+  }
+}
+
+.rshell__about {
+  margin-bottom: var(--s3);
+  color: var(--text-2);
+
+  h2 {
+    font-size: var(--fs-card);
+    color: var(--heading);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+:host-context(.ams-frame) {
+  gap: var(--s3);
+
+  // Over the part that moves: the space under them is the page's own.
+  > .rshell__metrics {
+    margin-bottom: 0;
+  }
+
+  // The report's own button stands on the line of the fields; what is said to the person takes a line.
+  .rshell__head {
+    flex-flow: row wrap;
+    align-items: flex-end;
+    gap: var(--s2) var(--s3);
+    padding: var(--s2) var(--s4);
+
+    > p {
+      flex-basis: 100%;
+    }
+
+    &::ng-deep > ams-button > .ams-btn {
+      align-self: flex-end;
+    }
+
+    > .rshell__filters {
+      flex: 1;
+      min-width: min(100%, 320px);
+
+      @include bp.bp-narrow {
+        min-width: 0; // one button, beside the report's own
+      }
+    }
+
+    // Nothing to choose and nothing to say.
+    &:empty {
+      display: none;
+    }
+  }
+
+  .rshell__filters {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  // Six fields on one line of a small laptop.
+  .rshell__field:not(.rshell__field--check) {
+    flex-basis: 150px;
+  }
 }
 
 .rshell__view {
@@ -194,12 +310,6 @@
   }
 }
 
-.rshell__loading {
-  padding: var(--s6);
-  text-align: center;
-  color: var(--text-3);
-}
-
 .inline-hint {
   margin: 0;
   font-size: var(--fs-sm);
@@ -237,9 +347,5 @@
     flex: none;
     max-width: none;
     align-self: stretch;
-  }
-
-  .rshell__check {
-    min-height: var(--ctl-h-touch);
   }
 }

@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -77,5 +77,16 @@ describe('PurchaseOrderDrawer opened outside the «أوامر الشراء» tab
     expect(await shown([SUBMIT], { status: 'InProgress' })).toEqual([]);
     TestBed.resetTestingModule();
     expect(await shown([RECEIVE], { status: 'Received' })).toEqual([]);
+  });
+
+  it('the paper has no column of buttons', async () => {
+    await shown([MANAGE], {});
+    const titles = () => [...document.querySelectorAll('.ams-print thead th')].map((th) => th.textContent!.trim());
+    expect(titles()).toContain('الإجراء');
+    window.dispatchEvent(new Event('beforeprint'));
+    expect(titles()).toEqual(['الصنف', 'الوحدة', 'المطلوب', 'المستلم', 'المتبقي']);
+    window.dispatchEvent(new Event('afterprint'));
+    TestBed.inject(ApplicationRef).tick();
+    expect(titles()).toContain('الإجراء');
   });
 });

@@ -8,6 +8,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { ToastBus } from '@util/toast-bus';
 import { FamilyInfoForm } from '../family/family-info-form';
@@ -36,7 +37,7 @@ const HOUSING_LABELS: readonly (readonly [keyof typeof HOUSING_CHOICES, string])
  */
 @Component({
   selector: 'app-family-create-page',
-  imports: [AmsButton, AmsCard, AmsField, AmsFileDrop, AmsRecordTop, FamilyInfoForm, MemberForm, PlacePicker],
+  imports: [AmsButton, AmsCard, AmsField, AmsFileDrop, AmsPageFrame, AmsRecordTop, FamilyInfoForm, MemberForm, PlacePicker],
   templateUrl: './family-create-page.html',
   styleUrls: ['../family-shared.scss', './family-create-page.scss'],
 })
@@ -129,7 +130,7 @@ export class FamilyCreatePage implements AsksBeforeLeaving {
   }
 
   protected async save(): Promise<void> {
-    this.answer(false); // saved from the page's end while asked: the way out stops, and a refusal needs the question's place
+    this.answer(false); // saved while asked: the way out stops, and a refusal needs the question's place
     const made = await this.store.save();
     if (!made) return focusFirstError(this.host);
     const said = createdText(made);

@@ -25,6 +25,8 @@ import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsRecordTop } from '@ui/record-top/record-top';
@@ -58,16 +60,15 @@ import { NeedUndo } from './need-undo';
  */
 @Component({
   selector: 'app-need-window',
-  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsFundNote, AmsPill, AmsReasonDialog, AmsRecordTop, AmsStockLevels, NeedPressWindow, NeedRelated, NeedReturn, NeedUndo, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsFundNote, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsReasonDialog, AmsRecordTop, AmsStockLevels, NeedPressWindow, NeedRelated, NeedReturn, NeedUndo, NgTemplateOutlet, RouterLink],
   template: `
     <!-- The need's one main button, then the others: together in the window's footer, each in its place at the page's top. -->
     <ng-template #mainAction let-n>
       @if (waitingDocument(n); as doc) {
-        <ams-button variant="primary" size="sm" (click)="openWaiting(doc)" data-testid="need-finish-doc">إكمال المستند</ams-button>
+        <ams-button variant="primary" (click)="openWaiting(doc)" data-testid="need-finish-doc">إكمال المستند</ams-button>
       } @else if (pressExecute(n)) {
         <ams-button
           variant="primary"
-          size="sm"
           [disabled]="!!blocked(n) || press.busy() || (showsPlan(n) && !plan()?.ready())"
           [attr.title]="blocked(n)"
           (click)="execute(n)"
@@ -81,11 +82,11 @@ import { NeedUndo } from './need-undo';
       @switch (finished(n)) {
         @case ('return') {
           @if (openLending(); as id) {
-            <ams-button variant="primary" size="sm" (click)="taking.open(id)" data-testid="need-return-open">استلام</ams-button>
+            <ams-button variant="primary" (click)="taking.open(id)" data-testid="need-return-open">استلام</ams-button>
           }
         }
         @case ('again') {
-          <ams-button variant="primary" size="sm" (click)="copyRequested.emit(n)" data-testid="need-again">احتياج جديد بنفس البيانات</ams-button>
+          <ams-button variant="primary" (click)="copyRequested.emit(n)" data-testid="need-again">احتياج جديد بنفس البيانات</ams-button>
         }
       }
       <!-- With the main button, so on a phone the reason is beside the fixed button that was pressed. -->
@@ -95,29 +96,29 @@ import { NeedUndo } from './need-undo';
     </ng-template>
     <ng-template #otherActions let-n>
       @if (pressBuy(n)) {
-        <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress(n, 'buy')" data-testid="need-buy">شراء</ams-button>
+        <ams-button variant="secondary" [disabled]="press.busy()" (click)="runPress(n, 'buy')" data-testid="need-buy">شراء</ams-button>
       }
       @if (finished(n) === 'undo') {
-        <ams-button variant="secondary" size="sm" (click)="undo.open(n)" data-testid="need-undo-open">عكس</ams-button>
+        <ams-button variant="secondary" (click)="undo.open(n)" data-testid="need-undo-open">عكس</ams-button>
       }
       @if (canUpdate()) {
-        <ams-button variant="secondary" size="sm" (click)="editRequested.emit(n)" data-testid="need-edit">{{ editAll(n) ? 'تعديل' : 'تعديل الملاحظات' }}</ams-button>
+        <ams-button variant="secondary" (click)="editRequested.emit(n)" data-testid="need-edit">{{ editAll(n) ? 'تعديل' : 'تعديل الملاحظات' }}</ams-button>
         @if (cancellable(n)) {
-          <ams-button variant="secondary" size="sm" (click)="cancelOpen.set(true)" data-testid="need-cancel">إلغاء الاحتياج</ams-button>
+          <ams-button variant="secondary" (click)="cancelOpen.set(true)" data-testid="need-cancel">إلغاء الاحتياج</ams-button>
         }
       }
       @if (canDelete()) {
-        <ams-button variant="danger" size="sm" (click)="askDelete(n)" data-testid="need-delete">حذف</ams-button>
+        <span class="need-danger"><ams-button variant="danger" (click)="askDelete(n)" data-testid="need-delete">حذف</ams-button></span>
       }
     </ng-template>
     @if (inPage()) {
       <ams-record-top [heading]="need()?.familyNameAr ?? ''" [headingLink]="familyLink()" backLabel="الاحتياجات" backLink="/beneficiaries/needs" [attr.data-testid]="need() ? 'need-pagehead' : null">
         @if (need()) {
-          <ng-container recordStatus>
+          <span recordStatus class="need-head">
             @for (c of chips(); track $index) {
               <ams-pill [variant]="c.tone ?? 'neutral'">{{ c.label }}</ams-pill>
             }
-          </ng-container>
+          </span>
         }
         @if (need(); as n) {
           <span recordMeta><span dir="ltr">{{ n.number }}</span> · {{ forWhom(n) }}</span>
@@ -136,6 +137,7 @@ import { NeedUndo } from './need-undo';
       [title]="title()"
       [titleLink]="familyLink()"
       [band]="true"
+      [tallOnPhone]="true"
       [pageLink]="pageLink()"
       (closed)="closed.emit()"
     >
@@ -149,9 +151,9 @@ import { NeedUndo } from './need-undo';
       }
       <div class="need-win" [class.need-win--page]="inPage()" data-testid="need-window">
         @if (detail.isLoading() && !detail.hasValue()) {
-          <div class="drawer-loading">جارٍ التحميل…</div>
+          <ams-loading />
         } @else if (loadError(); as msg) {
-          <p class="note note--danger" role="alert" data-testid="need-window-error">{{ msg }}</p>
+          <ams-load-error [message]="msg" hint="" (retried)="detail.reload()" data-testid="need-window-error" />
         } @else if (need(); as n) {
           @if (inPage() && step(n); as at) {
             <ol class="need-steps" aria-label="مراحل الاحتياج" data-testid="need-steps">
@@ -220,7 +222,7 @@ import { NeedUndo } from './need-undo';
             <p class="need-source">
               من المصروف:
               @if (seesFamily()) {
-                <button type="button" class="linklike" (click)="expenseRequested.emit(src.id)" data-testid="need-source-expense">{{ src.typeNameAr }}</button>
+                <ams-opener (click)="expenseRequested.emit(src.id)" testId="need-source-expense">{{ src.typeNameAr }}</ams-opener>
               } @else {
                 {{ src.typeNameAr }}
               }
@@ -252,9 +254,9 @@ import { NeedUndo } from './need-undo';
                 <div class="doc-row" [attr.data-testid]="'need-doc-' + d.id">
                   <span><b>{{ d.title }}</b> · {{ d.documentTypeAr }}@if (d.documentDate) { · <ams-date [value]="d.documentDate" /> }</span>
                   <span class="end">
-                    <ams-button variant="ghost" size="sm" [disabled]="downloadingId() === d.id" (click)="download(n, d)">تنزيل</ams-button>
+                    <ams-button variant="ghost" [disabled]="downloadingId() === d.id" (click)="download(n, d)">تنزيل</ams-button>
                     @if (canManageDocs()) {
-                      <ams-button variant="ghost" size="sm" (click)="askDeleteDoc(n, d)">حذف</ams-button>
+                      <ams-button variant="ghost" (click)="askDeleteDoc(n, d)">حذف</ams-button>
                     }
                   </span>
                 </div>
@@ -262,7 +264,7 @@ import { NeedUndo } from './need-undo';
                 <p class="muted">لا توجد مرفقات.</p>
               }
               @if (canManageDocs()) {
-                <ams-button variant="secondary" size="sm" (click)="uploadOpen.set(true)" data-testid="need-doc-add">+ مستند</ams-button>
+                <ams-button variant="secondary" (click)="uploadOpen.set(true)" data-testid="need-doc-add">+ مستند</ams-button>
               }
             </section>
           }
@@ -273,7 +275,7 @@ import { NeedUndo } from './need-undo';
               <h3 class="need-h">المتاح في المخازن</h3>
               <ams-stock-levels [rows]="rows" [format]="fmtNumber" />
               @if (openOrders().length) {
-                <p class="muted" data-testid="need-open-orders">أوامر شراء مفتوحة: <span dir="ltr">{{ openOrders().join('، ') }}</span></p>
+                <p class="muted" data-testid="need-open-orders">أوامر شراء مفتوحة: @for (number of openOrders(); track number) {<bdi dir="ltr">{{ number }}</bdi>{{ $last ? '' : '، ' }}}</p>
               }
             </section>
           }
@@ -287,6 +289,7 @@ import { NeedUndo } from './need-undo';
         <div amsDrawerFoot class="need-foot">
           <ng-container [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: n }" />
           <ng-container [ngTemplateOutlet]="otherActions" [ngTemplateOutletContext]="{ $implicit: n }" />
+          <span class="need-close"><ams-button variant="secondary" (click)="closed.emit()" data-testid="need-close">إغلاق</ams-button></span>
         </div>
       }
     </ams-drawer>

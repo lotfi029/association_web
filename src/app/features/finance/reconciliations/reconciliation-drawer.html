@@ -3,11 +3,12 @@
     @if (v.difference !== null) {
       <div amsDrawerFigure class="tx-figure" data-testid="reconciliation-difference">
         <span class="tx-figure__label">الفرق</span>
-        <b class="tx-figure__num" dir="ltr">{{ money(v.difference) }}</b>
+        <b class="tx-figure__num num">{{ money(v.difference) }}</b>
       </div>
     }
   }
 
+  <div class="record-tab" [class.ams-frame-scroll]="onPage">
   @if (id() && detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detailError(); as msg) {
@@ -37,7 +38,7 @@
           @if (mustBegin()) {
             <p class="hint">{{ isCash() ? 'اضغط «متابعة» لنحسب الفرق عن المسجَّل حتى هذا التاريخ.' : 'بعد «متابعة» تظهر حركات الحساب حتى هذا التاريخ، ونحسب الفرق.' }}</p>
           }
-          <button type="button" class="linkbtn" [attr.aria-expanded]="showNotes()" data-testid="check-notes-toggle" (click)="showNotes.set(!showNotes())">{{ showNotes() ? 'إخفاء الملاحظات' : 'إضافة ملاحظات' }}</button>
+          <div><ams-opener testId="check-notes-toggle" [expanded]="showNotes()" (click)="showNotes.set(!showNotes())">{{ showNotes() ? 'إخفاء الملاحظات' : 'إضافة ملاحظات' }}</ams-opener></div>
           @if (showNotes()) {
             <ams-field label="ملاحظات" [disabled]="busy()" [value]="notes()" (valueChange)="setNotes($event)" data-testid="check-notes" />
           }
@@ -94,7 +95,7 @@
           @if (rec.cashCount.length > 0 && !isAmountOnly(rec.cashCount)) {
             <h3 class="sechead">العد بالفئات</h3>
             <div class="table-wrap" tabindex="0" role="region" aria-label="العد بالفئات">
-              <table class="lines ams-cards-phone" data-testid="cash-count">
+              <table amsCards class="lines ams-cards-phone" data-testid="cash-count">
                 <thead>
                   <tr>
                     <th scope="col">الفئة</th>
@@ -103,9 +104,10 @@
                   </tr>
                 </thead>
                 <tbody>
+                  <!-- The first column names its row, so it starts at the right like its title. -->
                   @for (line of rec.cashCount; track line.denomination) {
                     <tr>
-                      <td class="num" data-label="الفئة">{{ money(line.denomination) }}</td>
+                      <td class="row-key" data-label="الفئة">{{ money(line.denomination) }}</td>
                       <td class="num" data-label="العدد">{{ number(line.count) }}</td>
                       <td class="num" data-label="القيمة">{{ money(line.total) }}</td>
                     </tr>
@@ -162,14 +164,15 @@
       }
     </div>
   }
+  </div>
 
   @if (editing() || d()) {
-    <div amsDrawerFoot class="tx-foot" data-testid="check-actions">
+    <div amsDrawerFoot class="tx-foot" [class.tx-foot--page]="onPage" data-testid="check-actions">
       @if (error(); as msg) {
-        <p class="inline-error check__foot-line" role="alert" data-testid="reconciliation-error">{{ msg }}</p>
+        <p class="inline-error tx-foot__line" role="alert" data-testid="reconciliation-error">{{ msg }}</p>
       }
       @if (askingText(); as text) {
-        <p class="check__foot-line" role="alert" data-testid="dialog-discard">{{ text }}</p>
+        <p class="tx-foot__line" role="alert" data-testid="dialog-discard">{{ text }}</p>
       }
       @if (editing()) {
         @if (!checkedToday()) {
@@ -207,7 +210,7 @@
     <ng-container [ngTemplateOutlet]="bookBox" />
     @if (byDenomination()) {
       <div class="table-wrap" tabindex="0" role="region" aria-label="العد بالفئات">
-        <table class="lines ams-cards-phone" data-testid="cash-count">
+        <table amsCards class="lines ams-cards-phone" data-testid="cash-count">
           <thead>
             <tr>
               <th scope="col">الفئة</th>
@@ -218,7 +221,7 @@
           <tbody>
             @for (den of denominations(); track den) {
               <tr [attr.data-denomination]="den">
-                <td class="num" data-label="الفئة">{{ money(den) }}</td>
+                <td class="row-key" data-label="الفئة">{{ money(den) }}</td>
                 <td class="num" data-label="العدد">
                   <input
                     #box
@@ -249,7 +252,7 @@
     } @else {
       <ams-field [label]="words().typed" kind="number" [step]="0.01" [minValue]="0" [disabled]="busy()" [value]="amount()" (valueChange)="setAmount($event)" data-testid="check-typed" />
     }
-    <button type="button" class="linkbtn" [disabled]="busy()" data-testid="count-switch" (click)="switchCount()">{{ byDenomination() ? 'كتابة المبلغ مرة واحدة' : 'العد بالفئات' }}</button>
+    <div><ams-opener testId="count-switch" [disabled]="busy()" (click)="switchCount()">{{ byDenomination() ? 'كتابة المبلغ مرة واحدة' : 'العد بالفئات' }}</ams-opener></div>
   } @else {
     <ams-field [label]="words().typed" kind="number" [step]="0.01" [disabled]="busy()" [value]="statement()" (valueChange)="setStatement($event)" data-testid="check-typed" />
     @if (d()) {
@@ -292,7 +295,7 @@
 <ng-template #ticks>
   @if (candidatesError(); as msg) {
     <p class="note note--danger" role="alert">{{ msg }}</p>
-    <ams-button size="sm" (click)="candidates.reload()">إعادة المحاولة</ams-button>
+    <ams-button (click)="candidates.reload()">إعادة المحاولة</ams-button>
   } @else if (candidates.value(); as rows) {
     <app-check-ticks [checkId]="id()" [rows]="rows" [unticked]="unticked()" [editable]="editable()" [disabled]="busy()" (toggled)="toggle($event)" (tickAll)="tickAll()" />
   } @else {

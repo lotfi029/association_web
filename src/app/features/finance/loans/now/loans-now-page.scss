@@ -1,39 +1,51 @@
-// «المطلوب الآن»: the row's contact menu.
+@use '../../../../../styles/breakpoints' as bp;
+
+// «المطلوب الآن»: the row's contact links and menu.
 .bad {
   color: var(--danger);
+}
+
+// The second line of a cell when it says a figure: never cut. A table without the room for it becomes cards, where it may wrap.
+.whole-line {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+
+  @include bp.bp-phone {
+    white-space: normal;
+  }
+}
+
+.contact-links {
+  display: flex;
+  gap: var(--s3);
+  white-space: nowrap;
+
+  // A finger's height, taken back by the margins: the row keeps its own.
+  @include bp.bp-narrow {
+    a {
+      padding-block: var(--s3);
+      margin-block: calc(-1 * var(--s3));
+    }
+  }
 }
 
 .contact {
   display: inline-block;
 
-  // Placed on the screen by `useFixedPopup`: the table's own scroller would cut it off.
+  // Placed on the screen by `useFixedPopup`: the list's own scrolling area would cut it off.
   &__menu {
     position: fixed;
     top: 0;
-    z-index: 5;
+    z-index: var(--z-bar);
     display: flex;
     flex-direction: column;
+    padding: var(--s1);
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--r-input);
     box-shadow: var(--shadow-modal);
-
-    button {
-      padding: var(--s2) var(--s3);
-      border: 0;
-      background: transparent;
-      text-align: start;
-      font: inherit;
-      color: inherit;
-
-      @media (max-width: 560px) {
-        min-height: 44px;
-      }
-
-      &:hover,
-      &:focus-visible {
-        background: var(--muted);
-      }
-    }
   }
 }

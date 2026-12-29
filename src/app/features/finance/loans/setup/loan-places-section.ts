@@ -9,10 +9,10 @@ import { LoanSetupApiService } from '@data/finance/loan-setup-api.service';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
-import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { arabicIncludes } from '@util/arabic-normalize';
@@ -33,7 +33,7 @@ const NEW_CENTER: PlaceForm = { kind: 'center', id: null, saved: '' };
  */
 @Component({
   selector: 'app-loan-places-section',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPill, AmsQuickCreate],
+  imports: [AmsButton, AmsCard, AmsField, AmsLeaveConfirm, AmsListFrame, AmsPageFrame, AmsPill, AmsQuickCreate],
   templateUrl: './loan-places-section.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './setup-section.scss'],
 })

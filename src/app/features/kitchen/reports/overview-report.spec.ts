@@ -221,7 +221,7 @@ describe('the kitchen summary report', () => {
 
   it('every name opens its record for who may open it', async () => {
     const { el } = await open([...RECORDS, COSTING]);
-    for (const b of el.querySelectorAll<HTMLElement>('tbody .ams-name__open')) b.click();
+    for (const b of el.querySelectorAll<HTMLElement>('tbody .ams-name .ams-opener')) b.click();
     expect(opened).toEqual([
       { kind: 'kitchenLine', id: 'l3' },
       { kind: 'kitchenLine', id: 'l1' },
@@ -239,13 +239,13 @@ describe('the kitchen summary report', () => {
 
   it('and is plain text for who may not', async () => {
     const { el } = await open([DASHBOARD, COSTING]);
-    expect(el.querySelectorAll('tbody .ams-name__open').length).toBe(0);
+    expect(el.querySelectorAll('tbody .ams-name .ams-opener').length).toBe(0);
     for (const name of ['غداء السبت', 'أرز', 'كشري', 'MB-1', 'PO-1', 'PL-5', 'مؤسسة الخير']) expect(text(el), name).toContain(name);
   });
 
   it('what is done in a record\'s window is read again', async () => {
     const { el, settle } = await open([...RECORDS]);
-    el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
+    el.querySelector<HTMLElement>('tbody .ams-name .ams-opener')!.click();
     changed[0]();
     await settle();
     expect(reads().length).toBe(2);
@@ -274,7 +274,7 @@ describe('the kitchen summary report', () => {
     const { el, figures, section } = await open([...RECORDS, COSTING]);
     expect([figures('waste')['قيمة هدر الوجبات'], figures('held')['قيمة المخزن الآن']]).toEqual(['—', '—']);
     expect(text(section('sponsors'))).toContain('لا بيانات كفلاء في هذه الفترة.');
-    const names = [...el.querySelectorAll('tbody .ams-name__open')].map(text);
+    const names = [...el.querySelectorAll('tbody .ams-name .ams-opener')].map(text);
     expect(names).toContain('PO-1');
     expect(names).not.toContain('PL-5');
     expect(names).not.toContain('كشري');

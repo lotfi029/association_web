@@ -39,7 +39,7 @@ let groups = 0;
     .ams-choice.is-on { border-color: var(--accent); background: var(--accent-bg); }
     .ams-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
     .ams-choice:has(input:disabled) { cursor: default; opacity: 0.6; }
-    .ams-choice input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); outline: none; }
+    .ams-choice input { flex: none; width: 18px; height: 18px; margin: var(--s1) 0 0; accent-color: var(--accent); outline: none; }
     .ams-choice__text { display: grid; gap: var(--s1); min-width: 0; color: var(--text-2); font-size: var(--fs-sm); }
     .ams-choice__text strong { color: var(--heading); font-size: var(--fs-body); }
   `,

@@ -31,6 +31,7 @@
     label {
       font-size: var(--fs-sm);
       font-weight: 500;
+      line-height: 20px;
       color: var(--text);
     }
   }
@@ -62,7 +63,7 @@
   }
 
   &__preset {
-    height: 36px;
+    height: var(--ctl-h-menu);
     border: 0;
     border-radius: var(--r-input);
     background: transparent;
@@ -120,9 +121,10 @@
     border-radius: var(--r-input);
     cursor: pointer;
     font: inherit;
-    padding: 4px 8px;
+    height: var(--ctl-h-auto);
+    padding: 0 var(--s2);
     font-size: var(--fs-sm);
-    font-weight: 600;
+    font-weight: 700;
     color: var(--accent);
 
     &:hover {

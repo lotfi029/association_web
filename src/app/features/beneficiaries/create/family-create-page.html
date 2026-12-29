@@ -1,4 +1,5 @@
-<ams-record-top heading="أسرة جديدة" backLabel="الأسر" [backLink]="list" data-testid="new-family-page">
+<ams-page-frame>
+<ams-record-top frameTitle heading="أسرة جديدة" backLabel="الأسر" [backLink]="list" data-testid="new-family-page">
   <span recordMeta>الاسم والرقم القومي والمكان ونوع الحالة تكفي للحفظ. الباقي يُكمل لاحقًا.</span>
   <!-- The question and a refusal stand in the main button's place, so on a phone they are in sight however far the page is scrolled. -->
   @if (asking()) {
@@ -68,7 +69,7 @@
           <section class="member" [attr.data-testid]="'create-member-' + i" [attr.aria-label]="'فرد ' + (i + 1)">
             <div class="member__head">
               <h3>{{ m.fullNameAr.trim() || 'فرد ' + (i + 1) }}</h3>
-              <ams-button variant="ghost" size="sm" (click)="store.removeMember(i)">إزالة</ams-button>
+              <ams-button variant="ghost" (click)="store.removeMember(i)">إزالة</ams-button>
             </div>
             <app-member-form
               [testId]="'member-form-' + i"
@@ -126,7 +127,7 @@
               <ams-field label="عنوان الملف" [value]="f.title" (valueChange)="retitle(i, $event)" />
               <div class="file__row">
                 <bdi class="muted">{{ f.file.name }}</bdi>
-                <ams-button variant="ghost" size="sm" (click)="removeFile(i)">إزالة</ams-button>
+                <ams-button variant="ghost" (click)="removeFile(i)">إزالة</ams-button>
               </div>
             </div>
           }
@@ -140,7 +141,4 @@
     </aside>
   }
 </div>
-<!-- The page is long: the same save at its end. Not on a phone, where the one above is fixed in sight. -->
-<div class="end">
-  <ams-button variant="primary" [disabled]="store.busy()" (click)="save()" data-testid="new-family-save-end">{{ store.busy() ? 'جارٍ الحفظ…' : 'حفظ الأسرة' }}</ams-button>
-</div>
+</ams-page-frame>

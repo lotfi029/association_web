@@ -30,8 +30,10 @@ export class HomeModuleCard {
   readonly group = input.required<IaGroup>();
   /** The rows of `waitingWork` in this module. */
   readonly work = input.required<readonly WaitingWork[]>();
+  /** The rows the window has room for (`ams-page-frame`, which hides the others): «الكل» counts from there. */
+  readonly rows = input<number | null>(null);
 
-  protected readonly shown = computed(() => cardWork(this.work()));
+  protected readonly shown = computed(() => cardWork(this.work(), this.rows()));
   /** The module's own home, or the first of its pages the person may open. */
   protected readonly home = computed(() => pageLink(this.group().pages.find((p) => pageAllowed(p, this.has)) ?? this.group().pages[0], this.has));
 

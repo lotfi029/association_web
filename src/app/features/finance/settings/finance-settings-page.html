@@ -1,12 +1,13 @@
+<ams-page-frame>
 <ams-card
   [flush]="true"
   heading="إعدادات الحسابات"
   subheading="القيم الافتراضية لوحدة الحسابات. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل من شاشة الكفالة. التعديل إعدادًا إعدادًا."
 >
   @if (settings.isLoading() && !settings.hasValue()) {
-    <div class="loading">جارٍ التحميل…</div>
+    <ams-loading />
   } @else if (listError(); as msg) {
-    <ams-empty [message]="msg" />
+    <ams-load-error [message]="msg" hint="" (retried)="settings.reload()" />
   } @else {
     <div class="rows">
       @for (item of items(); track item.key) {
@@ -92,7 +93,6 @@
             @if (canUpdate()) {
               <ams-button
                 variant="secondary"
-                size="sm"
                 [disabled]="!isDirty(item) || savingKey() === item.key"
                 (click)="save(item)"
                 >حفظ</ams-button
@@ -113,4 +113,5 @@
 @if (canSeeLoanDays()) {
   <p class="hint">أيام تنفيذ القرض ومهلة تأخر القسط في <a routerLink="/finance/settings" [queryParams]="{ tab: 'loan-types' }" data-testid="loan-days-link">أنواع التمويل</a>.</p>
 }
+</ams-page-frame>
 <ams-leave-confirm />

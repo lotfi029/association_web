@@ -13,9 +13,9 @@ import { enumLabel } from '@util/enum-labels';
 import { pocketsOf } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
@@ -34,6 +34,8 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'accounts', label: 'عدد الحسابات', numeric: true, visible: false },
   { key: 'status', label: 'الحالة' },
 ];
+/** Its button opens a fund's pockets under it; the column is there only when a fund has some. */
+const POCKETS: TableColumn = { key: 'pockets', label: 'الجيوب', stackRole: 'action' };
 
 const EMPTY = { code: '', nameAr: '', notes: '', servesModule: '' };
 
@@ -44,7 +46,7 @@ const EMPTY = { code: '', nameAr: '', notes: '', servesModule: '' };
  */
 @Component({
   selector: 'app-funds-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer, TransactionCreateDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsField, AmsListFrame, AmsPageFrame, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer, TransactionCreateDrawer],
   templateUrl: './funds-list.html',
   styleUrls: ['../shared/finance.scss', './fund.scss'],
 })
@@ -56,7 +58,6 @@ export class FundsListPage {
   private readonly financeNames = inject(FinanceNamesStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly FinancePermissions = FinancePermissions;
-  protected readonly columns = COLUMNS;
   protected readonly money = money;
   protected readonly enumLabel = enumLabel;
   protected readonly fundPills = fundPills;
@@ -69,6 +70,7 @@ export class FundsListPage {
   /** The funds whose pockets are shown; none until asked for. */
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
   protected readonly rows = computed(() => fundRows(this.all(), this.opened()));
+  protected readonly columns = computed(() => (this.all().some((f) => f.pockets) ? [...COLUMNS, POCKETS] : COLUMNS));
   protected pocketCount(row: FundSummary): number {
     return row.pockets ? pocketsOf(this.all(), row.id).length : 0;
   }
@@ -94,6 +96,8 @@ export class FundsListPage {
   protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions) && this.all().filter((f) => f.isActive).length > 1);
   protected readonly transferring = signal(false);
 
+  /** «داخل …» and «خارج …», each on its line. */
+  protected readonly waits = (row: FundSummary): readonly string[] => waitingText(row)?.split(' / ') ?? [];
   protected readonly rowId = (row: FundSummary) => row.id;
   protected readonly cellText = (row: FundSummary, key: string): string => {
     switch (key) {

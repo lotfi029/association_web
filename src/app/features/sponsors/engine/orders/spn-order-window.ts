@@ -14,11 +14,17 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
+import { AmsCellTemplateDirective, AmsTable } from '@ui/table/table';
+import { formatDateOnly } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { SpnExecuteWindow } from './spn-execute-window';
 import { financeStateVariant, deliveryVariant, fundingVariant, httpError, orderStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
+import { SpnRecipientName } from '../spn-recipient-name';
+import { spnTable } from '../spn-table';
 
 const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
 
@@ -28,21 +34,15 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
  */
 @Component({
   selector: 'app-spn-order-window',
-  imports: [RouterLink, AmsButton, AmsDate, AmsDialog, AmsField, AmsFileDrop, AmsFundNote, AmsPill, AmsReasonDialog, SpnExecuteWindow],
+  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsFileDrop, AmsFundNote, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsReasonDialog, AmsTable, SpnExecuteWindow, SpnRecipientName],
   template: `
     <ams-dialog [(open)]="open" [title]="detail() ? 'أمر الصرف ' + detail()!.order.number : 'أمر الصرف'" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="spn-order-window">
       @if (detail(); as d) {
+        <div class="ams-table-list even sp-body">
         <div class="btnrow">
           <ams-pill [variant]="statusVariant(d.order.status)">{{ label('spnOrderStatus', d.order.status) }}</ams-pill>
           @if (d.order.financeState) {
             <ams-pill [variant]="financeVariant(d.order.financeState)" data-testid="spn-order-finance">{{ label('financeState', d.order.financeState) }}</ams-pill>
-          }
-          <span class="spacer"></span>
-          @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
-            <ams-button variant="primary" [disabled]="busy()" (click)="d.order.kind === 'Cash' ? executing.set(d.order.id) : run(api.executeOrder(d.order.id), 'نُفّذ الأمر.')" data-testid="spn-order-execute">تنفيذ</ams-button>
-          }
-          @if (cancellable(d.order) && canPrepare()) {
-            <ams-button variant="danger" [disabled]="busy()" (click)="cancelling.set(true)" data-testid="spn-order-cancel">إلغاء الأمر</ams-button>
           }
         </div>
 
@@ -64,48 +64,42 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
         }
 
         <h3 class="sec">البنود</h3>
-        <div class="table-wrap">
-          <table class="sp-table" data-testid="spn-order-lines">
-            <thead><tr><th>الاحتياج</th><th>المستفيد</th><th>الفرد</th><th>الاستحقاق</th><th>المبلغ / الكمية</th><th>التمويل</th><th>إذن الصرف</th><th>الاستلام</th><th></th></tr></thead>
-            <tbody>
-              @for (l of d.lines; track l.id) {
-                <tr>
-                  <td><span dir="ltr">{{ l.needNumber }}</span> {{ l.needTitleAr }}</td>
-                  <td><a [routerLink]="recipientLink(l.recipient)">{{ recipientText(l.recipient) }}</a></td>
-                  <td>{{ l.beneficiaryNameAr ?? '—' }}</td>
-                  <td><ams-date [value]="l.dueDate" /></td>
-                  <td class="num">
-                    @if (l.quantity !== null) { {{ l.quantity }} {{ l.itemNameAr }}@if (l.warehouseNameAr) { <span class="muted">({{ l.warehouseNameAr }})</span> } } @else { {{ money(l.amount) }} }
-                  </td>
-                  <td><ams-pill [variant]="fundingVariant(l.fundedBy)">{{ label('spnFunding', l.fundedBy) }}</ams-pill>@if (l.memberNameAr) { {{ l.memberNameAr }} }</td>
-                  <td>@if (l.issueNumber) { <span dir="ltr">{{ l.issueNumber }}</span> <span class="muted">{{ label('spnIssueStatus', l.issueStatus) }}</span> } @else { — }</td>
-                  <td>
-                    <ams-pill [variant]="deliveryVariant(l.delivery)">{{ label('spnDelivery', l.delivery) }}</ams-pill>
-                    @if (l.deliveryNote) { <span class="muted">{{ l.deliveryNote }}</span> }
-                    @if (l.proofFileName) { <button class="linkbtn" (click)="downloadProof(l)">الإثبات</button> }
-                  </td>
-                  <td class="actions">
-                    @if (d.order.status === 'Executed' && l.delivery === 'Pending' && moneyIsOut(d.order) && canPrepare()) {
-                      <ams-button variant="ghost" size="sm" (click)="startConfirm(l)">تأكيد</ams-button>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+            <ams-table data-testid="spn-order-lines" label="البنود" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="lineTable.columns" [cellText]="lineTable.cellText" [rows]="d.lines" [rowId]="byId">
+                <ng-template amsCellTemplate="need" let-row><span class="ams-row__name" [title]="row.needTitleAr ?? ''">{{ row.needTitleAr ?? '—' }}</span><span class="ams-row__sub"><bdi dir="ltr">{{ row.needNumber }}</bdi></span></ng-template>
+                <ng-template amsCellTemplate="recipient" let-row><a class="link" [routerLink]="recipientLink(row.recipient)" [title]="recipientText(row.recipient)"><app-spn-recipient-name [of]="row.recipient" /></a>@if (row.beneficiaryNameAr) { <span class="ams-row__sub">{{ row.beneficiaryNameAr }}</span> }</ng-template>
+                <ng-template amsCellTemplate="amount" let-row>{{ lineTable.cellText(row, 'amount') }}@if (row.warehouseNameAr) { <span class="ams-row__sub">({{ row.warehouseNameAr }})</span> }</ng-template>
+                <ng-template amsCellTemplate="funding" let-row><ams-pill [variant]="fundingVariant(row.fundedBy)">{{ label('spnFunding', row.fundedBy) }}</ams-pill>@if (row.memberNameAr) { <span class="ams-row__sub">{{ row.memberNameAr }}</span> }</ng-template>
+                <ng-template amsCellTemplate="issue" let-row>@if (row.issueNumber) { <bdi dir="ltr">{{ row.issueNumber }}</bdi><span class="ams-row__sub">{{ label('spnIssueStatus', row.issueStatus) }}</span> } @else { — }</ng-template>
+                <ng-template amsCellTemplate="delivery" let-row><ams-pill [variant]="deliveryVariant(row.delivery)">{{ label('spnDelivery', row.delivery) }}</ams-pill>@if (row.proofFileName) { <span class="ams-row__sub"><ams-opener (click)="downloadProof(row)">الإثبات</ams-opener></span> } @else if (row.deliveryNote) { <span class="ams-row__sub" [title]="row.deliveryNote">{{ row.deliveryNote }}</span> }</ng-template>
+                <ng-template amsCellTemplate="actions" let-row>
+                  @if (d.order.status === 'Executed' && row.delivery === 'Pending' && moneyIsOut(d.order) && canPrepare()) {
+                    <span class="cell-actions"><ams-button variant="ghost" size="sm" (click)="startConfirm(row)">تأكيد</ams-button></span>
+                  }
+                </ng-template>
+            </ams-table>
         </div>
       } @else if (loadError()) {
-        <p class="error" role="alert">{{ loadError() }} <button class="linkbtn" (click)="load()">إعادة المحاولة</button></p>
+        <ams-load-error [message]="loadError()" hint="" (retried)="load()" />
       } @else {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading />
       }
+      <span amsDialogFooter class="foot">
+        @if (detail(); as d) {
+          @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
+            <ams-button variant="primary" [disabled]="busy()" (click)="d.order.kind === 'Cash' ? executing.set(d.order.id) : run(api.executeOrder(d.order.id), 'نُفّذ الأمر.')" data-testid="spn-order-execute">تنفيذ</ams-button>
+          }
+          @if (cancellable(d.order) && canPrepare()) {
+            <span class="apart"><ams-button variant="danger" [disabled]="busy()" (click)="cancelling.set(true)" data-testid="spn-order-cancel">إلغاء الأمر</ams-button></span>
+          }
+        }
+      </span>
     </ams-dialog>
     <!-- PTY P6: a cash order's «تنفيذ» goes through the execute window (shortfall, the two choices, the account). -->
     <app-spn-execute-window [orderId]="executing()" [fund]="fund()" (closed)="executing.set(null)" (executed)="onExecuted()" />
 
     <ams-dialog [open]="!!confirming()" (openChange)="!$event && confirming.set(null)" title="تأكيد الاستلام" size="sm" saveLabel="تأكيد" [busy]="busy()" (saved)="confirm()" testId="spn-line-confirm">
       @if (confirming(); as l) {
-        <p><span dir="ltr">{{ l.needNumber }}</span> {{ l.needTitleAr }} — {{ recipientText(l.recipient) }}</p>
+        <p><span dir="ltr">{{ l.needNumber }}</span> {{ l.needTitleAr }} — <app-spn-recipient-name [of]="l.recipient" /></p>
         <div class="btnrow" role="radiogroup" aria-label="النتيجة">
           <label class="check"><input type="radio" name="spn-delivered" [checked]="delivered()" (change)="delivered.set(true)" /> سُلّم</label>
           <label class="check"><input type="radio" name="spn-delivered" [checked]="!delivered()" (change)="delivered.set(false)" /> لم يُستلم</label>
@@ -125,6 +119,17 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
   styleUrl: '../spn.scss',
 })
 export class SpnOrderWindow {
+  protected readonly byId = (r: { readonly id: string }): string => r.id;
+  protected readonly lineTable = spnTable<SpnOrderLineItem>([
+    { key: 'need', label: 'الاحتياج', stackRole: 'main', text: (l) => l.needTitleAr ?? '—' },
+    { key: 'recipient', label: 'المستفيد', text: (l) => recipientText(l.recipient) },
+    { key: 'due', label: 'الاستحقاق', text: (l) => formatDateOnly(l.dueDate) },
+    { key: 'amount', label: 'المبلغ / الكمية', numeric: true, text: (l) => (l.quantity === null ? money(l.amount) : `${l.quantity} ${l.itemNameAr ?? ''}`.trim()) },
+    { key: 'funding', label: 'التمويل', text: (l) => spnLabel('spnFunding', l.fundedBy) },
+    { key: 'issue', label: 'إذن الصرف', text: (l) => l.issueNumber ?? '—' },
+    { key: 'delivery', label: 'الاستلام', stackRole: 'end', text: (l) => spnLabel('spnDelivery', l.delivery) },
+    { key: 'actions', label: 'إجراءات', stackRole: 'action', text: () => '' },
+  ]);
   protected readonly recipientText = recipientText;
   protected readonly recipientLink = recipientLink;
   protected readonly api = inject(SpnApiService);

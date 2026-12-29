@@ -78,7 +78,7 @@ describe('SpnOrderWindow and its fund', () => {
 
   it.each([['Waiting', false], ['Posted', true]])('a delivery is confirmed only once the money is out: %s', async (financeState, can) => {
     await opened({ status: 'Executed', financeState }, [LINE]);
-    expect([...document.querySelectorAll('[data-testid="spn-order-lines"] td.actions button')].length > 0).toBe(can);
+    expect([...document.querySelectorAll('[data-testid="spn-order-lines"] .cell-actions button')].length > 0).toBe(can);
   });
 
   it('a failed read leaves the window as it was', async () => {

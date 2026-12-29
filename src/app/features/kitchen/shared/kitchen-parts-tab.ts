@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 
 /** One list inside a merged tab: its old tab id, its label, who may see it and the screen. */
@@ -17,22 +18,21 @@ export interface KitchenPart {
 /**
  * K-R5 (fewer tabs): a tab that holds two lists behind one segmented switch. The list shown is `?part=` (an old tab id,
  * which the hub also writes when an old link names it), else the first one the caller may open. Switching drops the other
- * list's window and paging from the URL.
+ * list's window and paging from the URL. The page frame is here, around the switch and the list.
  */
 @Component({
   selector: 'app-kitchen-parts-tab',
-  imports: [AmsSegmented, NgComponentOutlet],
+  imports: [AmsPageFrame, AmsSegmented, NgComponentOutlet],
   template: `
-    @if (options().length > 1) {
-      <div class="parts">
-        <ams-segmented [label]="label()" [options]="options()" [value]="active()?.id ?? ''" (valueChange)="pick($event)" />
-      </div>
-    }
-    @if (active(); as p) {
-      <ng-container *ngComponentOutlet="p.component" />
-    }
+    <ams-page-frame>
+      @if (options().length > 1) {
+        <ams-segmented frameActions [label]="label()" [options]="options()" [value]="active()?.id ?? ''" (valueChange)="pick($event)" />
+      }
+      @if (active(); as p) {
+        <ng-container *ngComponentOutlet="p.component" />
+      }
+    </ams-page-frame>
   `,
-  styles: `.parts { margin-block-end: var(--s3); }`,
 })
 export class KitchenPartsTab {
   readonly parts = input.required<readonly KitchenPart[]>();

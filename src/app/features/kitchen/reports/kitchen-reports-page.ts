@@ -17,6 +17,7 @@ import { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.serv
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import type { FieldOption } from '@ui/field/field';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
 import { reportCell, sortKeysOf } from '@ui/report-shell/report-column';
@@ -43,8 +44,9 @@ interface KitchenReportResult {
  */
 @Component({
   selector: 'app-kitchen-kitchen-reports-page',
-  imports: [AmsReportShell, AmsSegmented],
+  imports: [AmsPageFrame, AmsReportShell, AmsSegmented],
   template: `
+    <ams-page-frame>
     <ams-report-shell
       [vm]="vm()"
       [query]="query"
@@ -66,6 +68,7 @@ interface KitchenReportResult {
         <ams-segmented reportPeriod label="الفترة" [options]="presets" [value]="preset() ?? ''" (valueChange)="pickPreset($event)" data-testid="report-preset" />
       }
     </ams-report-shell>
+    </ams-page-frame>
   `,
 })
 export class KitchenReportsPage {

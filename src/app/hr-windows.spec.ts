@@ -304,7 +304,7 @@ describe('the windows of the HR pages', () => {
     field.dispatchEvent(new Event('input', { bubbles: true }));
     await press('button', 'سجل التغييرات');
     expect(titles()).toEqual(['تغييرات لم تُحفظ']);
-    expect(windows()[0].querySelector('.ams-confirm-dialog')).not.toBeNull();
+    expect(windows()[0].matches('.ams-confirm-dialog')).toBe(true);
     expect(root.querySelector('.ams-drawer')).toBeNull();
   });
 });

@@ -1,9 +1,10 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, ElementRef, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, linkedSignal, signal, type TemplateRef, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { groupedCreateTypes, searchCreateTypes, usualCreateTypes } from '@core/nav/create-type-rules';
 import type { CreateGroupId, CreateType } from '@core/nav/create-types';
 import { PinStore } from '@data/reference/pin.store';
+import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPinButton } from '@ui/pin-button/pin-button';
@@ -27,7 +28,7 @@ const NO_MATCH = 'لا يوجد مستند بهذا الاسم.';
  */
 @Component({
   selector: 'app-home-create',
-  imports: [NgTemplateOutlet, RouterLink, AmsDrawer, AmsIcon, AmsPinButton, AmsTabs],
+  imports: [NgTemplateOutlet, RouterLink, AmsButton, AmsDrawer, AmsIcon, AmsPinButton, AmsTabs],
   templateUrl: './home-create.html',
   styleUrl: './home-create.scss',
   host: { '(document:keydown.escape)': 'onEscape($event)' },
@@ -35,6 +36,9 @@ const NO_MATCH = 'لا يوجد مستند بهذا الاسم.';
 export class HomeCreate {
   /** The types this person may create, at least one. */
   readonly types = input.required<readonly CreateType[]>();
+  /** False: the page draws the phone's `sheet` itself, outside its part that scrolls. */
+  readonly ownSheet = input(true);
+  readonly sheet = viewChild.required<TemplateRef<unknown>>('sheet');
 
   protected readonly phone = mediaSignal(PHONE_QUERY);
   protected readonly query = signal('');
@@ -69,7 +73,7 @@ export class HomeCreate {
 
   protected readonly inputValue = inputValue;
   private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
-  private readonly toggle = viewChild<ElementRef<HTMLButtonElement>>('toggle');
+  private readonly toggle = viewChild<unknown, ElementRef<HTMLElement>>('toggle', { read: ElementRef });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** On the overlay stack while there is something to close, so a window, a menu or the search over the page has Escape first. */
   private readonly overlay = useOverlay(() => !this.phone() && (this.open() || this.query() !== ''), 'home-create');
@@ -97,7 +101,7 @@ export class HomeCreate {
     if (event.defaultPrevented || !this.overlay.isTop()) return;
     event.preventDefault();
     const box = this.box()?.nativeElement;
-    const toggle = this.toggle()?.nativeElement;
+    const toggle = this.toggle()?.nativeElement.querySelector('button');
     const focused = document.activeElement;
     if (focused !== box && focused !== toggle && this.host.nativeElement.contains(focused)) (this.open() ? toggle : box)?.focus();
     this.setOpen(false);

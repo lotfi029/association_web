@@ -14,7 +14,7 @@ import { type FacetGroup, type FacetSelection, toggleFacet } from './facet.model
             <span class="ams-chip__group">{{ c.groupLabel }}:</span>
             <b>{{ c.label }}</b>
             <button type="button" [attr.aria-label]="'إزالة ' + c.label" (click)="selectedChange.emit(remove(c.group, c.value))">
-              <ams-icon name="x" [size]="12" />
+              <ams-icon name="x" />
             </button>
           </span>
         }
@@ -25,16 +25,16 @@ import { type FacetGroup, type FacetSelection, toggleFacet } from './facet.model
   styles: `
     .ams-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
     .ams-chip {
-      display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: var(--r-pill);
-      background: var(--accent-bg); border: 1px solid var(--accent-bd); color: var(--accent-fg); font-size: var(--fs-sm);
+      display: inline-flex; align-items: center; gap: var(--s1); height: var(--ctl-h-auto); padding-inline-start: var(--s3); border-radius: var(--r-pill);
+      background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--accent-bd); color: var(--accent-fg); font-size: var(--fs-sm);
     }
     .ams-chip__group { color: var(--text-2); }
     .ams-chip button {
-      display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 0;
+      display: inline-flex; align-items: center; justify-content: center; width: var(--ctl-h-auto); height: var(--ctl-h-auto); padding: 0; border: 0;
       border-radius: 50%; background: transparent; color: inherit; cursor: pointer;
     }
     .ams-chip button:hover { background: var(--surface); }
-    .ams-chips__clear { border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+    .ams-chips__clear { height: var(--ctl-h-auto); padding: 0 var(--s2); border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
   `,
 })
 export class AmsFacetChips {

@@ -1,0 +1,86 @@
+// The pages the check opens. Every page and tab comes from the app's own menu table, read when the check runs, so a new page
+// is checked from its first day. The table does not hold records, forms and sign-in: those are the short list below.
+import { IA_PAGES } from '../../../src/app/core/nav/ia.ts';
+import { guid } from './answers.mjs';
+
+/** `{ id: 'kprod.lines', path: '/kitchen/production?tab=lines' }` for every page and tab, the unlisted and the under ones too. */
+export function menuPages(pages = IA_PAGES) {
+  return pages.flatMap((page) => {
+    if (!page.tabs.length) return [{ id: page.id, path: page.path }];
+    return page.tabs.map((tab) => ({
+      id: `${page.id}.${tab.id}`,
+      path: page.tabFromPath ? `${page.path}/${tab.id}` : `${page.path}?${page.tabParam}=${tab.id}`,
+    }));
+  });
+}
+
+const record = (id, path, kind) => ({ id, path: `${path}/${guid(kind, 0)}`, record: true });
+
+/** The sections of a record behind its first one, with too much data: what they hold is longer than the window. */
+const sections = (name, path, kind, ids) => ids.map((id) => ({ id: `${name}.${id}`, path: `${path}/${guid(kind, 0)}/${id}`, record: true, section: true, states: ['much'] }));
+
+/** What the menu table does not hold. `press`: what to press first; `narrow`: its side window is then made as
+ * narrow as it goes; `states`: only these (the
+ * others look the same); `skip`: rules that say nothing about it; `becomes`: the address it turns into; `record`: one record or a
+ * form, whose content is the one thing that moves; `section`: a part of one that is in the list too, which opens the windows. */
+export const OTHER_PAGES = [
+  // Outside the shell: a form in the middle of the screen has no title's row for its button.
+  { id: 'sign-in', path: '/login', signedIn: false, skip: ['main'] },
+  { id: 'change-password', path: '/change-password', skip: ['main'] },
+  { id: 'not-authorized', path: '/not-authorized', skip: ['main'] },
+  record('employee', '/employees', 'employee'),
+  record('role', '/roles', 'role'),
+  record('family', '/beneficiaries', 'family'),
+  ...sections('family', '/beneficiaries', 'family', ['members', 'money', 'aid', 'needs', 'sponsorships', 'distributions', 'lendings', 'history']),
+  record('need', '/beneficiaries/needs', 'need'),
+  record('sponsor', '/sponsors', 'supplier'),
+  record('sponsorship', '/sponsorships', 'sponsorship'),
+  record('line', '/kitchen/lines', 'line'),
+  record('meal', '/kitchen/masters/meals', 'meal'),
+  record('meal-batch', '/kitchen/meal-batches', 'batch'),
+  record('meal-distribution', '/kitchen/meal-distributions', 'distribution'),
+  record('loan', '/finance/loans', 'loan'),
+  record('transaction', '/finance/transactions', 'transaction'),
+  record('account', '/finance/accounts', 'account'),
+  record('fund', '/finance/funds', 'fund'),
+  record('reconciliation', '/finance/reconciliations', 'reconciliation'),
+  record('purchase-order', '/inventory/purchase-orders', 'order'),
+  record('supplier', '/suppliers', 'supplier'),
+  record('warehouse', '/inventory/warehouses', 'warehouse'),
+  record('item', '/inventory/items', 'item'),
+  record('document', '/inventory/documents', 'document'),
+  record('kitchen-order', '/kitchen/supply/purchase-orders', 'order'),
+  { id: 'new-document', record: true, path: '/inventory/documents/new?type=PurchaseReceipt' },
+  { id: 'new-family', record: true, path: '/beneficiaries/new' },
+  // A form with errors, and a window over a list.
+  { id: 'new-family-errors', record: true, path: '/beneficiaries/new', press: '[data-testid="new-family-save"]', states: ['normal'] },
+  { id: 'new-family-window', path: '/beneficiaries?tab=list&new=1', becomes: '/beneficiaries?tab=list' },
+  // The windows of a family's file. With any data its made-up family is merged into another one and cannot be changed, so an empty one opens them.
+  ...[
+    ['need-new', '', '[data-testid="profile-need-add"] button'],
+    ['more', '', '[data-testid="profile-more"] button'],
+    ['edit', '', '[data-testid="profile-more"] button', '[data-action-id="edit"] button'],
+    ['status', '', '[data-testid="family-status-open"] button'],
+    ['member-new', '/members', '[data-testid="member-add"] button'],
+  ].map(([id, at, ...press]) => ({ id: `family-${id}`, path: `/beneficiaries/${guid('family', 0)}${at}`, record: true, states: ['nothing'], press })),
+  // One report of each module: each has a page of its own.
+  { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
+  { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },
+  { id: 'report-kitchen', path: '/reports?m=kitchen&r=materials' },
+  { id: 'report-finance', path: '/reports?m=finance&r=balances' },
+];
+
+/** The windows of `/design-system`, each with a button that opens it. */
+const WINDOWS = ['record', 'long', 'create', 'centre', 'wizard', 'side-wizard', 'dialog', 'delete', 'confirm', 'side-confirm', 'reason'];
+const opens = (kind) => `[data-testid="ds-open-${kind}"] button`;
+const catalogue = { path: '/design-system', states: ['normal'], mayScroll: true };
+
+/** The catalogue of the shared parts and each kind of window it opens: always checked, never on the not-moved list. */
+export const DESIGN_SYSTEM = [
+  { id: 'design-system', ...catalogue },
+  ...WINDOWS.map((kind) => ({ id: `design-system.${kind}`, ...catalogue, press: opens(kind) })),
+  // As narrow as a person can make them, and a form that was refused.
+  ...['long', 'create', 'side-wizard', 'side-confirm'].map((kind) => ({ id: `design-system.${kind}-narrow`, ...catalogue, press: opens(kind), narrow: true })),
+  { id: 'design-system.create-refused', ...catalogue, press: [opens('create'), '[data-testid="dialog-save"] button'] },
+  { id: 'design-system.create-asked', ...catalogue, press: [opens('create'), '[data-testid="ds-create-more"] button', '[data-testid="dialog-cancel"] button'] },
+];

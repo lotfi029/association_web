@@ -1,40 +1,10 @@
-.table-wrap {
-  overflow-x: auto;
+// On a card a long state goes on to another line.
+:host ::ng-deep .ams-stack-end .state {
+  white-space: normal;
 }
-.aid {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-desc);
 
-  th,
-  td {
-    padding: var(--s3) var(--s2);
-    border-bottom: 1px solid var(--border);
-    text-align: start;
-    font-weight: 400;
-    overflow-wrap: anywhere;
-  }
-  thead th {
-    width: 22%;
-    color: var(--text-3);
-    font-size: var(--fs-sm);
-    &:first-child {
-      width: 36%;
-    }
-    &:nth-child(2) {
-      width: 20%;
-    }
-  }
-  tbody tr:last-child > * {
-    border-bottom: 0;
-  }
-  tbody th,
-  tbody th a {
-    color: var(--text);
-    font-weight: 700;
-  }
-}
 .state {
+  white-space: nowrap;
   color: var(--text-2);
   &--success {
     color: var(--success);

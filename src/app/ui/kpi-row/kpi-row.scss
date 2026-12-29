@@ -7,9 +7,10 @@
 }
 
 .ams-kpi {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s1);
   padding: var(--s3) var(--s4);
   background: var(--surface);
   border: 1px solid var(--border-card);
@@ -19,13 +20,16 @@
 }
 
 .ams-kpi__value {
+  align-self: flex-start; // at the start like its name: a bare number is written left to right and stood at the other side
+  max-width: 100%;
   font-family: var(--font-num);
-  // A long amount («330,000.00 ج.م.») shrinks with the card instead of spilling out of it.
-  font-size: clamp(var(--fs-card), 2.2vw, var(--fs-kpi));
+  // A long amount («9,876,543.21 ج.م.») shrinks to its box, and stays on one line with its currency: a letter is about 0.56 of the size wide.
+  --most: clamp(var(--fs-card), 2.2vw, var(--fs-kpi));
+  font-size: clamp(var(--fs-label), 100cqi / (var(--letters, 17) * 0.56), var(--most));
+  white-space: nowrap;
   font-weight: 700;
   color: var(--heading);
   line-height: 1.2;
-  overflow-wrap: break-word; // WT: break at the space before the currency, not inside the number
 }
 
 .ams-kpi__label {

@@ -1,3 +1,4 @@
+<ams-page-frame>
 <ams-list-frame
   [heading]="T.households"
   testId="families"
@@ -13,13 +14,11 @@
   errorMessage="تعذّر تحميل الأسر."
   [emptyTitle]="empty().title"
   [emptyHint]="empty().hint"
-  [rowHeight]="narrow() ? 116 : 76"
-  [reserve]="phone() ? 168 : narrow() ? 96 : 130"
   (searchTyped)="typed($event)"
   (filtersOpened)="filtersOpen.set(true)"
   (listPicked)="pickReady($event)"
   (retried)="reload()"
-  (fitRows)="fitSize.set($event)"
+  (fitRows)="paging.fitTo($event)"
 >
   <app-family-export listActions />
   @if (canCreate()) {
@@ -30,7 +29,7 @@
     <div class="chosen" listChosen>
       <ams-facet-chips [groups]="groups()" [selected]="chipSelection()" (selectedChange)="setOwn($event)" />
       @if (moreCount() > 0) {
-        <button type="button" class="chosen__more" (click)="filtersOpen.set(true)">+ <span dir="ltr">{{ moreCount() }}</span> فلاتر أخرى</button>
+        <ams-button variant="ghost" (click)="filtersOpen.set(true)">+ <span dir="ltr">{{ moreCount() }}</span> فلاتر أخرى</ams-button>
       }
     </div>
   }
@@ -39,14 +38,14 @@
     <ul class="ams-row-cards" data-testid="families-table" [attr.aria-label]="T.households">
       @for (r of rows(); track r.f.id) {
         <li>
-          <button type="button" (click)="drawer.open(r.f.id)" [attr.data-testid]="'family-open-' + r.f.familyNumber">
+          <ams-opener look="card" (click)="drawer.open(r.f.id)" [testId]="'family-open-' + r.f.familyNumber">
             <b class="ams-row__name">{{ r.f.nameAr }}</b>
             <span class="ams-row__sub">{{ r.people }}، {{ r.place }}</span>
             <span class="ams-row__foot">
               <span class="ams-row__now" [class.is-mine]="r.wait?.mine" [class.is-none]="!r.wait">{{ r.wait?.text ?? 'لا تنتظر شيئًا' }}</span>
               <span class="ams-row__sub">{{ r.last ?? 'لا مساعدة بعد' }}</span>
             </span>
-          </button>
+          </ams-opener>
         </li>
       }
     </ul>
@@ -70,7 +69,7 @@
         @for (r of rows(); track r.f.id) {
           <tr [class.is-open]="drawer.id() === r.f.id" (click)="drawer.open(r.f.id)">
             <th scope="row">
-              <button type="button" class="ams-row__name" [title]="r.f.nameAr" (click)="$event.stopPropagation(); drawer.open(r.f.id)" [attr.data-testid]="'family-open-' + r.f.familyNumber">{{ r.f.nameAr }}</button>
+              <ams-opener look="name" [hover]="r.f.nameAr" (click)="$event.stopPropagation(); drawer.open(r.f.id)" [testId]="'family-open-' + r.f.familyNumber">{{ r.f.nameAr }}</ams-opener>
               @if (r.f.matchedBeneficiary; as m) {
                 <span class="ams-row__sub" data-testid="family-matched">{{ r.people }}، منها {{ m.fullNameAr }}</span>
               } @else {
@@ -107,6 +106,7 @@
     label="صفحات الأسر"
   />
 </ams-list-frame>
+</ams-page-frame>
 
 <app-family-quick-view [familyId]="drawer.id()" [row]="openRow()" (closed)="drawer.close()" />
 

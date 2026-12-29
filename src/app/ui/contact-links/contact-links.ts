@@ -36,14 +36,16 @@ import { telHref, waHref } from '@util/phone';
     }
   `,
   styles: `
-    .ams-contact { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
+    .ams-contact { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+    /* A link with the shape of the shared button: its height, its letters and its icon (\`button.scss\`). */
     .ams-contact__btn {
-      display: inline-flex; align-items: center; gap: 4px; min-height: var(--ctl-h-row); min-width: var(--ctl-h-row); justify-content: center;
-      padding: 0 var(--s2); border: 1px solid var(--border-2); border-radius: var(--r-btn); color: var(--text); text-decoration: none;
-      font-size: var(--fs-sm); background: var(--surface);
+      --ams-icon-size: 18px; --ams-icon-shift: calc(var(--letters-drop) / -2);
+      display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); height: var(--ctl-h-auto);
+      padding: var(--letters-drop) var(--s4) 0; border: 1px solid var(--border-2); border-radius: var(--r-btn); color: var(--text); text-decoration: none;
+      font-size: var(--fs-body); font-weight: 500; line-height: 22px; white-space: nowrap; background: var(--surface);
     }
     .ams-contact__btn:hover { background: var(--hover); }
-    .ams-contact--compact .ams-contact__btn { padding: 0; width: var(--ctl-h-row); }
+    .ams-contact--compact .ams-contact__btn { --ams-icon-shift: 0; padding: 0; width: var(--ctl-h-row-auto); height: var(--ctl-h-row-auto); }
     .ams-contact__num { font-size: var(--fs-sm); color: var(--text-2); }
     .ams-contact__none { color: var(--text-3); }
   `,

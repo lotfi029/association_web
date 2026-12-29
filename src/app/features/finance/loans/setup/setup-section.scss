@@ -1,40 +1,57 @@
-@use '../../../../../styles/main-action';
+@use '../../../../../styles/breakpoints' as bp;
 
-// A section of «إعدادات الحسابات» that is a list with its «… جديد» in the card's head, as in the other modules' settings.
-:host {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-}
-
-.find {
-  padding: 0 var(--s5) var(--s4);
-
-  > ams-field {
-    display: block;
-    max-width: 320px;
-  }
-}
-
-.rows {
-  overflow: clip;
-  border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
-}
-
+// A section of «إعدادات الحسابات»: the list layout, with its «… جديد» in the title's row.
 .places {
   display: grid;
+  margin: 0;
   padding: 0 var(--s5) var(--s4);
+  list-style: none;
 
-  h3 {
+  h2 {
     margin: 0;
-    font-size: var(--fs-desc);
+    font-size: var(--fs-body);
     color: var(--heading);
+  }
+
+  > .tree:first-child {
+    border-top: 0;
+  }
+
+  // The name takes the room, a village's on one line; the state and the buttons stand at the end, those of every row under each other.
+  h2 {
+    flex: 1;
+    min-width: 0;
+
+    @include bp.bp-phone {
+      flex-basis: 100%;
+    }
+  }
+
+  .tree__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    @include bp.bp-phone {
+      flex-basis: 100%;
+      overflow: visible;
+      white-space: normal;
+    }
+  }
+
+  .tree__row ::ng-deep .ams-btn--ghost {
+    min-width: 72px;
+  }
+
+  .tree__row ::ng-deep .ams-pill {
+    min-width: 72px;
+    justify-content: center;
   }
 }
 
 .list-error {
   margin: 0;
-  padding: 0 var(--s5) var(--s3);
+  padding: 0 0 var(--s3);
 }
-
-@include main-action.fixed-on-phone('.create');

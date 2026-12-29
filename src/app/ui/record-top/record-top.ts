@@ -1,6 +1,8 @@
-import { Component, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, HostAttributeToken, inject, input, type TemplateRef, viewChild } from '@angular/core';
 import { RouterLink, UrlTree } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
+import { AMS_PAGE_FRAME, givesFrame } from '@ui/page-frame/page-frame';
 
 /**
  * DS (association_docs#60): the one top of a record's page - the way back to its list, then the name, the status, one line about
@@ -10,11 +12,15 @@ import { AmsIcon } from '@ui/icon/icon';
  * Slots: `[recordStatus]` the pills beside the name, `[recordMeta]` the line under it (code, group, phone), `[recordMain]` the
  * one main button (fixed at the bottom on a phone), `[recordActions]` the other buttons. A form may put its question or its
  * refusal in `[recordMain]` too: the same place, so it is in sight on a phone.
+ *
+ * On a page frame it stands in the frame's top wherever the page draws it: in `[frameTitle]`, or deep in the content.
  */
 @Component({
   selector: 'ams-record-top',
-  imports: [AmsIcon, RouterLink],
+  imports: [AmsIcon, NgTemplateOutlet, RouterLink],
   template: `
+    <ng-template #top>
+    <div class="ams-top">
     <nav class="ams-top__crumbs" aria-label="مسار الصفحة">
       <a [routerLink]="backLink()" [queryParams]="backQuery()" data-testid="record-back">{{ backLabel() }}</a>
       <ams-icon name="chevronL" [size]="14" />
@@ -29,10 +35,15 @@ import { AmsIcon } from '@ui/icon/icon';
         <div class="ams-top__meta"><ng-content select="[recordMeta]" /></div>
       </div>
       <div class="ams-top__actions">
-        <div class="ams-top__main"><ng-content select="[recordMain]" /></div>
+        <div class="ams-top__main ams-main"><ng-content select="[recordMain]" /></div>
         <ng-content select="[recordActions]" />
       </div>
     </header>
+    </div>
+    </ng-template>
+    @if (!frame) {
+      <ng-container [ngTemplateOutlet]="top" />
+    }
   `,
   styleUrl: './record-top.scss',
 })
@@ -47,4 +58,12 @@ export class AmsRecordTop {
   readonly backLink = input.required<string | readonly unknown[] | UrlTree>();
   /** Leave empty with a `UrlTree`, which holds its own. */
   readonly backQuery = input<Record<string, string> | undefined>(undefined);
+
+  /** The frame this top gives itself to; none when it stands in the frame's title already. */
+  protected readonly frame = inject(new HostAttributeToken('frameTitle'), { optional: true }) === null ? inject(AMS_PAGE_FRAME, { optional: true }) : null;
+  private readonly top = viewChild<TemplateRef<unknown>>('top');
+
+  constructor() {
+    givesFrame(this.frame?.top, () => this.top(), () => true);
+  }
 }

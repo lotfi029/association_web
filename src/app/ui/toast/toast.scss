@@ -1,4 +1,4 @@
-// Design v2 toast: dark (--text) surface, 12/20 padding, radius 10, the modal shadow.
+// Design v2 toast: dark (--text) surface, 12/16 padding, radius 10, the modal shadow.
 .ams-toast-stack {
   position: fixed;
   inset-block-end: var(--s5);
@@ -14,7 +14,7 @@
 .ams-toast {
   background: var(--text);
   color: var(--surface);
-  padding: var(--s3) 20px;
+  padding: var(--s3) var(--s4);
   border-radius: var(--r-btn);
   font-size: var(--fs-body);
   font-weight: 500;
@@ -24,7 +24,7 @@
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s2);
 
   &::before {
     content: '';

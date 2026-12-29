@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 .ds-demo__row {
   display: flex;
   flex-wrap: wrap;
@@ -7,4 +9,57 @@
 
 p {
   margin: 0;
+}
+
+// A page on the frame: a box of a fixed height stands for the window, and the button that is fixed to the window up to 900px
+// stays inside its own panel.
+.ds-demo__framed {
+  contain: layout;
+
+  @include bp.bp-narrow {
+    padding-bottom: var(--modbar-h);
+  }
+}
+
+.ds-demo__window {
+  display: flex;
+  flex-direction: column;
+  height: 640px;
+  padding: var(--s4) var(--s4) 0;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-card);
+  background: var(--bg);
+
+  > * {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+}
+
+.ds-demo__line {
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+// A hand-made table in a record, with room and without.
+.ds-demo__hand {
+  margin-block-start: var(--s4);
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: var(--s2);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+  }
+
+  &--narrow {
+    max-width: 240px;
+  }
 }

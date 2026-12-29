@@ -1,6 +1,7 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
+import { useOverlay } from '@ui/overlay/overlay-stack';
 import { arabicIncludes } from '@util/arabic-normalize';
 import { inputValue } from '@util/dom';
 
@@ -35,8 +36,13 @@ export interface HubSideGroup {
   selector: 'app-hub-side',
   imports: [RouterLink, AmsIcon],
   template: `
+    @if (folded()) {
+      <button #fold type="button" class="hside-fold" aria-haspopup="true" [attr.aria-expanded]="open()" (click)="open.set(!open())" data-testid="side-fold">
+        <span>{{ pickLabel() }}</span><strong>{{ activeLabel() }}</strong><ams-icon name="chevronD" [size]="18" />
+      </button>
+    }
     <!-- PHONE: below bp-phone the whole list is one picker «القسم» above the content (the list is hidden by CSS). -->
-    @if (searchable()) {
+    @if (searchable() && !folds()) {
       <label class="hside-pick">
         <span>{{ pickLabel() }}</span>
         <select class="ams-field" data-testid="side-select" (change)="onSelect($event)">
@@ -53,7 +59,8 @@ export interface HubSideGroup {
         </select>
       </label>
     }
-    <nav class="hside" [class.hside--short]="!searchable()" [attr.aria-label]="label()" [attr.data-testid]="testId()">
+    @if (!folded() || open()) {
+    <nav class="hside" [class.hside--short]="!searchable() && !folded()" [class.hside--framed]="folds()" [class.hside--open]="folded()" [attr.aria-label]="label()" [attr.data-testid]="testId()">
       @if (searchable()) {
         <div class="hside__search">
           <ams-icon name="search" [size]="16" />
@@ -86,6 +93,7 @@ export interface HubSideGroup {
                 [attr.data-report]="item.report ?? null"
                 [attr.data-section]="item.report ? null : item.id"
                 [attr.aria-current]="item.id === active() ? 'page' : null"
+                (click)="close()"
               >
                 <span>{{ item.label }}</span>
                 @if (item.hint) {
@@ -101,7 +109,7 @@ export interface HubSideGroup {
                 [attr.data-report]="item.report ?? null"
                 [attr.data-section]="item.report ? null : item.id"
                 [attr.aria-current]="item.id === active() ? 'page' : null"
-                (click)="picked.emit(item)"
+                (click)="close(); picked.emit(item)"
               >
                 <span>{{ item.label }}</span>
                 @if (item.hint) {
@@ -115,9 +123,10 @@ export interface HubSideGroup {
         }
       </div>
     </nav>
+    }
   `,
   styleUrl: './hub-side.scss',
-  host: { style: 'display: block; min-width: 0' },
+  host: { style: 'display: block; min-width: 0; position: relative', '(document:click)': 'onDocumentClick($event)', '(document:keydown.escape)': 'onEscape()' },
 })
 export class HubSide {
   readonly groups = input.required<readonly HubSideGroup[]>();
@@ -131,8 +140,31 @@ export class HubSide {
   /** The search box took focus: the page reads the items' `keywords` then, not before. */
   readonly searchFocused = output<void>();
   readonly pickLabel = input('القسم');
+  /** On a page frame: the list never scrolls. Without the room for all of it (`folded`) it is one button that opens it, search and all. */
+  readonly folds = input(false);
+  readonly folded = input(false);
 
   private readonly router = inject(Router);
+
+  // ─── the list behind its button ──────────────────────────────────────────────────────────────────────────────────
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly fold = viewChild<ElementRef<HTMLButtonElement>>('fold');
+  protected readonly open = signal(false);
+  private readonly overlay = useOverlay(() => this.folded() && this.open(), 'hub-side');
+  protected readonly activeLabel = computed(() => this.groups().flatMap((g) => g.items).find((i) => i.id === this.active())?.label ?? '');
+
+  protected close(): void {
+    if (!this.open()) return;
+    this.open.set(false);
+    this.q.set('');
+    this.fold()?.nativeElement.focus(); // the pressed item goes away with the list
+  }
+  protected onEscape(): void {
+    if (this.folded() && this.open() && this.overlay.isTop()) this.close();
+  }
+  protected onDocumentClick(event: Event): void {
+    if (this.open() && !this.host.contains(event.target as Node)) this.open.set(false);
+  }
 
   protected readonly inputValue = inputValue;
 

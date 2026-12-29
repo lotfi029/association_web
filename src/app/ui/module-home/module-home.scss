@@ -1,18 +1,43 @@
-@use '../../../styles/main-action';
+@use '../../../styles/breakpoints' as bp;
 
 :host {
+  display: block;
+}
+
+// The tasks first; beside them on a wide window, else under them, the figures.
+.ams-home__sections {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
   gap: var(--s5);
+
+  &:has(.ams-home__tiles:empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @include bp.bp-tablet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// A failed read takes the room of the tasks that would be there (`ams-page-frame` says how many fit).
+.ams-home__tasks ams-load-error {
+  justify-content: center;
+  min-height: calc(var(--frame-rows, 5) * 84px);
+}
+
+// Beside the tasks they are two by two.
+.ams-home__tiles {
+  @media (min-width: 1181px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ams-home__tasks ams-attention-list:focus-visible {
+  outline: none; // it takes the focus for the keyboard's sake; its rows show it
 }
 
 .ams-home__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s4);
-
   h1 {
     font-size: var(--fs-page);
     line-height: 1.4;
@@ -45,6 +70,7 @@
 }
 
 .ams-home__count {
+  align-self: center;
   min-width: 28px;
   padding: 0 var(--s2);
   border-radius: var(--r-pill);
@@ -71,10 +97,3 @@
   }
 }
 
-.ams-home__tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: var(--s4);
-}
-
-@include main-action.fixed-on-phone('.ams-home__create');

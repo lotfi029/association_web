@@ -30,6 +30,7 @@ import type { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
@@ -48,8 +49,8 @@ import { PartyPicker, type PickedParty } from '../shared/party-picker';
 /** `stackRole`: the place of each in a phone's card. */
 const COLUMNS: readonly TableColumn[] = [
   { key: 'title', label: 'المستند', stackRole: 'main' },
-  { key: 'type', label: 'النوع' },
-  { key: 'source', label: 'المصدر' },
+  { key: 'type', label: 'النوع', drops: 2 },
+  { key: 'source', label: 'المصدر', hideAt: 'tablet', drops: 1 },
   { key: 'place', label: 'الصندوق والحساب', stackRole: 'wide' },
   { key: 'amount', label: 'المبلغ (ج.م)', numeric: true },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
@@ -85,7 +86,7 @@ interface ChosenFilter {
  * - A supplier (`partyType=Supplier` in the address) is asked for as the endpoint's `supplierId`.
  * - The header fund is the `fundId`; with «كل الصناديق» the window offers a fund of its own, from the user's funds only.
  *   Each count follows the header fund, as its list does.
- * - A row: the other party (a transfer: from and to) with the number, the date and the statement; the type; the source; the fund over the account (both
+ * - A row, two lines high: the other party (a transfer: from and to) over the number, the date, the loan and the statement, cut on one line; the type; the source; the fund over the account (both
  *   sides of a transfer); the signed amount; the status; «الخطوة التالية». «ترحيل», «أكمل البيانات» and «مراجعة» open the record's
  *   window (`?open=`), as the row does; «طباعة المستند» opens it and prints the voucher from there. A card per row on a phone.
  * - Rows are chosen to move their fund (`…Create` or `Finance.Funds.Manage`): «تغيير الصندوق» over the list. The choice is of the
@@ -104,6 +105,7 @@ interface ChosenFilter {
     AmsDateRange,
     AmsField,
     AmsListFrame,
+    AmsPageFrame,
     AmsPagedTable,
     AmsPill,
     AmsCellTemplateDirective,
@@ -146,7 +148,7 @@ export class TransactionsPage {
   /** The filters that are the page's own: without its fund while the header names one. */
   private readonly ownFilters = computed<RegisterFilters>(() => (this.headerAll() ? this.filters() : { ...this.filters(), fundId: '' }));
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
-  protected readonly paging = new PagingQuery(() => [this.filters(), this.fundId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
+  protected readonly paging = new PagingQuery(() => [this.filters(), this.fundId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount(), fit: true });
 
   constructor() {
     useResolvedNames(computed(() => { const id = this.supplierId(); return id ? [id] : []; }), 'supplier');
@@ -309,7 +311,7 @@ export class TransactionsPage {
 
   // ─── the register ────────────────────────────────────────────────────────────────────────
   protected readonly register = safeHttpResource<TransactionPage>(() => {
-    if (!this.fundScope.ready()) return undefined;
+    if (!this.fundScope.ready() || !this.paging.sizeReady()) return undefined;
     const f = this.filters();
     return {
       url: '/api/finance/transactions',
@@ -337,6 +339,12 @@ export class TransactionsPage {
   protected readonly toFundName = (row: TransactionSummary): string | null =>
     row.toFundNameAr ?? (row.toFundNameAr === undefined && row.toFundId ? (this.financeNames.funds().get(row.toFundId)?.nameAr ?? null) : null);
   protected readonly accountCell = accountCell;
+  /** The whole second line of a row, which is cut on one line. */
+  protected readonly subTitle = (row: TransactionSummary): string => {
+    const party = row.party?.nameAr;
+    const loan = row.loanNumber ? ['قرض', row.loanNumber, row.borrowerName].filter(Boolean).join(' ') : null;
+    return [row.number, formatDateOnly(row.date), loan, party && party !== this.title(row) ? `لحساب ${party}` : null, row.notes?.trim()].filter(Boolean).join(' · ');
+  };
   protected readonly formatDate = formatDateOnly;
   protected readonly fundCell = fundCell;
   /** A draft with no amount yet; a null is an amount the caller may not see («—»). */

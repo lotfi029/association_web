@@ -28,22 +28,24 @@ let checkListIds = 0;
       <legend>{{ label() }}</legend>
       @if (options().length > searchAt()) {
         <input
-          class="ams-field ams-checks__search"
+          #box
+          class="ams-field"
           type="search"
           [attr.aria-label]="'بحث في ' + label()"
           placeholder="بحث…"
           [value]="query()"
-          (input)="query.set($any($event.target).value)"
+          (input)="query.set(box.value)"
         />
       }
       <div class="ams-checks__list">
         @for (o of visible(); track o.value) {
           <label class="ams-checks__row" [class.ams-checks__row--off]="isDisabled(o)">
             <input
+              #tick
               type="checkbox"
               [checked]="isChecked(o.value)"
               [disabled]="isDisabled(o)"
-              (change)="toggle(o.value, $any($event.target).checked)"
+              (change)="toggle(o.value, tick.checked)"
               (blur)="touched.set(true)"
             />
             @if (o.note) {

@@ -1,8 +1,8 @@
-// J: 28 px buttons (spec §2: small actions), the order in Inter, tabular.
+// The buttons of a row; the order in tabular figures.
 .ams-order-cell {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 .ams-order-cell__n {
@@ -15,15 +15,16 @@
 }
 
 .ams-order-cell__b {
-  width: 28px;
-  height: 28px;
+  width: var(--ctl-h-row-auto);
+  height: var(--ctl-h-row-auto);
   display: inline-grid;
   place-items: center;
   border: 1px solid var(--border-2);
-  border-radius: 8px;
+  border-radius: var(--r-btn);
   background: var(--surface);
   color: var(--accent-fg);
-  font-size: 10px;
+  padding: 0;
+  font-size: var(--fs-label);
   cursor: pointer;
 
   &:hover:not(:disabled) {

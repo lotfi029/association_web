@@ -1,4 +1,5 @@
-<div class="rcat__bar">
+<ams-page-frame>
+<div class="rcat__bar" frameFind>
   <label class="rcat__search">
     <ams-icon name="search" [size]="18" />
     <span class="sr-only">ابحث باسم التقرير أو وصفه</span>
@@ -89,6 +90,7 @@
 } @else {
   <ams-loading />
 }
+</ams-page-frame>
 
 <ng-template #marked let-parts>
   @for (p of parts; track $index) {

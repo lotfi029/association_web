@@ -13,6 +13,7 @@ import type { BorrowerItem, LoanAccountLookupItem } from '@data/finance/models/l
 import { enumOptions } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, isMoney, problemCode, safeValue } from '../../shared/finance-errors';
@@ -54,7 +55,7 @@ const BLOCKING: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-collect-dialog',
-  imports: [AmsField, AmsPill, AmsQuickCreate, BorrowerPicker, LoanSetupHint],
+  imports: [AmsField, AmsOpener, AmsPill, AmsQuickCreate, BorrowerPicker, LoanSetupHint],
   templateUrl: './collect-dialog.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './collect-dialog.scss'],
   host: { style: 'display: contents' },

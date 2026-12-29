@@ -20,6 +20,7 @@ import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsRecordTop } from '@ui/record-top/record-top';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { enumLabel } from '@util/enum-labels';
 import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
@@ -45,7 +46,7 @@ export interface HandOutRefusal {
  */
 @Component({
   selector: 'app-hand-out-window',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsFileDrop, AmsLoadError, AmsLoading, AmsPill, AmsReasonDialog, AmsRecordTop, KitchenDeleteDialog, NgTemplateOutlet],
+  imports: [AmsTableCards, AmsButton, AmsDrawer, AmsField, AmsFileDrop, AmsLoadError, AmsLoading, AmsPill, AmsReasonDialog, AmsRecordTop, KitchenDeleteDialog, NgTemplateOutlet],
   template: `
     <ng-template #status let-d>
       <ams-pill [variant]="pill(d.status).variant">{{ pill(d.status).label }}</ams-pill>
@@ -72,7 +73,7 @@ export interface HandOutRefusal {
         <ams-button variant="secondary" [disabled]="busy()" (click)="cancelOpen.set(true)" data-testid="kmd-cancel">إلغاء الصرف</ams-button>
       }
       @if (canDelete) {
-        <ams-button variant="ghost" [disabled]="busy()" (click)="deleteDialog().start()" data-testid="kmd-delete">حذف</ams-button>
+        <span class="last"><ams-button variant="danger" [disabled]="busy()" (click)="deleteDialog().start()" data-testid="kmd-delete">حذف</ams-button></span>
       }
     </ng-template>
 
@@ -100,7 +101,7 @@ export interface HandOutRefusal {
           <span><ng-container [ngTemplateOutlet]="meta" [ngTemplateOutletContext]="{ $implicit: d }" /></span>
         </div>
       }
-      <div class="record" data-testid="hand-out-window">
+      <div class="record" [class.record--page]="inPage()" data-testid="hand-out-window">
         @if (d(); as d) {
           @if (refused(); as why) {
             <p class="note note--danger" role="alert" data-testid="hand-out-refused">
@@ -143,7 +144,7 @@ export interface HandOutRefusal {
           <section aria-label="الوجبات">
             <h2 class="section-h">الوجبات</h2>
             <!-- One column for who and what, whatever the kind, so the totals always sit under their own titles. -->
-            <table class="lines ams-cards-phone" data-testid="hand-out-lines">
+            <table amsCards class="lines ams-cards-phone" data-testid="hand-out-lines">
               <thead>
                 <tr>
                   <th scope="col">{{ whoTitle(d) }}</th>
@@ -192,7 +193,7 @@ export interface HandOutRefusal {
               <h2 class="section-h">إثبات التسليم</h2>
               @if (d.proofFileName; as name) {
                 <div class="proof">
-                  <bdi dir="ltr">{{ name }}</bdi>
+                  <bdi>{{ name }}</bdi>
                   <ams-button (click)="openProof(d)" data-testid="kmd-proof-open">فتح</ams-button>
                 </div>
               } @else if (!canConfirm()) {

@@ -3,6 +3,7 @@ import { money, number } from '@core/format/format';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { AmsCard } from '@ui/card/card';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { LineStore } from './line-store';
 import { lineRead } from './row-edits';
 
@@ -12,11 +13,11 @@ import { lineRead } from './row-edits';
  */
 @Component({
   selector: 'app-kitchen-line-needs',
-  imports: [AmsCard, AmsLoadError, AmsLoading],
+  imports: [AmsCard, AmsLoadError, AmsLoading, AmsTableCards],
   template: `
     <ams-card heading="المواد">
       @if (!store.isOpen()) {
-        <table class="lines ams-cards-phone" data-testid="line-materials-table">
+        <table amsCards class="lines ams-cards-phone" data-testid="line-materials-table">
           <thead>
             <tr>
               <th scope="col">الصنف</th>
@@ -50,7 +51,7 @@ import { lineRead } from './row-edits';
         @if (!view.approved) {
           <p class="muted">البند غير مفعّل: الكميات محسوبة من نسخة الوصفة الحالية.</p>
         }
-        <table class="lines ams-cards-phone" data-testid="line-materials-table">
+        <table amsCards class="lines ams-cards-phone" data-testid="line-materials-table">
           <thead>
             <tr>
               <th scope="col">الصنف</th>

@@ -6,7 +6,7 @@
 //   node e2e/cloud/settings.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_PAGES, MODULE_SETTINGS_PAGES, pageAllowed, tabAllowed } from '../../src/app/core/nav/ia.ts';
-import { latinWords, launch, log, login, plainText, Proof, readUntil, tokenClaims, visit, WEB_URL } from './login.mjs';
+import { closeSideList, latinWords, launch, log, login, openSideList, plainText, Proof, readUntil, tokenClaims, visit, WEB_URL } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -49,11 +49,16 @@ async function sections(s, name, phone) {
   const has = (p) => permissions.includes(p);
   const want = SETTINGS.tabs.filter((t) => tabAllowed(t, has));
   await visit(page, '/settings');
+  const folded = await openSideList(page);
   const got = await page.$$eval(`${id('section-list')} [data-section]`, (els) => els.map((e) => e.getAttribute('data-section')));
+  // Behind its button the list is not on the pages looked at below, so it is looked at here.
+  if (folded) await look(s, `${name} the list`, phone);
   proof.check(`${name}: exactly its own sections`, eq(got, want.map((t) => t.id)), got.join(' '));
   for (const t of want) {
     await visit(page, `/settings?s=${t.id}`);
+    const opened = await openSideList(page);
     proof.check(`${name}: the address opens «${t.label}»`, (await words(page.locator(`${id('section-list')} [aria-current="page"]`))) === t.label);
+    if (opened) await closeSideList(page);
     await look(s, `${name} ${t.id}`, phone);
   }
   await visit(page, '/settings?s=modules');
@@ -81,6 +86,7 @@ async function association(s, name) {
   await phone.fill(typed);
   await proof.until(`${name}: the printed header follows what is typed`, async () => (await words(page.locator(id('letterhead-contact')))).includes(typed));
 
+  await openSideList(page);
   await page.locator('[data-section="audit"]').click();
   await question(page).waitFor();
   proof.check(`${name}: leaving asks first`, at(page) === '?s=letterhead', at(page));
@@ -149,6 +155,7 @@ async function signInText(browser, s, name, phone) {
     await lines[0].fill('س'.repeat(151));
     await save.click();
     await proof.until(`${name}: a line that is too long is said with its field`, async () => (await words(card)).includes('150 حرفًا على الأكثر'));
+    await openSideList(page);
     await page.locator('[data-section="audit"]').click();
     await question(page).waitFor();
     await page.getByRole('button', { name: 'متابعة التعديل', exact: true }).click();
@@ -190,6 +197,7 @@ async function password(s, name) {
   await page.locator(`${id('settings-save')} button`).click();
   const said = await readUntil(async () => plainText((await page.locator('.hub__panel').getByRole('alert').allInnerTexts()).join(' ')).trim());
   proof.check(`${name}: a length out of range is said and not sent`, said.includes('من 6 إلى 128'), said);
+  await openSideList(page);
   await page.locator('[data-section="audit"]').click();
   await question(page).waitFor();
   await page.getByRole('button', { name: 'تجاهل التغييرات', exact: true }).click();
@@ -219,7 +227,7 @@ async function changeLog(s, name, phone) {
   await change.waitFor({ state: 'detached' });
 
   // Two days long before the app: nothing can match.
-  await page.locator(`${id('audit-filters')} button`).click();
+  await page.locator(id('filters-open')).click();
   const win = page.locator(id('audit-filter-window'));
   await win.getByRole('dialog').waitFor();
   await look(s, `${name} the filters`, phone, id('audit-filter-window'));

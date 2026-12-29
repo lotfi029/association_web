@@ -60,7 +60,7 @@
   &__count {
     font-size: var(--fs-label);
     font-weight: 700;
-    padding: 0 7px;
+    padding: 0 var(--s2);
     line-height: 20px;
     border-radius: var(--r-pill);
     background: var(--muted);
@@ -72,8 +72,8 @@
 .ams-tabs__select {
   display: none;
   flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
+  gap: var(--s1);
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 

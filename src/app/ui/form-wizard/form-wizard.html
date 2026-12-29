@@ -54,8 +54,8 @@
   @if (confirmingDiscard()) {
     <div class="ams-wizard__discard" role="alert" data-testid="wizard-discard">
       <span>تجاهل التغييرات؟</span>
-      <ams-button variant="danger" size="sm" (click)="close()">تجاهل</ams-button>
-      <ams-button variant="secondary" size="sm" (click)="keepEditing()">متابعة التعديل</ams-button>
+      <ams-button variant="danger" (click)="close()">تجاهل</ams-button>
+      <ams-button variant="secondary" (click)="keepEditing()">متابعة التعديل</ams-button>
     </div>
   }
 </ng-template>

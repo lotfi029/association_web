@@ -1,11 +1,14 @@
+@use '../../../styles/breakpoints' as bp;
+
 .ams-fgroup {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s1); // as in `ams-field`: the two stand beside each other
 
   label {
-    font-size: 13px;
+    font-size: var(--fs-sm);
     font-weight: 500;
+    line-height: 20px;
     color: var(--text);
   }
 
@@ -29,6 +32,10 @@
   background: var(--surface);
   padding: 0 var(--s3);
   color: var(--text-3);
+
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
 }
 
 .ams-entity-picker__input {
@@ -41,7 +48,12 @@
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-body);
+
+  // As high as the box around it: this is what takes the finger.
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
 
   &::placeholder {
     color: var(--text-3);
@@ -71,13 +83,13 @@
 
 .ams-entity-picker__status {
   padding: var(--s2) var(--s3);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 
 .ams-entity-picker__option {
   padding: var(--s2) var(--s3);
-  font-size: 14px;
+  font-size: var(--fs-body);
   cursor: pointer;
 
   &--active {
@@ -99,19 +111,28 @@
   border: 1px solid var(--border-2);
   border-radius: var(--r-input);
   background: var(--subsurface);
-  padding: var(--s1) var(--s3);
-  font-size: 14px;
+  padding-inline-start: var(--s3);
+  font-size: var(--fs-body);
   color: var(--text);
+
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
 }
 
 .ams-entity-picker__clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  // As high as the field, over its border.
+  flex: none;
+  width: var(--ctl-h-auto);
+  height: var(--ctl-h-auto);
+  margin: -1px;
+  padding: 0;
   background: none;
   border: none;
   color: var(--text-3);
-  padding: var(--s1);
   border-radius: var(--r-btn);
 
   &:hover {

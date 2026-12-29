@@ -1,0 +1,442 @@
+@use 'breakpoints' as bp;
+@use 'main-action';
+
+// association_docs#252: the page frame (`ui/page-frame`). A page inside it is exactly as tall and as wide as the window, and
+// only its content scrolls. The app shell takes the window's height as soon as the page on screen has a frame (`:has`); a page
+// without one is not touched and scrolls as a whole. No `transform` and no `contain` anywhere here: the phone's main button and
+// the side windows are fixed to the window from inside the frame.
+
+// ─── the shell, and what lies between it and the frame ─────────────────────────────────────────────────────────────────
+.app-shell:has(.ams-frame) {
+  height: 100dvh;
+  min-height: 0;
+}
+
+.app-shell__main:has(.ams-frame) {
+  min-height: 0;
+  overflow: clip;
+}
+
+.app-shell__content:has(.ams-frame) {
+  --page-end: var(--s6); // the page's own room at its end, which a scrolling area runs through to the window's edge
+
+  flex: 1;
+  min-height: 0;
+
+  // The bottom bar, and a little air.
+  @include bp.bp-narrow {
+    --page-end: initial;
+
+    padding-bottom: calc(var(--modbar-h) + env(safe-area-inset-bottom) + var(--s2));
+  }
+}
+
+// `!important`: many a page says `display: block` on its own element, and the frame would grow past the window inside it.
+.app-shell__content :has(.ams-frame) {
+  flex: 1;
+  display: flex !important;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0; // a page's closed windows beside the frame would each take one
+}
+
+// ─── the frame ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+// An area that scrolls beside the page's own edge: it reaches into the page's padding, so a card keeps its shadow and a field its ring.
+@mixin open-area {
+  margin: calc(-1 * var(--s1)) calc(-1 * var(--s4)) calc(-1 * var(--page-end, 0px));
+  padding: var(--s1) var(--s4) var(--page-end, var(--s4));
+  overflow: hidden auto;
+}
+
+.ams-frame {
+  --main-room: 0px; // the frame keeps the room of the fixed main button; a part inside it keeps none (`_main-action.scss`)
+
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding-bottom: var(--frame-under, 0px);
+}
+
+.ams-frame__top {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+  margin-bottom: var(--s4);
+
+  // A list brings its own top.
+  &:not(:has(> :not(.ams-frame__title, :empty), .ams-frame__title > :not(:empty))),
+  .ams-frame__title:not(:has(> :not(:empty))) {
+    display: none;
+  }
+}
+
+.ams-frame__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  min-height: var(--ctl-h); // a button that comes with the data moves nothing under it
+
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
+}
+
+.ams-frame__own,
+.ams-frame__around {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.ams-frame__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.ams-frame :is(.ams-frame__own, .ams-frame__actions, .ams-frame__main, .ams-frame__figures):empty {
+  display: none;
+}
+
+// A list of the page's sections stands beside the content, whole. Without the room for all of it, it is one button above it.
+.ams-frame__side {
+  flex: none;
+  margin-bottom: var(--s4);
+}
+
+.ams-frame--sided {
+  display: grid;
+  grid-template: 'top top' auto 'side body' minmax(0, 1fr) 'side foot' auto / auto minmax(0, 1fr);
+  column-gap: var(--s5);
+
+  > .ams-frame__top {
+    grid-area: top;
+  }
+
+  > .ams-frame__side {
+    grid-area: side;
+    align-self: start;
+    margin: 0;
+  }
+
+  > .ams-frame__body {
+    grid-area: body;
+  }
+
+  > .ams-frame__foot {
+    grid-area: foot;
+  }
+}
+
+.ams-frame__body {
+  @include open-area;
+
+  flex: 1;
+  min-height: 0;
+  position: relative; // what is hidden for the eye alone stays inside it
+  overscroll-behavior: contain;
+}
+
+.ams-frame__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+
+.ams-frame__foot {
+  flex: none;
+}
+
+.ams-frame:has(> .ams-frame__foot:not(:empty)) {
+  --page-end: initial; // the pager is there
+}
+
+@include bp.bp-narrow {
+  .ams-frame .ams-main:not(:empty) {
+    @include main-action.bar;
+  }
+
+  // The page's menu in that place: as wide as the bar.
+  .ams-frame .ams-frame__menu.ams-main .ams-menu-button__btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+// ─── the parts inside it ───────────────────────────────────────────────────────────────────────────────────────────────
+// A table never scrolls to the side (it becomes cards), so what scrolls is the frame's own area, and the titles stick to that.
+.ams-frame .ams-tablewrap.ams-tablewrap {
+  overflow: visible;
+}
+
+// A list's or a report's table has only the button of its columns over it.
+.ams-frame :is(ams-table-group, .ams-table-list) .ams-table-shell__toolbar.ams-table-shell__toolbar:not(.ams-table-shell__toolbar--bare) {
+  padding-block: var(--s1);
+}
+
+// A small laptop: the page keeps every part of its top, a little closer, so that more rows are left under it. (Up to 900px wide the room at the
+// page's end is the bottom bar's.)
+@media (min-width: 901px) and (max-height: 768px) {
+  .app-shell__content:has(.ams-frame) {
+    --page-end: var(--s4);
+
+    padding-block: var(--s4);
+  }
+
+  .ams-frame__top.ams-frame__top {
+    gap: var(--s2);
+    margin-bottom: var(--s2);
+  }
+
+  .ams-frame .ams-kpis.ams-kpis {
+    gap: var(--s2);
+  }
+
+  .ams-frame div:is(.ams-list__find, .ams-list__ready) {
+    margin-bottom: var(--s2);
+  }
+
+  // `PAGER.low` in `ui/list-frame` knows this height.
+  .ams-frame ams-list-frame .ams-pager.ams-pager {
+    padding-block: var(--s2);
+  }
+
+  // A figure and its name on one line, where the box is wide enough for both.
+  .ams-frame .ams-kpi.ams-kpi,
+  .ams-frame .rshell__metrics .ams-metric.ams-metric {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: baseline;
+    align-content: center;
+    gap: 0 var(--s2);
+    padding: var(--s1) var(--s3);
+  }
+
+  .ams-frame .ams-kpi .ams-kpi__value.ams-kpi__value {
+    font-size: clamp(var(--fs-label), 100cqi / (var(--letters, 17) * 0.56), var(--fs-card));
+  }
+
+  .ams-frame .rshell__metrics .ams-metric .ams-metric__value.ams-metric__value {
+    order: -1;
+    margin: 0;
+    font-size: clamp(var(--fs-label), 100cqi / (var(--letters, 17) * 0.56), var(--fs-card));
+  }
+}
+
+.ams-frame .rshell__metrics .ams-metric {
+  padding-block: var(--s2);
+}
+
+@include bp.bp-narrow {
+  // The one button of a list is in the bar under the page: its empty place in the title's row takes no gap.
+  .ams-frame__title > .ams-list__actions.ams-list__actions {
+    display: contents;
+  }
+
+  // The pager stays on one line, so the rows that fit are the rows in sight. The first and the last page are among its numbers.
+  .ams-frame .ams-pager .ams-pager__edge.ams-pager__edge {
+    display: none;
+  }
+
+  .ams-frame .ams-pager .ams-pager__size > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  // The same for a list that shows its own title, with the link to the settings beside it.
+  .ams-list__head:has(> .ams-list__aside) > .ams-list__actions.ams-list__actions {
+    display: contents;
+  }
+}
+
+// A report's pager on a phone: three short lines, not five.
+@include bp.bp-phone {
+  // Five pages and the two arrows on one line: each keeps a finger's 44px.
+  .ams-frame .ams-pager :is(.ams-pager__nav, .ams-pager__pages) {
+    gap: 0;
+  }
+
+  .ams-frame .ams-pager .ams-pager__rows.ams-pager__rows {
+    flex-wrap: nowrap;
+    gap: var(--s2);
+
+    > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    > input {
+      flex: 1;
+      width: 0;
+      min-width: 0;
+      padding-inline: var(--s2);
+      text-overflow: ellipsis;
+    }
+  }
+
+  .ams-frame .ams-pager.ams-pager:has(.ams-pager__rows) {
+    padding-inline: 0;
+  }
+}
+
+// A record's window as a page: only the frame scrolls.
+.ams-frame .ams-drawer--page.ams-drawer--page > .ams-drawer__body.ams-drawer__body {
+  overflow: visible;
+}
+
+// ─── a part inside the content scrolls instead (`ams-frame-scroll`): a list's rows, a record's open tab ───────────────────
+.ams-frame:not(.ams-frame--tight) {
+  .ams-frame__body:has(.ams-frame-scroll) {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  // `!important`: a shared part says `display: block` on its own element.
+  .ams-frame__body :has(.ams-frame-scroll) {
+    flex: 1;
+    display: flex !important;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .ams-frame__body .ams-frame-scroll {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  // Cards with corners of their own.
+  .ams-frame-scroll:has(> .ams-row-cards) {
+    border-radius: 0;
+  }
+
+  .ams-frame__body .ams-frame-scroll--open {
+    @include open-area;
+
+    align-content: start;
+
+    // Something stays under it: it ends there, not at the window's edge.
+    &:not(:last-child) {
+      --page-end: initial;
+    }
+  }
+
+  // The column titles stay. Collapsed borders would scroll away from under them.
+  .ams-frame-scroll .ams-rows {
+    border-collapse: separate;
+    border-spacing: 0;
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+  }
+}
+
+// ─── text so large that no content would be in sight: the frame scrolls as one ───────────────────────────────────────────
+.ams-frame--tight {
+  @include open-area;
+
+  display: block;
+  position: relative;
+  padding-bottom: calc(var(--frame-under, 0px) + var(--page-end, var(--s4)));
+
+  .ams-frame__body {
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+}
+
+// ─── a page around the screen (a hub) shows its title: the screen's own is only read out ─────────────────────────────────
+.ams-frame--named .ams-list__head > div:first-child > h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ams-frame--named .ams-list__head.ams-list__head:not(:has(.ams-list__summary > *)) {
+  margin: 0;
+}
+
+// ─── a long choice list in a form has no scrolling area of its own inside the form's ────────────────────────────────────────
+.ams-frame__body .ams-checks__list.ams-checks__list {
+  max-height: none;
+  overflow: visible;
+}
+
+// ─── a list among other things in a record: its pager stays in sight as long as its rows are ─────────────────────────────────
+// (The pager of a list that is the page stands under what moves already, and with a very large text the whole frame moves.)
+.ams-frame:not(.ams-frame--tight) .ams-frame__body ams-pager,
+.ams-drawer__body ams-pager {
+  position: sticky;
+  bottom: calc(-1 * var(--page-end, 0px));
+  z-index: 1;
+  background: var(--surface);
+}
+
+// ─── a table in a window: its column titles stay while the content moves ───────────────────────────────────────────────────────
+// Sticking starts inside the padding of the part that moves, so the titles go back over it. `--stick` is where they stop.
+.ams-drawer__body,
+.ams-dialog__body {
+  --stick: calc(-1 * var(--page-end, 0px));
+
+  .ams-tablewrap.ams-tablewrap {
+    overflow: visible; // it never scrolls to the side: it is cards then
+
+    thead th {
+      top: var(--stick);
+    }
+  }
+}
+
+.ams-drawer--page > .ams-drawer__body {
+  --stick: 0px;
+}
+
+// ─── a home shows fewer rows in each section (`sectionRows`) ─────────────────────────────────────────────────────────────
+@for $rows from 1 through 9 {
+  .ams-frame[data-rows='#{$rows}'] [frameRows] :is(li, tbody > tr, .ams-table-cards > *):nth-child(n + #{$rows + 1}) {
+    display: none;
+  }
+}
+
+// ─── paper has no window ─────────────────────────────────────────────────────────────────────────────────────────────────
+@media print {
+  // Beside the menu it stays as wide as the sheet: wider, and the browser would shrink the whole print to fit.
+  .app-shell:has(.ams-frame),
+  .app-shell__main:has(.ams-frame) {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .app-shell__main :has(.ams-frame),
+  .ams-frame,
+  .ams-frame :has(.ams-print),
+  .ams-frame .ams-frame-scroll.ams-frame-scroll {
+    position: static !important;
+    flex: none !important;
+    height: auto !important;
+    margin-bottom: 0 !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+}

@@ -1,4 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { longDateCairo } from '@core/date/date';
 import { allowedCreateTypes } from '@core/nav/create-type-rules';
@@ -7,6 +8,7 @@ import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { waitingTotal, waitingUnknown, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { countAr } from '@util/date';
 import { mediaSignal, PHONE_QUERY } from '@util/media';
 
@@ -18,6 +20,9 @@ import { HomeModuleCard } from './modules/module-card';
 /** The order of the cards, as approved (`prototype/outside-pages`). */
 const CARD_ORDER: readonly string[] = ['kit', 'bensup', 'fin', 'inv', 'hr'];
 
+/** The most rows a card shows: three of the activity, two of a module's work. */
+const ROWS = 3;
+
 /**
  * D2 (design v2, artboard Main; N2, D-9, D-10): «الرئيسية», where every role lands.
  * - The greeting: the token's own name, today's Cairo date and how much work waits, the same total as the bell.
@@ -26,10 +31,12 @@ const CARD_ORDER: readonly string[] = ['kit', 'bensup', 'fin', 'inv', 'hr'];
  * - A card for each module the person may open (`modules/module-card`), its work from `core/nav/waiting-work.ts`.
  *   On a phone, only the modules with work waiting (or with a count that failed).
  * - «آخر النشاط» (`activity/home-activity`), not on a phone.
+ *
+ * On a page frame: a window without the room for every card shows fewer rows in each, down to one, and only then do the cards scroll.
  */
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, AmsIcon, HomeActivity, HomeCreate, HomeDrafts, HomeModuleCard],
+  imports: [NgTemplateOutlet, RouterLink, AmsIcon, AmsPageFrame, HomeActivity, HomeCreate, HomeDrafts, HomeModuleCard],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
   host: { class: 'home' },
@@ -43,6 +50,14 @@ export class HomePage {
   private readonly has = (p: string) => this.permissions.has(p);
 
   protected readonly phone = mediaSignal(PHONE_QUERY);
+
+  protected readonly mostRows = ROWS;
+  /** «عرض الكل» was pressed: every row, and the content scrolls. */
+  protected readonly whole = signal(false);
+  private readonly frame = viewChild(AmsPageFrame);
+  protected readonly create = viewChild(HomeCreate);
+  /** The rows of a card that the window has room for; `null` = all of them. */
+  protected readonly shownRows = computed(() => this.frame()?.shownRows() ?? null);
 
   private readonly unknown = computed(() => waitingUnknown(this.has, this.badges));
   private readonly work = computed(() => waitingWork(this.has, (key) => this.badges.count(key)));

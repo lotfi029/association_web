@@ -1,81 +1,76 @@
-<div class="pagehead">
-  <div>
-    <h1>الجرد والمطابقة</h1>
-    <p>كل جرد لخزينة وكل مطابقة لحساب مع كشف البنك. الفرق يحتاج سببًا ويُسجَّل «تسوية فرق»، ثم تُقفل الفترة.</p>
-  </div>
+<ams-page-frame>
+<ams-list-frame
+  heading="الجرد والمطابقة"
+  testId="reconciliations"
+  [hasFilters]="true"
+  [filtersChosen]="(accountFilter() ? 1 : 0) + (statusFilter() ? 1 : 0)"
+  [loading]="listLoading()"
+  [failed]="listError() !== null"
+  [rowCount]="rows().length"
+  [errorMessage]="listError() ?? ''"
+  emptyTitle="لا جرد ولا مطابقة."
+  (filtersOpened)="filtersOpen.set(true)"
+  (retried)="retry()"
+  (fitRows)="paging.fitTo($event)"
+>
+  <span listSummary>كل جرد لخزينة وكل مطابقة لحساب مع كشف البنك. الفرق يحتاج سببًا ويُسجَّل «تسوية فرق»، ثم تُقفل الفترة.</span>
   @if (canPrepare()) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="startCreate('CashCount')">جرد خزينة</ams-button>
-      <ams-button variant="secondary" (click)="startCreate('BankStatement')">مطابقة بنك</ams-button>
-    </div>
+    <ams-button listActions variant="secondary" (click)="startCreate('BankStatement')">مطابقة بنك</ams-button>
   }
-</div>
-@if (needsAllFunds()) {
-  <p class="note" data-testid="checks-all-funds">الخزينة والبنك يجمعان مال كل الصناديق، فالجرد والمطابقة لمن يرى الصناديق كلها.</p>
-}
+  @if (canPrepare()) {
+    <ams-button listCreate variant="primary" (click)="startCreate('CashCount')">جرد خزينة</ams-button>
+  }
+  @if (needsAllFunds()) {
+    <p listChosen class="note" data-testid="checks-all-funds">الخزينة والبنك يجمعان مال كل الصناديق، فالجرد والمطابقة لمن يرى الصناديق كلها.</p>
+  }
+  <ams-saved-views
+    listChosen
+    class="list-views"
+    [views]="views"
+    [counts]="viewCountsMap()"
+    [current]="currentQuery()"
+    [storageKey]="viewsStorage()"
+    (picked)="pickView($event)"
+    (viewsChanged)="onViewsChanged($event)"
+  />
 
-<ams-saved-views
-  [views]="views"
-  [counts]="viewCountsMap()"
-  [current]="currentQuery()"
-  [storageKey]="viewsStorage()"
-  (picked)="pickView($event)"
-  (viewsChanged)="onViewsChanged($event)"
-/>
+  <ams-table data-testid="reconciliations-table" label="الجرد والمطابقة" [asList]="true" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ng-template amsCellTemplate="account" let-row>
+      <div>
+        <b class="ams-row__name" [title]="row.accountNameAr">{{ row.accountNameAr }}</b>
+        <span class="ams-row__sub" [title]="enumLabel('reconciliationKind', row.kind) + ' · ' + row.number">{{ enumLabel('reconciliationKind', row.kind) }} · <span dir="ltr">{{ row.number }}</span></span>
+      </div>
+    </ng-template>
+    <ng-template amsCellTemplate="next" let-row>
+      @if (nextStep(row); as step) {
+        <ams-button size="sm" [variant]="row.status === 'Draft' ? 'primary' : 'secondary'" data-next="open" (click)="act(row, $event)">{{ step.label }}</ams-button>
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="difference" let-row>
+      @if (row.difference === null) {
+        <span class="muted">—</span>
+      } @else if (row.difference === 0) {
+        <span class="muted num">{{ money(0) }}</span>
+      } @else {
+        <ams-pill [variant]="diffVariant(row.difference)">{{ money(row.difference) }}</ams-pill>
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="status" let-row>
+      @if (resultLabel(row); as result) {
+        <ams-pill [variant]="row.difference === 0 ? 'success' : 'warning'">{{ result }}</ams-pill>
+      } @else {
+        <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+      }
+    </ng-template>
+  </ams-table>
+  <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="totalCount()" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
+</ams-list-frame>
+</ams-page-frame>
 
-<ams-card [flush]="true">
-  <div class="filters">
+<ams-dialog [(open)]="filtersOpen" title="تصفية" size="md" [showSave]="false" testId="reconciliations-filters">
+  <div class="formgrid">
     <ams-field label="الحساب" kind="select" [options]="accountFilterOptions()" [value]="accountFilter() || null" (valueChange)="setAccountFilter($event ?? '')" />
     <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusFilter() || null" (valueChange)="setStatusFilter($event ?? '')" />
   </div>
-</ams-card>
-
-@if (listLoading()) {
-  <div class="loading">جارٍ التحميل…</div>
-} @else if (listError(); as msg) {
-  <ams-empty [message]="msg" />
-} @else {
-  <ams-card [flush]="true">
-    @if (rows().length > 0) {
-      <ams-table data-testid="reconciliations-table" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
-        <ng-template amsCellTemplate="account" let-row>
-          <div class="frd-title">
-            <b>{{ row.accountNameAr }}</b>
-            <span class="frd-title__sub">{{ enumLabel('reconciliationKind', row.kind) }} · <span dir="ltr">{{ row.number }}</span></span>
-          </div>
-        </ng-template>
-        <ng-template amsCellTemplate="next" let-row>
-          @if (nextStep(row); as step) {
-            <ams-button size="sm" [variant]="row.status === 'Draft' ? 'primary' : 'secondary'" data-next="open" (click)="act(row, $event)">{{ step.label }}</ams-button>
-          }
-        </ng-template>
-        <ng-template amsCellTemplate="difference" let-row>
-          @if (row.difference === null) {
-            <span class="muted">—</span>
-          } @else if (row.difference === 0) {
-            <span class="muted num">{{ money(0) }}</span>
-          } @else {
-            <ams-pill [variant]="diffVariant(row.difference)">{{ money(row.difference) }}</ams-pill>
-          }
-        </ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          @if (resultLabel(row); as result) {
-            <ams-pill [variant]="row.difference === 0 ? 'success' : 'warning'">{{ result }}</ams-pill>
-          } @else {
-            <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
-          }
-        </ng-template>
-      </ams-table>
-    } @else {
-      <ams-empty message="لا جرد ولا مطابقة." />
-    }
-    <ams-pager
-      [page]="paging.page()"
-      [pageSize]="paging.pageSize()"
-      [totalCount]="totalCount()"
-      (pageChanged)="paging.changed($event)"
-    />
-  </ams-card>
-}
-
+</ams-dialog>
 <app-reconciliation-drawer [reconciliationId]="drawer.id()" [start]="start()" [accounts]="accountRows()" (closed)="closeWindow()" (changed)="onChanged()" />

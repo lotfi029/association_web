@@ -7,10 +7,12 @@ import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.s
 import type { FamilyAidItem } from '@data/beneficiaries/models/family-aid.model';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsCard } from '@ui/card/card';
-import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
-import { AmsPager } from '@ui/pager/pager';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
+import { formatDateOnly } from '@util/date';
+import { mediaSignal, PHONE_QUERY } from '@util/media';
 import { safeRxResource } from '@util/safe-resource';
 import { AID_KIND_LABEL, aidState, aidTitle } from '../family/family-aid';
 import { documentLink } from '../needs/need-actions';
@@ -20,17 +22,26 @@ interface AidLink {
   readonly query: Params | null;
 }
 
+interface AidRow {
+  readonly item: FamilyAidItem;
+  readonly key: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly state: ReturnType<typeof aidState>;
+  readonly link: AidLink | null;
+}
+
 /**
  * BRD (association_docs#57): «المساعدات» → «الكل», everything given to the family in one table, newest first
  * (`GET /api/families/{id}/aid`, `Inventory.Beneficiaries.View`; the API leaves out the kinds the caller may not read,
  * and the health needs with everything made for them). A row opens its need, sponsorship, document or lending
- * when the caller may open that page.
+ * when the caller may open that page. On the file's page frame its rows scroll under their titles, over the pager, but on a phone.
  */
 @Component({
   selector: 'app-family-aid-all-tab',
-  imports: [AmsCard, AmsDate, AmsEmpty, AmsLoadError, AmsLoading, AmsPager, RouterLink],
+  imports: [AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsLoadError, AmsLoading, AmsPagedTable, RouterLink],
   template: `
-    <ams-card heading="كل ما قُدّم للأسرة" subheading="الاحتياجات والكفالات والتوزيعات والأجهزة المعارة في سجل واحد." data-testid="aid-all">
+    <ams-card [flush]="true" data-testid="aid-all">
       @if (list.isLoading() && !list.hasValue()) {
         <ams-loading />
       } @else if (list.error()) {
@@ -38,36 +49,34 @@ interface AidLink {
       } @else if (!total()) {
         <ams-empty message="لم يُقدَّم لهذه الأسرة شيء بعد." />
       } @else {
-        <div class="table-wrap">
-          <table class="aid ams-cards-phone">
-            <thead>
-              <tr>
-                <th scope="col">المساعدة</th>
-                <th scope="col">النوع</th>
-                <th scope="col">التاريخ</th>
-                <th scope="col">الحالة</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of rows(); track r.key) {
-                <tr [attr.data-testid]="'aid-' + r.item.kind" [attr.data-id]="r.item.id">
-                  <th scope="row">
-                    @if (r.link; as link) {
-                      <a [routerLink]="link.path" [queryParams]="link.query">{{ r.title }}</a>
-                    } @else {
-                      {{ r.title }}
-                    }
-                  </th>
-                  <td data-label="النوع">{{ r.kind }}</td>
-                  <td data-label="التاريخ"><ams-date [value]="r.item.on" /></td>
-                  <td data-label="الحالة"><strong class="state" [class]="'state--' + r.state.tone">{{ r.state.label }}</strong></td>
-                </tr>
+        <ams-paged-table
+          class="ams-table-list"
+          label="كل ما قُدّم للأسرة"
+          [asList]="!phone()"
+          [stack]="true"
+          [customizable]="false"
+          [interactiveRows]="false"
+          [columns]="columns"
+          [rows]="rows()"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [page]="paging.page()"
+          [pageSize]="paging.pageSize()"
+          [totalCount]="total()"
+          (pageChanged)="paging.changed($event)"
+        >
+          <ng-template amsCellTemplate="title" let-r>
+            <span class="ams-row__name" [title]="r.title" [attr.data-testid]="'aid-' + r.item.kind" [attr.data-id]="r.item.id">
+              @if (r.link; as link) {
+                <a [routerLink]="link.path" [queryParams]="link.query">{{ r.title }}</a>
+              } @else {
+                {{ r.title }}
               }
-            </tbody>
-          </table>
-        </div>
+            </span>
+          </ng-template>
+          <ng-template amsCellTemplate="state" let-r><strong class="state" [class]="'state--' + r.state.tone">{{ r.state.label }}</strong></ng-template>
+        </ams-paged-table>
       }
-      <ams-pager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="total()" (pageChanged)="paging.changed($event)" />
     </ams-card>
   `,
   styleUrl: './aid-all-tab.scss',
@@ -78,6 +87,8 @@ export class FamilyAidAllTab {
   private readonly scope = inject(ScopeStore);
 
   readonly familyId = input.required<string>();
+  /** Under the file's top a phone has no room for a list of its own: the whole tab moves, and the pager stays with the rows. */
+  protected readonly phone = mediaSignal(PHONE_QUERY);
 
   protected readonly paging: PagingQuery = new PagingQuery(() => this.familyId(), { total: () => this.total() });
   protected readonly list = safeRxResource({
@@ -85,7 +96,7 @@ export class FamilyAidAllTab {
     stream: ({ params }) => this.api.aid(params.id, params.page, params.pageSize),
   });
   protected readonly total = computed(() => (this.list.hasValue() ? this.list.value().totalCount : 0));
-  protected readonly rows = computed(() =>
+  protected readonly rows = computed<readonly AidRow[]>(() =>
     (this.list.hasValue() ? this.list.value().items : []).map((item) => ({
       item,
       key: `${item.kind}:${item.id}`,
@@ -95,6 +106,15 @@ export class FamilyAidAllTab {
       link: this.link(item),
     })),
   );
+
+  protected readonly columns: readonly TableColumn[] = [
+    { key: 'title', label: 'المساعدة', stackRole: 'main', rowHeader: true },
+    { key: 'kind', label: 'النوع' },
+    { key: 'on', label: 'التاريخ' },
+    { key: 'state', label: 'الحالة', stackRole: 'end' },
+  ];
+  protected readonly rowId = (r: AidRow): string => r.key;
+  protected readonly cellText = (r: AidRow, key: string): string => (key === 'kind' ? r.kind : key === 'on' ? formatDateOnly(r.item.on) : key === 'state' ? r.state.label : r.title);
 
   constructor() {
     effect(() => {

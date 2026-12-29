@@ -18,6 +18,7 @@ import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
 import { fundParam } from './transaction-labels';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { safeHttpResource } from '@util/safe-resource';
@@ -113,7 +114,7 @@ const METHODS_BY_ACCOUNT: Readonly<Record<string, readonly string[]>> = {
  */
 @Component({
   selector: 'app-transaction-form',
-  imports: [NgTemplateOutlet, AmsField, AmsFundPicker, AmsEntityPicker, AmsSegmented, AmsSupplierLookupPicker, AccountPicker],
+  imports: [NgTemplateOutlet, AmsField, AmsFundPicker, AmsEntityPicker, AmsOpener, AmsSegmented, AmsSupplierLookupPicker, AccountPicker],
   templateUrl: './transaction-form.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })

@@ -2,9 +2,14 @@
 @use '../../../styles/main-action';
 
 :host {
-  display: grid;
-  gap: var(--s3);
+  display: block;
   min-width: 0;
+}
+
+.ams-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
 }
 
 .ams-top__crumbs {
@@ -92,7 +97,7 @@
 .ams-top__actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start; // what a main button says under itself does not raise it over the others
   gap: var(--s2);
 }
 

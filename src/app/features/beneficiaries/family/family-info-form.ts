@@ -2,6 +2,7 @@ import { Component, computed, input, model } from '@angular/core';
 import { AddressBlock, type AddressDraft } from '../case-data/address-block';
 import { AmsCheckList, CheckListOption } from '@ui/check-list/check-list';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsLoadError } from '@ui/load-state/load-state';
 import { useFamilyInfoLookups } from './family-info-lookups';
 import { CASE_TYPES_MAX, CASE_TYPES_MIN, type FamilyInfoDraft, type FamilyInfoField, familyInfoErrors } from './family-info-model';
 
@@ -20,9 +21,11 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
  */
 @Component({
   selector: 'app-family-info-form',
-  imports: [AddressBlock, AmsCheckList, AmsField],
+  imports: [AddressBlock, AmsCheckList, AmsField, AmsLoadError],
   template: `
-    @if (!ready()) {
+    @if (failed()) {
+      <ams-load-error message="تعذّر تحميل النموذج." (retried)="retry()" />
+    } @else if (!ready()) {
       <p class="muted">جارٍ التحميل…</p>
     } @else {
     <div class="formgrid" [attr.data-testid]="testId()">
@@ -142,6 +145,8 @@ export class FamilyInfoForm {
 
   /** The form renders once its pickers are in, so a held value is never shown as «بدون» while they load. */
   protected readonly ready = this.lookups.ready;
+  protected readonly failed = this.lookups.failed;
+  protected readonly retry = this.lookups.retry;
 
   private readonly errors = computed(() => (this.showErrors() ? familyInfoErrors(this.draft(), this.requireGovernorate()) : {}));
 

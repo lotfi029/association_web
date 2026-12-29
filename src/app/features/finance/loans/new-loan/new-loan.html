@@ -24,7 +24,7 @@
               @if (!f.borrower.isActive) {
                 <ams-pill variant="archived">غير نشط</ams-pill>
               }
-              <ams-button size="sm" variant="ghost" data-testid="new-loan-change" (click)="forget()">تغيير</ams-button>
+              <ams-button variant="ghost" data-testid="new-loan-change" (click)="forget()">تغيير</ams-button>
             </p>
             <div class="chips">
               @for (l of f.loans; track l.id) {
@@ -39,7 +39,7 @@
             @if (!f.borrower.isActive) {
               @if (canManage()) {
                 <p class="inline-error" data-testid="new-loan-inactive">المستفيد غير نشط ولا يأخذ قرضًا جديدًا — فعّله من «تعديل المستفيد» ثم أكمل.</p>
-                <ams-button size="sm" data-testid="new-loan-edit-borrower" (click)="borrowerEdit.set(f.borrower.id)">تعديل المستفيد</ams-button>
+                <ams-button data-testid="new-loan-edit-borrower" (click)="borrowerEdit.set(f.borrower.id)">تعديل المستفيد</ams-button>
               } @else {
                 <p class="inline-error" data-testid="new-loan-inactive">المستفيد غير نشط ولا يأخذ قرضًا جديدًا — اطلب تفعيله ممن يدير القروض.</p>
               }

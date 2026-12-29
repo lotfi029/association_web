@@ -558,6 +558,7 @@ export function detailRoutes(): Route[] {
     {
       ...detail('finance/loans', {
         title: 'قرض حسن',
+        frame: true,
         pageId: 'floan',
         tabId: 'loans',
         read: (id) => `/api/finance/loans/${id}`,
@@ -581,6 +582,7 @@ export function detailRoutes(): Route[] {
     {
       ...detail('kitchen/supply/purchase-orders', {
         title: 'أمر شراء',
+        frame: true,
         pageId: 'ksupply',
         tabId: 'purchase-orders',
         // The kitchen tab also opens with Kitchen.Store.View, which the PO read refuses - so the page has its own guard.
@@ -597,6 +599,7 @@ export function detailRoutes(): Route[] {
     // row) and picks the record, which the drawer takes as its row input.
     record('supplier', {
       title: 'مورد',
+      frame: true,
       read: () => '/api/suppliers?includeInactive=true',
       pick: { rowInput: 'supplier' },
       numberKey: 'nameAr',
@@ -614,6 +617,7 @@ export function detailRoutes(): Route[] {
     {
       ...record('transaction', {
         title: 'مستند مالي',
+        frame: true,
         read: (id) => `/api/finance/transactions/${id}`,
         numberKey: 'number',
         idInput: 'transactionId',
@@ -626,6 +630,7 @@ export function detailRoutes(): Route[] {
     {
       ...record('account', {
         title: 'خزينة أو حساب',
+        frame: true,
         read: (id) => `/api/finance/accounts/${id}`,
         numberKey: 'nameAr',
         idInput: 'accountId',
@@ -637,6 +642,7 @@ export function detailRoutes(): Route[] {
     {
       ...record('fund', {
         title: 'صندوق',
+        frame: true,
         read: (id) => `/api/finance/funds/${id}`,
         numberKey: 'nameAr',
         idInput: 'fundId',
@@ -649,6 +655,7 @@ export function detailRoutes(): Route[] {
     {
       ...record('reconciliation', {
         title: 'جرد أو مطابقة',
+        frame: true,
         read: (id) => `/api/finance/reconciliations/${id}`,
         numberKey: 'number',
         idInput: 'reconciliationId',

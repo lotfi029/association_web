@@ -5,8 +5,8 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions } from '@core/permissions/permissions';
 import type { SponsorMoney } from '@data/finance/models/sponsor-money.model';
-import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -17,12 +17,12 @@ import { safeHttpResource } from '@util/safe-resource';
  */
 @Component({
   selector: 'app-sponsor-balance-card',
-  imports: [AmsButton, AmsCard, AmsPill, RouterLink],
+  imports: [AmsCard, AmsLoadError, AmsLoading, AmsPill, RouterLink],
   template: `
     @if (allowed()) {
       <ams-card heading="أموال الكفيل" data-testid="sponsor-balance-card">
         @if (data.isLoading() && !data.hasValue()) {
-          <p class="bal-note">جارٍ التحميل…</p>
+          <ams-loading [compact]="true" />
         } @else if (data.value(); as d) {
           @if (d.funds.length === 0 && !d.waiting) {
             <p class="bal-note">لم يدفع شيئًا بعد.</p>
@@ -53,8 +53,7 @@ import { safeHttpResource } from '@util/safe-resource';
             }
           }
         } @else {
-          <p class="bal-note" role="alert">تعذّر تحميل أموال الكفيل.</p>
-          <ams-button size="sm" (click)="data.reload()">إعادة المحاولة</ams-button>
+          <ams-load-error [compact]="true" message="تعذّر تحميل أموال الكفيل." (retried)="data.reload()" />
         }
       </ams-card>
     }
@@ -68,7 +67,7 @@ import { safeHttpResource } from '@util/safe-resource';
     .bal-funds { margin: var(--s3) 0 0; padding: 0; list-style: none; display: grid; gap: var(--s3); }
     .bal-funds li { display: grid; gap: var(--s1); min-width: 0; padding-block-start: var(--s3); border-block-start: 1px solid var(--border); overflow-wrap: anywhere; }
     .bal-funds li > span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s3); }
-    .bal-link { display: inline-block; margin-top: var(--s3); color: var(--accent-fg); font-weight: 600; }
+    .bal-link { display: inline-block; margin-top: var(--s3); color: var(--accent-fg); font-weight: 700; }
     .bal-note { margin: 0; color: var(--text-3); }
   `,
 })

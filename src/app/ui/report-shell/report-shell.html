@@ -1,6 +1,7 @@
 @let v = vm();
 @let values = query().values();
 @if (!embedded()) {
+  <div class="rshell__line">
   <nav class="rshell__crumbs" aria-label="مسار التنقل">
     <ol>
       <li><a routerLink="/reports">التقارير</a></li>
@@ -10,52 +11,75 @@
       <li aria-current="page">{{ v.title }}</li>
     </ol>
   </nav>
+  <!-- What the report is, on the free half of this line: over the rows it would take the room of one. -->
+  @if (aboutAtTop()) {
+    <div class="rshell__about rshell__about--line" [title]="v.description"><ng-container [ngTemplateOutlet]="about" /></div>
+  }
+  </div>
 }
 
+<!-- On a page frame the name, the buttons and the filters stay; what the report is scrolls with its rows. -->
+@if (frame && !underTitle()) {
+  <div class="rshell__top">
+    <h2>{{ v.title }}</h2>
+    <ng-container [ngTemplateOutlet]="ends" />
+  </div>
+}
+<ng-template #about>
+  <p>{{ v.description }}</p>
+  @if (basis(); as b) {
+    <p data-testid="report-basis">{{ b }}</p>
+  }
+</ng-template>
+
 <section class="rshell__head" data-testid="report-head">
-  <div class="rshell__title">
-    <span class="rshell__icon" aria-hidden="true"><ams-icon [name]="icon()" [size]="20" /></span>
-    <div>
-      <h2>{{ v.title }}</h2>
-      <p>{{ v.description }}</p>
-      @if (basis(); as b) {
-        <p data-testid="report-basis">{{ b }}</p>
-      }
+  @if (!frame) {
+    <div class="rshell__title">
+      <span class="rshell__icon" aria-hidden="true"><ams-icon [name]="icon()" [size]="20" /></span>
+      <div>
+        <h2>{{ v.title }}</h2>
+        <ng-container [ngTemplateOutlet]="about" />
+      </div>
+      <ng-container [ngTemplateOutlet]="ends" />
     </div>
+  }
+  <!-- No \`@let\` of this file in here: under a page's title the frame draws it before this file has set them. -->
+  <ng-template #ends>
     <div class="rshell__actions">
-      <ams-button variant="secondary" size="sm" (click)="copyLink()"
-        ><ams-icon name="link" [size]="16" />نسخ الرابط</ams-button
+      <ams-button variant="secondary" (click)="copyLink()"
+        ><ams-icon name="link" [size]="18" />نسخ الرابط</ams-button
       >
-      @if (v.printable !== false) {
+      @if (vm().printable !== false) {
         <ams-button
           variant="secondary"
-          size="sm"
+         
           [disabled]="status() !== 'ready' || !!printing()"
           (click)="print()"
-          ><ams-icon name="printer" [size]="16" />طباعة</ams-button
+          ><ams-icon name="printer" [size]="18" />طباعة</ams-button
         >
       }
       <ng-content select="[reportActions]" />
       @if (canExport()) {
         <ams-button
           variant="secondary"
-          size="sm"
+         
           [disabled]="exporting() || status() !== 'ready'"
           (click)="exportCsv.emit()"
         >
-          <ams-icon name="download" [size]="16" /><span data-testid="report-csv">تصدير <bdi dir="ltr">CSV</bdi></span>
+          <ams-icon name="download" [size]="18" /><span data-testid="report-csv">تصدير <bdi dir="ltr">CSV</bdi></span>
         </ams-button>
-        <ams-button
-          variant="primary"
-          size="sm"
-          [disabled]="exporting() || status() !== 'ready'"
-          (click)="exportXlsx.emit(exportInfo())"
-        >
-          <ams-icon name="download" [size]="16" /><span data-testid="report-xlsx">تصدير <bdi dir="ltr">Excel</bdi></span>
-        </ams-button>
+        <div class="ams-main">
+          <ams-button
+            variant="primary"
+            [disabled]="exporting() || status() !== 'ready'"
+            (click)="exportXlsx.emit(exportInfo())"
+          >
+            <ams-icon name="download" [size]="18" /><span data-testid="report-xlsx">تصدير <bdi dir="ltr">Excel</bdi></span>
+          </ams-button>
+        </div>
       }
     </div>
-  </div>
+  </ng-template>
   @if (exportProgress(); as p) {
     <p class="inline-hint">جارٍ التصدير… {{ p.loaded }} / {{ p.total }}</p>
   }
@@ -118,8 +142,32 @@
 
 <p class="sr-only" role="status">{{ noMatch() ? noMatchText + '. ' + noMatchHint : '' }}</p>
 
+<!-- The report's figures: over the rows that move on a page frame, and with them on a phone and on paper. -->
+<ng-template #figures>
+  @if (v.metrics?.length) {
+    <div class="rshell__metrics ams-figures">
+      @for (m of v.metrics; track m.label) {
+        <ams-metric [label]="m.label" [value]="m.value" [detail]="m.detail ?? ''" />
+      }
+    </div>
+  }
+</ng-template>
+@if (figuresStay()) {
+  <ng-container [ngTemplateOutlet]="figures" />
+}
+
+<!-- The rows and their pager. On a page frame the rows scroll between what is above and the pager, under their column titles. -->
+<div class="rshell__main">
 <!-- Here in every state, so the rows that fit are known before the first are asked for. -->
-<div class="rshell__body" amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="onFit($event)">
+<div class="rshell__body ams-frame-scroll" amsWholeRows amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="onFit($event)">
+@if (frame && !aboutAtTop()) {
+  <div class="rshell__about">
+    @if (underTitle()) {
+      <h2>{{ v.title }}</h2>
+    }
+    <ng-container [ngTemplateOutlet]="about" />
+  </div>
+}
 @if (blocked(); as msg) {
   <div class="rshell__state"><ams-empty [message]="msg" /></div>
 } @else if (missingMessage(); as msg) {
@@ -131,12 +179,8 @@
 } @else if (status() === 'ready') {
   <ams-print-page [title]="v.title" [subtitle]="printLine()">
     <div class="rshell__view" data-testid="report-view" [attr.data-report-view]="v.key">
-      @if (v.metrics?.length) {
-        <div class="rshell__metrics">
-          @for (m of v.metrics; track m.label) {
-            <ams-metric [label]="m.label" [value]="m.value" [detail]="m.detail ?? ''" />
-          }
-        </div>
+      @if (!figuresStay()) {
+        <ng-container [ngTemplateOutlet]="figures" />
       }
       @if (noMatch()) {
         <div class="rshell__state" data-testid="report-no-match">
@@ -159,7 +203,7 @@
         <section class="rshell__section" [attr.aria-labelledby]="'report-section-' + s.key" [attr.data-report-section]="s.key">
           <h3 class="rshell__section-title" [id]="'report-section-' + s.key">{{ s.title }}</h3>
           @if (s.metrics?.length) {
-            <div class="rshell__metrics rshell__metrics--section">
+            <div class="rshell__metrics rshell__metrics--section ams-figures">
               @for (m of s.metrics; track m.label) {
                 <ams-metric [label]="m.label" [value]="m.value" [detail]="m.detail ?? ''" />
               }
@@ -183,7 +227,8 @@
     </div>
   </ams-print-page>
 } @else {
-  <div class="rshell__state rshell__loading">جارٍ التحميل…</div>
+  <!-- In the room of the rows, so that nothing moves when they come. -->
+  <div class="rshell__state"><ams-loading [rows]="fitted()" [rowHeight]="rowHeight()" [head]="overRows" /></div>
 }
 </div>
 @if (footerTotal(); as total) {
@@ -197,3 +242,4 @@
     (pageChanged)="changePage($event)"
   />
 }
+</div>

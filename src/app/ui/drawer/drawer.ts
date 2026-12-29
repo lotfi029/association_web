@@ -1,17 +1,21 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, effect, ElementRef, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, model, output, type Provider, signal, type TemplateRef, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AMS_PAGE_AROUND, AMS_PAGE_FRAME, givesFrame } from '@ui/page-frame/page-frame';
 import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
 import { AmsTabs } from '@ui/tabs/tabs';
 import { AMS_DRAWER_PAGE, DrawerTab } from './drawer-page';
 import { createWindowSize, OPEN_PAGE_HINT, WIN, WindowInitialSize } from './window-size';
 
 export { AMS_DRAWER_PAGE, AmsDrawerPage, type DrawerPageHost, type DrawerTab } from './drawer-page';
+
+/** What a window gives its content: nothing in it is a part of the page under the window. */
+export const NOT_THE_PAGE: Provider[] = [AMS_DRAWER_PAGE, AMS_PAGE_FRAME, AMS_PAGE_AROUND].map((provide) => ({ provide, useValue: null }));
 
 let drawerIds = 0;
 
@@ -45,8 +49,8 @@ export interface DrawerChip {
 @Component({
   selector: 'ams-drawer',
   imports: [CdkTrapFocus, NgTemplateOutlet, RouterLink, AmsIcon, AmsPill, AmsSegmented, AmsTabs],
-  // A drawer opened from inside an inline one is an overlay again.
-  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
+  // A drawer opened from inside an inline one is an overlay again, and what is in a window is not on the page's frame.
+  providers: NOT_THE_PAGE,
   template: `
     <ng-template #body><ng-content /></ng-template>
     <ng-template #figure><ng-content select="[amsDrawerFigure]" /></ng-template>
@@ -54,12 +58,15 @@ export interface DrawerChip {
     <ng-template #sub><ng-content select="[amsDrawerSub]" /></ng-template>
     <!-- What the record asks for now, above its tabs. -->
     <ng-template #lead><ng-content select="[amsDrawerLead]" /></ng-template>
+    <!-- On a page frame these two stay in the frame's top, and only the content scrolls. -->
+    <ng-template #tabStrip><ams-tabs label="أقسام الملف" [tabs]="pageTabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" /></ng-template>
+    <ng-template #ends><div class="ams-drawer__foot ams-drawer__foot--frame ams-main"><ng-container [ngTemplateOutlet]="foot" /></div></ng-template>
     @if (page) {
       @if (open()) {
         <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
           <div class="ams-drawer__lead"><ng-container [ngTemplateOutlet]="lead" /></div>
-          @if (pageTabs().length > 1) {
-            <ams-tabs label="أقسام الملف" [tabs]="pageTabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" />
+          @if (pageTabs().length > 1 && !frame) {
+            <ng-container [ngTemplateOutlet]="tabStrip" />
           }
           <div class="ams-drawer__body">
             <ng-container [ngTemplateOutlet]="body" />
@@ -69,7 +76,9 @@ export interface DrawerChip {
               }
             }
           </div>
-          <div class="ams-drawer__foot ams-drawer__foot--page"><ng-container [ngTemplateOutlet]="foot" /></div>
+          @if (!frame) {
+            <div class="ams-drawer__foot ams-drawer__foot--page"><ng-container [ngTemplateOutlet]="foot" /></div>
+          }
         </section>
       }
     } @else if (open() && !leaving()) {
@@ -83,6 +92,7 @@ export interface DrawerChip {
           class="ams-drawer"
           [class.ams-drawer--sheet]="win.mode() === 'phone'"
           [class.ams-drawer--full]="fillsPhone()"
+          [class.ams-drawer--narrow]="narrow()"
           [class.is-dragging]="win.dragging()"
           [style.--win-w.px]="win.mode() === 'phone' ? null : win.size()"
           [style.--win-h]="fillsPhone() ? '100dvh' : win.mode() === 'phone' ? win.size() + 'dvh' : null"
@@ -148,18 +158,8 @@ export interface DrawerChip {
           <div class="ams-drawer__lead"><ng-container [ngTemplateOutlet]="lead" /></div>
 
           @if (tabs().length) {
-            <div class="ams-drawer__tabs" role="tablist">
-              @for (tab of tabs(); track tab.id) {
-                <button
-                  type="button"
-                  role="tab"
-                  [attr.aria-selected]="activeTabId() === tab.id"
-                  (click)="activeTabId.set(tab.id)"
-                >
-                  {{ tab.label }}
-                </button>
-              }
-            </div>
+            <!-- The prefix: the page under the window may have tabs of the same names. -->
+            <ams-tabs label="أقسام الملف" idPrefix="win-" [tabs]="tabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" />
           }
 
           <!-- Focusable so the keyboard can scroll a body with no control in it (axe scrollable-region-focusable). -->
@@ -224,7 +224,7 @@ export class AmsDrawer {
   /** NWF (08 header): the title as a link (the need window's family name opens the family). */
   readonly titleLink = input<string | null>(null);
   protected readonly banded = computed(() => this.band() || this.chips().length > 0 || !!this.meta());
-  /** On a phone the band is one line: the title, cut short, beside the buttons; no chips and no meta (the caller says what
+  /** On a phone the band is only the title, whole, beside the buttons; no chips and no meta (the caller says what
    * they say in its body), so the first thing seen at half height is the content. */
   readonly lineOnPhone = input(false);
   protected readonly oneLine = computed(() => this.lineOnPhone() && this.banded() && this.win.mode() === 'phone');
@@ -233,6 +233,9 @@ export class AmsDrawer {
   /** A long form takes the whole screen on a phone: one height, so no grip and no heights to pick from. */
   readonly fullOnPhone = input(false);
   protected readonly fillsPhone = computed(() => this.fullOnPhone() && this.win.mode() === 'phone');
+  /** As narrow as a phone, on any screen. What stands side by side in it then goes under each other: the shared grids do
+   * (`.formgrid`, `src/styles.scss`), and a form of a page asks `:host-context(.ams-drawer--narrow)`. */
+  protected readonly narrow = computed(() => this.win.mode() === 'phone' || this.win.size() <= WIN.phoneAt);
   /** BRD: the id of the text that describes the window (a confirmation's sentence). */
   readonly describedBy = input<string | null>(null);
   /** The window shows a step inside its record (an edit, association_docs#175): a «رجوع» arrow leads the header. It, Escape
@@ -242,6 +245,8 @@ export class AmsDrawer {
   readonly closed = output<void>();
 
   protected readonly page = inject(AMS_DRAWER_PAGE, { optional: true, skipSelf: true });
+  /** The page this drawer is drawn in is on a frame, which keeps the tabs and the buttons in sight. */
+  protected readonly frame = this.page ? inject(AMS_PAGE_FRAME, { optional: true, skipSelf: true }) : null;
   protected readonly pageTabs = computed(() => [...this.tabs(), ...(this.page?.extraTabs() ?? [])].map((t) => ({ id: t.id, label: t.label })));
   protected readonly extraActive = computed(() => {
     const id = this.activeTabId();
@@ -266,6 +271,8 @@ export class AmsDrawer {
 
   private readonly router = inject(Router);
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly tabStrip = viewChild<TemplateRef<unknown>>('tabStrip');
+  private readonly ends = viewChild<TemplateRef<unknown>>('ends');
   private destroyed = false;
   /** The pointer drag: the panel's fixed outer edge, captured at pointerdown, and whether the pointer moved (a tap on a
    * phone's grip toggles the height). */
@@ -287,6 +294,8 @@ export class AmsDrawer {
       if (this.open() && !this.page) untracked(() => this.win.load());
     });
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    givesFrame(this.frame?.tabs, () => this.tabStrip(), () => this.open() && this.pageTabs().length > 1);
+    givesFrame(this.frame?.ends, () => this.ends(), () => this.open());
   }
 
   /**

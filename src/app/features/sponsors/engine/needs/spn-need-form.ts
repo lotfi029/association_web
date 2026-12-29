@@ -5,6 +5,7 @@ import { money } from '@core/format/format';
 import { FamilyMembersApiService } from '@data/beneficiaries/family-members-api.service';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnCostInput, SpnNeedRequest, SpnNature } from '@data/sponsors/models/spn.model';
+import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsSegmented } from '@ui/segmented/segmented';
@@ -13,6 +14,7 @@ import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker } from '../spn-lookup-picker';
 import { SpnSearches } from '../spn-searches';
 import { httpError, options } from '../spn-shared';
+import { checkedOf } from '@util/dom';
 
 /**
  * SPN «احتياج جديد» / «تعديل الاحتياج» (`POST /families/{id}/needs`, `POST /sponsors/{id}/needs` - SPN-R, a need for a
@@ -22,11 +24,11 @@ import { httpError, options } from '../spn-shared';
  */
 @Component({
   selector: 'app-spn-need-form',
-  imports: [AmsDialog, AmsField, AmsSegmented, SpnLookupPicker],
+  imports: [AmsLoading, AmsDialog, AmsField, AmsSegmented, SpnLookupPicker],
   template: `
     <ams-dialog [(open)]="open" [title]="needId() ? 'تعديل الاحتياج' : 'احتياج جديد'" size="lg" saveLabel="حفظ" [busy]="busy()" (saved)="save()" testId="spn-need-form">
       @if (loading()) {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading [compact]="true" />
       } @else {
         <div class="grid2">
           @if (!needId() && !presetFamilyId() && !presetSupplierId()) {
@@ -63,7 +65,7 @@ import { httpError, options } from '../spn-shared';
               <p class="muted">{{ rateText() }}</p>
             }
           </div>
-          <label class="check"><input type="checkbox" [checked]="withAlternative()" (change)="withAlternative.set($any($event.target).checked)" /> بديل نقدي إن لم يتوفر الصنف</label>
+          <label class="check"><input type="checkbox" [checked]="withAlternative()" (change)="withAlternative.set(checkedOf($event))" /> بديل نقدي إن لم يتوفر الصنف</label>
           @if (withAlternative()) {
             <ams-field kind="number" label="مبلغ البديل النقدي" [(value)]="altAmount" />
           }
@@ -83,6 +85,7 @@ import { httpError, options } from '../spn-shared';
   styleUrl: '../spn.scss',
 })
 export class SpnNeedForm {
+  protected readonly checkedOf = checkedOf;
   private readonly api = inject(SpnApiService);
   private readonly members = inject(FamilyMembersApiService);
   private readonly errors = inject(ErrorDisplayService);

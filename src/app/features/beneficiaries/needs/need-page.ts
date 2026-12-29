@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AmsDrawerPage } from '@ui/drawer/drawer';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { NeedEditor } from './need-editor';
 import { NeedWindow } from './need-window';
 
@@ -13,19 +14,14 @@ import { NeedWindow } from './need-window';
  */
 @Component({
   selector: 'app-need-page',
-  imports: [AmsDrawerPage, NeedEditor, NeedWindow],
+  imports: [AmsDrawerPage, AmsPageFrame, NeedEditor, NeedWindow],
   template: `
+    <ams-page-frame>
     <div amsDrawerPage>
       <app-need-window #win [needId]="id()" [inPage]="true" (deleted)="back()" (editRequested)="editor.edit($event)" (copyRequested)="editor.copy($event)" (expenseRequested)="expense(win.familyId(), $event)" />
     </div>
+    </ams-page-frame>
     <app-need-editor #editor (saved)="saved($event?.id ?? null, win)" />
-  `,
-  styles: `
-    :host {
-      display: grid;
-      gap: var(--s3);
-      min-width: 0;
-    }
   `,
 })
 export class NeedPage {

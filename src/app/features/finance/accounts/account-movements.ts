@@ -6,6 +6,8 @@ import { money } from '@core/format/format';
 import { injectRecordOpener } from '@core/nav/record-window';
 import type { AccountStatement, AccountStatementRow } from '@data/finance/models/finance-report.model';
 import { AmsDateRange } from '@ui/field/date-range';
+import { AmsOpener } from '@ui/opener/opener';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { AmsPager } from '@ui/pager/pager';
 import { safeHttpResource } from '@util/safe-resource';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
@@ -24,8 +26,11 @@ const PAGE_SIZE = 20;
  */
 @Component({
   selector: 'app-account-movements',
-  imports: [AmsDateRange, AmsPager, OpeningBalanceDialog, RouterLink],
+  imports: [AmsDateRange, AmsOpener, AmsPager, AmsTableCards, OpeningBalanceDialog, RouterLink],
   template: `
+    <div class="record-tab" [class.ams-frame-scroll]="onPage()">
+    <ng-content />
+    <section class="moves" aria-label="حركات الحساب">
     <div class="moves__tools">
       <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setFrom($event)" (toChange)="setTo($event)" />
       <a class="btn-link" routerLink="/reports" [queryParams]="reportQuery()" data-testid="account-statement-link">كشف الحساب للطباعة والتصدير</a>
@@ -40,10 +45,10 @@ const PAGE_SIZE = 20;
       }
       @if (rows().length) {
         <div class="table-wrap">
-          <table class="lines ams-cards-phone" data-testid="account-movements">
+          <table amsCards class="lines ams-cards-phone" data-testid="account-movements">
             <thead>
               <tr>
-                <th scope="col">الحركة</th>
+                <th scope="col" class="lines__name">الحركة</th>
                 <th scope="col">التاريخ</th>
                 <th scope="col" class="num">المبلغ</th>
                 <th scope="col" class="num">الرصيد بعدها</th>
@@ -55,11 +60,11 @@ const PAGE_SIZE = 20;
                   <td>
                     <div class="frd-title">
                       @if (r.open; as open) {
-                        <button type="button" class="moves__open" data-testid="movement-open" (click)="open()">{{ r.view.title }}</button>
+                        <div class="one-line"><ams-opener look="name" testId="movement-open" [hover]="r.view.title" (click)="open()">{{ r.view.title }}</ams-opener></div>
                       } @else {
-                        <b>{{ r.view.title }}</b>
+                        <b class="ams-row__name one-line" [title]="r.view.title">{{ r.view.title }}</b>
                       }
-                      <span class="frd-title__sub">
+                      <span class="frd-title__sub one-line">
                         {{ r.view.kind }}
                         @if (r.view.number) {
                           · <bdi dir="ltr">{{ r.view.number }}</bdi>
@@ -81,10 +86,14 @@ const PAGE_SIZE = 20;
       } @else {
         <p class="hint" data-testid="account-movements">لا حركات على الحساب{{ from() || to() ? ' في هذه المدة' : ' بعد' }}.</p>
       }
-      <ams-pager [page]="page()" [pageSize]="pageSize()" [totalCount]="s.totalCount" label="صفحات الحركات" (pageChanged)="setPage($event)" />
     } @else {
       <div class="drawer-loading">جارٍ التحميل…</div>
     }
+    @if (data(); as s) {
+      <ams-pager class="record-pager" [page]="page()" [pageSize]="pageSize()" [totalCount]="s.totalCount" label="صفحات الحركات" (pageChanged)="setPage($event)" />
+    }
+    </section>
+    </div>
     <app-opening-balance-dialog [row]="opening()" [accountNameAr]="data()?.nameAr ?? ''" (closed)="opening.set(null)" />
   `,
   styles: `
@@ -96,18 +105,21 @@ const PAGE_SIZE = 20;
       gap: var(--s2) var(--s4);
       margin-block-end: var(--s3);
     }
-    .moves__open {
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--accent-fg);
-      font: inherit;
-      font-weight: 700;
-      text-align: start;
-      cursor: pointer;
+    /* A number and a date fit under the name. */
+    table:not(.ams-cards) .lines__name {
+      min-width: 230px;
+    }
+    /* The pager stays in sight with the rows, and comes with the first of them: it keeps the height of the titles and a row over itself. */
+    .table-wrap:has(+ .record-pager) {
+      --with-it: calc(2 * var(--s8) + var(--s1));
+      margin-block-end: calc(-1 * var(--with-it));
+    }
+    .table-wrap + .record-pager {
+      margin-block-start: calc(2 * var(--s8) + var(--s1));
     }
   `,
   styleUrl: '../shared/finance.scss',
+  host: { style: 'display: contents' },
 })
 export class AccountMovements {
   private readonly errorDisplay = inject(ErrorDisplayService);
@@ -116,6 +128,8 @@ export class AccountMovements {
   protected readonly formatDateOnly = formatDateOnly;
 
   readonly accountId = input.required<string>();
+  /** On the account's page this part scrolls, what stands over it too (the default slot), and its pager stays under it. */
+  readonly onPage = input(false);
   /** A document opened from here changed something. */
   readonly changed = output<void>();
 

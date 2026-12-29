@@ -45,7 +45,7 @@ export interface ActionTile {
       grid-template-columns: auto 1fr;
       grid-template-areas: 'icon title' 'icon line';
       align-items: center;
-      gap: 2px var(--s3);
+      gap: var(--s1) var(--s3);
       text-align: start;
       padding: var(--s4);
       border-radius: var(--r-card);
@@ -67,8 +67,8 @@ export interface ActionTile {
       grid-area: icon;
       display: grid;
       place-items: center;
-      width: 44px;
-      height: 44px;
+      width: var(--s7);
+      height: var(--s7);
       border-radius: var(--r-btn);
     }
     .ams-tiles__title {

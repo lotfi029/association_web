@@ -43,7 +43,7 @@ describe('AmsModuleHome', () => {
     expect(el.querySelector('.ams-attention--boxed')).not.toBeNull();
     expect(el.querySelector('.ams-attention__tile')).toBeNull();
     expect(el.querySelector('.ams-home__tiles #figure')).not.toBeNull();
-    expect(el.querySelector('.ams-home__create #create')).not.toBeNull();
+    expect(el.querySelector('.ams-main #create')).not.toBeNull();
     el.querySelector<HTMLButtonElement>('.ams-attention__btn')!.click();
     expect(host.said).toEqual(['low buy']);
   });

@@ -1,6 +1,7 @@
 import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import type { ReportCellVm, ReportLinkVm, ReportSortVm, ReportTableVm } from '@ui/report-shell/report-view-model';
 import { sortRows } from '@util/sort-rows';
@@ -36,15 +37,17 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
  */
 @Component({
   selector: 'ams-table-group',
-  imports: [AmsCellTemplateDirective, AmsEmpty, AmsPill, AmsTable, RouterLink],
+  imports: [AmsCellTemplateDirective, AmsEmpty, AmsOpener, AmsPill, AmsTable, RouterLink],
   template: `
     @for (t of groups(); track $index) {
-      <div class="ams-table-group__item">
+      <!-- Its rows are a list's: one height, a long name cut on one line. In cards and on paper it is whole. -->
+      <div class="ams-table-group__item ams-table-list">
         @if (t.title) {
           <h3 class="ams-table-group__title" [attr.aria-level]="nested() ? 4 : null">{{ t.title }}</h3>
         }
         <ams-table
           [interactiveRows]="false"
+          [dropsColumns]="false"
           [customizable]="!nested() && groups().length === 1"
           [columns]="t.columns"
           [rows]="t.rows"
@@ -63,16 +66,16 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
               } @else if (cell.code || cell.open || cell.ltr) {
                 <span class="ams-name">
                   @if (cell.open; as open) {
-                    <button type="button" class="ams-name__open" [attr.dir]="cell.ltr ? 'ltr' : null" (click)="open()">{{ cell.text }}</button>
+                    <span class="ams-cell" [title]="cell.text"><ams-opener [ltr]="!!cell.ltr" (click)="open()">{{ cell.text }}</ams-opener></span>
                   } @else {
-                    <span class="ams-name__text" [attr.dir]="cell.ltr ? 'ltr' : null">{{ cell.text }}</span>
+                    <span class="ams-name__text ams-cell" [title]="cell.text" [attr.dir]="cell.ltr ? 'ltr' : null">{{ cell.text }}</span>
                   }
                   @if (cell.code) {
                     <bdi class="ams-name__code" dir="ltr">{{ cell.code }}</bdi>
                   }
                 </span>
               } @else {
-                {{ cell.text }}
+                <span class="ams-cell" [class.ams-cell--whole]="c.numeric || isShort(cell.text)" [title]="cell.text">{{ cell.text }}</span>
               }
             </ng-template>
           }
@@ -94,7 +97,7 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--r-card);
-      overflow: hidden;
+      overflow: clip; /* not hidden: the column titles stick to what scrolls around the tables */
     }
     .ams-table-group__title {
       margin: 0;
@@ -119,41 +122,19 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
       align-items: flex-start;
       line-height: 1.25;
     }
-    .ams-name__text,
-    .ams-name__open {
+    .ams-name__text {
       font-weight: 700;
       color: var(--heading);
-    }
-    .ams-name__open {
-      padding: 0;
-      border: 0;
-      background: none;
-      font: inherit;
-      font-weight: 700;
-      text-align: start;
-      color: var(--accent-fg);
-      cursor: pointer;
-    }
-    .ams-name__open:hover {
-      text-decoration: underline;
     }
     .ams-name__code {
       font-size: var(--fs-label);
       color: var(--text-2);
     }
     @media screen and (max-width: 560px) {
-      .ams-name__open {
-        min-height: var(--ctl-h-touch);
-      }
       .ams-table-group__link a {
         display: inline-flex;
         align-items: center;
         min-height: var(--ctl-h-touch);
-      }
-    }
-    @media print {
-      .ams-name__open {
-        color: inherit;
       }
     }
   `,
@@ -171,6 +152,8 @@ export class AmsTableGroup {
   readonly sortChanged = output<{ readonly table: number; readonly key: string }>();
 
   protected readonly rowId = (row: IndexedRow) => String(row.i);
+  /** A text of up to 24 letters is never cut (`ams-table` in a list). */
+  protected readonly isShort = (text: string | null | undefined): boolean => (text ?? '').length <= 24;
 
   protected readonly groups = computed<readonly GroupTable[]>(() =>
     this.tables().map((t, table) => {

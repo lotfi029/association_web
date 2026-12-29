@@ -27,6 +27,10 @@
   gap: var(--s2);
   font-size: var(--fs-sm);
   cursor: pointer;
+
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
 }
 
 .chip-link {
@@ -86,7 +90,7 @@
   th {
     background: var(--th-bg);
     color: var(--th-fg);
-    font-weight: 600;
+    font-weight: 700;
   }
 }
 
@@ -126,11 +130,27 @@ section {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
-  justify-content: flex-end;
+}
+
+// A member's name with «العائل» beside it.
+.name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+
+  > ams-pill {
+    flex: none;
+  }
+
+  // On a card the name takes the line, and its mark goes under it.
+  @include bp.bp-phone {
+    flex-wrap: wrap;
+  }
 }
 
 .merged-banner {
-  margin: var(--s4) 0;
+  margin: 0;
   padding: var(--s3) var(--s4);
   border: 1px solid var(--warning-bd);
   border-radius: var(--r-sm);
@@ -145,8 +165,8 @@ section {
 
 .step-title {
   margin: var(--s5) 0 var(--s2);
-  font-size: var(--fs-desc);
-  font-weight: 600;
+  font-size: var(--fs-body);
+  font-weight: 700;
 }
 
 .pick-list {
@@ -200,11 +220,19 @@ section {
   gap: var(--s3);
 }
 
-// RD2 (§5b.2): a member row's «⋯» menu on phones, its buttons on wider screens.
+// RD2 (§5b.2): a member's actions are one «⋯» menu in a table's row and on phones, and buttons on a card with room for them.
 .row-menu {
   display: none;
 }
 @include bp.bp-phone {
+  .row-menu {
+    display: inline-block;
+  }
+  .row-buttons {
+    display: none;
+  }
+}
+:host ::ng-deep .ams-tablewrap {
   .row-menu {
     display: inline-block;
   }
@@ -222,4 +250,35 @@ section {
   cursor: pointer;
   font: inherit;
   text-decoration: underline;
+}
+
+// Several tables on one tab: inside `.ams-table-list` their rows have one height, and here a long text is cut on one line with «…».
+.even ::ng-deep .ams-tablewrap tbody td:has(> ams-pill) {
+  white-space: nowrap;
+
+  .ams-pill {
+    max-width: 140px;
+  }
+
+  :is(ams-pill, a) + :is(ams-pill, a) .ams-pill {
+    margin-inline-start: var(--s1);
+  }
+}
+.even ::ng-deep .ams-tablewrap tbody td:not(:last-child, :has(> ams-pill)) {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  :is(.ams-cell, .ams-row__name, .ams-row__sub) {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// On a card (a narrow place) it is whole.
+.even ::ng-deep .ams-table-cards :is(.ams-cell, .ams-row__name, .ams-row__sub) {
+  display: block;
+  overflow: visible;
 }

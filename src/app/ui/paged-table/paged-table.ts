@@ -1,5 +1,8 @@
-import { Component, contentChildren, input, model, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, contentChildren, inject, input, model, output, type TemplateRef, viewChild } from '@angular/core';
+import { givesFrame } from '@ui/page-frame/page-frame';
 import { AmsPager, PAGER_SIZE_OPTIONS } from '@ui/pager/pager';
+import { AMS_LIST_ROWS } from '@ui/table/list-rows';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 
 /**
@@ -17,7 +20,7 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
  */
 @Component({
   selector: 'ams-paged-table',
-  imports: [AmsTable, AmsPager],
+  imports: [AmsTable, AmsPager, NgTemplateOutlet],
   template: `
     <ams-table
       [columns]="columns()"
@@ -30,8 +33,11 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
       [forwardedTemplates]="cellTemplateDirs()"
       [interactiveRows]="interactiveRows()"
       [stack]="stack()"
+      [asList]="asList()"
       [label]="label()"
       [customizable]="customizable()"
+      [dropsColumns]="dropsColumns()"
+      [oneLine]="oneLine()"
       (rowClicked)="rowClicked.emit($event)"
     >
       <ng-content select="[amsTableToolbar]" ngProjectAs="[amsTableToolbar]" />
@@ -39,15 +45,20 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
       <ng-content select="[amsTableEmpty]" ngProjectAs="[amsTableEmpty]" />
     </ams-table>
 
-    <ams-pager
-      [page]="page()"
-      [pageSize]="pageSize()"
-      [totalCount]="totalCount()"
-      [pageSizeOptions]="pageSizeOptions()"
-      [fitSize]="fitSize()"
-      [fitting]="fitting()"
-      (pageChanged)="pageChanged.emit($event)"
-    />
+    <ng-template #pager>
+      <ams-pager
+        [page]="page()"
+        [pageSize]="pageSize()"
+        [totalCount]="totalCount()"
+        [pageSizeOptions]="pageSizeOptions()"
+        [fitSize]="fitSize()"
+        [fitting]="fitting()"
+        (pageChanged)="pageChanged.emit($event)"
+      />
+    </ng-template>
+    @if (!inList()) {
+      <ng-container [ngTemplateOutlet]="pager" />
+    }
   `,
   host: { style: 'display: block' },
 })
@@ -63,8 +74,14 @@ export class AmsPagedTable<T> {
   readonly interactiveRows = input(true);
   /** RD2 (U1): forwarded to `ams-table` - the stacked card mode with per-column `stackRole` / `hideAt`. */
   readonly stack = input(false);
+  /** Forwarded to `ams-table`: the table is the list of its page. In an `ams-list-frame` the pager then stays under the rows. */
+  readonly asList = input(false);
   readonly label = input('جدول البيانات');
   readonly customizable = input(true);
+  /** Forwarded to `ams-table`: rows like a list's, each text on one line, in a table that is one part of its page. */
+  readonly oneLine = input(false);
+  /** Forwarded to `ams-table`: with too little room on a desktop the least important columns go, and it stays a table. */
+  readonly dropsColumns = input(true);
   protected readonly cellTemplateDirs = contentChildren<AmsCellTemplateDirective<T>>(AmsCellTemplateDirective);
 
   readonly page = input.required<number>();
@@ -75,4 +92,12 @@ export class AmsPagedTable<T> {
   readonly fitSize = input<number | null>(null);
   readonly fitting = input(false);
   readonly pageChanged = output<{ readonly page: number; readonly pageSize: number }>();
+
+  private readonly list = inject(AMS_LIST_ROWS, { optional: true });
+  protected readonly inList = computed(() => this.asList() && !!this.list);
+  private readonly pager = viewChild<TemplateRef<unknown>>('pager');
+
+  constructor() {
+    givesFrame(this.list?.pager, () => this.pager(), () => this.inList());
+  }
 }

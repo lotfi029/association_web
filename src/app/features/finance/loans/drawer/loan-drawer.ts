@@ -10,7 +10,7 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import { LoansApiService } from '@data/finance/loans-api.service';
-import type { LoanDetail, LoanInstallmentItem, LoanWriteOffItem } from '@data/finance/models/loan.model';
+import type { LoanDetail, LoanInstallmentItem, LoanPaymentItem, LoanWriteOffItem } from '@data/finance/models/loan.model';
 import type { BorrowerDetail } from '@data/finance/models/loan-setup.model';
 import { enumLabel } from '@util/enum-labels';
 import { telHref, waHref } from '@util/phone';
@@ -21,8 +21,11 @@ import { AMS_DRAWER_PAGE, AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsMenuButton } from '@ui/menu-button/menu-button';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
 import { BorrowerEdit } from '../borrower/borrower-edit';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
@@ -37,6 +40,15 @@ type ScheduleRow =
   | { readonly kind: 'one'; readonly key: string; readonly item: LoanInstallmentItem }
   | { readonly kind: 'run'; readonly key: string; readonly first: LoanInstallmentItem; readonly last: LoanInstallmentItem; readonly amount: number; readonly paid: number; readonly count: number };
 
+const PAYMENT_COLUMNS: readonly TableColumn[] = [
+  { key: 'number', label: 'المستند', stackRole: 'main' },
+  { key: 'date', label: 'تاريخ التحصيل' },
+  { key: 'amount', label: 'المدفوع', numeric: true },
+  { key: 'scheduled', label: 'المقرر', numeric: true },
+  { key: 'check', label: 'التحقق', stackRole: 'wide' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+
 /**
  * One loan in one window (`?open=`), and the same content as its page (`/finance/loans/:id`, `AMS_DRAWER_PAGE`):
  * `GET /api/finance/loans/{id}` (`Finance.Loans.View`; a 404 reads «غير موجود أو خارج صناديقك», R3).
@@ -50,7 +62,10 @@ type ScheduleRow =
  */
 @Component({
   selector: 'app-loan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsFundOffer, AmsLeaveConfirm, AmsMenuButton, AmsPill, AmsReasonDialog, BorrowerEdit, CollectDialog, LoanAction, LoanSheet, NgTemplateOutlet, RouterLink],
+  imports: [AmsTableCards, 
+    AmsButton, AmsCellTemplateDirective, AmsDrawer, AmsFundOffer, AmsLeaveConfirm, AmsMenuButton, AmsOpener, AmsPill, AmsReasonDialog, AmsTable, BorrowerEdit, CollectDialog, LoanAction,
+    LoanSheet, NgTemplateOutlet, RouterLink,
+  ],
   templateUrl: './loan-drawer.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-drawer.scss'],
 })
@@ -73,6 +88,9 @@ export class LoanDrawer {
   protected readonly loanStatusPill = loanStatusPill;
   protected readonly installmentPill = installmentPill;
   protected readonly checkPill = checkPill;
+  protected readonly paymentColumns = PAYMENT_COLUMNS;
+  protected readonly paymentId = (p: LoanPaymentItem): string => p.transactionId;
+  protected readonly paymentText = (p: LoanPaymentItem, key: string): string => (key === 'date' ? formatDateOnly(p.date) : key === 'scheduled' ? money(p.scheduled) : '');
   protected readonly telHref = telHref;
   protected readonly waHref = waHref;
 

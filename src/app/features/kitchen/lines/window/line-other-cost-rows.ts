@@ -7,6 +7,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
 import { isMoney } from '@util/money';
@@ -63,7 +64,7 @@ const bodyOf = (c: CostDraft) => ({ nameAr: c.nameAr.trim(), unitAmount: c.unitA
  */
 @Component({
   selector: 'app-kitchen-line-other-cost-rows',
-  imports: [AmsButton, AmsCard, AmsField, AmsLoadError, AmsLoading, AmsPill],
+  imports: [AmsButton, AmsCard, AmsField, AmsLoadError, AmsLoading, AmsOpener, AmsPill],
   template: `
     <ams-card heading="تكاليف أخرى">
       <p class="muted">عمالة وغاز وغيرها. تُضاف إلى تكلفة الوجبة، ويُسجَّل لكل منها مستند صرف في «الحسابات».</p>
@@ -110,20 +111,20 @@ const bodyOf = (c: CostDraft) => ({ nameAr: c.nameAr.trim(), unitAmount: c.unitA
               @if (canManage()) {
                 <div class="row__end no-print">
                   @if (r.changed) {
-                    <ams-button variant="primary" size="sm" [disabled]="edits.busy()" (click)="save(r.c, r.typed)">حفظ</ams-button>
-                    <ams-button variant="ghost" size="sm" [disabled]="edits.busy()" (click)="edits.forget(r.c.id)">تراجع</ams-button>
+                    <ams-button variant="primary" [disabled]="edits.busy()" (click)="save(r.c, r.typed)">حفظ</ams-button>
+                    <ams-button variant="ghost" [disabled]="edits.busy()" (click)="edits.forget(r.c.id)">تراجع</ams-button>
                   }
                   @if (r.editable) {
-                    <ams-button variant="ghost" size="sm" [expanded]="edits.opened() === r.c.id" (click)="edits.toggle(r.c.id)">البيان والملاحظة</ams-button>
+                    <ams-button variant="ghost" [expanded]="edits.opened() === r.c.id" (click)="edits.toggle(r.c.id)">البيان والملاحظة</ams-button>
                     @if (r.gone && !r.changed) {
-                      <ams-button variant="ghost" size="sm" [disabled]="edits.busy()" (click)="save(r.c, r.typed)">إرسال من جديد</ams-button>
+                      <ams-button variant="ghost" [disabled]="edits.busy()" (click)="save(r.c, r.typed)">إرسال من جديد</ams-button>
                     }
                   }
                   @if (r.payment.remove) {
-                    <ams-button variant="ghost" size="sm" [disabled]="edits.busy()" (click)="edits.askRemove(r.c.id)">إزالة</ams-button>
+                    <ams-button variant="ghost" [disabled]="edits.busy()" (click)="edits.askRemove(r.c.id)">إزالة</ams-button>
                   }
                   @if (r.c.paymentStatus === 'Recording') {
-                    <ams-button variant="ghost" size="sm" [disabled]="costs.isLoading()" (click)="store.reload()">تحديث</ams-button>
+                    <ams-button variant="ghost" [disabled]="costs.isLoading()" (click)="store.reload()">تحديث</ams-button>
                   }
                 </div>
               }
@@ -152,9 +153,9 @@ const bodyOf = (c: CostDraft) => ({ nameAr: c.nameAr.trim(), unitAmount: c.unitA
           }
           <div class="row__end">
             @for (name of usedNames(); track name) {
-              <ams-button size="sm" (click)="edits.patch(NEW_ROW, { nameAr: name })">{{ name }}</ams-button>
+              <ams-opener (click)="edits.patch(NEW_ROW, { nameAr: name })">{{ name }}</ams-opener>
             }
-            <ams-button variant="ghost" size="sm" [expanded]="edits.opened() === NEW_ROW" (click)="edits.toggle(NEW_ROW)">إضافة ملاحظة</ams-button>
+            <ams-button variant="ghost" [expanded]="edits.opened() === NEW_ROW" (click)="edits.toggle(NEW_ROW)">إضافة ملاحظة</ams-button>
             @if (newTotal() !== null) {
               <span>الإجمالي: <strong>{{ money(newTotal()) }}</strong></span>
             }

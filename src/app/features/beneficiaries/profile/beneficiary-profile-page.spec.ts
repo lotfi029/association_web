@@ -9,6 +9,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
+import { AmsLoadError } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { BeneficiaryProfilePage } from './beneficiary-profile-page';
@@ -43,7 +44,7 @@ describe('BeneficiaryProfilePage: the top', () => {
       ],
     });
     TestBed.overrideComponent(BeneficiaryProfilePage, {
-      set: { imports: [AmsButton, AmsConfirmDialog, AmsContactLinks, AmsPill, AmsRecordTop, RouterLink], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+      set: { imports: [AmsButton, AmsConfirmDialog, AmsContactLinks, AmsLoadError, AmsPill, AmsRecordTop, RouterLink], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
     });
     fixture = TestBed.createComponent(BeneficiaryProfilePage);
     fixture.detectChanges();
@@ -87,5 +88,20 @@ describe('BeneficiaryProfilePage: the top', () => {
     expect(at('record-back')!.getAttribute('href')).toBe(RETURN);
     expect(at('record-name')!.textContent).toBe('—');
     expect(el().querySelectorAll('.ams-top__actions ams-button').length).toBe(0);
+  });
+
+  it('a failed read says so, and «إعادة المحاولة» reads the family again', async () => {
+    const http = setup(true);
+    http.expectOne('/api/families/1').flush('no', { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(el().querySelector('ams-load-error')?.textContent).toContain('تعذّر تحميل بيانات الأسرة.');
+    expect(el().querySelector('ams-loading')).toBeNull();
+
+    el().querySelector<HTMLButtonElement>('[data-testid="load-retry"] button')!.click();
+    await settle();
+    http.expectOne('/api/families/1').flush(FAMILY);
+    await settle();
+    expect(el().querySelector('ams-load-error')).toBeNull();
+    expect(at('beneficiary-profile')).not.toBeNull();
   });
 });

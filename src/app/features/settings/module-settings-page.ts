@@ -5,6 +5,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 
 /** How many of a page's sections its line names. */
 const NAMED = 4;
@@ -15,8 +16,9 @@ const NAMED = 4;
  */
 @Component({
   selector: 'app-module-settings-page',
-  imports: [RouterLink, AmsCard, AmsEmpty, AmsIcon],
+  imports: [RouterLink, AmsCard, AmsEmpty, AmsIcon, AmsPageFrame],
   template: `
+    <ams-page-frame>
     <p class="ms-intro">لكل وحدة إعداداتها داخلها. من هنا تصل إليها مباشرة.</p>
     <ams-card [flush]="true">
       <ul class="ms-list" data-testid="module-settings">
@@ -36,6 +38,7 @@ const NAMED = 4;
         }
       </ul>
     </ams-card>
+    </ams-page-frame>
   `,
   styleUrl: './module-settings-page.scss',
 })

@@ -66,7 +66,7 @@ describe('loanSetupHints (LOAN-DELIVERY LD-4)', () => {
   it('② C-3: money spread across accounts, the largest below the smallest type → ⚠️ with both figures', () => {
     const line = run({ availableBalance: 50000, largestAccountAvailable: 25000 }, 30000).byKey.balance;
     expect(line.ok).toBe(false);
-    expect(line.text).toBe('أكبر رصيد في حساب واحد 25000.00 ج.م. — أقل تمويل 30000.00 ج.م.. الصرف يتم من حساب واحد');
+    expect(line.text).toBe('أكبر رصيد في حساب واحد 25000.00 ج.م. — أقل تمويل 30000.00 ج.م. الصرف يتم من حساب واحد');
   });
 
   it('② C-3: the largest equal to the smallest type → ✅', () => {

@@ -1,12 +1,12 @@
 :host {
   display: grid;
-  // One column that may shrink: the table of «آخر ما وصلها» scrolls inside its card, not the page.
   grid-template-columns: minmax(0, 1fr);
   gap: var(--s4);
   min-width: 0;
 }
 .waits {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); // a long name is cut in its box, and does not widen it past the card
   gap: var(--s2);
   margin: 0;
   padding: 0;
@@ -14,7 +14,6 @@
 }
 .wait {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--s3);
@@ -22,7 +21,7 @@
   padding: var(--s3) var(--s4);
   border: 1px solid var(--border);
   border-radius: var(--r-input);
-  font-size: var(--fs-desc);
+  font-size: var(--fs-body);
 
   &.is-ready {
     border-color: var(--warning-bd);
@@ -34,27 +33,20 @@
   &__text {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: var(--s1);
     min-width: 0;
     color: var(--text-2);
+
+    > * {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
   }
-  strong,
-  &__title {
-    font-size: var(--fs-card);
+  strong {
+    font-size: var(--fs-search);
     font-weight: 700;
     color: var(--text);
-  }
-  &__title {
-    padding: 0;
-    border: 0;
-    background: none;
-    font-family: inherit;
-    text-align: start;
-    cursor: pointer;
-    &:hover {
-      color: var(--accent-fg);
-      text-decoration: underline;
-    }
   }
   &__refused {
     color: var(--danger);
@@ -64,34 +56,42 @@
   color: var(--accent);
   font-size: var(--fs-sm);
 }
-.table-wrap {
-  overflow-x: auto;
-}
+// Three short columns: the name takes what the date and the value leave, on one line.
 .received {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-desc);
+  font-size: var(--fs-body);
 
   th,
   td {
-    padding: var(--s3) var(--s2);
+    height: 56px;
+    padding: 0 var(--s2);
     border-bottom: 1px solid var(--border);
     text-align: start;
     font-weight: 400;
+    white-space: nowrap;
+  }
+  th:first-child {
+    width: 100%;
+    max-width: 0;
+  }
+  // An amount is whole; a number with a long unit is cut in the unit.
+  td:last-child {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   thead th {
+    height: var(--ctl-h-touch);
     color: var(--text-3);
     font-size: var(--fs-sm);
   }
   tbody tr:last-child > * {
     border-bottom: 0;
   }
-  .wait__title {
-    font-size: inherit;
-  }
 }
 .none {
   margin: 0;
   color: var(--text-3);
-  font-size: var(--fs-desc);
+  font-size: var(--fs-body);
 }

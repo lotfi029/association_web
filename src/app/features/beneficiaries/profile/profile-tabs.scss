@@ -168,7 +168,8 @@
 
 .lnd-h {
   margin: var(--s3) 0 0;
-  font-size: var(--fs-desc);
+  font-size: var(--fs-card);
+  color: var(--heading);
 }
 
 .lnd-cards {
@@ -215,12 +216,22 @@
   font-size: var(--fs-sm);
 }
 
-.linklike {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--accent);
-  cursor: pointer;
-  font: inherit;
-  text-decoration: underline;
+// Several tables on one tab: inside `.ams-table-list` their rows have one height, and here a long text is cut on one line with «…».
+.even ::ng-deep .ams-tablewrap tbody td:not(:last-child:has(ams-button, ams-menu-button)) {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  :is(.ams-cell, .ams-row__name, .ams-row__sub) {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// On a card (a narrow place) it is whole.
+.even ::ng-deep .ams-table-cards :is(.ams-cell, .ams-row__name, .ams-row__sub) {
+  display: block;
+  overflow: visible;
 }

@@ -46,8 +46,8 @@
       <h3 class="att__h">الصور</h3>
       <ul class="att__grid" data-testid="att-images">
         @for (img of images(); track img.id; let i = $index) {
-          <li class="att__card">
-            <button type="button" class="att__thumb" (appInView)="onInView(img.id, $event)" (click)="openLightbox(i)" [attr.aria-label]="'عرض الصورة: ' + img.title" [attr.data-att-id]="img.id">
+          <li class="att__card" (appInView)="onInView(img.id, $event)">
+            <ams-opener look="card" class="att__thumb" (click)="openLightbox(i)" [aria-label]="'عرض الصورة: ' + img.title" [attr.data-att-id]="img.id">
               @if (urls().get(img.id); as url) {
                 <img [src]="url" [alt]="img.title" />
               } @else if (failed().has(img.id)) {
@@ -55,7 +55,7 @@
               } @else {
                 <span class="att__skeleton" aria-hidden="true"></span>
               }
-            </button>
+            </ams-opener>
             <div class="att__cap">
               <b>{{ img.title }}</b>
               <span class="att__meta">{{ img.uploadedByNameAr ?? '—' }} · <ams-date [value]="img.uploadedAtUtc" time /></span>
@@ -98,7 +98,7 @@
       <div class="att-lightbox__head">
         <h2 [id]="lightboxTitleId">{{ item.title }}</h2>
         <span class="num att__meta" dir="ltr">{{ (lightboxIndex() ?? 0) + 1 }} / {{ images().length }}</span>
-        <ams-button variant="ghost" size="sm" (click)="closeLightbox()" aria-label="إغلاق">
+        <ams-button variant="ghost" [icon]="true" (click)="closeLightbox()" aria-label="إغلاق">
           <ams-icon name="x" [size]="16" />
         </ams-button>
       </div>
@@ -112,9 +112,9 @@
         }
       </div>
       <div class="att-lightbox__actions">
-        <ams-button variant="secondary" size="sm" [disabled]="images().length < 2" (click)="step(-1)">السابق</ams-button>
-        <ams-button variant="secondary" size="sm" [disabled]="images().length < 2" (click)="step(1)">التالي</ams-button>
-        <ams-button variant="secondary" size="sm" [disabled]="downloadingId() === item.id" (click)="download(item)">
+        <ams-button variant="secondary" [disabled]="images().length < 2" (click)="step(-1)">السابق</ams-button>
+        <ams-button variant="secondary" [disabled]="images().length < 2" (click)="step(1)">التالي</ams-button>
+        <ams-button variant="secondary" [disabled]="downloadingId() === item.id" (click)="download(item)">
           <ams-icon name="download" [size]="14" /> تنزيل
         </ams-button>
       </div>

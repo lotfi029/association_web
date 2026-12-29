@@ -4,6 +4,7 @@
 
 // ─── the list ────────────────────────────────────────────────────────────────────────────────────────────────────
 .fund-balance {
+  white-space: nowrap;
   font-family: var(--font-num);
   font-size: var(--fs-card);
   color: var(--heading);
@@ -15,6 +16,7 @@
 
 .fund-part {
   display: inline-grid;
+  white-space: nowrap;
   justify-items: end;
 
   small {
@@ -23,29 +25,19 @@
   }
 }
 
+.fund-name {
+  display: block;
+}
+
 // A program's pocket, under the fund it is in.
 .fund-pocket {
   padding-inline-start: var(--s5);
 }
 
-.fund-pockets-toggle {
-  justify-self: start;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent-fg);
-  font: inherit;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.fund-pills,
-.fund-doc__pills {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--s1);
+// Under the list's last row.
+.fund-hint {
+  margin: 0;
+  padding: var(--s3) var(--s5);
 }
 
 // ─── the window and the page ─────────────────────────────────────────────────────────────────────────────────────
@@ -71,8 +63,8 @@
   margin: var(--s3) 0 0;
 }
 
-.fund-tabs {
-  margin-block: var(--s4) var(--s3);
+.fund-part-of {
+  margin-block-start: var(--s4);
 }
 
 .fund-doc {
@@ -87,26 +79,36 @@
     overflow-wrap: anywhere;
   }
 
-  &__open {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--heading);
-    font: inherit;
-    font-size: var(--fs-body);
-    font-weight: 700;
-    text-align: start;
-    cursor: pointer;
-    overflow-wrap: anywhere;
-  }
-
   &__other {
     color: var(--text-strong);
   }
 }
 
+.fund-waits {
+  display: block;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.fund-docs__account {
+  width: 15%;
+}
+
+// Beside a window's other columns: the number and the date fit under the name, and two states stand under each other.
+.fund-docs:not(.ams-cards) {
+  .lines__name {
+    min-width: 230px;
+  }
+
+  .row-marks {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 .fund-effect {
   display: grid;
+  white-space: nowrap;
   gap: var(--s1);
   justify-items: start;
 
@@ -133,10 +135,6 @@
   gap: var(--s2) var(--s3);
 }
 
-.fund-acts {
-  margin-block-start: var(--s3);
-}
-
 .fund-pocket-list {
   display: grid;
   gap: var(--s2);
@@ -144,20 +142,17 @@
   padding: 0;
   list-style: none;
 
-  button {
+  li {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: var(--s3);
-    width: 100%;
-    min-height: 44px;
-    padding: var(--s3);
+    min-height: var(--ctl-h-touch);
+    padding: var(--s2) var(--s3);
     border: 1px solid var(--border);
     border-radius: var(--r-input);
     background: var(--surface);
-    color: inherit;
-    font: inherit;
-    text-align: start;
+    overflow-wrap: anywhere;
     cursor: pointer;
 
     &:hover {
@@ -165,8 +160,11 @@
     }
   }
 
-  strong {
-    overflow-wrap: anywhere;
+  &__end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--s2);
   }
 }
 
@@ -196,14 +194,6 @@
 @include bp.bp-phone {
   .fund-state--window {
     display: flex;
-  }
-
-  .fund-doc__open {
-    min-height: 44px;
-  }
-
-  .fund-pockets-toggle {
-    min-height: 44px;
   }
 
   .fund-effect {

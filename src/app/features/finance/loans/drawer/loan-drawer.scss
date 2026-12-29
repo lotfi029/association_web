@@ -11,7 +11,7 @@
 
 .ln-figures {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); // an amount in the millions stays on one line
   gap: var(--s2);
   margin: var(--s3) 0 var(--s4);
 
@@ -31,7 +31,6 @@
     font-size: var(--fs-card);
     font-weight: 700;
     color: var(--heading);
-    overflow-wrap: anywhere;
   }
 }
 
@@ -52,15 +51,16 @@
   }
 }
 
-.undone,
-tr.reversed td {
-  text-decoration: line-through;
-  color: var(--text-3);
+// As high as the mark of a reversed payment beside it, so every card has one height.
+.ln-doc {
+  display: flex;
+  align-items: center;
+  min-height: var(--s5);
 }
 
-.ln-foot__line {
-  flex-basis: 100%;
-  margin: 0;
+.undone {
+  text-decoration: line-through;
+  color: var(--text-3);
 }
 
 @include bp.bp-phone {
@@ -69,6 +69,8 @@ tr.reversed td {
   }
 
   .ln-figures {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); // an amount and its currency on one line
+
     > div {
       padding: var(--s2);
     }

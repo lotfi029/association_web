@@ -104,7 +104,7 @@ async function paths(size, options, world) {
   let mark = s.net.length;
   await visit(page, `/finance/loans?tab=dashboard&center=${world.center}`);
   await settled(page);
-  const row = page.locator(`[data-testid="worklist"] tr[data-loan="${late.number}"]`);
+  const row = page.locator(`[data-testid="worklist"] [data-row-id]:has([data-loan="${late.number}"])`);
   await row.waitFor({ timeout: 10000 });
   if (phone) {
     const h = (await tid(row, 'worklist-edit-borrower').locator('button').boundingBox())?.height ?? 0;
@@ -222,7 +222,7 @@ async function reader(world) {
   const { page } = s;
   let mark = s.net.length;
   await visit(page, `/finance/loans?tab=dashboard&center=${world.center}`);
-  const row = page.locator(`[data-testid="worklist"] tr[data-loan="${late.number}"]`);
+  const row = page.locator(`[data-testid="worklist"] [data-row-id]:has([data-loan="${late.number}"])`);
   await row.waitFor({ timeout: 10000 });
   await settled(page);
   proof.check('reader: the row says «لا يوجد رقم» and offers no edit', (await row.innerText()).includes('لا يوجد رقم') && (await tid(page, 'worklist-edit-borrower').count()) === 0, '');

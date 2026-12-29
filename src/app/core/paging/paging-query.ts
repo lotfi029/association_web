@@ -1,4 +1,4 @@
-import { computed, effect, inject, untracked } from '@angular/core';
+import { computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -47,8 +47,9 @@ export interface PagingQueryOptions {
    * BEN-A (fit to screen): the number of rows that fit the screen, or null until measured (`ams-fit-rows`). With it,
    * a URL with no `pageSize` shows that many rows (no page scroll); 20 / 50 / 100 stay offered and, once picked, are
    * kept in the URL. `sizeReady()` is false until the first measurement, so a list doesn't fetch twice.
+   * `true`: the query keeps the number itself, and the page binds `(fitRows)="paging.fitTo($event)"`.
    */
-  readonly fit?: () => number | null;
+  readonly fit?: true | (() => number | null);
   /** The size may be any whole number up to this one (a report's typed number), not only the offered ones. */
   readonly maxSize?: () => number;
 }
@@ -70,6 +71,7 @@ export class PagingQuery {
 
   private readonly fit: (() => number | null) | null;
   private readonly maxSize: (() => number) | null;
+  private readonly measured = signal<number | null>(null);
 
   readonly page = computed(() => readPage(this.query().get(this.pageParam)));
   /** The size the URL names, or null when it names none this list takes. */
@@ -89,7 +91,7 @@ export class PagingQuery {
     this.defaultSize = options.defaultSize ?? DEFAULT_PAGE_SIZE;
     this.pageParam = options.pageParam ?? PAGE_PARAM;
     this.sizeParam = options.sizeParam ?? PAGE_SIZE_PARAM;
-    this.fit = options.fit ?? null;
+    this.fit = options.fit === true ? () => this.measured() : (options.fit ?? null);
     this.maxSize = options.maxSize ?? null;
     const ready = options.ready ?? (() => true);
     let seen: string | undefined;
@@ -114,6 +116,11 @@ export class PagingQuery {
   /** The query parameters for the current page, in the wire's own base. */
   params(): Record<string, string> {
     return { page: String(this.page() - 1 + this.firstPage), pageSize: String(this.pageSize()) };
+  }
+
+  /** `(fitRows)` of the list, with `fit: true`: how many rows the window holds. */
+  fitTo(rows: number): void {
+    this.measured.set(rows);
   }
 
   /** `ams-pager` / `ams-paged-table`'s `pageChanged`. */

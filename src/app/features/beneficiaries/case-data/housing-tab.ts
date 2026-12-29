@@ -10,6 +10,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsFormWizard, AmsWizardStep, type WizardErrors, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 
@@ -34,7 +35,7 @@ const EMPTY: HousingRequest = {
 /** FC W2 (plan §5 «السكن»): the family's dwelling — every field optional; the Arabic words come from the API on reads. */
 @Component({
   selector: 'app-family-housing-tab',
-  imports: [AmsButton, AmsCard, AmsField, AmsFormWizard, AmsWizardStep],
+  imports: [AmsButton, AmsCard, AmsField, AmsFormWizard, AmsLoadError, AmsLoading, AmsWizardStep],
   template: `
     <ams-card heading="السكن" data-testid="housing-card">
       @if (housing.value(); as h) {
@@ -51,11 +52,13 @@ const EMPTY: HousingRequest = {
           <dd>{{ h.notes || '—' }}</dd>
         </dl>
       } @else if (housing.isLoading()) {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading />
+      } @else if (housing.error()) {
+        <ams-load-error message="تعذّر تحميل بيانات الأسرة." (retried)="housing.reload()" />
       }
       @if (canEdit()) {
         <div class="form-actions">
-          <ams-button variant="secondary" size="sm" (click)="startEdit()" data-testid="housing-edit">تعديل</ams-button>
+          <ams-button variant="secondary" (click)="startEdit()" data-testid="housing-edit">تعديل</ams-button>
         </div>
       }
     </ams-card>

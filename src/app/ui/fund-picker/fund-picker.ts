@@ -11,9 +11,9 @@ import { type FundNode, pocketsOf, topFunds } from '@util/fund-tree';
   selector: 'ams-fund-picker',
   imports: [AmsField],
   template: `
-    <ams-field [label]="label()" kind="select" [hint]="hint()" [error]="fundError()" [disabled]="disabled()" [options]="fundOptions()" [value]="top()" (valueChange)="pickFund($any($event))" />
+    <ams-field [label]="label()" kind="select" [hint]="hint()" [error]="fundError()" [disabled]="disabled()" [options]="fundOptions()" [value]="top()" (valueChange)="pickFund($event)" />
     @if (programs().length > 0) {
-      <ams-field label="البرنامج" kind="select" data-testid="fund-program" [error]="error()" [disabled]="disabled()" [options]="programOptions()" [value]="program()" (valueChange)="pickProgram($any($event))" />
+      <ams-field label="البرنامج" kind="select" data-testid="fund-program" [error]="error()" [disabled]="disabled()" [options]="programOptions()" [value]="program()" (valueChange)="pickProgram($event)" />
     }
   `,
   styles: `

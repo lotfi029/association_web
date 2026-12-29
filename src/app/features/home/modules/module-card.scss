@@ -12,7 +12,7 @@ ams-card {
 .all {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--ctl-h-touch);
   // Taller than the head's icon: the head keeps the height of its neighbours.
   margin-block: calc(-1 * var(--s1));
   color: var(--accent-fg);
@@ -21,10 +21,10 @@ ams-card {
   text-decoration: underline;
 }
 
-// Room for two rows, so a card with less is as tall.
+// Room for the rows a card may show now (`ams-page-frame`), two at most, so a card with less is as tall.
 .body {
   flex: 1;
-  min-height: 136px;
+  min-height: calc(min(var(--frame-rows, 2), 2) * 68px);
 
   @include bp.bp-phone {
     min-height: 0;
@@ -83,8 +83,8 @@ ams-card {
   flex: none;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--ctl-h-touch);
+  height: var(--ctl-h-touch);
   border-radius: var(--r-btn);
   background: var(--success-bg);
 }
@@ -122,8 +122,8 @@ ams-card {
   flex: none;
   display: grid;
   place-items: center;
-  min-width: 44px;
-  height: 44px;
+  min-width: var(--ctl-h-touch);
+  height: var(--ctl-h-touch);
   padding: 0 var(--s1);
   border-radius: var(--r-btn);
   background: var(--warning-bg);

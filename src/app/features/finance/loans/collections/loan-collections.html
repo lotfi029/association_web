@@ -1,31 +1,101 @@
-<div class="pagehead">
-  <div>
-    <a class="frd-crumb" routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }">› الحسابات › القرض الحسن</a>
-    <h1>التحصيلات</h1>
-    <p>سجل تحصيلات القروض — الأحدث أولًا. رقم المستند يفتح المستند، والقرض يفتح صفحة القرض.</p>
-  </div>
+<ams-page-frame>
+<ams-list-frame
+  heading="التحصيلات"
+  testId="collections"
+  searchLabel="بحث"
+  searchPlaceholder="الاسم أو الرقم القومي أو رقم القرض أو رقم المستند"
+  [search]="searchText()"
+  [hasFilters]="true"
+  [filtersChosen]="chosen()"
+  [loading]="!paging.sizeReady() || result.isLoading()"
+  [failed]="listError() !== null"
+  [rowCount]="rows().length"
+  [errorMessage]="listError() ?? ''"
+  emptyTitle="لا تحصيلات بهذه التصفية."
+  (searchTyped)="onSearch($event)"
+  (filtersOpened)="filtersOpen.set(true)"
+  (retried)="result.reload()"
+  (fitRows)="paging.fitTo($event)"
+>
   @if (canCollect()) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" data-testid="collections-collect" (click)="collect.set({ loanId: null })">تحصيل قسط</ams-button>
-    </div>
+    <ams-button listCreate variant="primary" data-testid="collections-collect" (click)="collect.set({ loanId: null })">تحصيل قسط</ams-button>
   }
-</div>
+  <ams-kpi-row listFigures class="figures" [items]="tiles()" label="مؤشرات التحصيل" />
+  <ams-saved-views
+    listChosen
+    class="list-views"
+    [views]="views"
+    [counts]="viewCountsMap()"
+    [current]="currentQuery()"
+    [storageKey]="viewsStorage()"
+    (picked)="pickView($event)"
+    (viewsChanged)="onViewsChanged($event)"
+  />
 
-<ams-kpi-row [items]="tiles()" label="مؤشرات التحصيل" />
+  <ams-paged-table
+    [interactiveRows]="false"
+    data-testid="collections-table"
+    label="التحصيلات"
+    [asList]="true"
+    [stack]="true"
+    [columns]="columns"
+    [rows]="rows()"
+    [rowId]="rowId"
+    [cellText]="cellText"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [totalCount]="total()"
+    [fitSize]="paging.fitSize()"
+    [fitting]="paging.fitting()"
+    (pageChanged)="paging.changed($event)"
+  >
+    <ng-template amsCellTemplate="number" let-row>
+      @if (canViewTransactions()) {
+        <a [routerLink]="['/finance/transactions']" [queryParams]="{ open: row.transactionId }" data-testid="collection-doc"><span dir="ltr">{{ row.number }}</span></a>
+      } @else {
+        <span dir="ltr" data-testid="collection-doc">{{ row.number }}</span>
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="loan" let-row>
+      <a [routerLink]="['/finance/loans', row.loanId]" data-testid="collection-loan"
+        ><span dir="ltr">{{ row.loanNumber }}</span></a
+      >
+    </ng-template>
+    <ng-template amsCellTemplate="check" let-row>
+      <span class="row-marks">
+        <ams-pill [variant]="row.check === 'Ok' ? 'success' : 'warning'">{{
+          enumLabel('loanPaymentCheck', row.check)
+        }}</ams-pill>
+        @if (row.needsReview) {
+          <ams-pill variant="warning" data-testid="collection-needs-review">تحتاج مراجعة</ams-pill>
+        }
+      </span>
+    </ng-template>
+    <ng-template amsCellTemplate="status" let-row>
+      @if (row.reversed) {
+        <ams-pill variant="archived" data-testid="reversed-pill">معكوس</ams-pill>
+      } @else {
+        <ams-pill [variant]="statusPill(row.status).variant">{{
+          statusPill(row.status).label
+        }}</ams-pill>
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="next" let-row>
+        @if (nextStep(row); as step) {
+          <ams-button size="sm" variant="primary" data-testid="collection-next" [attr.data-next]="step.action" (click)="act(row)">{{ step.label }}</ams-button>
+        }
+        @if (row.status === 'Approved' && row.needsReview && canReview()) {
+          <ams-button size="sm" variant="secondary" data-testid="collection-review" [disabled]="reviewing() !== null" (click)="review(row)">تمت المراجعة</ams-button>
+        }
+    </ng-template>
+  </ams-paged-table>
+  <p class="hint under-rows">سجل تحصيلات القروض — الأحدث أولًا. رقم المستند يفتح المستند، والقرض يفتح صفحة القرض. <span data-testid="collections-count">{{ total() }} مستند</span></p>
+</ams-list-frame>
+</ams-page-frame>
 
-<ams-saved-views
-  [views]="views"
-  [counts]="viewCountsMap()"
-  [current]="currentQuery()"
-  [storageKey]="viewsStorage()"
-  (picked)="pickView($event)"
-  (viewsChanged)="onViewsChanged($event)"
-/>
-
-<ams-card [flush]="true">
-  <div class="filters" data-testid="collections-filters">
-    <ams-date-range [from]="from() ?? ''" [to]="to() ?? ''" (fromChange)="from.set($event || null)" (toChange)="to.set($event || null)" />
-    <ams-phone-filters>
+<ams-dialog [(open)]="filtersOpen" title="تصفية" size="md" [showSave]="false" testId="collections-filters-window">
+  <div class="formgrid" data-testid="collections-filters">
+    <ams-date-range class="formgrid__full" [from]="from() ?? ''" [to]="to() ?? ''" (fromChange)="from.set($event || null)" (toChange)="to.set($event || null)" />
     <ams-field
       label="الحالة"
       kind="select"
@@ -47,15 +117,6 @@
       [value]="villageId()"
       (valueChange)="villageId.set($event || null)"
     />
-    </ams-phone-filters>
-    <ams-field
-      label="بحث"
-      placeholder="الاسم أو الرقم القومي أو رقم القرض أو رقم المستند"
-      [value]="searchText()"
-      (valueChange)="onSearch($event)"
-    />
-  </div>
-  <div class="filters-foot">
     <label class="check"
       ><input
         #onlyReview
@@ -66,73 +127,11 @@
       />
       تحتاج مراجعة فقط</label
     >
-    <ams-button variant="ghost" size="sm" (click)="clear()">مسح التصفية</ams-button>
   </div>
-</ams-card>
-
-<ams-card [flush]="true">
-  @if (result.isLoading() && !result.hasValue()) {
-    <div class="loading">جارٍ التحميل…</div>
-  } @else if (listError(); as msg) {
-    <ams-empty [message]="msg" />
-  } @else if (total() === 0) {
-    <ams-empty message="لا تحصيلات بهذه التصفية." />
-  } @else {
-    <p class="muted collections-count" data-testid="collections-count">{{ total() }} مستند</p>
-    <ams-paged-table [interactiveRows]="false"
-      data-testid="collections-table"
-      [columns]="columns"
-      [rows]="rows()"
-      [rowId]="rowId"
-      [cellText]="cellText"
-      [page]="paging.page()"
-      [pageSize]="paging.pageSize()"
-      [totalCount]="total()"
-      (pageChanged)="paging.changed($event)"
-    >
-      <ng-template amsCellTemplate="number" let-row>
-        @if (canViewTransactions()) {
-          <a [routerLink]="['/finance/transactions']" [queryParams]="{ open: row.transactionId }" data-testid="collection-doc"><span dir="ltr">{{ row.number }}</span></a>
-        } @else {
-          <span dir="ltr" data-testid="collection-doc">{{ row.number }}</span>
-        }
-      </ng-template>
-      <ng-template amsCellTemplate="loan" let-row>
-        <a [routerLink]="['/finance/loans', row.loanId]" data-testid="collection-loan"
-          ><span dir="ltr">{{ row.loanNumber }}</span></a
-        >
-      </ng-template>
-      <ng-template amsCellTemplate="check" let-row>
-        <span class="chips">
-          <ams-pill [variant]="row.check === 'Ok' ? 'success' : 'warning'">{{
-            enumLabel('loanPaymentCheck', row.check)
-          }}</ams-pill>
-          @if (row.needsReview) {
-            <ams-pill variant="warning" data-testid="collection-needs-review">تحتاج مراجعة</ams-pill>
-          }
-        </span>
-      </ng-template>
-      <ng-template amsCellTemplate="status" let-row>
-        @if (row.reversed) {
-          <ams-pill variant="archived" data-testid="reversed-pill">معكوس</ams-pill>
-        } @else {
-          <ams-pill [variant]="statusPill(row.status).variant">{{
-            statusPill(row.status).label
-          }}</ams-pill>
-        }
-      </ng-template>
-      <ng-template amsCellTemplate="next" let-row>
-        <span class="chips">
-          @if (nextStep(row); as step) {
-            <ams-button size="sm" variant="primary" data-testid="collection-next" [attr.data-next]="step.action" (click)="act(row)">{{ step.label }}</ams-button>
-          }
-          @if (row.status === 'Approved' && row.needsReview && canReview()) {
-            <ams-button size="sm" variant="secondary" data-testid="collection-review" [disabled]="reviewing() !== null" (click)="review(row)">تمت المراجعة</ams-button>
-          }
-        </span>
-      </ng-template>
-    </ams-paged-table>
-  }
-</ams-card>
-
+  <span amsDialogFooter>
+    @if (chosen() > 0) {
+      <ams-button variant="ghost" data-testid="collections-filters-clear" (click)="clear()">مسح التصفية</ams-button>
+    }
+  </span>
+</ams-dialog>
 <app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />

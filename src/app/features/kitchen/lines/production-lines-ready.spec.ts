@@ -104,6 +104,9 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
     }
   }
 
+  /** Here no window can be measured, so a list that fits it shows the fewest rows, five. This address asks for more. */
+  const MORE = '/lines?pageSize=20';
+
   async function open(held: readonly string[] = SEEDED_COOK, at = '/lines'): Promise<void> {
     w = newWorld({ held });
     const base = lineProviders(w);
@@ -150,7 +153,7 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
   });
 
   it('a ready list holds its status on any day, and «الكل» the drafts and the cancelled lines too', async () => {
-    await open();
+    await open(SEEDED_COOK, MORE);
     await page.press('تنتظر المواد 2');
     expect(names()).toEqual(['كشري', 'عدس']);
     await page.press('مُنتجة 3');
@@ -175,18 +178,28 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
 
   it('a list picked on a later page opens on its first page, and the address says both', async () => {
     lines = Array.from({ length: 45 }, (_, i) => row(`n${i}`, `بند ${i}`, 'Ready'));
-    await open(SEEDED_COOK, '/lines?page=2');
+    await open(SEEDED_COOK, `${MORE}&page=2`);
     expect(names()).toHaveLength(20);
     await page.press('جاهزة 45');
-    expect(url()).toBe('/lines?list=ready');
+    const address = TestBed.inject(Router).parseUrl(url()).queryParams;
+    expect([address['list'], address['page']]).toEqual(['ready', undefined]);
     expect(names()[0]).toBe('بند 0');
+  });
+
+  it('is read once, with as many rows as the window holds', async () => {
+    lines = Array.from({ length: 45 }, (_, i) => row(`n${i}`, `بند ${i}`, 'Ready'));
+    await open();
+    expect(listReads()).toHaveLength(1);
+    expect(listReads()[0]).toContain('pageSize=5');
+    expect(names()).toHaveLength(5);
+    expect(url()).toBe('/lines');
   });
 
   it('a row says what its line needs, with the one button for it', async () => {
     requests = [{ lineId: 'l5', purchaseOrderId: 'po1', purchaseOrderNumber: 'PO_1', purchaseOrderStatus: 'InProgress' }];
     leftovers = ['l7'];
     batches = [{ lineId: 'l8', remaining: 12 }];
-    await open();
+    await open(SEEDED_COOK, MORE);
     await page.press('الكل 9');
     expect(Object.fromEntries(lines.map((l) => [l.id, needs(l.id)]))).toEqual({
       l5: ['استلام المواد', 'استلام'],
@@ -208,20 +221,20 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
   });
 
   it('a button shows only to who may make its call', async () => {
-    await open(['Kitchen.Production.View', 'Kitchen.MaterialRequests.View', 'Kitchen.Stock.View']);
+    await open(['Kitchen.Production.View', 'Kitchen.MaterialRequests.View', 'Kitchen.Stock.View'], MORE);
     await page.press('الكل 9');
     expect(lines.map((l) => buttonOf(l.id))).toEqual(lines.map(() => null));
     expect(needs('l1')).toEqual(['المواد مكتملة', null]);
     expect(page.byId('lines-new')).toBeNull();
     TestBed.resetTestingModule();
-    await open(['Kitchen.Production.View', 'Kitchen.Production.Produce']);
+    await open(['Kitchen.Production.View', 'Kitchen.Production.Produce'], MORE);
     await page.press('الكل 9');
     expect(lines.filter((l) => buttonOf(l.id)).map((l) => l.id)).toEqual(['l1', 'l6']);
   });
 
   it('«صرف» is not there for who may not open the hand-outs', async () => {
     batches = [{ lineId: 'l8', remaining: 12 }];
-    await open(SEEDED_COOK.filter((p) => p !== 'Kitchen.MealDistributions.View'));
+    await open(SEEDED_COOK.filter((p) => p !== 'Kitchen.MealDistributions.View'), MORE);
     await page.press('الكل 9');
     expect(needs('l8')).toEqual(['وجبات جاهزة للصرف', null]);
   });
@@ -342,7 +355,7 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
   });
 
   it('shows the meal of a named line, its servings and its date, with no id', async () => {
-    await open();
+    await open(SEEDED_COOK, MORE);
     await page.press('الكل 9');
     expect(page.all('thead th').map(words)).toEqual(['البند', 'الحصص', 'الموعد', 'الحالة', 'ما يحتاجه الآن', 'الإجراء']);
     expect(words(rowOf('l1').querySelector('td, th'))).toContain('أرز بالدجاج');

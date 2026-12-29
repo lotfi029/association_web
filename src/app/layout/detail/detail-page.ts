@@ -1,4 +1,4 @@
-import { NgComponentOutlet } from '@angular/common';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal, Type, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -9,6 +9,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { AmsDrawerPage } from '@ui/drawer/drawer-page';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { safeHttpResource } from '@util/safe-resource';
 
 /** Route data of a detail page: the record's kind, the list it belongs to (its guard and the breadcrumb), how to read
@@ -31,6 +32,8 @@ export interface DetailRouteData {
   /** SFW: the page's own guard when its list tab's any-of is wider than the record's read (the kitchen PO page: the
    * kitchen tab opens with `Kitchen.Store.View`, which the PO read refuses). Used for the route and for `allowed`. */
   readonly anyOf?: readonly Permission[];
+  /** association_docs#254: the page is on the page frame: its title, tabs and buttons stay, and only the record scrolls. */
+  readonly frame?: boolean;
 }
 
 /**
@@ -41,22 +44,44 @@ export interface DetailRouteData {
  */
 @Component({
   selector: 'app-detail-page',
-  imports: [NgComponentOutlet, RouterLink, AmsDrawerPage, AmsIcon],
+  imports: [NgComponentOutlet, NgTemplateOutlet, RouterLink, AmsDrawerPage, AmsIcon, AmsPageFrame],
   template: `
-    @if (back(); as b) {
-      <nav class="crumbs" aria-label="مسار التنقل">
-        <a [routerLink]="b.path" [queryParams]="b.query">{{ b.label }}</a>
-        <ams-icon name="chevronL" [size]="14" />
-      </nav>
-    }
-    @if (notFound()) {
-      <div class="missing" role="status">{{ data.missingText ?? 'غير موجود أو خارج نطاقك.' }}</div>
-    } @else {
+    <ng-template #crumbs>
+      @if (back(); as b) {
+        <nav class="crumbs" aria-label="مسار التنقل">
+          <a [routerLink]="b.path" [queryParams]="b.query">{{ b.label }}</a>
+          <ams-icon name="chevronL" [size]="14" />
+        </nav>
+      }
+    </ng-template>
+    <ng-template #head>
       <header class="head" data-testid="detail-page">
         <h1>{{ data.title }}</h1>
         <!-- R1: the record's number or name, «—» while it loads. -->
         <span class="head__number num" dir="auto" data-testid="detail-number">{{ number() || '—' }}</span>
       </header>
+    </ng-template>
+    @if (notFound()) {
+      <ng-container [ngTemplateOutlet]="crumbs" />
+      <div class="missing" role="status">{{ data.missingText ?? 'غير موجود أو خارج نطاقك.' }}</div>
+    } @else if (data.frame) {
+      <!-- The drawer gives the frame its tabs and buttons; only its content scrolls. -->
+      <ams-page-frame>
+        <div frameTitle class="top">
+          <ng-container [ngTemplateOutlet]="crumbs" />
+          <ng-container [ngTemplateOutlet]="head" />
+        </div>
+        <div amsDrawerPage>
+          @if (component(); as c) {
+            @if (!data.pick || record()) {
+              <ng-container *ngComponentOutlet="c; inputs: inputs()" />
+            }
+          }
+        </div>
+      </ams-page-frame>
+    } @else {
+      <ng-container [ngTemplateOutlet]="crumbs" />
+      <ng-container [ngTemplateOutlet]="head" />
       <div amsDrawerPage>
         @if (component(); as c) {
           @if (!data.pick || record()) {
@@ -71,6 +96,10 @@ export interface DetailRouteData {
       display: flex;
       flex-direction: column;
       gap: var(--s5);
+    }
+    .top {
+      display: grid;
+      gap: var(--s2);
     }
     .crumbs {
       display: flex;
@@ -96,7 +125,8 @@ export interface DetailRouteData {
       font-weight: 700;
       color: var(--heading);
     }
-    .head__number {
+    .head__number.head__number {
+      white-space: normal; /* some records have a name here */
       font-size: var(--fs-sm);
       font-weight: 700;
       color: var(--text-2);

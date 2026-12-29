@@ -17,7 +17,7 @@ import { totalCount } from '@util/server-paging';
 import { pocketsOf } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AMS_DRAWER_PAGE, AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
+import { AMS_DRAWER_PAGE, AmsDrawer, DrawerChip, DrawerTab } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDateRange } from '@ui/field/date-range';
@@ -25,10 +25,12 @@ import { AmsField } from '@ui/field/field';
 import { AmsKpiRow } from '@ui/kpi-row/kpi-row';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsTabs, TabItem } from '@ui/tabs/tabs';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { NOT_IN_SCOPE, financeErrorMessage, problemCode, safeValue } from '../shared/finance-errors';
 import { ChangeFundDialog, type ChangeFundAsk } from '../transactions/change-fund-dialog';
@@ -43,6 +45,13 @@ type FundTab = 'pockets' | 'docs' | 'settings';
 type SettingsPart = 'form' | 'status' | 'module' | 'negative' | 'access';
 
 const PAGE_SIZE = 20;
+const ACCESS_COLUMNS: readonly TableColumn[] = [
+  { key: 'name', label: 'الموظف', stackRole: 'main', width: 180 },
+  { key: 'number', label: 'الرقم' },
+  { key: 'by', label: 'أُضيف بواسطة' },
+  { key: 'at', label: 'التاريخ' },
+  { key: 'remove', label: 'إزالة', stackRole: 'action' },
+];
 
 /**
  * One fund, the same in its side window and on its page (`AMS_DRAWER_PAGE`): its balance with the bank and the cash part and
@@ -62,8 +71,8 @@ const PAGE_SIZE = 20;
  */
 @Component({
   selector: 'app-fund-drawer',
-  imports: [
-    AmsButton, AmsDateRange, AmsDialog, AmsDrawer, AmsEmpty, AmsField, AmsKpiRow, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPager, AmsPhoneFilters, AmsPill, AmsTabs,
+  imports: [AmsTableCards, 
+    AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsDrawer, AmsEmpty, AmsField, AmsKpiRow, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsOpener, AmsPager, AmsPhoneFilters, AmsPill, AmsTable,
     ChangeFundDialog, FinanceEmployeePicker, NgTemplateOutlet, TransactionCreateDrawer, TransactionDrawer,
   ],
   templateUrl: './fund-drawer.html',
@@ -109,11 +118,13 @@ export class FundDrawer {
   protected readonly feeds = computed(() => this.isPocket() || (this.d()?.balance ?? 0) < 0);
   protected readonly money = money;
   private readonly canReadDocuments = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
-  protected readonly tabs = computed<readonly TabItem[]>(() => [
+  private readonly tabs = computed<readonly DrawerTab[]>(() => [
     ...(this.d()?.pockets ? [{ id: 'pockets', label: 'الجيوب' }] : []),
     ...(this.canReadDocuments() ? [{ id: 'docs', label: 'المستندات' }] : []),
     ...(this.isPocket() ? [] : [{ id: 'settings', label: 'الإعدادات' }]),
   ]);
+  /** What the window's tabs offer: none for a single one, or before the fund is read. */
+  protected readonly strip = computed(() => (this.d() && this.tabs().length > 1 ? this.tabs() : []));
   /** The one asked for; empty: the first there is. */
   protected readonly activeTab = signal('');
   /** Null: a pocket for a caller who may not see documents. Its figures are all there is. */
@@ -121,6 +132,8 @@ export class FundDrawer {
     const tabs = this.tabs();
     return ((tabs.find((t) => t.id === this.activeTab()) ?? tabs[0])?.id as FundTab | undefined) ?? null;
   });
+  /** «حفظ» of the name and the notes is the window's main button while they show. */
+  protected readonly saves = computed(() => this.tab() === 'settings' && this.canManage());
   protected readonly isPocket = computed(() => !!this.d()?.parentFundId);
   protected readonly busy = signal(false);
   protected readonly error = signal<{ readonly part: SettingsPart; readonly message: string } | null>(null);
@@ -425,7 +438,22 @@ export class FundDrawer {
   /** Every change sends the whole list, so none is made until the list the last one left has been read. */
   protected readonly accessHeld = computed(() => this.busy() || this.access.isLoading());
 
-  protected grantorName(id: string): string {
+  protected readonly accessColumns = ACCESS_COLUMNS;
+  protected readonly accessId = (a: FundAccessItem): string => a.employeeId;
+  protected readonly accessText = (a: FundAccessItem, key: string): string => {
+    switch (key) {
+      case 'number':
+        return a.employeeNumber;
+      case 'by':
+        return this.grantorName(a.grantedBy);
+      case 'at':
+        return formatInstantCairo(a.grantedAtUtc);
+      default:
+        return '';
+    }
+  };
+
+  private grantorName(id: string): string {
     return this.grantors().get(id)?.fullNameAr ?? '—';
   }
 

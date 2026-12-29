@@ -1,8 +1,9 @@
-import { Component, DestroyRef, inject, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { BorrowersApiService } from '@data/finance/borrowers-api.service';
 import type { BorrowerItem } from '@data/finance/models/loan-setup.model';
 import { AmsField } from '@ui/field/field';
+import { AmsOpener } from '@ui/opener/opener';
 import { latestSearch } from '@util/latest-search';
 import { isNationalId } from '@util/national-id';
 
@@ -16,16 +17,15 @@ const SHORTEST = 2;
  */
 @Component({
   selector: 'app-borrower-picker',
-  imports: [AmsField],
+  imports: [AmsField, AmsOpener],
   template: `
     <ams-field label="الرقم القومي أو الاسم أو التليفون" hint="ابدأ الكتابة واختر من القائمة — تظهر القرية بجانب الاسم لتجنب تشابه الأسماء" [value]="query()" (valueChange)="onQuery($event)" />
     @if (search.found().length) {
       <ul class="picker">
         @for (b of search.found(); track b.id) {
-          <li>
-            <button type="button" class="picker__item" (click)="pick(b)">
-              <b>{{ b.fullName }}</b> — {{ b.villageNameAr }} · <span dir="ltr">{{ b.nationalId }}</span>
-            </button>
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -- the whole row is pressed; the keyboard presses the button in it, whose press is the row's own -->
+          <li class="picker__item" tabindex="-1" (click)="press(b)">
+            <ams-opener>{{ b.fullName }} — {{ b.villageNameAr }} · <span dir="ltr">{{ b.nationalId }}</span></ams-opener>
           </li>
         }
       </ul>
@@ -37,6 +37,7 @@ const SHORTEST = 2;
 })
 export class BorrowerPicker {
   private readonly borrowers = inject(BorrowersApiService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   readonly picked = output<BorrowerItem>();
   readonly missed = output<string>();
   /** Something else is being typed: what `missed` said no longer holds. */
@@ -68,7 +69,12 @@ export class BorrowerPicker {
     else if (found.length === 0) this.missed.emit(text);
   }
 
-  protected pick(b: BorrowerItem): void {
+  /** Not while the window that holds the search is saving: its fieldset turns the button off, and the row with it. */
+  protected press(b: BorrowerItem): void {
+    if (!this.host.closest('fieldset:disabled')) this.pick(b);
+  }
+
+  private pick(b: BorrowerItem): void {
     this.stop();
     this.picked.emit(b);
   }

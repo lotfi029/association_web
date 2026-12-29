@@ -1,13 +1,13 @@
 // Linux cloud container only. PHONE (phone layout): every nav page and every hub tab as Admin at phone widths -
 //   1. no page is wider than the screen;
 //   2. no visible element sticks out past the screen edge (outside a scroll strip);
-//   3. no label is cut with an ellipsis (bottom bar, tabs, chips, buttons, card titles);
+//   3. no label is cut with an ellipsis (bottom bar, tabs, chips, buttons), but the name of a list's row, which is one line;
 //   4. no visible tap target (button, link, tab, select, input) is under 44 px tall (--min), on a touch screen: some
 //      targets (the pin buttons) take their full size only there.
 // Read-only.  node e2e/cloud/phone.mjs [--widths 390,360] [--only <path-prefix>] [--shots <dir>] [--json <file>] [--min 44]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pageForPath } from '../../src/app/core/nav/ia.ts';
-import { collectNav, launch, log, login, visit } from './login.mjs';
+import { collectNav, hubTabs, launch, log, login, visit } from './login.mjs';
 
 const arg = (name) => {
   const i = process.argv.indexOf(name);
@@ -54,7 +54,9 @@ function audit(MIN_TAP) {
       }
     }
     const cs = getComputedStyle(el);
-    if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && el.innerText.trim()) {
+    // The name of a row is one line, cut with «…», in a card too (spec 232); its record says it whole. Every other label and value stays whole.
+    const rowName = el.closest('.ams-stack-main, .ams-row__name, .ams-row__sub, .ams-row__now, td:not([data-label]), th:not([data-label])');
+    if (!rowName && cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1 && el.innerText.trim()) {
       out.cut.push(`${name(el)} «${el.innerText.trim().slice(0, 40)}»`);
     }
   }
@@ -81,9 +83,7 @@ try {
     const v = await login(browser, 'Admin', { viewport: { width: w, height: 844 }, touch: true });
     for (const path of paths) {
       await visit(v.page, path);
-      const tabs = await v.page.$$eval('.hub [role="tab"][data-tab-id], .hub [data-side-tab][data-tab-id]', (els) =>
-        els.map((e) => e.getAttribute('data-tab-id')),
-      );
+      const tabs = await hubTabs(v.page);
       const withTab = (t) => {
         const u = new URL(path, 'http://x');
         const page = pageForPath(u.pathname);

@@ -53,7 +53,7 @@ import { canBeHandedOut, handOutQuery, wasteQuery } from './meal-batch';
           <ams-button variant="secondary" (click)="openMove('back')" data-testid="kmb-move-back">إرجاع للمطبخ</ams-button>
         }
         @if (canDelete) {
-          <ams-button variant="ghost" (click)="deleteDialog().start()" data-testid="kmb-delete">حذف</ams-button>
+          <span class="last"><ams-button variant="danger" (click)="deleteDialog().start()" data-testid="kmb-delete">حذف</ams-button></span>
         }
       }
     </ng-template>

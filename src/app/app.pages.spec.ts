@@ -530,6 +530,27 @@ describe('the inventory routes', () => {
     );
   });
 
+  it.each([
+    ['who writes entries', ['Inventory.StockEntries.View', 'Inventory.StockEntries.Create'], ['استلام', 'صرف', 'تحويل']],
+    [
+      'who also opens balances and counts',
+      ['StockEntries', 'StockCounts', 'OpeningBalances'].flatMap((e) => [`Inventory.${e}.View`, `Inventory.${e}.Create`]),
+      ['رصيد أول المدة', 'استلام', 'صرف', 'تحويل', 'تسوية'],
+    ],
+    ['who only reads', ['Inventory.StockEntries.View'], []],
+  ])('«مستند جديد» lists only the types the reader may create: %s', async (_name, held, types) => {
+    const { harness, el } = await start('/inventory/documents', held);
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        expect(el.querySelector('[data-testid="docs-search"]')).not.toBeNull();
+      },
+      { timeout: 6000, interval: 20 },
+    );
+    const menu = [...el.querySelectorAll('ams-menu-button')].find((m) => m.textContent!.includes('مستند جديد'));
+    expect([...(menu?.querySelectorAll('[data-action-id] b') ?? [])].map((b) => b.textContent)).toEqual(types);
+  });
+
   it('windows open at the side on the seven pages and every record\'s page', () => {
     const pages = hubRoutes().filter((r) => /^(inventory|suppliers)(\/|$)/.test(r.path!));
     expect(pages.map((r) => [r.path, side(r)])).toEqual([

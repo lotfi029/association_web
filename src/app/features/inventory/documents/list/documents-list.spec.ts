@@ -230,6 +230,37 @@ describe('DocumentsListPage: the stock documents', () => {
     expect(numbers()).toHaveLength(4);
   });
 
+  describe('«مستند جديد»', () => {
+    it('is typed in one window over the list; once saved the document itself opens there, and the list has it', async () => {
+      await open(KEEPER, '?tab=si&new=1&type=StockIssue');
+      await answer(WAITING, WAITING);
+      expect(url()).toBe('/inventory/documents?tab=si');
+      expect(page.byId('draft-window')).not.toBeNull();
+      await page.press('استخدام داخلي');
+      await page.type(page.field('من مخزن'), MAIN);
+      await page.type(page.field('سبب الصرف'), 'مستلزمات المكتب');
+      await page.press('حفظ كمسودة');
+      http.expectOne({ method: 'POST', url: '/api/inventory/stock-issues' }).flush({ id: DOC_ID, number: READY.number, status: 'Draft' });
+      await settle();
+      http.expectOne({ method: 'GET', url: `${ALL}/${DOC_ID}` }).flush(detail({}, { allowedActions: ['edit'] }));
+      expect((await answer(WAITING, WAITING)).length).toBeGreaterThan(0);
+      expect(url()).toBe(`/inventory/documents?tab=si&open=${DOC_ID}`);
+      expect(page.byId('draft-window')).toBeNull();
+      expect(page.byId('document-window')).not.toBeNull();
+    });
+
+    it('a type the reader may not create does not open', async () => {
+      await open(KEEPER, '?tab=ob&new=1&type=OpeningBalance');
+      expect(page.byId('draft-window')).toBeNull();
+    });
+
+    it('a count still starts from its own first window, until its ticket', async () => {
+      await open(MANAGER, '?tab=sa&new=1&type=StockAdjustment');
+      expect(page.byId('document-quick-create')).not.toBeNull();
+      expect(page.byId('draft-window')).toBeNull();
+    });
+  });
+
   it('an old link «type:id» opens the document', async () => {
     await open(KEEPER, '?open=StockTransfer:way');
     http.expectOne(`${ALL}/way`);

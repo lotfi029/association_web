@@ -90,10 +90,11 @@ const EMPTY_HEADER: DocumentHeaderInput = {
 const CONFLICT_TITLES = ['Conflict', 'Concurrency.Conflict', 'Doc.Stale'];
 
 /**
- * The form of a draft: a new one (`/inventory/documents/new?type=`) and one that is edited (`/inventory/documents/:id?edit=1`). The
+ * The form of a count and of a return, until association_docs#239 replaces it; `../draft/draft-page.ts` opens it for those two and types
+ * the other documents itself. The
  * header (per type), the lines (any unit with a conversion; stored in the stock unit), the effect on the balance after each save, the
  * attachments, and the button that finishes it. Everything else a document can do is on the document itself
- * (`../window/document-window.ts`), which also opens when this one cannot be edited (association_docs#237; #238 replaces this form).
+ * (`../window/document-window.ts`), which also opens when this one cannot be edited (association_docs#237).
  * WC7: lines save on «حفظ» and after leaving the lines (debounced), never per keystroke; a 409 reloads the page.
  * WC8: a 404 reads «المستند غير موجود أو خارج صلاحياتك» (also where a pre-V3 id lands).
  */

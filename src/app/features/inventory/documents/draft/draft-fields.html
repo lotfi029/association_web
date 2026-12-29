@@ -1,0 +1,166 @@
+@let h = store.header();
+@let missing = store.missing();
+<div class="record">
+  @if (store.error(); as e) {
+    <p class="refusal" role="alert" data-testid="draft-error">{{ e }}</p>
+  }
+  @if (scope.warehouseScopeError()) {
+    <p class="refusal" role="alert">تعذّر تحميل المخازن. حدّث الصفحة وحاول مرة أخرى.</p>
+  } @else if (scope.warehouseScopeLoaded() && !warehouseOptions().length) {
+    <p class="refusal" role="alert">لا يوجد مخزن مسند إليك. اطلب من مدير المخزون إسنادك إلى مخزن.</p>
+  }
+  @if (store.forNeed()) {
+    <p class="note" data-testid="draft-need-locked">
+      صدر من احتياج: الأسرة والأصناف والكميات لا تتغيّر هنا. يمكنك تغيير المخزن والتاريخ والملاحظات، أو حذف المسودة وتعديل الاحتياج ثم تنفيذه من جديد.
+    </p>
+  }
+
+  @if (store.type() === 'PurchaseReceipt') {
+    <ams-segmented label="نوع الاستلام" [options]="kinds" [disabled]="store.onOrder()" [value]="h.receiptKind ?? ''" (valueChange)="setKind($event)" />
+  }
+  @if (store.type() === 'StockIssue' && h.issueTo !== 'Sponsor') {
+    <ams-segmented label="الصرف إلى" [options]="issueTo" [disabled]="store.forNeed()" [value]="h.issueTo ?? ''" (valueChange)="setIssueTo($event)" />
+  }
+
+  <div class="head-fields">
+    @if (store.fields().source) {
+      <ams-field
+        label="من مخزن"
+        kind="select"
+        data-testid="draft-source"
+        [options]="warehouseOptions()"
+        [error]="missing.sourceWarehouseId ?? null"
+        [value]="h.sourceWarehouseId ?? ''"
+        (valueChange)="store.patch({ sourceWarehouseId: $event || null })"
+      />
+    }
+    @if (store.fields().target) {
+      <ams-field
+        [label]="store.type() === 'StockTransfer' ? 'إلى مخزن' : 'المخزن'"
+        kind="select"
+        data-testid="draft-target"
+        [disabled]="store.onOrder()"
+        [options]="store.type() === 'StockTransfer' ? targetOptions() : warehouseOptions()"
+        [error]="missing.targetWarehouseId ?? null"
+        [value]="h.targetWarehouseId ?? ''"
+        (valueChange)="store.patch({ targetWarehouseId: $event || null })"
+      />
+    }
+    @if (store.type() === 'PurchaseReceipt') {
+      <div>
+        <ams-supplier-lookup-picker
+          [label]="donation() ? 'المتبرع' : 'المورد'"
+          [placeholder]="donation() ? 'ابحث عن متبرع…' : 'ابحث عن مورد…'"
+          [type]="donation() ? undefined : 'Vendor'"
+          [disabled]="store.onOrder()"
+          [search]="donation() ? searchDonors : reference.searchSuppliers"
+          [selectedLabel]="supplierName()"
+          [value]="h.supplierId"
+          (valueChange)="store.patch({ supplierId: $event })"
+        />
+        @if (missing.supplierId; as why) {
+          <p class="refusal" role="alert">{{ why }}</p>
+        }
+      </div>
+    }
+    @if (h.issueTo === 'Family') {
+      <div>
+        <app-family-picker label="الأسرة" [disabled]="store.forNeed()" [value]="h.familyId" (valueChange)="store.patch({ familyId: $event, beneficiaryId: null })" />
+        @if (missing.familyId; as why) {
+          <p class="refusal" role="alert">{{ why }}</p>
+        }
+      </div>
+    }
+    @if (h.issueTo === 'Sponsor') {
+      <ams-field label="الكفيل" [disabled]="true" [value]="supplierName() ?? '—'" />
+    }
+    @if (h.issueTo === 'Internal') {
+      <ams-field label="سبب الصرف" placeholder="مثال: مستلزمات المكتب" [maxChars]="500" [error]="missing.reason ?? null" [value]="h.reason ?? ''" (valueChange)="store.patch({ reason: $event })" />
+    }
+    <ams-field label="التاريخ" kind="date" [maxDate]="today" [error]="missing.postingDate ?? null" [value]="h.postingDate" (valueChange)="store.patch({ postingDate: $event })" />
+    @if (store.type() === 'PurchaseReceipt') {
+      <ams-field label="رقم الفاتورة (اختياري)" [maxChars]="100" [value]="h.referenceNumber ?? ''" (valueChange)="store.patch({ referenceNumber: $event })" />
+    }
+    <ams-field label="ملاحظات (اختياري)" [maxChars]="2000" [value]="h.notes ?? ''" (valueChange)="store.patch({ notes: $event })" />
+  </div>
+
+  @if (store.twoStep()) {
+    <p class="note" data-testid="draft-two-step">عند الإرسال تخرج الأصناف من {{ warehouse(h.sourceWarehouseId) }}، ولا تدخل {{ warehouse(h.targetWarehouseId) }} إلا عند استلامها.</p>
+  }
+
+  <section class="block" aria-label="الأصناف">
+    <h2 class="section-h">الأصناف</h2>
+    @if (donation()) {
+      <p class="muted">التبرع العيني يُسجَّل بقيمته التقديرية، حتى لا يخفض متوسط التكلفة.</p>
+    }
+    <div>
+      @for (l of store.lines(); track l.key) {
+        @let units = unitOptions(l);
+        @let picks = store.type() === 'StockTransfer' && store.isLendable(l);
+        <div class="line" [attr.data-line]="l.key">
+        <ams-entry-row [name]="itemName(l.itemId)" [note]="note(l)">
+          @if (!picks) {
+            <ams-field label="الكمية" kind="number" [minValue]="0" [step]="step(l)" [disabled]="store.forNeed()" [value]="l.qty" (valueChange)="store.edit(l.key, { qty: $event })" />
+          }
+          @if (units.length > 1 && !picks) {
+            <ams-field
+              label="الوحدة"
+              kind="select"
+              [disabled]="store.forNeed() || !!l.purchaseOrderLineId"
+              [options]="units"
+              [value]="l.uomId ?? ''"
+              (valueChange)="store.edit(l.key, { uomId: $event || null })"
+            />
+          }
+          @if (hasPrice()) {
+            <ams-field label="سعر الوحدة" kind="number" [minValue]="0" [step]="0.01" [value]="l.rate" (valueChange)="store.edit(l.key, { rate: $event })" />
+          }
+          @if (store.isPurchase()) {
+            <label class="tick" [for]="'draft-price-' + l.key">
+              <input #update type="checkbox" [id]="'draft-price-' + l.key" [checked]="l.updatePrice" (change)="store.edit(l.key, { updatePrice: update.checked })" />
+              <span>تحديث سعر الصنف؟</span>
+            </label>
+          }
+          @if (!store.forNeed()) {
+            <span class="off"><ams-button variant="ghost" (click)="store.remove(l.key)">إزالة</ams-button></span>
+          }
+        </ams-entry-row>
+        <!-- Under the fields and not between them, so that the fields of every row stand in the same columns. -->
+        @if (picks) {
+          <app-draft-devices [itemId]="l.itemId" [warehouseId]="h.sourceWarehouseId" [value]="l.unitIds" (picked)="store.edit(l.key, { unitIds: $event, qty: $event.length, uomId: null })" />
+        }
+        @if (hasPrice() && store.isLendable(l)) {
+          <label class="tick" [for]="'draft-auto-' + l.key">
+            <input #auto type="checkbox" [id]="'draft-auto-' + l.key" [checked]="l.autoNumber" (change)="store.edit(l.key, { autoNumber: auto.checked })" />
+            <span>ترقيم تلقائي للأجهزة</span>
+          </label>
+          @if (!l.autoNumber) {
+            <ams-field kind="textarea" label="الأرقام التسلسلية: رقم في كل سطر" [value]="l.serials" (valueChange)="store.edit(l.key, { serials: $event })" />
+          }
+        }
+        @if (store.beside(l); as why) {
+          <p class="refusal" role="alert">{{ why }}</p>
+        }
+        </div>
+      }
+    </div>
+    @if (store.tried() && !store.lines().length) {
+      <p class="refusal" role="alert">أضف صنفًا واحدًا على الأقل.</p>
+    }
+    @if (!store.forNeed()) {
+      <!-- A new search box after each item: the one before still holds its choice. -->
+      @for (n of [added()]; track n) {
+        <app-item-picker label="أضف صنفًا" [lendable]="takesDevices()" [exclude]="excluded()" (valueChange)="add($event)" />
+      }
+    }
+    @if (hasPrice() && store.priced()) {
+      <p class="total" data-testid="draft-total"><span>الإجمالي</span>&ngsp;<strong>{{ money(store.total()) }}</strong></p>
+    }
+  </section>
+
+  @if (store.preview() || store.asks()) {
+    <app-document-effect [preview]="store.preview()" [failed]="!!store.effectRead.error()" [lines]="named()" status="Draft" (retried)="store.effectRead.reload()" />
+  }
+
+  <app-draft-files />
+</div>

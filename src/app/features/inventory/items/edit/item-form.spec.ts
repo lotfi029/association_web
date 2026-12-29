@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { itemsWorld, type ItemsWorld, MANAGER, refuse, screen, words } from '../item.fixture';
 import { itemsScreen, type ItemsScreen } from './item-edit.fixture';
 
@@ -80,7 +80,9 @@ describe('«صنف جديد»', () => {
 
   it('goes to the first field that is wrong, wherever it is in the form', async () => {
     await start();
-    document.body.append(page.root()); // only what is in the document takes the focus
+    const shown = page.root();
+    document.body.append(shown); // only what is in the document takes the focus
+    onTestFinished(() => shown.remove()); // the spec files of one worker share the document
     await page.tick('صنف له متغيرات', form());
     await page.press('حفظ', form());
     expect(words(document.activeElement!.closest('label'))).toBe('المقاس');

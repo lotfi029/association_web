@@ -11,6 +11,7 @@ import { ADJUSTMENT_REASONS, DOC_META, warehouseFields } from '../shared/documen
 import { FamilyPicker } from '../shared/pickers';
 
 /**
+ * Only a new count starts here, until association_docs#239; the other types are typed in `../draft/draft-window.ts` (association_docs#238).
  * INV3-W2 (FW pattern B): «مستند جديد» opens this window first with the type's main choices (prototype `headerFields`):
  * - OB: the warehouse;  PR: the warehouse, purchase or donation, the supplier or donor;
  * - SI: the warehouse and «صرف إلى» (a family, or internal use with its reason; «مطبخ» is shown off - the kitchen link is

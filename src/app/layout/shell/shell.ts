@@ -44,7 +44,7 @@ const NARROW_QUERY = '(max-width: 900px)';
 /** HR-REDESIGN: the bottom bar's module order (the owner's order), whatever the order of `IA_GROUPS`. */
 const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'];
 /** The inventory's pages that have moved to the page frame, with the normal sizes: their ids (association_docs#233). */
-const MOVED: ReadonlySet<string> = new Set(['invsetup']);
+const MOVED: ReadonlySet<string> = new Set(['docs', 'invsetup']);
 
 @Component({
   selector: 'app-shell',

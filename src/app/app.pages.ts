@@ -425,8 +425,8 @@ const FUND_MISSING = 'غير موجود أو خارج صناديقك.';
 const ITEM_PAGE = () => import('@features/inventory/items/page/item-page').then((m) => m.ItemPage);
 const DOCUMENT_PAGE = () =>
   import('@features/inventory/documents/page/document-page').then((m) => m.DocumentPage);
-const DOCUMENT_FORM = () =>
-  import('@features/inventory/documents/form/document-form-page').then((m) => m.DocumentFormPage);
+const DOCUMENT_DRAFT = () =>
+  import('@features/inventory/documents/draft/draft-page').then((m) => m.DraftPage);
 
 /** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions — or by
  * `data.anyOf` when the page needs a narrower guard than its list (SFW: the kitchen PO page). */
@@ -689,12 +689,16 @@ export function detailRoutes(): Route[] {
       path: 'inventory/documents/new',
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard([...DOCUMENT_WRITE])],
-      loadComponent: DOCUMENT_FORM,
+      canDeactivate: [leaveGuard],
+      loadComponent: DOCUMENT_DRAFT,
     },
     {
       matcher: idMatcher('inventory/documents'),
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard([...DOCUMENT_READ])],
+      // `?edit=1` is its form: leaving it asks, also when only the address behind the «?» changes.
+      canDeactivate: [leaveGuard],
+      runGuardsAndResolvers: 'paramsOrQueryParamsChange',
       loadComponent: DOCUMENT_PAGE,
     },
     // association_docs#243: a loan's page, /inventory/lending/<guid>, guarded like the loans list.

@@ -62,6 +62,8 @@ export interface DocumentLineInput {
   readonly autoNumber: boolean;
   readonly unitIds: readonly string[] | null;
   readonly notes: string | null;
+  /** «تحديث سعر الصنف؟» of a purchase receipt: its price becomes the item's last price at this supplier. */
+  readonly updatePrice?: boolean;
 }
 
 export interface DocumentLine {
@@ -89,6 +91,7 @@ export interface DocumentLine {
   readonly unitIds: readonly string[] | null;
   readonly isLendable: boolean;
   readonly notes: string | null;
+  readonly updatePrice?: boolean;
 }
 
 export interface DocumentAttachment {
@@ -169,6 +172,17 @@ export interface DocumentPreview {
   /** The API's Arabic sentences — shown as is. */
   readonly problems: readonly string[];
   readonly adjustmentValue: number | null;
+  /** association_docs#238: the lines that cannot be done, each with its own reason; `rows` is then what the others do. */
+  readonly lineProblems: readonly DocumentLineProblem[];
+}
+
+export interface DocumentLineProblem {
+  /** From 1, in the order of the lines. */
+  readonly lineNo: number;
+  /** The API's Arabic sentence — shown as is. */
+  readonly message: string;
+  /** In the stock unit; only when the balance is short. */
+  readonly available: number | null;
 }
 
 export interface DocumentCreated {

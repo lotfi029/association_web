@@ -93,6 +93,11 @@ export class DocumentsApiService {
     return this.http.get<DocumentPreview>(`${this.base(type)}/${id}/preview`);
   }
 
+  /** association_docs#238: the same for a document that is only typed (the type's Create permission). Nothing is saved. */
+  previewDraft(type: DocType, header: DocumentHeaderInput, lines: readonly DocumentLineInput[]) {
+    return this.http.post<DocumentPreview>(`${this.base(type)}/preview`, { header, lines });
+  }
+
   create(
     type: DocType,
     header: DocumentHeaderInput,

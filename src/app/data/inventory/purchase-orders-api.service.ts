@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { forkJoin, map, type Observable } from 'rxjs';
 import type {
   AddPurchaseOrderLineRequest,
   CreatePurchaseOrderCommand,
@@ -17,6 +18,13 @@ import { toParams } from './query-params';
  * OR `Kitchen.Store.View`, writes `…Manage` OR `Kitchen.Store.Operate` (a kitchen store in the caller's scope, under the
  * managed-from rule). Receiving against a PO is a receipt with `purchaseOrderId` (`ReceiptsApiService`).
  */
+/** One supplier's orders that wait for receipt. */
+export interface SupplierWaiting {
+  readonly supplierId: string;
+  readonly count: number;
+}
+const AWAITING_AT_ONCE = 100;
+
 @Injectable({ providedIn: 'root' })
 export class PurchaseOrdersApiService {
   private readonly http = inject(HttpClient);
@@ -34,10 +42,14 @@ export class PurchaseOrdersApiService {
     return this.http.get<readonly PurchaseOrderSummary[]>('/api/inventory/purchase-orders', { params: toParams(filters), observe: 'response' });
   }
 
-  /** `Inventory.PurchaseOrders.View`: how many of the caller's orders wait for receipt from each supplier (200 at most in one call). One
+  /** `Inventory.PurchaseOrders.View`: how many of the caller's orders wait for receipt from each supplier (100 at most in one call). One
    * with none has no row; each count is as many as the list shows with `awaitingReceipt`. */
-  awaitingBySupplier(supplierIds: readonly string[]) {
-    return this.http.get<readonly { readonly supplierId: string; readonly count: number }[]>('/api/inventory/purchase-orders/awaiting-by-supplier', { params: toParams({ supplierIds }) });
+  awaitingBySupplier(supplierIds: readonly string[]): Observable<readonly SupplierWaiting[]> {
+    // The ids travel in the address, which has a length limit: the API refuses more than 100, so a longer page asks in parts.
+    const parts: (readonly string[])[] = [];
+    for (let i = 0; i < supplierIds.length; i += AWAITING_AT_ONCE) parts.push(supplierIds.slice(i, i + AWAITING_AT_ONCE));
+    const ask = (ids: readonly string[]) => this.http.get<readonly SupplierWaiting[]>('/api/inventory/purchase-orders/awaiting-by-supplier', { params: toParams({ supplierIds: ids }) });
+    return parts.length === 1 ? ask(parts[0]) : forkJoin(parts.map(ask)).pipe(map((answers) => answers.flat()));
   }
 
   get(id: string) {

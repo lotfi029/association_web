@@ -155,11 +155,12 @@ export interface DocumentPreviewRow {
   readonly qtyBefore: number;
   readonly qtyChange: number;
   readonly qtyAfter: number;
-  readonly rateBefore: number;
-  readonly rateAfter: number;
-  readonly valueBefore: number;
-  readonly valueChange: number;
-  readonly valueAfter: number;
+  /** The rates and values are null for a reader without `Inventory.Reports.View` (association_docs#249). */
+  readonly rateBefore: number | null;
+  readonly rateAfter: number | null;
+  readonly valueBefore: number | null;
+  readonly valueChange: number | null;
+  readonly valueAfter: number | null;
 }
 
 export interface DocumentPreview {
@@ -214,7 +215,8 @@ export interface FamilyIssueItem {
   readonly beneficiaryId: string | null;
   readonly lineCount: number;
   readonly qty: number;
-  readonly value: number;
+  /** Null for a reader without `Inventory.Reports.View` (association_docs#249). */
+  readonly value: number | null;
   readonly hasProof: boolean;
   readonly notes: string | null;
   readonly createdByEmployeeId: string | null;

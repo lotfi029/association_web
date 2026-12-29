@@ -11,9 +11,9 @@ const LOW = [{ itemId: 'i1', itemCode: 'IT1', itemNameAr: 'أرز', warehouseId:
 
 /** «نظرة عامة» as a person sees it; only the server is answered here. */
 describe('InventoryDashboardPage', () => {
-  const open = async (held: readonly string[]) => {
+  const open = async (held: readonly string[], dashboard: object = DASHBOARD) => {
     const has = (p: string) => held.includes(p);
-    const answer = (req: HttpRequest<unknown>) => of(new HttpResponse({ body: req.url.endsWith('/low-stock') ? LOW : DASHBOARD }));
+    const answer = (req: HttpRequest<unknown>) => of(new HttpResponse({ body: req.url.endsWith('/low-stock') ? LOW : dashboard }));
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -34,5 +34,13 @@ describe('InventoryDashboardPage', () => {
     expect(low.textContent).toContain('أرز');
     const all = [...low.querySelectorAll('a')].find((a) => a.textContent!.trim() === 'عرض الكل');
     expect(all?.getAttribute('href')).toBe('/reports?m=inventory&r=low-stock');
+  });
+
+  it('ticket 249: a value the API holds back is «—», never 0; the counts stay', async () => {
+    const held = { ...DASHBOARD, stockValue: null, kitchenStoreValue: null, donationsThisMonth: 3, donationsThisMonthValue: null };
+    const said = (await open(['Inventory.Dashboard.View'], held)).textContent!.replace(/\s+/g, ' ');
+    expect(said).toContain('بقيمة —');
+    expect(said).not.toContain('0.00');
+    expect(said).not.toContain('ج.م.');
   });
 });

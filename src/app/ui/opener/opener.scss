@@ -15,6 +15,9 @@
     padding-block: var(--finger);
     margin-block: calc(-1 * var(--finger));
     line-height: 1.55;
+    // The sum above can come to a hair under the height.
+    box-sizing: border-box;
+    min-height: var(--ctl-h-touch);
   }
 
   // On a tablet a name is cut on one line, and what is cut would show in that padding: its one line is as high as the finger instead. On a

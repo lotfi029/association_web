@@ -551,8 +551,8 @@ async function loans() {
   const dash = await must('Admin', 'GET', '/api/finance/loans/dashboard');
   proof.check('summary: four tiles', (await tid(page, 'dash-overall').locator('ams-stat-card').count()) === 4, '');
   proof.check('summary: «إجمالي المحصل» = the API', num(await tid(page, 'k-collected').innerText().then((t) => t.split('\n').find((l) => /\d/.test(l)) ?? t)) === dash.overall.collected, `${dash.overall.collected}`);
-  proof.check('summary: the centre table = byCenter, «الإنجاز» a percentage', (await tid(page, 'dash-groups').locator('tbody tr').count()) === dash.byCenter.length
-    && (await tid(page, 'dash-groups').locator('tfoot').innerText()).includes('٪'), `${dash.byCenter.length}`);
+  proof.check('summary: the centre table = byCenter, «الإنجاز» a percentage', (await tid(page, 'dash-groups').locator('[data-row-id]').count()) === dash.byCenter.length
+    && (await tid(page, 'dash-groups').locator('tfoot, .ams-table-card--footer').first().innerText()).includes('٪'), `${dash.byCenter.length}`);
   proof.check('summary: no chart', (await page.locator('main svg:not(.ams-icon):not([aria-hidden="true"]), main canvas, .bars, .hbars, [data-testid="dash-months"]').count()) === 0, '');
   await page.screenshot({ path: join(OUT, 'frd-loans-summary.png') });
 

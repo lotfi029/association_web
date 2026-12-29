@@ -105,6 +105,18 @@
     }
   }
 
+  // The window it is in scrolls, not the list.
+  &--whole &__list {
+    max-height: none;
+    overflow: visible;
+  }
+
+  // Whole on the next line before it is broken; longer than a line, it breaks.
+  &__code {
+    display: inline-block;
+    max-width: 100%;
+  }
+
   &__text {
     flex: 1;
     display: grid;

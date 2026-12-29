@@ -72,13 +72,13 @@ describe('LendingLendingsTab', () => {
     expect(el.textContent).not.toContain('إعارات أسرة 1 فقط');
   });
 
-  it('«قرض قائم» opens its form, for who may change loans', async () => {
-    const { dialog, press } = await openScreen(LendingLendingsTab, { answer });
-    await press('قرض قائم');
+  it('«قرض قائم» is a choice inside «إعارة جديدة», which opens only for who may change loans', async () => {
+    const { el, dialog } = await openScreen(LendingLendingsTab, { query: '?tab=lendings&new=1', answer });
+    expect(el.querySelector('ams-list-frame')!.textContent).not.toContain('قرض قائم');
     expect(dialog()!.textContent).toContain('قرض قائم');
     TestBed.resetTestingModule();
-    const reader = await openScreen(LendingLendingsTab, { held: [View], answer });
-    expect(reader.el.textContent).not.toContain('قرض قائم');
+    const reader = await openScreen(LendingLendingsTab, { held: [View], query: '?tab=lendings&new=1', answer });
+    expect(reader.dialog()).toBeNull();
   });
 
   it('a link opens a loan on the tab it names, and closing the window leaves the list', async () => {

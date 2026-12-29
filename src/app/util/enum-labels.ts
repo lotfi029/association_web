@@ -564,8 +564,8 @@ export const ENUM_LABELS = {
     Other: 'أخرى',
   },
   retirementStatus: {
-    Pending: 'بانتظار الاعتماد',
-    Approved: 'معتمد',
+    Pending: 'بانتظار التكهين',
+    Approved: 'تم التكهين',
     Rejected: 'مرفوض',
     Cancelled: 'ملغى',
   },

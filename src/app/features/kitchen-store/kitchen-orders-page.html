@@ -41,7 +41,7 @@
       </ng-template>
       <ng-template amsCellTemplate="action" let-row>
         @if (canStart(row)) {
-          <ams-button variant="primary" size="sm" [disabled]="starting() || orders.isLoading()" [attr.data-testid]="'order-start-' + row.number" (click)="start(row)">بدء التنفيذ</ams-button>
+          <ams-button variant="primary" size="sm" [disabled]="starting() || orders.isLoading()" [attr.data-testid]="'order-start-' + row.number" (click)="start(row)">تأكيد الأمر</ams-button>
         } @else if (canReceive(row)) {
           <ams-button variant="primary" size="sm" [attr.data-testid]="'order-receive-' + row.number" (click)="drawer.open(row.id)">استلام</ams-button>
         }

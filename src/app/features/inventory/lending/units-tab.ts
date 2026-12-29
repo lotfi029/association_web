@@ -1,342 +1,211 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { formatDateOnly, formatInstantCairo, todayCairo } from '@util/date';
-import { enumLabel } from '@util/enum-labels';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
-import { drawerParam } from '@core/router/drawer-param';
-import { LendingApiService } from '@data/inventory/lending-api.service';
-import type {
-  LendableUnitDetail,
-  LendableUnitSummary,
-  UnitEventItem,
-} from '@data/inventory/models/lending.model';
+import type { LendableUnitSummary } from '@data/inventory/models/lending.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
-import { totalCount } from '@util/server-paging';
-import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsOpener } from '@ui/opener/opener';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
+import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
-import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { registerProblem } from './lending-rules';
-import { CONDITION_OPTIONS, UNIT_STATUS_OPTIONS, unitStatusVariant } from './lending-shared';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
-import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
+import { totalCount } from '@util/server-paging';
+import { DeviceRegister } from './device-register';
+import { DeviceWindow } from './device-window';
+import { lendingAddress } from './lending-address';
+import { CONDITION_OPTIONS, UNIT_STATUS_OPTIONS, unitStatusVariant, warehouseNames } from './lending-shared';
 
-const COLUMNS: readonly TableColumn[] = [
-  { key: 'unitNumber', label: 'رقم الجهاز' },
-  { key: 'product', label: 'الصنف' },
-  { key: 'serial', label: 'الرقم التسلسلي', hideAt: 'tablet' },
-  { key: 'warehouse', label: 'المخزن' },
-  { key: 'condition', label: 'الحالة الفنية' },
-  { key: 'status', label: 'الحالة' },
-  { key: 'timesLent', label: 'مرات الإعارة', hideAt: 'tablet' },
+const URL = '/api/inventory/lendable-units';
+
+type ListKey = 'all' | 'Available' | 'OnLoan' | 'UnderMaintenance' | 'PendingRetirement';
+const LISTS: readonly { readonly key: ListKey; readonly label: string; readonly empty: string }[] = [
+  { key: 'all', label: 'الكل', empty: 'لا أجهزة بعد.' },
+  { key: 'Available', label: 'متاحة', empty: 'لا أجهزة متاحة الآن.' },
+  { key: 'OnLoan', label: 'لدى الأسر', empty: 'لا أجهزة لدى الأسر الآن.' },
+  { key: 'UnderMaintenance', label: 'في الصيانة', empty: 'لا أجهزة في الصيانة.' },
+  { key: 'PendingRetirement', label: 'تنتظر التكهين', empty: 'لا أجهزة تنتظر التكهين.' },
 ];
 
-type DialogKind = 'register' | 'maintenance' | 'condition' | 'found' | null;
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'device', label: 'الجهاز', stackRole: 'main' },
+  { key: 'place', label: 'المكان', stackRole: 'wide' },
+  { key: 'condition', label: 'الحالة الفنية', drops: 2 },
+  { key: 'timesLent', label: 'مرات الإعارة', drops: 1 },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
 
-/** LR W1 «الأجهزة» (plan §11): units list with filters, the unit page inline (timeline «سجل الجهاز», «لدى: BEN_…» link while on
- * loan), and the M1 dialogs: register from existing stock, maintenance in/out, condition. */
+/**
+ * «الأجهزة» (association_docs#245): every device that is lent, with where it is or who has it. `GET /api/inventory/lendable-units`
+ * (`Inventory.Lending.View`) filters, counts and pages. A row opens the device's window (`?open=<id>`, its tab `?at=`), which is also its page.
+ */
 @Component({
   selector: 'app-lending-units',
-  imports: [AmsPhoneFilters, 
-    AmsQuickCreate,
-    AmsButton,
-    AmsCard,
-    AmsDialog,
-    AmsEmpty,
-    AmsField,
-    AmsPagedTable,
-    AmsPill,
-    AmsCellTemplateDirective,
-    RouterLink,
-  ],
-  templateUrl: './units-tab.html',
-  styleUrl: './lending.scss',
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, DeviceRegister, DeviceWindow],
+  template: `
+    <ams-page-frame>
+      <ams-list-frame
+        heading="الأجهزة"
+        testId="lnd-units"
+        searchLabel="بحث"
+        searchPlaceholder="ابحث باسم الجهاز أو رقمه"
+        [searchMax]="100"
+        [search]="typed()"
+        [hasFilters]="true"
+        [filtersChosen]="chosen()"
+        [lists]="lists()"
+        [loading]="!paging.sizeReady() || devices.isLoading()"
+        [failed]="!!devices.error()"
+        [rowCount]="rows().length"
+        errorMessage="تعذّر تحميل الأجهزة."
+        [emptyTitle]="narrowed() ? 'لا أجهزة بهذا البحث.' : picked().empty"
+        [canShowAll]="narrowed()"
+        (searchTyped)="onSearch($event)"
+        (filtersOpened)="filtersOpen.set(true)"
+        (listPicked)="pick($event)"
+        (allShown)="showAll()"
+        (retried)="reload()"
+        (fitRows)="paging.fitTo($event)"
+      >
+        @if (canManage()) {
+          <ams-button listCreate variant="primary" (click)="registerOpen.set(true)" data-testid="lnd-register">تسجيل أجهزة</ams-button>
+        }
+        @if (linked() && item() === linked()) {
+          <p listChosen class="one-family" data-testid="lnd-units-item-only">أجهزة {{ itemName() }} فقط <ams-opener (click)="item.set('')">عرض كل الأصناف</ams-opener></p>
+        }
+        <ams-table label="الأجهزة" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="open.show($event.id)">
+          <ng-template amsCellTemplate="device" let-row>
+            <strong class="ams-row__name" [title]="row.productNameAr">{{ row.productNameAr }}</strong>
+            <span class="ams-row__sub"><bdi dir="ltr">{{ row.unitNumber }}</bdi>@if (row.serialNumber) { · <bdi dir="ltr">{{ row.serialNumber }}</bdi>}</span>
+          </ng-template>
+          <ng-template amsCellTemplate="place" let-row>
+            @if (row.holder; as h) {
+              <span class="ams-cell" [title]="h.familyNameAr ?? '—'">{{ h.familyNameAr ?? '—' }}</span>
+              @if (h.memberNameAr) {
+                <span class="ams-row__sub">{{ h.memberNameAr }}</span>
+              }
+            } @else {
+              {{ row.warehouseId ? warehouse(row.warehouseId) : '—' }}
+            }
+          </ng-template>
+          <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="variant(row.status)">{{ enumLabel('unitStatus', row.status) }}</ams-pill></ng-template>
+        </ams-table>
+        <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="total()" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
+      </ams-list-frame>
+    </ams-page-frame>
+
+    <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="lnd-units-filters">
+      <div class="fields">
+        <ams-field label="الصنف" kind="select" [optional]="true" emptyLabel="كل الأصناف" [options]="items()" [value]="item()" (valueChange)="item.set($event ?? '')" />
+        <ams-field label="الحالة الفنية" kind="select" [optional]="true" emptyLabel="الكل" [options]="conditionOptions" [value]="condition()" (valueChange)="condition.set($event ?? '')" />
+        <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="كل الحالات" [options]="statusOptions" [value]="status()" (valueChange)="setStatus($event)" />
+        @if (chosen() > 0) {
+          <div><ams-button variant="ghost" (click)="clearFilters()" data-testid="lnd-units-filters-clear">مسح التصفية</ams-button></div>
+        }
+      </div>
+    </ams-dialog>
+    <app-device-window [deviceId]="open.id()" [tab]="open.tab()" (tabChange)="open.moveTo($event)" (closed)="open.close()" (changed)="reload()" />
+    <app-device-register [(open)]="registerOpen" [item]="item()" (registered)="reload()" />
+  `,
+  styleUrl: './lending-list.scss',
 })
 export class LendingUnitsTab {
-  private readonly api = inject(LendingApiService);
-  private readonly errors = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
-  protected readonly permissions = inject(PermissionService);
-  protected readonly P = InventoryPermissions;
-  protected readonly ref = inject(ReferenceStore);
-  protected readonly scope = inject(ScopeStore);
-  protected readonly drawer = drawerParam();
+  private readonly permissions = inject(PermissionService);
+  private readonly scope = inject(ScopeStore);
+  private readonly reference = inject(ReferenceStore);
+  /** The device open in its window, in the address. */
+  protected readonly open = lendingAddress();
+  protected readonly canManage = computed(() => this.permissions.has(InventoryPermissions.Lending.Manage));
+  protected readonly registerOpen = signal(false);
+
   protected readonly columns = COLUMNS;
-  protected readonly statusOptions = UNIT_STATUS_OPTIONS;
-  protected readonly conditionOptions = CONDITION_OPTIONS;
   protected readonly variant = unitStatusVariant;
-  protected readonly formatDate = formatDateOnly;
-  protected readonly formatInstant = formatInstantCairo;
-  protected readonly label = enumLabel;
+  protected readonly enumLabel = enumLabel;
+  protected readonly warehouse = warehouseNames();
 
-  protected readonly status = signal('');
+  // ─── what the list asks for ───────────────────────────────────────────────────────────────
+  protected readonly list = signal<ListKey>('all');
+  protected readonly picked = computed(() => LISTS.find((l) => l.key === this.list()) ?? LISTS[0]);
+  protected readonly typed = signal('');
+  private readonly search = signal('');
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  protected onSearch(text: string): void {
+    this.typed.set(text);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.search.set(text.trim()), 300);
+  }
+
+  protected readonly filtersOpen = signal(false);
+  protected readonly conditionOptions = CONDITION_OPTIONS;
+  protected readonly statusOptions = UNIT_STATUS_OPTIONS;
+  /** `?productId=`: the devices of one item, opened from it (association_docs#235); those of its variants too. */
+  protected readonly linked = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('productId') ?? '').asReadonly();
+  protected readonly item = signal(this.linked());
+  protected readonly itemName = computed(() => this.reference.items().get(this.item())?.nameAr ?? '—');
+  /** The items that are lent, the stopped ones and those with variants too, and the one a link named. */
+  protected readonly items = computed<readonly FieldOption[]>(() =>
+    [...this.reference.items().values()].filter((i) => i.isLendable || i.id === this.linked()).map((i) => ({ value: i.id, label: i.nameAr })),
+  );
   protected readonly condition = signal('');
-  /** `?productId=`: an item's devices, opened from the item (association_docs#235). */
-  protected readonly productId = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('productId') ?? '');
-  protected readonly search = signal('');
+  protected readonly status = signal('');
+  protected readonly chosen = computed(() => [this.item(), this.condition(), this.status()].filter(Boolean).length);
+  protected readonly narrowed = computed(() => this.chosen() > 0 || !!this.search());
+  /** A state and a ready list exclude each other: the last one asked for wins. */
+  protected setStatus(value: string | null): void {
+    this.status.set(value ?? '');
+    if (value) this.list.set('all');
+  }
+  protected pick(key: ListKey): void {
+    this.status.set('');
+    this.list.set(key);
+  }
+  protected clearFilters(): void {
+    for (const filter of [this.item, this.condition, this.status]) filter.set('');
+  }
+  protected showAll(): void {
+    this.clearFilters();
+    clearTimeout(this.searchTimer);
+    this.typed.set('');
+    this.search.set('');
+    this.list.set('all');
+  }
 
-  protected readonly paging: PagingQuery = new PagingQuery(
-    () => [
-      this.status(),
-      this.condition(),
-      this.productId(),
-      this.search(),
-      this.scope.selectedWarehouseId(),
-    ],
-    {
-      total: () => this.total(),
-    },
-  );
-  protected readonly units = safeHttpResource<readonly LendableUnitSummary[]>(() => {
-    const warehouseId = this.scope.selectedWarehouseId();
-    return {
-      url: '/api/inventory/lendable-units',
-      params: {
-        ...(warehouseId ? { warehouseId } : {}),
-        ...(this.status() ? { status: this.status() } : {}),
-        ...(this.condition() ? { condition: this.condition() } : {}),
-        ...(this.productId() ? { productId: this.productId() } : {}),
-        ...(this.search() ? { search: this.search() } : {}),
-        ...this.paging.params(),
-      },
-    };
+  /** What every ready list is counted with. */
+  private readonly filters = computed((): Readonly<Record<string, string>> => {
+    const all = { warehouseId: this.scope.selectedWarehouseId(), search: this.search(), productId: this.item(), condition: this.condition() };
+    return Object.fromEntries(Object.entries(all).filter((f): f is [string, string] => !!f[1]));
   });
-  protected readonly rows = computed(() => this.units.value() ?? []);
-  protected readonly total = computed<number>(() =>
-    totalCount(this.units.headers(), this.rows().length),
-  );
-
-  protected readonly productOptions = computed<readonly FieldOption[]>(() =>
-    [...this.ref.items().values()]
-      .filter((p) => p.isActive || p.id === this.productId())
-      .map((p) => ({ value: p.id, label: p.nameAr })),
-  );
-
-  /** INV3: only stock items flagged lendable can be registered (never a template). */
-  protected readonly lendableOptions = computed<readonly FieldOption[]>(() =>
-    [...this.ref.items().values()]
-      .filter((p) => p.isActive && p.isLendable && p.kind !== 'Template')
-      .map((p) => ({ value: p.id, label: p.nameAr })),
-  );
-
-  protected readonly cellText = (row: LendableUnitSummary, key: string): string => {
-    switch (key) {
-      case 'unitNumber':
-        return row.unitNumber;
-      case 'product':
-        return row.productNameAr;
-      case 'serial':
-        return row.serialNumber ?? '—';
-      case 'warehouse':
-        return row.warehouseId
-          ? (this.ref.warehouses().get(row.warehouseId)?.nameAr ?? '—')
-          : row.holder
-            ? `لدى ${row.holder.lendingNumber}`
-            : '—';
-      case 'condition':
-        return row.conditionAr;
-      case 'status':
-        return row.statusAr;
-      case 'timesLent':
-        return String(row.timesLent);
-      default:
-        return '';
-    }
-  };
-  protected readonly rowId = (row: LendableUnitSummary) => row.id;
-
-  // ─── the unit page (inline) ───
-  protected readonly detail = signal<LendableUnitDetail | null>(null);
-  protected readonly history = signal<readonly UnitEventItem[]>([]);
-
-  constructor() {
-    effect(() => {
-      const id = this.drawer.id();
-      if (id) void this.load(id);
-      else {
-        this.detail.set(null);
-        this.history.set([]);
-      }
-    });
-    effect(() => {
-      const ids = this.rows().flatMap((r) => (r.holder ? [r.holder.familyId] : []));
-      if (ids.length) this.ref.resolveBeneficiaries(ids);
-    });
-  }
-
-  private loadSeq = 0;
-
-  private async load(id: string): Promise<void> {
-    const seq = ++this.loadSeq;
-    try {
-      const [detail, history] = await Promise.all([
-        firstValueFrom(this.api.unit(id)),
-        firstValueFrom(this.api.unitHistory(id)),
-      ]);
-      if (seq !== this.loadSeq) return; // LR-FIX-1: a slower earlier answer never replaces the open unit
-      this.detail.set(detail);
-      this.history.set(history.items);
-      if (detail.unit.holder) this.ref.resolveBeneficiaries([detail.unit.holder.familyId]);
-    } catch (e) {
-      if (seq !== this.loadSeq) return;
-      this.detail.set(null);
-      this.errors.toastFor(e as HttpErrorResponse);
-    }
-  }
-
-  /** LR-FIX-1/2: a Retired unit whose retirement came from a loss - «عُثر عليه» brings it back. Mirrors the API's rule: the
-   * last status-changing event is the retirement, and the latest of «فُقد» / «عُثر عليه» is «فُقد» (found once is final). */
-  protected readonly canMarkFound = computed(() => {
-    if (
-      this.detail()?.unit.status !== 'Retired' ||
-      !this.permissions.has(this.P.Lending.Manage)
-    )
-      return false;
-    const events = this.history().filter((e) => e.eventType !== 'PeriodChanged');
-    const last = events.at(-1);
-    const lostOrFound = events
-      .filter((e) => e.eventType === 'ReportedLost' || e.eventType === 'Found')
-      .at(-1);
-    return last?.eventType === 'Retired' && lostOrFound?.eventType === 'ReportedLost';
+  private readonly asked = computed((): Readonly<Record<string, string>> => {
+    const status = this.status() || (this.list() === 'all' ? '' : this.list());
+    return status ? { status } : {};
   });
-  protected readonly found = signal({ warehouseId: '', condition: 'Good' });
 
-  protected familyLabel(id: string): string {
-    const f = this.ref.beneficiaries().get(id);
-    return f ? `${f.number} — ${f.fullNameAr}` : '—';
-  }
-
-  // ─── dialogs ───
-  protected readonly dialog = signal<DialogKind>(null);
-  protected readonly today = todayCairo();
-  protected readonly busy = signal(false);
-  protected readonly dialogError = signal<string | null>(null);
-  protected readonly note = signal('');
-  protected readonly newCondition = signal('Good');
-  /** INV3: no batch - register creates and submits an opening balance (OB) that brings the devices in (AF-6: works again for
-   * an item that already has units in the warehouse). */
-  protected readonly reg = signal({
-    productId: '',
-    warehouseId: '',
-    count: '1',
-    condition: 'Good',
-    serials: '',
-    notes: '',
-    acquiredOn: '',
-    unitValue: '',
-  });
-  protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    this.scope
-      .warehouseScope()
-      .warehouses.filter(
-        (w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id),
-      )
-      .map((w) => ({ value: w.id, label: w.nameAr })),
+  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filters(), this.asked()], { total: () => this.total(), fit: true });
+  protected readonly devices = safeHttpResource<readonly LendableUnitSummary[]>(() =>
+    this.paging.sizeReady() ? { url: URL, params: { ...this.filters(), ...this.asked(), ...this.paging.params() } } : undefined,
   );
+  protected readonly rows = computed(() => this.devices.value() ?? []);
+  protected readonly total = computed<number>(() => totalCount(this.devices.headers(), this.rows().length));
 
-  protected openDialog(kind: DialogKind): void {
-    this.dialogError.set(null);
-    this.note.set('');
-    if (kind === 'condition') this.newCondition.set(this.detail()?.unit.condition ?? 'Good');
-    if (kind === 'found') {
-      const selected = this.scope.selectedWarehouseId();
-      const inOptions = !!selected && this.warehouseOptions().some((o) => o.value === selected);
-      this.found.set({
-        warehouseId: inOptions ? selected : (this.warehouseOptions()[0]?.value ?? ''),
-        condition: 'Good',
-      });
-    }
-    if (kind === 'register')
-      this.reg.set({
-        productId: this.productId(),
-        warehouseId: this.scope.selectedWarehouseId() ?? '',
-        count: '1',
-        condition: 'Good',
-        serials: '',
-        notes: '',
-        acquiredOn: '',
-        unitValue: '',
-      });
-    this.dialog.set(kind);
+  /** Each ready list's count: one read of one row, for the count beside it. */
+  private readonly counts = LISTS.map(({ key }) =>
+    safeHttpResource<readonly LendableUnitSummary[]>(() => ({ url: URL, params: { ...this.filters(), ...(key === 'all' ? {} : { status: key }), page: '0', pageSize: '1' } })),
+  );
+  protected readonly lists = computed<readonly ReadyList<ListKey>[]>(() =>
+    LISTS.map(({ key, label }, i) => ({ key, label, on: key === this.list(), count: this.counts[i].hasValue() ? totalCount(this.counts[i].headers(), 0) : null })),
+  );
+  protected reload(): void {
+    this.devices.reload();
+    this.counts.forEach((c) => c.reload());
   }
 
-  protected setReg(key: keyof ReturnType<typeof this.reg>, value: string): void {
-    this.reg.update((r) => ({ ...r, [key]: value }));
-  }
-
-  protected async save(): Promise<void> {
-    const unit = this.detail()?.unit;
-    this.busy.set(true);
-    this.dialogError.set(null);
-    try {
-      switch (this.dialog()) {
-        case 'register': {
-          const r = this.reg();
-          const serials = r.serials
-            .split(/[\n,]/)
-            .map((s) => s.trim())
-            .filter(Boolean);
-          const problem = registerProblem(r, serials.length);
-          if (problem) {
-            this.dialogError.set(problem);
-            return;
-          }
-          const res = await firstValueFrom(
-            this.api.registerUnits({
-              productId: r.productId,
-              warehouseId: r.warehouseId,
-              count: Number(r.count),
-              condition: r.condition,
-              serialNumbers: serials.length ? serials : null,
-              notes: r.notes || null,
-              acquiredOn: r.acquiredOn || null,
-              unitValue: r.unitValue === '' ? null : Number(r.unitValue),
-            }),
-          );
-          this.toast.show(`سُجّل ${res.ids.length} جهاز`, 'success');
-          break;
-        }
-        case 'maintenance':
-          if (!unit) return;
-          await firstValueFrom(
-            this.api.setMaintenance(unit.id, unit.status === 'Available', this.note()),
-          );
-          this.toast.show(
-            unit.status === 'Available' ? 'دخل الجهاز الصيانة' : 'خرج الجهاز من الصيانة',
-            'success',
-          );
-          break;
-        case 'found':
-          if (!unit) return;
-          await firstValueFrom(this.api.markFound(unit.id, { ...this.found(), note: this.note() }));
-          this.toast.show('عاد الجهاز إلى المخزن', 'success');
-          break;
-        case 'condition':
-          if (!unit) return;
-          await firstValueFrom(this.api.setCondition(unit.id, this.newCondition(), this.note()));
-          this.toast.show('حُدّثت الحالة الفنية', 'success');
-          break;
-      }
-      this.dialog.set(null);
-      this.units.reload();
-      const id = this.drawer.id();
-      if (id) await this.load(id);
-    } catch (e) {
-      this.dialogError.set(this.errors.messageFor(e as HttpErrorResponse));
-    } finally {
-      this.busy.set(false);
-    }
-  }
+  protected readonly rowId = (row: LendableUnitSummary): string => row.id;
+  protected readonly cellText = (row: LendableUnitSummary, key: string): string => (key === 'condition' ? enumLabel('unitCondition', row.condition) : key === 'timesLent' ? String(row.timesLent) : '');
 }

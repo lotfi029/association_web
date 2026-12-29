@@ -8,6 +8,7 @@ import { AmsEntryRow } from '@ui/entry-row/entry-row';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { showFirstProblem } from '@util/dom';
 import { FamilyPicker, ItemPicker } from '../shared/pickers';
 import { DocumentEffect } from '../window/document-effect';
 import { DraftDevices } from './draft-devices';
@@ -42,11 +43,8 @@ export class DraftFields {
     });
     // A press that was refused: the first thing it says comes into sight, however far the form is scrolled.
     effect(() => {
-      if (this.store.refusals()) afterNextRender(() => this.show('[role="alert"], [data-field-error]'), { injector: this.injector });
+      if (this.store.refusals()) afterNextRender(() => showFirstProblem(this.host), { injector: this.injector });
     });
-  }
-  private show(what: string): void {
-    this.host.querySelector<HTMLElement>(what)?.scrollIntoView?.({ block: 'center' });
   }
 
   // ─── the data ────────────────────────────────────────────────────────────────────────────────────────────────────────

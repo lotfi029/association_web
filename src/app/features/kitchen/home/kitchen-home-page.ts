@@ -246,7 +246,7 @@ export class KitchenHomePage {
     }
   }
 
-  // ─── «بدء التنفيذ» from the row ───
+  // ─── «تأكيد الأمر» from the row ───
   private readonly starting = signal(false);
   /** The last start the server refused, said on its row. */
   private readonly refused = signal<{ readonly key: string; readonly text: string } | null>(null);
@@ -256,7 +256,7 @@ export class KitchenHomePage {
     this.refused.set(null);
     try {
       await firstValueFrom(this.orders.send(orderId));
-      this.toast.show(d.entityNumber ? `بدأ تنفيذ أمر الشراء ${isolate(d.entityNumber)}.` : 'بدأ تنفيذ أمر الشراء.', 'success');
+      this.toast.show(d.entityNumber ? `تأكَّد أمر الشراء ${isolate(d.entityNumber)}.` : 'تأكَّد أمر الشراء.', 'success');
       this.reread();
     } catch (error: unknown) {
       this.refused.set({ key: d.key, text: error instanceof HttpErrorResponse ? this.errors.refusalFor(error) : 'حدث خطأ.' });

@@ -99,11 +99,15 @@ export class DocumentsListPage {
     return type ? DOC_META[type].title : 'المستندات';
   });
 
+  /** What was asked for last: two changes in one press (the two days of a calendar shortcut) are one, for the address
+   * follows only later and the second would be built on filters that lack the first. */
+  private readonly wanted = linkedSignal(() => this.filters());
   /** Everything is written at once, back on page 1: a second navigation would cancel the one before it. */
   protected change(changes: Partial<DocumentFilters>): void {
-    this.go({ ...this.filters(), ...changes });
+    this.go({ ...this.wanted(), ...changes });
   }
   private go(filters: DocumentFilters): void {
+    this.wanted.set(filters);
     void this.router.navigate([], { relativeTo: this.route, queryParams: { ...addressOf(filters), [PAGE_PARAM]: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 

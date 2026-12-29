@@ -156,9 +156,9 @@ describe('detailRoutes (SFW)', () => {
 
 /** #67, #101: «الإعدادات» and the kitchen's settings ask before an unsaved card is left, also when just the section in the address changes. */
 describe('hubRoutes: leaving an unsaved card', () => {
-  it('is asked on «الإعدادات», the kitchen\'s and the finance ones, and every section has its screen', () => {
+  it('is asked on «الإعدادات», the kitchen\'s, the finance and the inventory ones, and every section has its screen', () => {
     const route = (path: string): Route => hubRoutes().find((r) => r.path === path)!;
-    for (const path of ['settings', 'kitchen/setup', 'finance/settings']) {
+    for (const path of ['settings', 'kitchen/setup', 'finance/settings', 'inventory/setup']) {
       expect(route(path).canDeactivate, path).toEqual([leaveGuard]);
       expect(route(path).runGuardsAndResolvers, path).toBe('paramsOrQueryParamsChange');
     }
@@ -166,8 +166,9 @@ describe('hubRoutes: leaving an unsaved card', () => {
     expect(missingLoaders()).toEqual([]);
   });
 
-  it('is asked on a role\'s page', () => {
+  it('is asked on a role\'s page and a warehouse\'s', () => {
     expect(recordRoute('roles')!.canDeactivate).toEqual([leaveGuard]);
+    expect(recordRoute('inventory/warehouses')!.canDeactivate).toEqual([leaveGuard]);
   });
 
   it('is asked on «الموظفون», also when only the open person changes, and on an employee\'s page', () => {
@@ -506,6 +507,7 @@ describe('the inventory routes', () => {
     if (url.startsWith('/api/inventory/warehouses/mine')) {
       return { hasAll: true, canOperateAll: true, warehouses: [{ id: 'w1', code: 'WH1', nameAr: 'المخزن الرئيسي', isActive: true, canOperate: true, isKitchenStore: false }] };
     }
+    if (/\/(lendable-units|retirement-requests)\/[^/]+$/.test(url)) return null; // one record, not a list
     return /reports\/stock-(balance|ledger)/.test(url) ? { rows: [] } : [];
   };
 
@@ -515,7 +517,9 @@ describe('the inventory routes', () => {
     ['/inventory/lending?tab=lendings', 'app-lending-lendings'],
     ['/inventory/lending?tab=units', 'app-lending-units'],
     ['/inventory/lending?tab=retirement', 'app-lending-retirement'],
-  ])('ticket 243: %s opens %s', async (url, screen) => {
+    ['/inventory/lending/devices/0193a000-0000-7000-8000-000000000001', 'app-device-page'],
+    ['/inventory/lending/retirement/0193a000-0000-7000-8000-000000000001', 'app-retirement-page'],
+  ])('tickets 243 and 245: %s opens %s', async (url, screen) => {
     const { harness, el } = await start(url);
     await vi.waitFor(
       () => {
@@ -558,7 +562,7 @@ describe('the inventory routes', () => {
       ['suppliers', true],
       ['inventory/setup', true],
     ]);
-    const records = ['inventory/purchase-orders', 'suppliers', 'inventory/warehouses', 'inventory/items', 'inventory/documents', 'inventory/lending'];
+    const records = ['inventory/purchase-orders', 'suppliers', 'inventory/warehouses', 'inventory/items', 'inventory/documents', 'inventory/lending', 'inventory/lending/devices', 'inventory/lending/retirement'];
     expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
     expect(side(detailRoutes().find((r) => r.path === 'inventory/documents/new'))).toBe(true);
   });

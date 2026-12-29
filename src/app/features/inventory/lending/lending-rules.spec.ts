@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { registerProblem } from './lending-rules';
+import { extendsTo, registerProblem } from './lending-rules';
+
+describe('the date «تمديد» starts at', () => {
+  it('is 30 days after the date it replaces', () => {
+    expect(extendsTo('2026-06-20', '2026-06-01')).toBe('2026-07-20');
+    expect(extendsTo('2026-06-01', '2026-06-01')).toBe('2026-07-01');
+  });
+  it('is 30 days after today when the loan is late', () => {
+    expect(extendsTo('2026-05-10', '2026-06-01')).toBe('2026-07-01');
+  });
+});
 
 const ok = { productId: 'p', warehouseId: 'w', count: '2', unitValue: '' };
 
@@ -20,6 +30,6 @@ describe('registerProblem (INV3-W4)', () => {
     expect(registerProblem(ok, 3)).toContain('يجب أن يساوي');
   });
   it('refuses a negative value', () => {
-    expect(registerProblem({ ...ok, unitValue: '-1' }, 0)).toBe('قيمة الوحدة لا تكون سالبة.');
+    expect(registerProblem({ ...ok, unitValue: '-1' }, 0)).toBe('قيمة الجهاز لا تكون سالبة.');
   });
 });

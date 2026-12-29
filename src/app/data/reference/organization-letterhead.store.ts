@@ -96,6 +96,11 @@ export class OrganizationLetterheadStore {
     await this.reload();
   }
 
+  /** Waits for the saved letterhead, for a page about to print; when it does not come, the defaults print. */
+  arrive(): Promise<void> {
+    return this.load();
+  }
+
   reload(): Promise<void> {
     this.loading = null;
     return this.load();

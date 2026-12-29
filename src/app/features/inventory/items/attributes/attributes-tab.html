@@ -1,161 +1,107 @@
-<div class="pagehead">
-  <div>
-    <h1>السمات</h1>
-    <p>سمات الأصناف ذات المتغيرات (الحجم، الماركة…). يختار كل متغير قيمة واحدة من كل سمة في قالبه، ويدخل رمز القيمة في رمز المتغير.</p>
-  </div>
-  @if (permissions.has(P.ItemAttributes.Create)) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" data-testid="attribute-new" (click)="openAttribute(null)">سمة جديدة</ams-button>
-    </div>
-  }
-</div>
-
-@for (a of attributes(); track a.id; let ai = $index) {
-  <ams-card [heading]="a.nameAr" [subheading]="a.values.length + ' قيمة'" [attr.data-attribute-id]="a.id">
-    <div class="attr-head">
-      <ams-order-cell
-        [order]="a.sortOrder"
-        [index]="ai"
-        [count]="attributes().length"
-        [canEdit]="permissions.has(P.ItemAttributes.Update)"
-        [busy]="reordering()"
-        (moved)="moveAttribute(ai, $event)"
-      />
-      <span class="attr-code num" dir="ltr" data-testid="attribute-code">{{ a.code || '—' }}</span>
-      @if (a.isUnit) {
-        <ams-pill variant="info" data-testid="attribute-unit">سمة وحدة قياس</ams-pill>
-      }
-      <ams-pill [variant]="a.isActive ? 'success' : 'archived'">{{ a.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
-      <span class="attr-head__actions">
-        @if (permissions.has(P.ItemAttributes.Update)) {
-          <ams-button variant="ghost" size="sm" (click)="openAttribute(a)">تعديل</ams-button>
-        }
-        @if (permissions.has(P.ItemAttributes.Create) && a.isActive) {
-          <ams-button size="sm" data-testid="attribute-value-new" (click)="openValue(a, null)">+ قيمة</ams-button>
-        }
-      </span>
-    </div>
-    <!-- INV3-UA: a unit attribute adds «الوحدة»; on a phone the table scrolls inside its card, never the page. -->
-    <div class="values-wrap">
-    <table class="values">
-      <thead>
-        <tr>
-          <th>القيمة</th>
-          <th>الرمز</th>
-          @if (a.isUnit) {
-            <th>الوحدة</th>
+<ams-page-frame>
+  <!-- A card an attribute; the cards scroll together. -->
+  <ams-list-frame
+    heading="السمات"
+    testId="attributes"
+    [ownCards]="true"
+    [loading]="res.isLoading()"
+    [failed]="!!res.error()"
+    [rowCount]="attributes().length"
+    errorMessage="تعذّر تحميل السمات."
+    emptyTitle="لا توجد سمات بعد."
+    (retried)="res.reload()"
+  >
+    <span listSummary>سمات الأصناف ذات المتغيرات (الحجم، الماركة…). لكل متغير قيمة واحدة من كل سمة في قالبه، ويدخل رمزها في رمز المتغير.</span>
+    @if (canCreate()) {
+      <ams-button listCreate variant="primary" data-testid="attribute-new" (click)="openAttribute(null)">سمة جديدة</ams-button>
+    }
+    @for (a of attributes(); track a.id; let ai = $index) {
+      <ams-card [heading]="a.nameAr" [subheading]="a.values.length + ' قيمة'" [attr.data-attribute-id]="a.id">
+        <div amsCardActions class="acts">
+          @if (canEdit()) {
+            <ams-button variant="ghost" (click)="openAttribute(a)">تعديل</ams-button>
           }
-          <th class="num">الترتيب</th>
-          <th>الحالة</th>
-          <th><span class="sr-only">إجراءات</span></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (v of sortedValues(a); track v.id; let vi = $index) {
-          <tr>
-            <td>{{ v.value }}</td>
-            <td dir="ltr">{{ v.code }}</td>
-            @if (a.isUnit) {
-              <td data-testid="attribute-value-unit">{{ v.uomNameAr ?? '—' }}</td>
-            }
-            <td class="num">
-              <ams-order-cell
-                [order]="v.sortOrder"
-                [index]="vi"
-                [count]="a.values.length"
-                [canEdit]="permissions.has(P.ItemAttributes.Update)"
-                [busy]="reordering()"
-                (moved)="moveValue(a, vi, $event)"
-              />
-            </td>
-            <td>
+          @if (canCreate() && a.isActive) {
+            <ams-button data-testid="attribute-value-new" (click)="openValue(a, null)">+ قيمة</ams-button>
+          }
+        </div>
+        <div class="about">
+          <ams-order-cell size="md" [order]="a.sortOrder" [index]="ai" [count]="attributes().length" [canEdit]="canEdit()" [busy]="reordering()" (moved)="moveAttribute(ai, $event)" />
+          <span class="note" dir="ltr" data-testid="attribute-code">{{ a.code || '—' }}</span>
+          @if (a.isUnit) {
+            <ams-pill variant="info" data-testid="attribute-unit">سمة وحدة قياس</ams-pill>
+          }
+          <ams-pill [variant]="a.isActive ? 'success' : 'archived'">{{ a.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
+        </div>
+        @if (a.values.length) {
+          <ams-table
+            [label]="'قيم ' + a.nameAr"
+            [oneLine]="true"
+            [stack]="true"
+            [customizable]="false"
+            [interactiveRows]="false"
+            [columns]="a.isUnit ? unitColumns() : columns()"
+            [rows]="sortedValues(a)"
+            [rowId]="rowId"
+            [cellText]="cellText"
+          >
+            <ng-template amsCellTemplate="code" let-v><span class="ams-cell"><bdi dir="ltr">{{ v.code }}</bdi></span></ng-template>
+            <ng-template amsCellTemplate="unit" let-v><span class="ams-cell" [title]="v.uomNameAr ?? ''" data-testid="attribute-value-unit">{{ v.uomNameAr ?? '—' }}</span></ng-template>
+            <ng-template amsCellTemplate="status" let-v>
               <ams-pill [variant]="v.isActive ? 'success' : 'archived'">{{ v.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
-            </td>
-            <td>
-              @if (permissions.has(P.ItemAttributes.Update)) {
-                <ams-button variant="ghost" size="sm" (click)="openValue(a, v)">تعديل</ams-button>
-              }
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td [attr.colspan]="a.isUnit ? 6 : 5" class="muted">لا توجد قيم بعد.</td>
-          </tr>
+            </ng-template>
+            <ng-template amsCellTemplate="actions" let-v>
+              <ams-order-cell [showOrder]="false" [order]="v.sortOrder" [index]="sortedValues(a).indexOf(v)" [count]="a.values.length" [canEdit]="true" [busy]="reordering()" (moved)="moveValue(a, sortedValues(a).indexOf(v), $event)" />
+              <ams-button variant="ghost" size="sm" (click)="openValue(a, v)">تعديل</ams-button>
+            </ng-template>
+          </ams-table>
+        } @else {
+          <p class="note">لا توجد قيم بعد.</p>
         }
-      </tbody>
-    </table>
-    </div>
-  </ams-card>
-} @empty {
-  <ams-card><p class="muted">لا توجد سمات بعد.</p></ams-card>
-}
+      </ams-card>
+    }
+  </ams-list-frame>
+</ams-page-frame>
 
-<ams-dialog
-  [(open)]="attrOpen"
-  [title]="attr().id ? 'تعديل السمة' : 'سمة جديدة'"
-  saveLabel="حفظ"
-  [busy]="saving()"
-  testId="attribute-dialog"
-  (saved)="saveAttribute()"
->
+<ams-dialog [(open)]="attrOpen" [title]="attr().id ? 'تعديل السمة' : 'سمة جديدة'" saveLabel="حفظ" [busy]="saving()" [dirty]="attrTyped()" testId="attribute-dialog" (saved)="saveAttribute()">
   <div class="form">
-    <ams-field label="اسم السمة" [value]="attr().nameAr" (valueChange)="patchAttr({ nameAr: $any($event) ?? '' })" />
-    <label class="check" [title]="attr().hasValues ? 'للسمة قيم مسجلة؛ لا يمكن تغيير نوعها.' : ''">
-      <input
-        type="checkbox"
-        data-testid="attribute-is-unit"
-        [checked]="attr().isUnit"
-        [disabled]="attr().hasValues"
-        (change)="patchAttr({ isUnit: $any($event.target).checked })"
-      />
-      سمة وحدة قياس — كل قيمة وحدة، ويُخزَّن كل متغير بوحدة قيمته
+    <ams-field label="اسم السمة" [value]="attr().nameAr" (valueChange)="patchAttr({ nameAr: $event ?? '' })" />
+    <label class="check">
+      <input type="checkbox" data-testid="attribute-is-unit" [checked]="attr().isUnit" [disabled]="attr().hasValues" (change)="patchAttr({ isUnit: checkedOf($event) })" />
+      سمة وحدة قياس: كل قيمة وحدة، ويُخزَّن كل متغير بوحدة قيمته
     </label>
     @if (attr().hasValues) {
-      <p class="muted" data-testid="attribute-kind-locked">للسمة قيم مسجلة؛ لا يمكن تغيير كونها سمة وحدة قياس.</p>
+      <p class="note" data-testid="attribute-kind-locked">للسمة قيم مسجلة؛ لا يمكن تغيير كونها سمة وحدة قياس.</p>
     }
     @if (attr().id) {
       <label class="check">
-        <input type="checkbox" [checked]="attr().isActive" (change)="patchAttr({ isActive: $any($event.target).checked })" />
+        <input type="checkbox" [checked]="attr().isActive" (change)="patchAttr({ isActive: checkedOf($event) })" />
         نشطة
       </label>
     }
-    @if (attrError(); as e) {
-      <p class="form__error" role="alert">{{ e }}</p>
-    }
   </div>
+  @if (attrError(); as e) {
+    <p class="refusal" role="alert">{{ e }}</p>
+  }
 </ams-dialog>
 
-<ams-dialog
-  [(open)]="valueOpen"
-  [title]="(val().id ? 'تعديل قيمة' : 'قيمة جديدة') + ' — ' + valueAttributeName()"
-  saveLabel="حفظ"
-  [busy]="saving()"
-  testId="attribute-value-dialog"
-  (saved)="saveValue()"
->
+<ams-dialog [(open)]="valueOpen" [title]="(val().id ? 'تعديل قيمة: ' : 'قيمة جديدة: ') + valueAttributeName()" saveLabel="حفظ" [busy]="saving()" [dirty]="valueTyped()" testId="attribute-value-dialog" (saved)="saveValue()">
   <div class="form">
     @if (valueIsUnit()) {
-      <ams-field
-        label="وحدة القياس"
-        kind="select"
-        data-testid="attribute-value-uom"
-        placeholder="اختر وحدة…"
-        [options]="unitOptions()"
-        [value]="val().uomId"
-        (valueChange)="pickUnit($any($event) ?? '')"
-      />
+      <ams-field label="وحدة القياس" kind="select" data-testid="attribute-value-uom" placeholder="اختر وحدة…" [options]="unitOptions()" [value]="val().uomId" (valueChange)="pickUnit($event ?? '')" />
     }
-    <ams-field label="القيمة" placeholder="مثال: 5 كجم" [value]="val().value" (valueChange)="patchVal({ value: $any($event) ?? '' })" />
-    <ams-field label="الرمز" hint="حروف لاتينية أو أرقام — يدخل في رمز المتغير" [value]="val().code" (valueChange)="patchVal({ code: $any($event) ?? '' })" />
-    <ams-field label="الترتيب" kind="number" [step]="1" [minValue]="0" [value]="$any(val().sortOrder)" (valueChange)="patchVal({ sortOrder: $any($event) })" />
+    <ams-field label="القيمة" placeholder="مثال: 5 كجم" [value]="val().value" (valueChange)="patchVal({ value: $event ?? '' })" />
+    <ams-field label="الرمز" hint="حروف لاتينية أو أرقام، تدخل في رمز المتغير." [value]="val().code" (valueChange)="patchVal({ code: $event ?? '' })" />
+    <ams-field label="الترتيب" kind="number" [step]="1" [minValue]="0" [value]="val().sortOrder" (valueChange)="patchVal({ sortOrder: $event })" />
     @if (val().id) {
       <label class="check">
-        <input type="checkbox" [checked]="val().isActive" (change)="patchVal({ isActive: $any($event.target).checked })" />
+        <input type="checkbox" [checked]="val().isActive" (change)="patchVal({ isActive: checkedOf($event) })" />
         نشطة
       </label>
     }
-    @if (valueError(); as e) {
-      <p class="form__error" role="alert">{{ e }}</p>
-    }
   </div>
+  @if (valueError(); as e) {
+    <p class="refusal" role="alert">{{ e }}</p>
+  }
 </ams-dialog>
+<ams-leave-confirm />

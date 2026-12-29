@@ -23,7 +23,7 @@ export class PurchaseOrdersApiService {
 
   list(filters: PurchaseOrderFilters = {}) {
     const params: Record<string, string> = {};
-    for (const [key, value] of Object.entries(filters)) if (value) params[key] = value;
+    for (const [key, value] of Object.entries(filters)) if (value) params[key] = String(value);
     return this.http.get<readonly PurchaseOrderSummary[]>('/api/inventory/purchase-orders', {
       params,
     });
@@ -58,7 +58,7 @@ export class PurchaseOrdersApiService {
     return this.http.delete<void>(`/api/inventory/purchase-orders/lines/${lineId}`);
   }
 
-  /** PO-6S: «بدء التنفيذ» - Draft → InProgress in one step (`PurchaseOrders.Manage`, or `Kitchen.Purchases.Manage` on a
+  /** PO-6S: «تأكيد الأمر» - Draft → InProgress in one step (`PurchaseOrders.Manage`, or `Kitchen.Purchases.Manage` on a
    * kitchen warehouse); no supplier = «الجمعية». */
   send(id: string) {
     return this.http.put<void>(`/api/inventory/purchase-orders/${id}/send`, {});

@@ -110,6 +110,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <ams-segmented label="العرض" [options]="segments" [(value)]="segment" />
       <ams-choice-cards label="طريقة الاستلام" [options]="ways" [(value)]="way" />
       <ams-check-list label="أيام التوزيع" [options]="days" [(value)]="chosenDays" />
+      <ams-check-list label="الأجهزة" [options]="devices" [first]="2" [(value)]="chosenDevices" />
       <ams-field label="تاريخ الاستلام" kind="date" [value]="day()" (valueChange)="day.set('' + ($event ?? ''))" />
       <div class="ds-demo__row"><ams-date-range [(from)]="from" [(to)]="to" /></div>
       <ams-supplier-lookup-picker label="المورد" [search]="findSupplier" [(value)]="supplier" />
@@ -194,7 +195,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
 
     <section class="panel" data-testid="ds-print">
       <h2>صفحة الطباعة</h2>
-      <ams-print-page title="إذن صرف" subtitle="للتجربة" [signatures]="['المستلم']">
+      <ams-print-page title="إذن صرف" subtitle="للتجربة" [signatures]="['المستلم']" [signers]="['سلَّم', 'استلم']">
         <p>يظهر المحتوى هنا كما هو. الترويسة والتوقيعات تظهر على الورق فقط.</p>
       </ams-print-page>
     </section>
@@ -255,6 +256,12 @@ export class DsParts {
     { value: 'thu', label: 'الخميس' },
   ];
   protected readonly chosenDays = signal<readonly string[]>(['tue']);
+  protected readonly devices = [
+    { value: '1', label: 'كرسي متحرك', codes: ['AST_000001', 'SN-2041'], note: 'جيد' },
+    { value: '2', label: 'سرير طبي', codes: ['AST_000002'], note: 'تالف', disabled: true, mark: 'لا يُعار' },
+    { value: '3', label: 'عكاز', codes: ['AST_000003'], note: 'جديد' },
+  ];
+  protected readonly chosenDevices = signal<readonly string[]>(['1']);
   protected readonly day = signal('2026-12-23');
   protected readonly from = signal('2026-12-01');
   protected readonly to = signal('2026-12-23');

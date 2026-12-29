@@ -235,7 +235,7 @@ interface PagedTableDemoRow {
             (saved)="saveName()"
           >
             <ams-field label="اسم الجمعية" [value]="settingName()" (valueChange)="settingName.set('' + ($event ?? ''))" />
-            <ams-field label="الهاتف" [optional]="true" />
+            <ams-field label="الهاتف" kind="tel" [optional]="true" />
             <ams-field label="الاسم بالإنجليزية" [optional]="true" [ltr]="true" />
           </ams-settings-card>
         </section>
@@ -268,6 +268,7 @@ interface PagedTableDemoRow {
             <ams-conversion-pair data-testid="ds-conversion" fromName="شوال - 50" [toQty]="50" toName="كيلو" [reverse]="true" />
             <ams-conversion-pair fromName="KG 5" [toQty]="5" toName="كيلو" />
             <ul class="ds__rows"><li>أرز مصري <ams-order-cell [order]="2" [index]="1" [count]="3" [canEdit]="true" /></li></ul>
+            <ul class="ds__rows"><li>في قائمة، مع أزرار الصف <ams-order-cell [showOrder]="false" [order]="2" [index]="1" [count]="3" [canEdit]="true" /></li></ul>
             <span class="j-count">44</span>
           </div>
         </section>
@@ -461,7 +462,7 @@ export class DesignSystemPage {
   ];
   protected readonly quickHomeTasks: readonly AttentionItem[] = [
     { id: 'meals', title: 'وجبات تنتهي قريبًا', meta: '20 حصة عدس خلال 5 ساعات', tag: 'عاجل', tagTone: 'danger', actions: [{ id: 'give', label: 'صرف', variant: 'primary' }, { id: 'later', label: 'تأجيل للغد', variant: 'secondary' }] },
-    { id: 'order', title: 'أمر شراء لم يبدأ', meta: 'منذ يومين', problem: 'لا أصناف في الأمر.', actions: [{ id: 'start', label: 'بدء التنفيذ', variant: 'primary' }, { id: 'later', label: 'تأجيل للغد', variant: 'secondary' }] },
+    { id: 'order', title: 'أمر شراء بانتظار التأكيد', meta: 'منذ يومين', problem: 'لا أصناف في الأمر.', actions: [{ id: 'start', label: 'تأكيد الأمر', variant: 'primary' }, { id: 'later', label: 'تأجيل للغد', variant: 'secondary' }] },
   ];
   protected readonly savedName = signal('رواد للأعمال الخيرية');
   protected readonly settingName = signal('رواد للأعمال الخيرية');

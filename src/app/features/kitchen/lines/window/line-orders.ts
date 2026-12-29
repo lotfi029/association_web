@@ -32,5 +32,5 @@ export class LineOrders {
   private readonly store = inject(LineStore);
   private readonly permissions = inject(PermissionService);
   protected readonly orders = computed(() => this.store.orders().map((o) => ({ ...o, link: kitchenOrderPageLink(o.id, (p) => this.permissions.has(p)) })));
-  protected readonly words = { pending: 'يُنشأ الآن', draft: 'لم يبدأ', open: 'في الطريق', arrived: 'استُلم' } as const;
+  protected readonly words = { pending: 'يُنشأ الآن', draft: 'لم يُؤكَّد', open: 'في الطريق', arrived: 'استُلم' } as const;
 }

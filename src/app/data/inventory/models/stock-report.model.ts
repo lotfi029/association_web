@@ -3,7 +3,7 @@
  * `Inventory.Contracts/Reports/StockReportContracts.cs` (API `inv-v3`). Quantities are in each item's stock unit,
  * values in money. Every report is warehouse-scoped; `?format=csv` needs `Inventory.Reports.Export`. Gates (AF-7):
  * the ledger `Reports.View` or `Transactions.View`; the balance and low stock `Reports.View` or `Stock.View`; the two
- * party reports `Reports.View`. Paging is 0-based (default 50 rows); the total is `X-Total-Count`.
+ * party reports `Reports.View`. Without `Reports.View` every rate and value is null (association_docs#249). Paging is 0-based (default 50 rows); the total is `X-Total-Count`.
  */
 
 export interface StockLedgerRow {
@@ -20,11 +20,11 @@ export interface StockLedgerRow {
   readonly warehouseId: string;
   readonly warehouseNameAr: string;
   readonly qty: number;
-  readonly incomingRate: number;
-  readonly valuationRate: number;
-  readonly valueDifference: number;
+  readonly incomingRate: number | null;
+  readonly valuationRate: number | null;
+  readonly valueDifference: number | null;
   readonly qtyAfter: number;
-  readonly valueAfter: number;
+  readonly valueAfter: number | null;
   readonly isReversal: boolean;
 }
 
@@ -55,7 +55,7 @@ export interface StockBalanceRow {
   readonly code: string | null;
   readonly nameAr: string;
   readonly qty: number;
-  readonly value: number;
+  readonly value: number | null;
   readonly rate: number | null;
   /** Set for groupBy=item only. */
   readonly minQty: number | null;
@@ -69,7 +69,7 @@ export interface StockBalanceRow {
 export interface StockBalanceReport {
   readonly asOf: string;
   readonly groupBy: StockBalanceGroupBy;
-  readonly totalValue: number;
+  readonly totalValue: number | null;
   readonly totalCount: number;
   readonly rows: readonly StockBalanceRow[];
 }
@@ -122,11 +122,11 @@ export interface ReceiptsBySupplierRow {
 /** `GET /api/inventory/dashboard` (V3): stock value in the main warehouses and in kitchen stores, item × warehouse keys
  * below their minimum, drafts per document type, transfers in transit, donations received this month. */
 export interface InventoryDashboardV3 {
-  readonly stockValue: number;
-  readonly kitchenStoreValue: number;
+  readonly stockValue: number | null;
+  readonly kitchenStoreValue: number | null;
   readonly belowMinimum: number;
   readonly draftsByType: Readonly<Record<string, number>>;
   readonly inTransit: number;
   readonly donationsThisMonth: number;
-  readonly donationsThisMonthValue: number;
+  readonly donationsThisMonthValue: number | null;
 }

@@ -62,7 +62,7 @@ const REQUEST_COLUMNS: readonly TableColumn[] = [
 
 /**
  * association_docs#97 «أوامر الشراء» in the kitchen: the orders of «مخازن المطبخ» in three ready lists, each row with its
- * next button - «بدء التنفيذ» works from the row, «استلام» opens the order's window on the rows to receive. The inventory
+ * next button - «تأكيد الأمر» works from the row, «استلام» opens the order's window on the rows to receive. The inventory
  * keeps its own page (`purchase-orders-page.ts`); both open the same window. A caller who may read no order sees the ones
  * its material requests carry, and nothing is ever refused.
  */
@@ -163,7 +163,7 @@ export class KitchenOrdersPage {
     this.starting.set(true);
     try {
       await firstValueFrom(this.api.send(o.id));
-      this.toast.show(`بدأ تنفيذ أمر الشراء ${o.number}.`, 'success');
+      this.toast.show(`تأكَّد أمر الشراء ${o.number}.`, 'success');
     } catch (error: unknown) {
       this.toast.show(error instanceof HttpErrorResponse ? this.errors.messageFor(error) : 'حدث خطأ.', 'danger');
     } finally {

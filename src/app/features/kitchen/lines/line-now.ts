@@ -43,7 +43,7 @@ const { Production, MaterialRequests, Purchases, MealDistributions } = KitchenPe
 const ACTIONS: Readonly<Record<LineActionId, LineAction>> = {
   approve: { id: 'approve', label: 'تفعيل', anyOf: [Production.Create] },
   purchase: { id: 'purchase', label: 'شراء المواد', anyOf: [MaterialRequests.Submit] },
-  'start-order': { id: 'start-order', label: 'بدء التنفيذ', anyOf: ORDER_STARTERS },
+  'start-order': { id: 'start-order', label: 'تأكيد الأمر', anyOf: ORDER_STARTERS },
   receive: { id: 'receive', label: 'استلام', anyOf: [Purchases.Receive] },
   start: { id: 'start', label: 'بدء الإنتاج', anyOf: [Production.Produce] },
   finish: { id: 'finish', label: 'إنهاء الإنتاج', anyOf: [Production.Produce] },

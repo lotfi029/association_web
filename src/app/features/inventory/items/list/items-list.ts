@@ -27,7 +27,7 @@ import { checkedOf } from '@util/dom';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { ItemBuy, itemBuying } from '../item-buy';
-import { ItemCreateDialog } from '../item-create-dialog';
+import { ItemForm } from '../edit/item-form';
 import { ITEM_LISTS, type ItemListFilters, type ItemListKey, itemListParams } from '../item-rules';
 import { balanceText, shortagesByItem, shortageText } from '../item-shortage';
 import { ItemWindow } from '../window/item-window';
@@ -55,7 +55,7 @@ const ALL_ROWS = 500;
 @Component({
   selector: 'app-items-list',
   imports: [
-    AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, ItemBuy, ItemCreateDialog, ItemWindow,
+    AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, ItemBuy, ItemForm, ItemWindow,
     NgTemplateOutlet,
   ],
   template: `
@@ -133,7 +133,7 @@ const ALL_ROWS = 500;
         <ams-field label="المتغيرات" kind="select" [optional]="true" emptyLabel="الكل" [options]="kinds" [value]="kind()" (valueChange)="setKind($event)" />
       </div>
     </ams-dialog>
-    <app-item-create-dialog [(open)]="createOpen" (created)="onCreated($event)" />
+    <app-item-form [(open)]="createOpen" (created)="onCreated($event)" />
     <app-item-window [itemId]="drawer.id()" (closed)="showWindow(null)" (changed)="reread()" (otherAsked)="showWindow($event)" />
     <app-item-buy [rows]="buying()" [stores]="orders.stores()" (closed)="bought()" />
   `,
@@ -253,9 +253,9 @@ export class ItemsListPage {
 
   // ─── the item's window and «صنف جديد» ────────────────────────────────────────────────────────────────────────────────
   protected readonly createOpen = signal(false);
-  protected onCreated(id: string): void {
+  protected onCreated(made: { readonly id: string; readonly hasVariants: boolean }): void {
     this.reread();
-    this.showWindow(id);
+    this.showWindow(made.id, made.hasVariants ? 'variants' : null);
   }
   /** Another item, or none: the tab and the page of its movements leave the address with the one before. */
   protected showWindow(id: string | null, section: string | null = null): void {

@@ -9,6 +9,7 @@ import { money, qty } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { DocumentsApiService, type VersionedResult } from '@data/inventory/documents-api.service';
 import type { DocAction, DocumentCreated, DocumentDetail, DocumentLine } from '@data/inventory/models/document.model';
+import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
@@ -23,9 +24,10 @@ import { isolate } from '@util/date';
 import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
-import { actionLabel, DOC_TABS, docStatusPill, docTypeText } from '../shared/document-rules';
+import { actionLabel, DOC_TABS, docStatusPill, docTypeText, lineAmount, linesTotal } from '../shared/document-rules';
 import { DocumentAttachments } from './document-attachments';
 import { DocumentEffect } from './document-effect';
+import { DocumentSheet } from './document-sheet';
 import { TransferReceive, type TransferReceived } from './transfer-receive';
 
 interface Fact {
@@ -49,7 +51,7 @@ interface Note {
   selector: 'app-document-window',
   imports: [
     AmsButton, AmsConfirmDialog, AmsDrawer, AmsLoadError, AmsLoading, AmsNeedChips, AmsPill, AmsReasonDialog, AmsRecordTop, AmsTableCards, DocumentAttachments,
-    DocumentEffect, NgTemplateOutlet, RouterLink, TransferReceive,
+    DocumentEffect, DocumentSheet, NgTemplateOutlet, RouterLink, TransferReceive,
   ],
   templateUrl: './document-window.html',
   styleUrl: './document-parts.scss',
@@ -57,6 +59,7 @@ interface Note {
 export class DocumentWindow {
   private readonly api = inject(DocumentsApiService);
   private readonly reference = inject(ReferenceStore);
+  private readonly letterhead = inject(OrganizationLetterheadStore);
   private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly errors = inject(ErrorDisplayService);
@@ -144,6 +147,7 @@ export class DocumentWindow {
     if (draft && this.blocked()) return may.has('edit') ? { action: 'edit', label: 'إكمال البيانات', wait: false } : null;
     return finish ? { action: finish, label: actionLabel(finish, d.header), wait: draft && this.effectRead.isLoading() } : null;
   });
+  protected readonly isFinished = computed(() => this.d()?.header.status === 'Submitted');
   protected readonly others = computed(() => (['edit', 'return'] as const).filter((a) => this.actions().has(a) && this.main()?.action !== a));
   protected readonly dangers = computed(() => (['cancel', 'delete'] as const).filter((a) => this.actions().has(a)));
   protected label(d: DocumentDetail, action: DocAction): string {
@@ -191,6 +195,36 @@ export class DocumentWindow {
     await this.run(this.api.delete(d.header.docType, d.header.id, d.version), 'حُذفت المسودة.', { done: () => (gone = true), gone: true });
     this.deleteOpen.set(false);
     if (gone && !this.destroyed.destroyed) this.deleted.emit();
+  }
+
+  /** The sheet is beside this window. The paper cannot change once it is out, so every name on it is waited for. */
+  protected async print(d: DocumentDetail): Promise<void> {
+    if (this.busy()) return;
+    const h = d.header;
+    await this.calls.run(async (here) => {
+      this.error.set(null);
+      try {
+        await Promise.all([
+          this.letterhead.arrive(),
+          this.reference.loadNames({
+            items: [],
+            // Their lookups refuse who may read neither: that name is «—», as on screen.
+            warehouses: this.reference.canNameWarehouses() ? [h.sourceWarehouseId ?? '', h.targetWarehouseId ?? ''] : [],
+            suppliers: [h.supplierId ?? ''],
+            beneficiaries: this.reference.canNameBeneficiaries() ? [h.familyId ?? ''] : [],
+            employees: [],
+            units: d.lines.flatMap((l) => [l.uomId, l.stockUomId]),
+          }),
+        ]);
+      } catch {
+        if (here()) this.error.set('تعذّر تحميل الأسماء، فلم يُطبع المستند. أعد المحاولة.');
+        return;
+      }
+      // Outside the redraw that puts the names on the sheet (`util/paper.ts`).
+      setTimeout(() => {
+        if (here() && !this.destroyed.destroyed) window.print();
+      });
+    });
   }
 
   protected onAttached(): void {
@@ -315,14 +349,8 @@ export class DocumentWindow {
     const h = this.d()?.header;
     return !!h && !h.isReturn && (h.docType === 'PurchaseReceipt' || h.docType === 'OpeningBalance');
   });
-  protected amount(l: DocumentLine): number | null {
-    return l.rate === null ? null : Math.round(l.qty * l.rate * 100) / 100;
-  }
-  /** Known only when every price is: a price not typed yet, or hidden from the reader, makes no total. */
-  protected readonly total = computed(() => {
-    const amounts = (this.d()?.lines ?? []).map((l) => this.amount(l));
-    return amounts.some((a) => a === null) ? null : amounts.reduce<number>((sum, a) => sum + (a ?? 0), 0);
-  });
+  protected readonly amount = lineAmount;
+  protected readonly total = computed(() => linesTotal(this.d()?.lines ?? []));
   /** What a line has beside its quantity: its note, and the devices of a «صنف عهدة». */
   protected readonly details = computed(() =>
     (this.d()?.lines ?? [])

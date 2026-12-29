@@ -1,0 +1,14 @@
+// The day it was needed by has passed. Its second line says so too: the colour is never alone.
+.is-late {
+  font-weight: 500;
+
+  &,
+  .ams-row__sub {
+    color: var(--danger);
+  }
+}
+
+.fields {
+  display: grid;
+  gap: var(--s3);
+}

@@ -48,6 +48,8 @@ export const OTHER_PAGES = [
   record('supplier', '/suppliers', 'supplier'),
   record('warehouse', '/inventory/warehouses', 'warehouse'),
   record('lending', '/inventory/lending', 'lending'),
+  record('device', '/inventory/lending/devices', 'unit'),
+  record('retirement', '/inventory/lending/retirement', 'request'),
   record('item', '/inventory/items', 'item'),
   record('document', '/inventory/documents', 'document'),
   record('kitchen-order', '/kitchen/supply/purchase-orders', 'order'),
@@ -69,6 +71,21 @@ export const OTHER_PAGES = [
     ['status', '', '[data-testid="family-status-open"] button'],
     ['member-new', '/members', '[data-testid="member-add"] button'],
   ].map(([id, at, ...press]) => ({ id: `family-${id}`, path: `/beneficiaries/${guid('family', 0)}${at}`, record: true, states: ['nothing'], press })),
+  // The steps of a loan (association_docs#244), from the row of a loan that is out, and the other half of «إعارة جديدة».
+  ...['return', 'period'].map((step) => ({ id: `lending-${step}`, path: '/inventory/lending?tab=dash', states: ['normal', 'much'], press: `[data-testid="lnd-now-${step}"] button` })),
+  { id: 'lending-new-more', path: '/inventory/lending?tab=lendings&new=1', becomes: '/inventory/lending?tab=lendings', states: ['normal', 'much'], press: '[data-testid="quick-more"] button' },
+  {
+    id: 'lending-old', path: '/inventory/lending?tab=lendings&new=1', becomes: '/inventory/lending?tab=lendings', states: ['normal', 'much'],
+    press: ['[data-segment="old"]', '[data-testid="quick-more"] button', '[data-testid="dialog-save"] button'],
+  },
+  // The windows that change an item, each opened from its section.
+  ...[
+    ['edit', 'data', '[data-testid="item-edit"] button'],
+    ['attributes', 'data', '[data-testid="item-attributes-edit"] button'],
+    ['unit', 'data', '[data-testid="item-unit-add"] button'],
+    ['unit-refused', 'data', '[data-testid="item-unit-add"] button', '[data-testid="item-unit-dialog"] [data-testid="dialog-save"] button'],
+    ['levels', 'data', '[data-testid="item-levels-edit"] button'],
+  ].map(([id, at, ...press]) => ({ id: `item-${id}`, path: `/inventory/items/${guid('item', 0)}?section=${at}`, record: true, states: ['much'], press })),
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

@@ -56,7 +56,7 @@ const NEEDS: Readonly<Record<LineStepId, string>> = {
   activate: 'تفعيل البند',
   buy: 'شراء المواد الناقصة',
   ordering: 'يُنشأ أمر الشراء الآن',
-  'start-order': 'بدء تنفيذ أمر الشراء',
+  'start-order': 'تأكيد أمر الشراء',
   receive: 'استلام المواد',
   start: 'المواد مكتملة',
   finish: 'تسجيل ما أُنتج',

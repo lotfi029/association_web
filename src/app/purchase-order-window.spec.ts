@@ -43,7 +43,7 @@ describe('purchaseOrderWindow', () => {
   /** The window with its order read, and whether that draft can be worked on in it. */
   const manageable = async () => {
     await vi.waitFor(() => expect(dialogs()[0]?.textContent).toContain('PO_000007'), { timeout: 10000 });
-    return [...dialogs()[0].querySelectorAll('button')].some((b) => b.textContent!.includes('بدء التنفيذ'));
+    return [...dialogs()[0].querySelectorAll('button')].some((b) => b.textContent!.includes('تأكيد الأمر'));
   };
 
   it('opens on the inventory side, where a draft of a main warehouse can be completed', async () => {
@@ -60,19 +60,18 @@ describe('purchaseOrderWindow', () => {
     expect(await manageable()).toBe(false);
   });
 
-  it('#88: from the kitchen its own confirmations open at the side too; the inventory\'s stay centred', async () => {
+  it('a reason opens at the side too, on either side', async () => {
     const ask = async (label: string) => {
       expect(await manageable()).toBe(true);
       [...dialogs()[0].querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!.click();
       await vi.waitFor(() => expect(dialogs()).toHaveLength(2));
       return !!document.body.querySelector('.ams-dialog');
     };
-    windows.open('po1', { side: 'inventory' });
-    expect(await ask('بدء التنفيذ')).toBe(true);
-    // #97: the kitchen starts an order in one click, so the window it asks in is the one for a reason.
-    windows.open('po1', { stores: [{ id: 'w1', nameAr: 'المخزن الرئيسي' }] });
-    expect(await ask('إلغاء الأمر')).toBe(false);
-    expect(document.body.querySelector('.ams-reason-dialog')).toBeNull();
+    for (const options of [{ side: 'inventory' }, { stores: [{ id: 'w1', nameAr: 'المخزن الرئيسي' }] }] as const) {
+      windows.open('po1', options);
+      expect(await ask('إلغاء الأمر')).toBe(false);
+      expect(document.body.querySelector('.ams-reason-dialog')).toBeNull();
+    }
   });
 
   it('closes with its button and says so, and goes when the page is left', async () => {

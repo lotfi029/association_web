@@ -6,6 +6,7 @@ import { ItemAttributesApiService } from '@data/inventory/item-attributes-api.se
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { ItemAttributeRef, VariantPreviewRow } from '@data/inventory/models/item.model';
 import { AmsDialog } from '@ui/dialog/dialog';
+import { countAr } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { variantSelection } from '../item-rules';
@@ -26,8 +27,9 @@ import { variantSelection } from '../item-rules';
       title="إنشاء متغيرات"
       [subtitle]="templateName()"
       size="lg"
-      [saveLabel]="'إنشاء ' + selectedNew().length + ' متغير'"
+      [saveLabel]="saveLabel()"
       [busy]="busy()"
+      [dirty]="picked().size > 0"
       testId="variants-dialog"
       (saved)="create()"
     >
@@ -176,6 +178,8 @@ export class VariantsDialog {
 
   protected readonly existingCount = computed(() => this.preview().filter((r) => r.exists).length);
   protected readonly selectedNew = computed(() => this.preview().filter((r) => !r.exists && this.chosen().has(r.variantKey)));
+  private readonly newText = (n: number): string => countAr(n, 'متغير واحد', 'متغيرين', 'متغيرات', 'متغيرًا');
+  protected readonly saveLabel = computed(() => (this.selectedNew().length ? `إنشاء ${this.newText(this.selectedNew().length)}` : 'إنشاء المتغيرات'));
 
   constructor() {
     effect(() => {
@@ -220,7 +224,7 @@ export class VariantsDialog {
     } catch (e: unknown) {
       if (seq !== this.seq) return;
       this.preview.set([]);
-      this.previewError.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'تعذّرت المعاينة.');
+      this.previewError.set(e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'تعذّرت المعاينة.');
     }
   }
 
@@ -234,11 +238,11 @@ export class VariantsDialog {
     this.error.set(null);
     try {
       await firstValueFrom(this.items.createVariants(this.templateId(), rows.map((r) => r.valueIds)));
-      this.toast.show(`أُنشئ ${rows.length} متغير.`, 'success');
+      this.toast.show(`تم إنشاء ${this.newText(rows.length)}.`, 'success');
       this.open.set(false);
       this.created.emit(rows.length);
     } catch (e: unknown) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'حدث خطأ.');
+      this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.');
     } finally {
       this.busy.set(false);
     }

@@ -5,7 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentDetail } from '@data/inventory/models/document.model';
 import { DraftPage } from '../draft/draft-page';
-import { DOC_ID, DOC_URL, KEEPER, MAIN, detail, documentProviders, effect, reader, screen, words } from '../document.fixture';
+import { DOC_ID, DOC_URL, KEEPER, MAIN, VENDOR, detail, documentProviders, effect, oil, reader, screen, words } from '../document.fixture';
 import { DocumentPage } from './document-page';
 
 const PAGE = `/inventory/documents/${DOC_ID}`;
@@ -92,6 +92,29 @@ describe('DocumentPage: a stock document as a page', () => {
     await answer(detail({ status: 'Submitted' }));
     expect(words(page.byId('doc-status'))).toBe('منفَّذ');
     expect(page.byId('draft-page')).toBeNull();
+  });
+
+  describe('ticket 249: the prices of a receipt, for «أمين المخزن»', () => {
+    const receipt = { docType: 'PurchaseReceipt', number: 'PR-2026-0004', sourceWarehouseId: null, targetWarehouseId: MAIN, issueTo: null, familyId: null, receiptKind: 'Purchase', supplierId: VENDOR } as const;
+
+    it('are on the draft the reader may edit, and a save sends back what was not touched', async () => {
+      await open(`${PAGE}?edit=1`, detail(receipt, { allowedActions: ['edit'], lines: [oil({ rate: 30 }), oil({ id: 'line-3', rate: 5 })] }));
+      expect([0, 1].map((n) => page.field('سعر الوحدة', n).value)).toEqual(['30', '5']);
+      await page.type(page.field('سعر الوحدة', 1), '7');
+      await page.press('حفظ كمسودة');
+      http.expectOne({ method: 'PUT', url: `/api/inventory/purchase-receipts/${DOC_ID}` }).flush(null, { headers: { ETag: '"12"' } });
+      await settle();
+      const sent = http.expectOne({ method: 'PUT', url: `/api/inventory/purchase-receipts/${DOC_ID}/lines` });
+      expect((sent.request.body as { lines: { rate: number }[] }).lines.map((l) => l.rate)).toEqual([30, 7]);
+    });
+
+    it('a return has none to type: its total is not 0', async () => {
+      const back = detail({ ...receipt, isReturn: true }, { allowedActions: ['edit'], lines: [oil()] });
+      await open(`${PAGE}?edit=1`, back);
+      await answer(back); // a return keeps the form from before, which reads it itself
+      expect(page.byId('doc-save')).not.toBeNull();
+      expect(words(root().querySelector('.stickybar__totals'))).toBe('');
+    });
   });
 
   it('a deleted draft goes back to its list', async () => {

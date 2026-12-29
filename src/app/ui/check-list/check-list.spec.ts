@@ -12,12 +12,15 @@ const OPTIONS: CheckListOption[] = [
 
 @Component({
   imports: [AmsCheckList],
-  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [showErrors]="tried()" [(value)]="value" />`,
+  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [first]="first()" [showErrors]="tried()" [error]="refusal()" [atOnce]="atOnce()" [(value)]="value" />`,
 })
 class Host {
   readonly options = signal<readonly CheckListOption[]>(OPTIONS);
   readonly max = signal(2);
+  readonly first = signal<number | null>(null);
   readonly tried = signal(false);
+  readonly refusal = signal<string | null>(null);
+  readonly atOnce = signal<number | null>(null);
   readonly value = signal<readonly string[]>([]);
 }
 
@@ -97,6 +100,25 @@ describe('ams-check-list (BS-W2)', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toBe('الحد الأقصى 2.');
   });
 
+  it("shows the host's own refusal at once, in place of its own", () => {
+    const { el, host, fixture } = setup();
+    host.refusal.set('السمة غير موجودة.');
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toBe('السمة غير موجودة.');
+    host.refusal.set(null);
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('a locked option is held and cannot be taken off', () => {
+    const { fixture, host, boxes, click } = setup(['e']);
+    host.options.set([{ value: 'e', label: 'المقاس', note: 'تستخدمها متغيرات', locked: true }, { value: 'f', label: 'اللون' }]);
+    fixture.detectChanges();
+    click(1);
+    expect(boxes()[0].checked && boxes()[0].disabled).toBe(true);
+    expect(host.value()).toEqual(['e', 'f']);
+  });
+
   it('offers a search above 8 options and keeps checked ones visible', () => {
     const { el, host, fixture, click } = setup();
     expect(el.querySelector('input[type="search"]')).toBeNull();
@@ -119,5 +141,69 @@ describe('ams-check-list (BS-W2)', () => {
     const rows = [...el.querySelectorAll('.ams-checks__row')];
     expect(rows[0].textContent).toMatch(/عكس حركة\s*الحسابات\s*حساسة/);
     expect(rows[1].textContent).not.toContain('حساسة');
+  });
+
+  it('the search reads the second line too', () => {
+    const { el, host, fixture } = setup();
+    host.options.set(Array.from({ length: 10 }, (_, i) => ({ value: `o${i}`, label: 'كرسي متحرك', note: `AST_00${i}` })));
+    fixture.detectChanges();
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'AST_007';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.ams-checks__row')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['كرسي متحركAST_007']);
+  });
+
+  it('a long list can show its first rows only, with the chosen ones, and says how many the search still finds', () => {
+    const { el, host, fixture, click } = setup();
+    host.max.set(50);
+    host.atOnce.set(3);
+    host.options.set(Array.from({ length: 10 }, (_, i) => ({ value: `o${i}`, label: `نوع ${i}` })));
+    host.value.set(['o8']);
+    fixture.detectChanges();
+    const labels = () => [...el.querySelectorAll('.ams-checks__row span')].map((s) => s.textContent);
+    expect(labels()).toEqual(['نوع 0', 'نوع 1', 'نوع 2', 'نوع 8']);
+    expect(el.textContent).toContain('يظهر 4 من 10. ابحث لترى الباقي.');
+    click(3);
+    expect(labels()).toEqual(['نوع 0', 'نوع 1', 'نوع 2']);
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'نوع 9';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(labels()).toEqual(['نوع 9']);
+    expect(el.textContent).not.toContain('ابحث لترى الباقي');
+  });
+
+  it('the search finds an option by one of its numbers', () => {
+    const { el, host, fixture } = setup();
+    host.options.set(Array.from({ length: 10 }, (_, i) => ({ value: `o${i}`, label: 'كرسي متحرك', codes: [`AST_00${i}`, `SN-${i}`], note: 'جيد' })));
+    fixture.detectChanges();
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'SN-7';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.ams-checks__row')].map((r) => r.querySelector('bdi')!.textContent)).toEqual(['AST_007']);
+  });
+
+  it('the numbers of an option come first in its second line, each read left to right and in one piece', () => {
+    const { el, host, fixture } = setup();
+    host.options.set([{ value: 'a', label: 'كرسي متحرك', codes: ['AST_000001', 'SN-7'], note: 'جيد' }]);
+    fixture.detectChanges();
+    const row = el.querySelector('.ams-checks__row')!;
+    expect([...row.querySelectorAll('bdi[dir="ltr"]')].map((b) => b.textContent)).toEqual(['AST_000001', 'SN-7']);
+    expect(row.textContent!.replace(/\s+/g, ' ').trim()).toBe('كرسي متحركAST_000001 · SN-7 · جيد');
+  });
+
+  it('in a window that scrolls it shows the first options, and the rest when they are asked for', () => {
+    const { el, host, fixture, boxes } = setup();
+    host.first.set(2);
+    fixture.detectChanges();
+    expect(boxes()).toHaveLength(2);
+    const more = el.querySelector<HTMLButtonElement>('button')!;
+    expect(more.textContent).toContain('عرض المزيد');
+    more.click();
+    fixture.detectChanges();
+    expect(boxes()).toHaveLength(4);
+    expect(el.querySelector('button')).toBeNull();
   });
 });

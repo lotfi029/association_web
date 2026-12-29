@@ -9,8 +9,9 @@ import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 type Reply = Observable<HttpResponse<unknown>>;
 export const ok = (body: unknown, total?: number): Reply =>
   of(new HttpResponse({ body, headers: total === undefined ? new HttpHeaders() : new HttpHeaders({ 'X-Total-Count': String(total) }) }));
-export const refuse = (status: number, title: string, detail: string): Reply =>
-  throwError(() => new HttpErrorResponse({ status, error: { title, status, detail } }));
+/** `errors`: what the server's own check of the request says, by the name of its field. */
+export const refuse = (status: number, title: string, detail: string, errors?: Readonly<Record<string, readonly string[]>>): Reply =>
+  throwError(() => new HttpErrorResponse({ status, error: { title, status, detail, ...(errors ? { errors } : {}) } }));
 
 const I = 'Inventory';
 export const VIEW = `${I}.Products.View`;
@@ -88,10 +89,23 @@ export function itemsWorld() {
       { id: 'l1', supplierId: 's1', productId: 'rice', supplierSku: 'R-1', lastKnownUnitValue: 12.5, isPreferred: false, notes: null, isActive: true },
       { id: 'l2', supplierId: 's2', productId: 'rice', supplierSku: null, lastKnownUnitValue: null, isPreferred: true, notes: null, isActive: true },
     ],
+    /** The attributes of the setup; two of them name a unit of measure. */
+    attributes: [
+      { id: 'size', nameAr: 'المقاس', isActive: true, isUnit: false, values: [{ id: 'v-l', value: 'كبير', code: 'L', sortOrder: 1, isActive: true }, { id: 'v-m', value: 'وسط', code: 'M', sortOrder: 2, isActive: true }] },
+      { id: 'brand', nameAr: 'الماركة', isActive: true, isUnit: false, values: [] },
+      { id: 'pack', nameAr: 'العبوة', isActive: true, isUnit: true, values: [] },
+      { id: 'weight', nameAr: 'الوزن', isActive: true, isUnit: true, values: [] },
+    ],
     warehouses: [
       { id: 'w1', code: 'W1', nameAr: 'المخزن الرئيسي', isActive: true, isKitchenStore: false, canOperate: true },
       { id: 'w2', code: 'W2', nameAr: 'مخزن الفرع', isActive: true, isKitchenStore: false, canOperate: true },
     ],
+    /** The attributes each item has. */
+    attributesOf: { chair: [{ attributeId: 'size', nameAr: 'المقاس', sortOrder: 1, inUse: true }] } as Record<string, { attributeId: string; nameAr: string; sortOrder: number; inUse: boolean }[]>,
+    /** The units each item has beside its stock unit. */
+    unitsOf: {} as Record<string, { uomId: string; nameAr: string; factor: number; source: string }[]>,
+    /** Stock moved for the item that is read, so its stock unit is settled. */
+    uomLocked: true,
     calls: [] as HttpRequest<unknown>[],
     /** The purchase orders opened in their own window. */
     opened: [] as string[],
@@ -124,7 +138,7 @@ export function itemsWorld() {
   const detail = (id: string): Reply => {
     const it = world.items.find((i) => i.id === id);
     if (!it) return refuse(404, 'Product.NotFound', 'الصنف غير موجود.');
-    return ok({ item: it, templateAttributes: it.kind === 'Template' ? [{ attributeId: 'size', nameAr: 'المقاس', sortOrder: 1, inUse: true }] : [], variantValues: [], uoms: [{ uomId: it.stockUomId, nameAr: 'شيكارة', factor: 1, source: 'Stock' }], variantCount: it.variantCount, uomLocked: true, lendableLocked: true });
+    return ok({ item: it, templateAttributes: world.attributesOf[id] ?? [], variantValues: [], uoms: [{ uomId: it.stockUomId, nameAr: 'شيكارة', factor: 1, source: 'Stock' }, ...(world.unitsOf[id] ?? [])], variantCount: it.variantCount, uomLocked: world.uomLocked, lendableLocked: true });
   };
   const usual = (req: HttpRequest<unknown>): Reply => {
     const path = req.url;
@@ -157,9 +171,10 @@ export function itemsWorld() {
     if (path.startsWith('/api/supplier-products/by-product/')) return ok(world.links);
     if (path === '/api/suppliers') return ok([['s1', 'شركة النور'], ['s2', 'مؤسسة الأمل'], ['s3', 'التوحيد للتجارة']].map(([id, nameAr]) => ({ id, nameAr, supplierType: 'Vendor', isActive: true })));
     if (path === '/api/inventory/warehouses/mine') return ok({ hasAll: true, canOperateAll: true, warehouses: world.warehouses });
+    if (path === '/api/inventory/item-attributes') return ok(world.attributes);
     if (path === '/api/inventory/warehouses') return ok(world.warehouses);
-    if (path === '/api/inventory/uoms') return ok([['bag', 'شيكارة'], ['pc', 'قطعة'], ['kg', 'كجم']].map(([id, nameAr]) => ({ id, nameAr, symbol: id, allowsFractions: id === 'kg', isActive: true })));
-    if (path === '/api/inventory/item-groups') return ok([['food', 'مواد غذائية'], ['aids', 'أجهزة تعويضية']].map(([id, nameAr]) => ({ id, nameAr, parentId: null, isActive: true, level: 1, pathAr: nameAr })));
+    if (path === '/api/inventory/uoms') return ok([['bag', 'شيكارة'], ['pc', 'قطعة'], ['kg', 'كجم'], ['sack', 'جوال قديم']].map(([id, nameAr]) => ({ id, nameAr, symbol: id, allowsFractions: id === 'kg', isActive: id !== 'sack' })));
+    if (path === '/api/inventory/item-groups') return ok([['food', 'مواد غذائية'], ['aids', 'أجهزة تعويضية'], ['old', 'قسم قديم']].map(([id, nameAr]) => ({ id, nameAr, parentId: null, isActive: id !== 'old', level: 1, pathAr: nameAr })));
     return ok([], 0);
   };
   const handle = (req: HttpRequest<unknown>): Reply => {

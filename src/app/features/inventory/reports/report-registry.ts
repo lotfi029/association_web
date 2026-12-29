@@ -59,6 +59,9 @@ export interface ReportFilterDef {
 export interface ReportColumnDef<TRow> extends ReportColumn<TRow, ReportCtx, RecordRef> {
   /** M9 F11: CSV export's own value when it differs from the on-screen `value()` (the raw number). */
   csvValue?(row: TRow, ctx: ReportCtx): string | number | null;
+  /** A price or a value (association_docs#249): the API sends it only to who holds `Inventory.Reports.View`, so for anyone else the
+   * whole column is left out, on screen, on paper and in a file the browser builds. */
+  readonly priced?: boolean;
   /** The code's heading in a file the browser builds, where it keeps a column of its own before this one. */
   readonly codeLabel?: string;
 }
@@ -67,6 +70,8 @@ export interface ReportColumnDef<TRow> extends ReportColumn<TRow, ReportCtx, Rec
 export interface ReportMetricDef {
   readonly label: string;
   readonly value: string;
+  /** As a column's: left out for who the API sends no values to. */
+  readonly priced?: boolean;
 }
 
 /** The catalog's headings for these reports, in order. */
@@ -165,12 +170,14 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'rate',
         label: 'متوسط التكلفة',
+        priced: true,
         value: (r: StockBalanceRow) => money(r.rate),
         csvValue: (r: StockBalanceRow) => r.rate,
       },
       {
         key: 'value',
         label: 'القيمة',
+        priced: true,
         value: (r: StockBalanceRow) => money(r.value),
         csvValue: (r: StockBalanceRow) => r.value,
       },
@@ -188,7 +195,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       },
     ],
     fetch: (api, p) => api.stockBalance(p),
-    metrics: (m) => [{ label: 'إجمالي القيمة', value: money(m['totalValue']) }],
+    metrics: (m) => [{ label: 'إجمالي القيمة', value: money(m['totalValue']), priced: true }],
   },
   {
     key: 'stock-ledger',
@@ -231,12 +238,14 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'rate',
         label: 'التكلفة',
+        priced: true,
         value: (r: StockLedgerRow) => money(r.qty > 0 ? r.incomingRate : r.valuationRate),
         csvValue: (r: StockLedgerRow) => (r.qty > 0 ? r.incomingRate : r.valuationRate),
       },
       {
         key: 'diff',
         label: 'تغير القيمة',
+        priced: true,
         value: (r: StockLedgerRow) => money(r.valueDifference),
         csvValue: (r: StockLedgerRow) => r.valueDifference,
       },
@@ -249,6 +258,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'valueAfter',
         label: 'القيمة بعدها',
+        priced: true,
         value: (r: StockLedgerRow) => money(r.valueAfter),
         csvValue: (r: StockLedgerRow) => r.valueAfter,
       },
@@ -259,7 +269,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
         ? []
         : [
             { label: 'الرصيد الافتتاحي', value: number(m['openingQty']) },
-            { label: 'القيمة الافتتاحية', value: money(m['openingValue']) },
+            { label: 'القيمة الافتتاحية', value: money(m['openingValue']), priced: true },
           ],
   },
   {
@@ -458,7 +468,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'lending-utilisation',
     label: 'استخدام الأجهزة',
     description:
-      'لكل صنف قابل للإعارة: الوحدات، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
+      'لكل صنف قابل للإعارة: الأجهزة، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
     group: 'الإعارة والأجهزة',
     requires: [],
     permission: 'Inventory.Lending.View',
@@ -473,7 +483,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { key: 'product', label: 'الصنف', value: (r: LendingUtilisationRow) => r.productNameAr },
       {
         key: 'units',
-        label: 'الوحدات',
+        label: 'الأجهزة',
         value: (r: LendingUtilisationRow) => number(r.units),
         csvValue: (r: LendingUtilisationRow) => r.units,
       },
@@ -551,7 +561,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       },
       {
         key: 'units',
-        label: 'الوحدات',
+        label: 'الأجهزة',
         value: (r: LendingByDonorRow) => number(r.units),
         csvValue: (r: LendingByDonorRow) => r.units,
       },
@@ -625,6 +635,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'value',
         label: 'القيمة',
+        priced: true,
         value: (r: RetirementSummary) => money(r.totalValue),
         csvValue: (r: RetirementSummary) => r.totalValue,
       },

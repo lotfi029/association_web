@@ -7,7 +7,7 @@ import type { InventorySettingItem } from './models/inventory.model';
  * `Inventory.Contracts/Settings/InventorySettingsContracts.cs` and
  * `Inventory.Infrastructure/Endpoints/InventorySettingsEndpoints.cs`. `value` is always a plain
  * string on the wire; the server validates/normalizes per-key (see `INVENTORY_SETTING_KEYS` in
- * `models/inventory.model.ts` for the 7 keys and their logical types) and rejects an invalid one
+ * `models/inventory.model.ts` for the keys) and rejects an invalid one
  * with `SettingErrors.InvalidValue` (400).
  */
 @Injectable({ providedIn: 'root' })

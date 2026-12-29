@@ -569,7 +569,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
       await settle();
       await TestBed.inject(Router).navigateByUrl('/lines?tab=lines&open=l1');
       await settle();
-      expect(words(page.byId('line-main'))).toBe('بدء التنفيذ');
+      expect(words(page.byId('line-main'))).toBe('تأكيد الأمر');
     });
 
     it('left while the calls go on, they finish, and what is missing is still said', async () => {

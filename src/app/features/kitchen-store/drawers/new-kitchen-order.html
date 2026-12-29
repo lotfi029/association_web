@@ -1,8 +1,8 @@
 <ams-quick-create
   title="أمر شراء جديد"
-  formKey="kitchen-order"
-  testId="kitchen-order-new"
-  secondLabel="إنشاء وبدء التنفيذ"
+  [formKey]="side() === 'inventory' ? 'purchase-order' : 'kitchen-order'"
+  [testId]="side() === 'inventory' ? 'purchase-order-new' : 'kitchen-order-new'"
+  secondLabel="تأكيد الأمر"
   saveLabel="حفظ مسودة"
   [open]="open()"
   [busy]="busy()"
@@ -19,6 +19,9 @@
     (valueChange)="supplierId.set($event)"
   />
   <ams-field label="يُستلم في" kind="select" [options]="storeOptions()" [value]="storeId()" (valueChange)="storeId.set($event)" />
+  @if (side() === 'inventory') {
+    <ams-field label="مطلوب قبل (اختياري)" kind="date" [value]="neededBy()" (valueChange)="neededBy.set($event ?? '')" />
+  }
 
   <section class="items" aria-label="الأصناف">
     @for (line of lines(); track line.productId) {

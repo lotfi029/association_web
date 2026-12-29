@@ -3,7 +3,7 @@
     <h2 class="section-h">العهدة</h2>
     <ams-kpi-row [items]="kpis()" label="مؤشرات عهدة الصنف" />
     <p class="total">
-      <span>قيمة الوحدات في المخزن: <b>{{ money(o.header.totalValue) }}</b></span>
+      <span>قيمة الأجهزة في المخزن: <b>{{ money(o.header.totalValue) }}</b></span>
       @if (o.header.defaultLoanDays) {
         <span>مدة الإعارة الافتراضية: <b>{{ o.header.defaultLoanDays }} يوم</b></span>
       }
@@ -42,7 +42,7 @@
 }
 
 <section>
-  <h2 class="section-h">الوحدات والإعارات</h2>
+  <h2 class="section-h">الأجهزة والإعارات</h2>
   <ams-segmented label="عرض العهدة" data-testid="item-lending-subs" [options]="subs" [value]="sub()" (valueChange)="setSub($event)" />
   @if (listLoading()) {
     <ams-loading />

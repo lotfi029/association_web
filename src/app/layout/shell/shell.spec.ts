@@ -276,7 +276,12 @@ describe('app-shell: the compact size', () => {
     };
     for (const page of IA_GROUPS.find((g) => g.id === 'kit')!.pages) expect(await densityAt(page.path), page.id).toBeNull();
     expect(await densityAt('/kitchen/lines/1')).toBeNull();
-    expect(await densityAt('/inventory/documents')).toBe('compact');
+    expect(await densityAt('/inventory')).toBe('compact');
+    // association_docs#247, #238: a page of the inventory that has moved to the page frame has the normal sizes too.
+    expect(await densityAt('/inventory/documents')).toBeNull();
+    expect(await densityAt('/inventory/documents/new?type=StockIssue')).toBeNull();
+    expect(await densityAt('/inventory/setup?tab=uoms')).toBeNull();
+    expect(await densityAt('/inventory/warehouses/0193a000-0000-7000-8000-000000000001')).toBeNull();
     expect(await densityAt('/finance')).toBeNull();
   });
 });

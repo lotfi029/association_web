@@ -67,7 +67,7 @@ describe('LendingNowTab', () => {
     expect(dialog()!.textContent).toContain('AST_000001');
     expect(dialog()!.textContent).not.toContain('AST_000002');
     const before = calls.filter((c) => c.params.get('due') === 'now').length;
-    await press('حفظ', dialog());
+    await press('إرجاع', dialog());
     expect(returned).toBe(true);
     expect(sent('POST')[0].url).toBe(`${LENDINGS}/${LATE.id}/returns`);
     expect(sent('POST')[0].body).toMatchObject({ returnedByName: 'مستلم 1', warehouseId: 'w1', lines: [{ lendingItemId: 'line1', conditionIn: 'Good', outcome: 'ToStock', note: null }] });

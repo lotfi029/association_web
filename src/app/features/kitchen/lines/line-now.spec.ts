@@ -11,7 +11,7 @@ describe('lineNow: what a line waits for, and its one main button', () => {
   it.each([
     ['a draft', facts({ status: 'Draft' }), 'activate', 'تفعيل'],
     ['short, nothing ordered', facts({}), 'buy', 'شراء المواد'],
-    ['its order is a draft', facts({ orders: [draft] }), 'start-order', 'بدء التنفيذ'],
+    ['its order is a draft', facts({ orders: [draft] }), 'start-order', 'تأكيد الأمر'],
     ['its order is on the way', facts({ orders: [open] }), 'receive', 'استلام'],
     ['ready', facts({ status: 'Ready' }), 'start', 'بدء الإنتاج'],
     ['in production', facts({ status: 'InProduction' }), 'finish', 'إنهاء الإنتاج'],

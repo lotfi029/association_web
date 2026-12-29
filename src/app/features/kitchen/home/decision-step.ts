@@ -57,7 +57,7 @@ export function decisionStep(d: KitchenDecision, has: Has, draft: DraftOrder): D
   if (!d.entityId) return null;
   if (d.kind === 'PoAwaitingSend') {
     if (draft === 'unknown') return null;
-    if (draft === 'startable') return { do: 'start', label: 'بدء التنفيذ', id: d.entityId };
+    if (draft === 'startable') return { do: 'start', label: 'تأكيد الأمر', id: d.entityId };
   }
   for (const action of d.actions) {
     const step = Object.hasOwn(STEPS, action) ? STEPS[action](d.entityId, has) : null;

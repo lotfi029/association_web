@@ -186,7 +186,7 @@ describe('buying and receiving inside a line', () => {
       w.order = { lines: [orderLine({ quantity: 13 })] };
       await vi.advanceTimersByTimeAsync(2000);
       await settle();
-      expect(main()).toBe('بدء التنفيذ');
+      expect(main()).toBe('تأكيد الأمر');
     });
   });
 
@@ -195,7 +195,7 @@ describe('buying and receiving inside a line', () => {
 
     it('is one click, and the rows to receive come next', async () => {
       await open({ orders: waiting, held: COOK });
-      expect(main()).toBe('بدء التنفيذ');
+      expect(main()).toBe('تأكيد الأمر');
       w.orders = onTheWay;
       await click(byId('line-main'));
       expect(writes(w).map((c) => [c.method, c.url])).toEqual([['PUT', '/api/inventory/purchase-orders/po1/send']]);
@@ -210,7 +210,7 @@ describe('buying and receiving inside a line', () => {
       expect(text(byId('line-step'))).toContain('PO_1');
       TestBed.resetTestingModule();
       await open({ orders: waiting, held: [...COOK, 'Kitchen.Purchases.Manage'], order: byHand });
-      expect(main()).toBe('بدء التنفيذ');
+      expect(main()).toBe('تأكيد الأمر');
     });
 
     it('an order for a warehouse outside the kitchen is not the kitchen manager\'s to start, whoever raised it', async () => {
@@ -223,7 +223,7 @@ describe('buying and receiving inside a line', () => {
       }
       // The kitchen starts what it raised, wherever it goes.
       await open({ orders: waiting, held: COOK, order: { toKitchen: false } });
-      expect(main()).toBe('بدء التنفيذ');
+      expect(main()).toBe('تأكيد الأمر');
     });
 
     it('who manages the inventory\'s orders starts one for a warehouse of theirs only', async () => {
@@ -231,7 +231,7 @@ describe('buying and receiving inside a line', () => {
       const order = { source: 'Manual', kitchenRaised: false, toKitchen: false, warehouseId: 'w9' };
       const scope = (canOperate: boolean) => ({ '/api/inventory/warehouses/mine': () => ({ hasAll: true, canOperateAll: false, warehouses: [{ id: 'w9', code: 'W9', nameAr: 'المخزن الرئيسي', canOperate }] }) });
       await open({ orders: waiting, held, order, read: scope(true) });
-      expect(main()).toBe('بدء التنفيذ');
+      expect(main()).toBe('تأكيد الأمر');
       TestBed.resetTestingModule();
       await open({ orders: waiting, held, order, read: scope(false) });
       expect(main()).toBeNull();

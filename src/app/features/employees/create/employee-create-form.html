@@ -6,7 +6,7 @@
       <ams-field label="الرقم القومي" [error]="errors().nationalId ?? null" [value]="form().nationalId" (valueChange)="set('nationalId', $event)" />
       <p class="create-form__note" role="status" data-testid="emp-birth-note">{{ birthNote() }}</p>
     </div>
-    <ams-field label="القسم" kind="select" [options]="departmentOptions()" [error]="errors().departmentId ?? null" [value]="form().departmentId" (valueChange)="set('departmentId', $any($event) ?? '')" />
+    <ams-field label="القسم" kind="select" [options]="departmentOptions()" [error]="errors().departmentId ?? null" [value]="form().departmentId" (valueChange)="set('departmentId', $event)" />
     <ams-field label="تاريخ التعيين" kind="date" [error]="errors().hireDate ?? null" [value]="form().hireDate" (valueChange)="set('hireDate', $event)" />
 
     @if (!compact()) {

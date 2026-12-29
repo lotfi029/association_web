@@ -179,7 +179,8 @@ export class AmsListFrame<TKey extends string = string> implements ListRows {
   readonly filtersChosen = input(0);
   readonly lists = input<readonly ReadyList<TKey>[]>([]);
   readonly listsLabel = input('قوائم جاهزة');
-  /** Lists that may be many (the departments) go on to a second line instead of scrolling; a phone still scrolls them. */
+  /** Lists that may be many (the departments) go on to a second line instead of scrolling; a phone still scrolls them. On a page frame
+   * they would take the rows' room, so there they stay on one line, with a scrollbar to pull. */
   readonly listsWrap = input(false);
 
   /** The page brings its own cards: with rows on screen the frame draws no card and doesn't measure how many fit. Loading,

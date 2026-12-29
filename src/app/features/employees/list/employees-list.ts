@@ -16,6 +16,7 @@ import type { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsField } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
 import { FocusReturn } from '@ui/overlay/focus-return';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
@@ -64,8 +65,8 @@ const GROUPS: readonly FacetGroup[] = [
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'who', label: 'الموظف', stackRole: 'main' },
-  { key: 'department', label: 'القسم' },
-  { key: 'roles', label: 'الأدوار' },
+  { key: 'department', label: 'القسم', drops: 2 },
+  { key: 'roles', label: 'الأدوار', drops: 1, asks: 144 },
   { key: 'access', label: 'الدخول' },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
   { key: 'need', label: 'المطلوب الآن', stackRole: 'action' },
@@ -89,6 +90,7 @@ const STATUS_TONES: Record<EmploymentStatus, PillVariant> = { Active: 'success',
     AmsFacetChips,
     AmsField,
     AmsListFrame,
+    AmsPageFrame,
     AmsPager,
     AmsPill,
     AmsQuickCreate,
@@ -128,10 +130,12 @@ export class EmployeesListPage {
 
   protected readonly paging = new PagingQuery(() => [this.search(), this.department(), this.filters()], {
     defaultSize: EMPLOYEES_DEFAULT_PAGE_SIZE,
+    fit: true,
     total: (): number => this.totalCount(),
   });
 
   protected readonly employees = safeHttpResource<EmployeeListPage>(() => {
+    if (!this.paging.sizeReady()) return undefined; // read once, with as many rows as the window holds
     const { status, access } = this.filters();
     return {
       url: '/api/employees',
@@ -172,7 +176,7 @@ export class EmployeesListPage {
   );
   protected readonly total = computed(() => {
     const n = this.everyone.value()?.totalCount;
-    return n === undefined ? '' : countAr(n, 'موظف واحد', 'موظفان', 'موظفين', 'موظفًا');
+    return n === undefined ? '—' : countAr(n, 'موظف واحد', 'موظفان', 'موظفين', 'موظفًا');
   });
 
   private readonly departments = safeHttpResource<readonly DepartmentSummary[]>(() => ({ url: '/api/departments/lookup' }));
@@ -239,6 +243,13 @@ export class EmployeesListPage {
   protected needOf(e: EmployeeListItem): EmployeeNeed | undefined {
     return this.needs().get(e.id);
   }
+  /** The accounts of these rows that are still locked after a try, each with the server's reason. */
+  protected readonly refused = computed(() =>
+    this.items().flatMap((e) => {
+      const why = this.needOf(e)?.kind === 'locked' ? this.unlocking.refusalFor(e.id) : null;
+      return why ? [{ id: e.id, name: e.fullNameAr, why }] : [];
+    }),
+  );
 
   protected act(e: EmployeeListItem, need: EmployeeNeed): void {
     if (need.kind === 'locked') void this.unlock(e);
@@ -250,7 +261,7 @@ export class EmployeesListPage {
   }
 
   private async unlock(e: EmployeeListItem): Promise<void> {
-    if (!(await this.unlocking.unlock(e.id, `فُك قفل حساب ${e.fullNameAr}.`))) return;
+    if (!(await this.unlocking.unlock(e.id, `فُك قفل حساب ${e.fullNameAr}.`))) return; // `refused` says why
     // The pressed button goes with the new rows, so its row takes the focus.
     this.focusReturn.closed(e.id);
     this.employees.reload();

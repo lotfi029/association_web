@@ -13,7 +13,7 @@ import { EmployeeStep } from './employee-step';
     <div class="step-form">
       <ams-field label="الاسم الأول" [value]="form().firstNameAr" (valueChange)="set('firstNameAr', $event)" />
       <ams-field label="اسم العائلة" [value]="form().lastNameAr" (valueChange)="set('lastNameAr', $event)" />
-      <ams-field label="القسم" kind="select" [options]="departmentOptions()" [value]="form().departmentId" (valueChange)="set('departmentId', $any($event) ?? '')" />
+      <ams-field label="القسم" kind="select" [options]="departmentOptions()" [value]="form().departmentId" (valueChange)="set('departmentId', $event)" />
       <ams-field label="تاريخ التعيين" kind="date" [value]="form().hireDate" (valueChange)="set('hireDate', $event)" />
       <ams-field class="step-form__alone" label="تاريخ الميلاد" kind="date" startView="year" [value]="form().dateOfBirth" (valueChange)="setBirth($event)" (textCleared)="birthEmptied.set(true)" />
       <ams-field label="البريد الإلكتروني" kind="email" [hint]="person().hasSystemAccess ? 'يسجّل به الدخول' : ''" [value]="form().email" (valueChange)="set('email', $event)" data-testid="emp-email" />
@@ -54,8 +54,8 @@ export class EmployeeInfoStep extends EmployeeStep {
     return all.filter((d) => d.isActive || d.id === p.departmentId).map((d) => ({ value: d.id, label: d.nameAr }));
   });
 
-  protected set(key: keyof ReturnType<typeof this.form>, value: string): void {
-    this.form.update((f) => ({ ...f, [key]: value }));
+  protected set(key: keyof ReturnType<typeof this.form>, value: string | null): void {
+    this.form.update((f) => ({ ...f, [key]: value ?? '' }));
   }
 
   protected setBirth(value: string): void {

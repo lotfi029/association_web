@@ -1,14 +1,18 @@
+// The page's top stands in the frame's, and a closed window draws nothing: only one part is here at a time.
 :host {
-  display: grid;
-  gap: var(--s5);
+  display: block;
   min-width: 0;
 }
 
 .rd {
   display: flex;
   flex-direction: column;
-  gap: var(--s5);
+  gap: var(--s4);
   min-width: 0;
+
+  > app-role-copy-failed:empty {
+    display: none;
+  }
 }
 
 .rd-only-reads {

@@ -48,7 +48,7 @@ import { TemporaryPassword, TemporaryPasswordResult } from './temporary-password
     }
     @if (!granted() || roleFailed()) {
       @if (roles()) {
-        <ams-field label="الدور" kind="select" [options]="roleOptions()" [hint]="wanted()?.description ?? ''" [disabled]="busy()" [value]="roleId()" (valueChange)="roleId.set($any($event) ?? '')" data-testid="emp-grant-roles" />
+        <ams-field label="الدور" kind="select" [options]="roleOptions()" [hint]="wanted()?.description ?? ''" [disabled]="busy()" [value]="roleId()" (valueChange)="pickRole($event)" data-testid="emp-grant-roles" />
       } @else if (rolesLoading()) {
         <p class="step-note" role="status">جارٍ تحميل الأدوار…</p>
       } @else if (rolesUnread()) {
@@ -80,6 +80,9 @@ export class EmployeeGrantStep extends EmployeeStep {
   // ---- what is asked ----
   protected readonly typedEmail = signal('');
   protected readonly roleId = signal('');
+  protected pickRole(id: string | null): void {
+    this.roleId.set(id ?? '');
+  }
   protected readonly wanted = computed(() => this.roles()?.find((r) => r.id === this.roleId()));
   protected readonly roleOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: this.held()?.length ? 'بلا دور إضافي' : 'اختر الدور (يمكن لاحقًا)' },

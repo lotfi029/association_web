@@ -318,7 +318,7 @@ describe.each([
 ])('a default role that was changed, %s', (_, url) => {
   it('says how many permissions were added and how many are missing', async () => {
     const { root, text } = await open(READER, url, { detail: CHANGED });
-    expect(root.querySelector('[data-testid="drawer-head"], ams-record-top')!.textContent).toContain('معدّل');
+    expect(root.querySelector('[data-testid="drawer-head"], .ams-top')!.textContent).toContain('معدّل');
     expect(text()).toContain('لا يطابق تعريفه الافتراضي: زادت صلاحيتان، نقصت صلاحية واحدة.');
   });
 
@@ -329,7 +329,7 @@ describe.each([
 
   it('is not one when it allows what its definition allows, whatever it was given', async () => {
     const { root, text, button } = await open(ADMIN, url, { detail: detail({ permissions: ['Finance.Funds.Manage', 'Finance.Funds.View', 'Beneficiaries.Sponsorships.View'] }) });
-    expect(root.querySelector('[data-testid="drawer-head"], ams-record-top')!.textContent).toContain('افتراضي');
+    expect(root.querySelector('[data-testid="drawer-head"], .ams-top')!.textContent).toContain('افتراضي');
     expect(text()).not.toContain('لا يطابق تعريفه الافتراضي');
     expect(button('استعادة الصلاحيات الافتراضية')).toBeUndefined();
   });
@@ -351,7 +351,7 @@ describe.each([
     keep(detail());
     request.flush(null);
     await settle();
-    expect(root.querySelector('[data-testid="drawer-head"], ams-record-top')!.textContent).toContain('افتراضي');
+    expect(root.querySelector('[data-testid="drawer-head"], .ams-top')!.textContent).toContain('افتراضي');
     expect(text()).not.toContain('لا يطابق تعريفه الافتراضي');
     expect(text()).not.toContain('استعادة الصلاحيات الافتراضية');
     expect(facts()['الصلاحيات']).toBe('3 صلاحيات');
@@ -402,7 +402,7 @@ describe('restoring a role', () => {
     keep(detail());
     http.expectOne((r) => r.method === 'POST').error(new ProgressEvent('error'));
     await settle();
-    expect(root.querySelector('[data-testid="drawer-head"], ams-record-top')!.textContent).toContain('افتراضي');
+    expect(root.querySelector('[data-testid="drawer-head"], .ams-top')!.textContent).toContain('افتراضي');
   });
 
   it('left while it ran brings the list up to date, and a refusal is still said', async () => {

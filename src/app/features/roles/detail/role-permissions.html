@@ -7,10 +7,12 @@
   @if (!stacked()) {
     <div class="rail" role="group" aria-label="الوحدات" data-testid="role-rail">
       @for (m of modules(); track m.label) {
-        <button type="button" [attr.aria-pressed]="!narrowed() && m.label === module()" (click)="pickModule(m.label)">
-          <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
-          <span class="bar" aria-hidden="true"><i [style.inline-size.%]="(m.held / m.total) * 100"></i></span>
-        </button>
+        <ams-opener look="line" [pressed]="!narrowed() && m.label === module()" (click)="pickModule(m.label)">
+          <span class="rail__item">
+            <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
+            <span class="bar" aria-hidden="true"><i [style.inline-size.%]="(m.held / m.total) * 100"></i></span>
+          </span>
+        </ams-opener>
       }
     </div>
   }
@@ -21,10 +23,12 @@
         <header>
           <h3>
             @if (stacked() && !narrowed()) {
-              <button type="button" [attr.aria-expanded]="isOpen(m.label)" (click)="toggleModule(m.label)">
-                <ams-icon [name]="isOpen(m.label) ? 'chevronD' : 'chevronL'" [size]="18" />
-                <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
-              </button>
+              <ams-opener look="line" [expanded]="isOpen(m.label)" (click)="toggleModule(m.label)">
+                <span class="module__opens">
+                  <ams-icon [name]="isOpen(m.label) ? 'chevronD' : 'chevronL'" [size]="18" />
+                  <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
+                </span>
+              </ams-opener>
             } @else {
               <span>{{ m.label }}</span>&ngsp;<span class="count">{{ m.held }} من {{ m.total }}</span>
             }
@@ -66,22 +70,24 @@
   </div>
 </div>
 
-@if (changeCount() > 0) {
-  <div class="save" role="region" aria-label="حفظ التغييرات" data-testid="role-save-bar">
-    <div class="save__text">
-      <strong role="status">{{ changedText() }}</strong>
-      @if (barrier(); as why) {
-        <span class="refused" role="alert">{{ why }}</span>
-      } @else {
-        <span>{{ timing }}</span>
-      }
+<ng-template #saveBar>
+  @if (changeCount() > 0) {
+    <div class="save" role="region" aria-label="حفظ التغييرات" data-testid="role-save-bar">
+      <div class="save__text">
+        <strong role="status">{{ changedText() }}</strong>
+        @if (barrier(); as why) {
+          <span class="refused" role="alert">{{ why }}</span>
+        } @else {
+          <span>{{ timing }}</span>
+        }
+      </div>
+      <div class="save__buttons">
+        <ams-button variant="primary" [disabled]="!!barrier()" (click)="ask()">حفظ الصلاحيات</ams-button>
+        <ams-button (click)="undo()">تراجع</ams-button>
+      </div>
     </div>
-    <div class="save__buttons">
-      <ams-button variant="primary" [disabled]="!!barrier()" (click)="ask()">حفظ الصلاحيات</ams-button>
-      <ams-button (click)="undo()">تراجع</ams-button>
-    </div>
-  </div>
-}
+  }
+</ng-template>
 
 <ams-confirm-dialog
   [(open)]="confirming"

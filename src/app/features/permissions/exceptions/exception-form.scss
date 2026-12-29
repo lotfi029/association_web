@@ -2,6 +2,7 @@
 
 :host {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s4);
   min-width: 0;
 }
@@ -17,16 +18,8 @@
   }
 }
 
-.exc-form__note,
-.exc-form__error {
-  margin: 0;
-  font-size: var(--fs-sm);
-}
-
 .exc-form__note {
+  margin: 0;
   color: var(--text-2);
-}
-
-.exc-form__error {
-  color: var(--danger);
+  font-size: var(--fs-sm);
 }

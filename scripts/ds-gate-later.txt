@@ -9,9 +9,3 @@ nothing src/app/features/inventory/dashboard
 nothing src/app/features/inventory/documents/form
 nothing src/app/features/suppliers/catalogue
 first-rules src/styles/_j.scss
-
-# Employees, departments, roles and permissions
-nothing src/app/features/departments
-nothing src/app/features/employees
-nothing src/app/features/permissions
-nothing src/app/features/roles

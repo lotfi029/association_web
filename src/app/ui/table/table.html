@@ -1,4 +1,4 @@
-<div class="ams-table-shell" [class.ams-table-list]="listed()" [class.ams-table-shell--close]="close()" [class.ams-table-shell--beside]="choosable() && cardMode() && rows().length > 0">
+<div class="ams-table-shell" [class.ams-table-list]="listed()" [class.ams-table-shell--close]="close()" [class.ams-table-shell--yields]="yields()" [class.ams-table-shell--beside]="choosable() && cardMode() && rows().length > 0">
   <!-- The button of the columns: at the end of the column titles, and on a line of its own only over cards, which have none. -->
   <ng-template #chooser>
     <div class="ams-popwrap">
@@ -297,7 +297,7 @@
     <div class="ams-table__acts"><ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" /></div>
   } @else if (listed() && !templateFor(col.key)) {
     @let text = cellText()(row, col.key);
-    <span class="ams-cell" [class.ams-cell--whole]="keptWhole(col, text)" [title]="keptWhole(col, text) ? '' : text">{{ text }}</span>
+    <span class="ams-cell" [class.ams-cell--whole]="keptWhole(col, text)" [class.ams-cell--asks]="col.asks && !keptWhole(col, text)" [style.--asks.px]="col.asks" [title]="keptWhole(col, text) ? '' : text">{{ text }}</span>
   } @else {
     <ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" />
   }

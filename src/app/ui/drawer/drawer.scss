@@ -218,6 +218,13 @@
     &:empty {
       display: none;
     }
+
+    // In a page frame's top: the page has the room around it.
+    &--frame {
+      max-height: none;
+      overflow: visible;
+      padding: 0;
+    }
   }
 
   // The strip of tabs, on the window's own ground from edge to edge.

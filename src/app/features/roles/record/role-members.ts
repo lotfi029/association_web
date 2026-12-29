@@ -20,11 +20,11 @@ import type { RoleMember } from '../models/role.model';
             <li>
               <div>
                 @if (m.mayOpen) {
-                  <a [routerLink]="['/employees', m.employeeId]" [queryParams]="{ tab: 'access' }">{{ m.firstNameAr }} {{ m.lastNameAr }}</a>
+                  <a [title]="m.firstNameAr + ' ' + m.lastNameAr" [routerLink]="['/employees', m.employeeId]" [queryParams]="{ tab: 'access' }">{{ m.firstNameAr }} {{ m.lastNameAr }}</a>
                 } @else {
-                  <b>{{ m.firstNameAr }} {{ m.lastNameAr }}</b>
+                  <b [title]="m.firstNameAr + ' ' + m.lastNameAr">{{ m.firstNameAr }} {{ m.lastNameAr }}</b>
                 }
-                <small><bdi dir="ltr">{{ m.employeeNumber }}</bdi> · {{ m.departmentNameAr }}</small>
+                <small [title]="m.departmentNameAr"><bdi dir="ltr">{{ m.employeeNumber }}</bdi> · {{ m.departmentNameAr }}</small>
               </div>
               <ams-pill [variant]="state(m).tone">{{ state(m).label }}</ams-pill>
             </li>

@@ -12,15 +12,16 @@ const OPTIONS: CheckListOption[] = [
 
 @Component({
   imports: [AmsCheckList],
-  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [first]="first()" [showErrors]="tried()" [error]="refusal()" [atOnce]="atOnce()" [(value)]="value" />`,
+  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [first]="first()" [atOnce]="atOnce()" [whole]="whole()" [showErrors]="tried()" [error]="error()" [(value)]="value" />`,
 })
 class Host {
   readonly options = signal<readonly CheckListOption[]>(OPTIONS);
   readonly max = signal(2);
   readonly first = signal<number | null>(null);
   readonly tried = signal(false);
-  readonly refusal = signal<string | null>(null);
   readonly atOnce = signal<number | null>(null);
+  readonly whole = signal(false);
+  readonly error = signal<string | null>(null);
   readonly value = signal<readonly string[]>([]);
 }
 
@@ -100,14 +101,43 @@ describe('ams-check-list (BS-W2)', () => {
     expect(el.querySelector('[role="alert"]')?.textContent).toBe('الحد الأقصى 2.');
   });
 
-  it("shows the host's own refusal at once, in place of its own", () => {
+  it('an error of the page shows at once, once under the list in place of its own, and is read with it', () => {
     const { el, host, fixture } = setup();
-    host.refusal.set('السمة غير موجودة.');
+    const alerts = () => [...el.querySelectorAll('[role="alert"]')];
+    const describedBy = () => el.querySelector('fieldset')!.getAttribute('aria-describedby')!.split(' ');
+    host.error.set('رفض الخادم.');
     fixture.detectChanges();
-    expect(el.querySelector('[role="alert"]')?.textContent).toBe('السمة غير موجودة.');
-    host.refusal.set(null);
+    expect(alerts().map((e) => e.textContent)).toEqual(['رفض الخادم.']);
+    host.tried.set(true);
     fixture.detectChanges();
-    expect(el.querySelector('[role="alert"]')).toBeNull();
+    const said = alerts();
+    expect(said.map((e) => e.textContent)).toEqual(['رفض الخادم.']);
+    const after = el.querySelector('.ams-checks__list')!.compareDocumentPosition(said[0]);
+    expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(describedBy()).toContain(said[0].id);
+    host.tried.set(false);
+    host.error.set(null);
+    fixture.detectChanges();
+    expect(alerts()).toEqual([]);
+    expect(describedBy()).toHaveLength(1);
+  });
+
+  it('whole: every option is there with no button for more, and only then does the summary stay in sight', () => {
+    const { el, host, fixture, boxes } = setup();
+    const checks = el.querySelector('fieldset')!;
+    host.first.set(2);
+    fixture.detectChanges();
+    expect(checks.classList).toContain('ams-checks--open');
+    expect(checks.classList).not.toContain('ams-checks--whole');
+    host.first.set(null);
+    host.whole.set(true);
+    host.options.set(Array.from({ length: 40 }, (_, i) => ({ value: `o${i}`, label: `نوع ${i}` })));
+    fixture.detectChanges();
+    expect(boxes()).toHaveLength(40);
+    expect(el.querySelector('button')).toBeNull();
+    expect(checks.classList).toContain('ams-checks--open');
+    expect(checks.classList).toContain('ams-checks--whole');
+    expect(el.querySelectorAll('.ams-checks__chosen')).toHaveLength(1);
   });
 
   it('a locked option is held and cannot be taken off', () => {

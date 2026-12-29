@@ -29,7 +29,14 @@ let checkListIds = 0;
   selector: 'ams-check-list',
   imports: [AmsButton, AmsPill],
   template: `
-    <fieldset class="ams-checks" [class.ams-checks--rows]="rows()" [class.ams-checks--whole]="first() !== null || atOnce() !== null" [attr.aria-describedby]="hintId" [disabled]="disabled()">
+    <fieldset
+      class="ams-checks"
+      [class.ams-checks--rows]="rows()"
+      [class.ams-checks--open]="whole() || first() !== null || atOnce() !== null"
+      [class.ams-checks--whole]="whole()"
+      [attr.aria-describedby]="errorText() ? hintId + ' ' + hintId + '-err' : hintId"
+      [disabled]="disabled()"
+    >
       <legend>{{ label() }}</legend>
       @if (options().length > searchAt() || options().length > (atOnce() ?? searchAt())) {
         <input
@@ -71,9 +78,9 @@ let checkListIds = 0;
       } @else if (hidden() > 0) {
         <ams-button (click)="shown.update(showMore)">عرض المزيد ({{ hidden() }})</ams-button>
       }
-      <span class="ams-checks__hint" [id]="hintId" [attr.role]="summary() ? 'status' : null">{{ summary() ?? hint() }}</span>
+      <span class="ams-checks__hint ams-checks__chosen" [id]="hintId" [attr.role]="summary() ? 'status' : null">{{ summary() ?? hint() }}</span>
       @if (errorText(); as msg) {
-        <span class="ams-fgroup__error" role="alert">{{ msg }}</span>
+        <span class="ams-fgroup__error" [id]="hintId + '-err'" role="alert">{{ msg }}</span>
       }
     </fieldset>
   `,
@@ -92,8 +99,11 @@ export class AmsCheckList {
   readonly disabled = input(false);
   /** Show the error before any interaction (a submit was tried). */
   readonly showErrors = input(false);
-  /** What the host refuses (a check of its own, the server): shown at once, in place of the list's own error. The host clears it. */
+  /** An error of the page (what its own check or the server refused): shown at once, in place of the list's own. The page clears it. */
   readonly error = input<string | null>(null);
+  /** Every option is in sight, for a long list in a window: the window scrolls and the list in it does not. What is chosen stays at the
+   * window's end while the options pass. */
+  readonly whole = input(false);
   readonly emptyText = input('لا خيارات.');
   /** What is chosen, in place of the count: for a caller that narrows `options` itself, so a choice out of sight is named. */
   readonly summary = input<string | null>(null);
@@ -133,7 +143,8 @@ export class AmsCheckList {
   });
 
   readonly errorText = computed(() => {
-    if (this.error()) return this.error();
+    const said = this.error();
+    if (said) return said;
     if (!this.touched() && !this.showErrors()) return null;
     const n = this.value().length;
     if (n < this.min()) return this.min() === 1 ? 'اختر خيارًا واحدًا على الأقل.' : `اختر ${this.min()} على الأقل.`;

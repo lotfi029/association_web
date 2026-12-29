@@ -19,7 +19,7 @@ const MEANINGS: Record<EmploymentStatus, string> = {
   imports: [AmsChoiceCards, AmsField],
   template: `
     <p class="step-now">الحالة الآن: <strong>{{ now() }}</strong></p>
-    <ams-choice-cards label="الحالة الجديدة" [options]="options()" [value]="to()" (valueChange)="choose($any($event))" />
+    <ams-choice-cards label="الحالة الجديدة" [options]="options()" [value]="to()" (valueChange)="choose($event)" />
     @if (to() === 'Terminated') {
       <ams-field label="تاريخ انتهاء الخدمة" kind="date" [minDate]="person().hireDate" [value]="endDate()" (valueChange)="endDate.set($event)" data-testid="emp-end-date" />
     }
@@ -34,7 +34,7 @@ export class EmployeeStatusStep extends EmployeeStep {
   private readonly api = inject(EmployeeApiService);
   private readonly status = computed(() => this.person().employmentStatus as EmploymentStatus);
   protected readonly now = computed(() => EMPLOYMENT_STATUS_LABELS_AR[this.status()]);
-  protected readonly options = computed<readonly ChoiceCard[]>(() =>
+  protected readonly options = computed<readonly ChoiceCard<EmploymentStatus>[]>(() =>
     NEXT_STATUSES[this.status()].map((s) => ({ value: s, label: EMPLOYMENT_STATUS_LABELS_AR[s], description: MEANINGS[s] })),
   );
   protected readonly to = linkedSignal<EmploymentStatus, EmploymentStatus | ''>({ source: this.status, computation: () => '' });
@@ -43,7 +43,7 @@ export class EmployeeStatusStep extends EmployeeStep {
   readonly saveLabel = computed(() => (this.to() === 'Terminated' ? 'إنهاء الخدمة' : 'حفظ الحالة'));
   override readonly danger = computed(() => this.to() === 'Terminated');
 
-  protected choose(status: EmploymentStatus): void {
+  protected choose(status: EmploymentStatus | ''): void {
     this.error.set(null);
     this.to.set(status);
   }

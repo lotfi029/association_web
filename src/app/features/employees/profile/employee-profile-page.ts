@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 import { AmsDrawerPage } from '@ui/drawer/drawer-page';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { EmployeeRecord } from '../record/employee-record';
 
 /**
@@ -12,11 +13,13 @@ import { EmployeeRecord } from '../record/employee-record';
  */
 @Component({
   selector: 'app-employee-profile-page',
-  imports: [AmsDrawerPage, EmployeeRecord],
+  imports: [AmsDrawerPage, AmsPageFrame, EmployeeRecord],
   template: `
-    <div amsDrawerPage>
-      <app-employee-record [employeeId]="id()" [startTab]="tab()" [inPage]="true" />
-    </div>
+    <ams-page-frame>
+      <div amsDrawerPage>
+        <app-employee-record [employeeId]="id()" [startTab]="tab()" [inPage]="true" />
+      </div>
+    </ams-page-frame>
   `,
 })
 export class EmployeeProfilePage {

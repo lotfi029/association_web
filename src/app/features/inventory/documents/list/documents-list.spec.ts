@@ -169,6 +169,17 @@ describe('DocumentsListPage: the stock documents', () => {
       expect(words(page.byId('facet-chips'))).toContain('المخزن:المخزن الرئيسي');
     });
 
+    it('a shortcut of the calendar sets both days at once: neither is lost', async () => {
+      await open(KEEPER);
+      await page.press('تصفية');
+      (page.all('[data-testid="docs-filters"] ams-date-range button')[0] as HTMLButtonElement).click();
+      await settle();
+      [...document.querySelectorAll('button')].find((b) => words(b) === 'هذا الشهر')!.click();
+      const asked = query(await answer(WAITING, [...WAITING, DONE]));
+      expect([asked['from']?.slice(-2), !!asked['to']]).toEqual(['01', true]);
+      expect(url()).toMatch(/from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}/);
+    });
+
     it('a finished status is looked for in «الكل»; going back to what waits lets it go', async () => {
       await open(KEEPER);
       await page.press('تصفية');

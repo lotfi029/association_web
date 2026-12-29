@@ -1,7 +1,4 @@
 [
-  "emps.list",
-  "org.departments",
-  "roles.roles",
   "invov.overview",
   "docs.all",
   "docs.ob",
@@ -26,8 +23,6 @@
   "sups.list",
   "sups.catalogue",
   "sups.types",
-  "employee",
-  "role",
   "purchase-order",
   "warehouse",
   "item",

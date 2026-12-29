@@ -63,7 +63,7 @@ const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' '
     } @else {
       <ams-field label="رمز الدور" hint="حروف إنجليزية، ولا يتغير بعد الحفظ" [ltr]="true" [maxChars]="longest.code" [error]="errors().code ?? null" [disabled]="busy()" [value]="form().code" (valueChange)="set('code', $event)" />
       @if (canCopy) {
-        <ams-field label="الصلاحيات" kind="select" [options]="starts()" [disabled]="busy()" [value]="form().copy" (valueChange)="set('copy', $any($event) ?? '')" />
+        <ams-field label="الصلاحيات" kind="select" [options]="starts()" [disabled]="busy()" [value]="form().copy" (valueChange)="set('copy', $event ?? '')" />
       } @else {
         <p class="role-form__note">يبدأ الدور بلا صلاحيات. نسخ صلاحيات دور آخر يحتاج إلى صلاحيتي تعديل الأدوار وإسناد الصلاحيات.</p>
       }
@@ -91,6 +91,10 @@ const sameName = (a: string, b: string): boolean => a.trim().replace(/\s+/g, ' '
     }
     .role-form__error {
       color: var(--danger);
+    }
+    bdi {
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
   `,
 })

@@ -149,6 +149,7 @@
   --ctl-h-row: 32px;
   --ctl-h-touch: 44px;
   --ctl-h-menu: 40px; // an item of a menu: not a button
+  --row-h: 56px; // a row of a list or a table (`LIST_ROW` in `ui/table` is the same number)
   // The two heights at any width, for a part that has no reason to name its own: 38 and 32, and 44 up to 900px.
   --ctl-h-auto: var(--ctl-h);
   --ctl-h-row-auto: var(--ctl-h-row);

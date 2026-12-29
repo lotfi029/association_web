@@ -4,6 +4,7 @@ import { AmsAttentionList, type AttentionItem } from '@ui/attention-list/attenti
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoadError } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { cairoDateOf, countAr, formatDateOnly } from '@util/date';
 import { safeHttpResource } from '@util/safe-resource';
@@ -16,7 +17,7 @@ import type { ExpiringOverride, PermissionCatalogEntry } from '../models/permiss
  */
 @Component({
   selector: 'app-expiring-exceptions',
-  imports: [AmsAttentionList, AmsButton, AmsDrawer, AmsLoadError, AmsPill],
+  imports: [AmsAttentionList, AmsButton, AmsDrawer, AmsLoadError, AmsOpener, AmsPill],
   templateUrl: './expiring-exceptions.html',
   // The rows look like those of «الصلاحيات الخاصة».
   styleUrls: ['./employee-exceptions.scss', './expiring-exceptions.scss'],

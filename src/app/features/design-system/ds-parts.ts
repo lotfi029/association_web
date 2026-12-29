@@ -108,6 +108,8 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <ams-segmented label="العرض" [options]="segments" [(value)]="segment" />
       <ams-choice-cards label="طريقة الاستلام" [options]="ways" [(value)]="way" />
       <ams-check-list label="أيام التوزيع" [options]="days" [(value)]="chosenDays" />
+      <p>قائمة طويلة في نافذة تظهر كلها والنافذة وحدها تتحرك، وما اخترته يبقى في أسفلها. والخطأ تحتها.</p>
+      <ams-check-list label="الصلاحيات" [options]="powers" [whole]="true" error="اختر صلاحية واحدة على الأقل." [(value)]="chosenPowers" />
       <ams-field label="تاريخ الاستلام" kind="date" [value]="day()" (valueChange)="day.set('' + ($event ?? ''))" />
       <div class="ds-demo__row"><ams-date-range [(from)]="from" [(to)]="to" /></div>
       <ams-supplier-lookup-picker label="المورد" [search]="findSupplier" [(value)]="supplier" />
@@ -252,6 +254,11 @@ export class DsParts {
     { value: 'thu', label: 'الخميس' },
   ];
   protected readonly chosenDays = signal<readonly string[]>(['tue']);
+  protected readonly powers = [
+    { value: 'view', label: 'عرض الأرصدة', note: 'المخزون' },
+    { value: 'reverse', label: 'عكس حركة', note: 'الحسابات', mark: 'حساسة' },
+  ];
+  protected readonly chosenPowers = signal<readonly string[]>([]);
   protected readonly day = signal('2026-12-23');
   protected readonly from = signal('2026-12-01');
   protected readonly to = signal('2026-12-23');

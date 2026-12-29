@@ -1,13 +1,11 @@
 @use '../../../../styles/breakpoints' as bp;
 
+// Two lines, each cut with «…» (`ams-row__name`, `ams-row__sub`).
 .role {
-  display: grid;
-  gap: var(--s1);
   min-width: 0;
 
   a {
     color: var(--heading);
-    font-weight: 700;
     text-decoration: none;
 
     &:hover {
@@ -18,7 +16,6 @@
 
   span {
     color: var(--text-2);
-    font-size: var(--fs-sm);
     font-weight: 400;
   }
 }
@@ -30,4 +27,9 @@
   border-radius: var(--r-input);
   background: var(--accent-bg);
   color: var(--accent-fg);
+
+  // There it moves with the groups, which are spaced already.
+  @include bp.bp-phone {
+    margin: 0;
+  }
 }

@@ -96,8 +96,8 @@ export class EmployeeCreateForm {
   /** What was refused and shows beside no field here. */
   protected readonly formError = signal<string | null>(null);
 
-  protected set(key: keyof CreateFormModel, value: string): void {
-    this.form.update((f) => ({ ...f, [key]: value }));
+  protected set(key: keyof CreateFormModel, value: string | null): void {
+    this.form.update((f) => ({ ...f, [key]: value ?? '' }));
     this.errors.update((e) => ({ ...e, [key]: undefined }));
   }
 

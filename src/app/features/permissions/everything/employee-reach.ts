@@ -3,6 +3,7 @@ import { Component, computed, effect, inject, input, untracked } from '@angular/
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
 import { permissionCountAr } from '@util/permission-modules';
 import { safeHttpResource } from '@util/safe-resource';
 import { type ExceptionRules, exceptionRules } from '../exceptions/exception-rules';
@@ -15,14 +16,14 @@ import type { PermissionCatalogEntry, PermissionMap } from '../models/permission
  */
 @Component({
   selector: 'app-employee-reach',
-  imports: [AmsLoadError, AmsLoading],
+  imports: [AmsLoadError, AmsLoading, AmsOpener],
   template: `
     @if (known()) {
       <div class="reach" data-testid="exceptions-can">
         <span>{{ can() }}</span>
         @if (showAll(); as show) {
           @if (count()) {
-            <button type="button" (click)="show()" data-opens="all" data-testid="exceptions-all">عرضها كلها</button>
+            <ams-opener (click)="show()" data-opens="all" testId="exceptions-all">عرضها كلها</ams-opener>
           }
         }
       </div>

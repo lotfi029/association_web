@@ -1,120 +1,225 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
-import type { DepartmentSummary, EmployeeRef } from '../models/department.model';
+import type { DepartmentSummary } from '../models/department.model';
 import { DepartmentsPage } from './departments-page';
 
-const DEPARTMENT: DepartmentSummary = { id: 'd1', code: 'HR', nameAr: 'الموارد البشرية', managerId: 'm2', managerName: 'منى السيد', isActive: true };
-const CANDIDATES: readonly EmployeeRef[] = [
-  { id: 'm1', name: 'سارة محمود', employeeNumber: '1001' },
-  { id: 'm2', name: 'منى السيد', employeeNumber: '1002' },
-];
-const CANDIDATES_URL = '/api/departments/manager-candidates';
-const SERVER_SAYS = 'لا تملك صلاحية قراءة المرشحين.';
+const DEPARTMENT = { id: 'd1', code: 'ACC', nameAr: 'الحسابات', managerId: null, managerName: null, isActive: true } as DepartmentSummary;
 
-/** What the candidates read answers, one answer per read. */
-type Answer = (request: TestRequest) => void;
-const fails: Answer = (r) => r.flush(null, { status: 500, statusText: 'Server Error' });
-const refuses: Answer = (r) => r.flush({ title: 'Test.Refused', status: 403, detail: SERVER_SAYS }, { status: 403, statusText: 'Forbidden' });
-const arrives: Answer = (r) => r.flush(CANDIDATES);
-
-async function openWindow(first: Answer) {
-  TestBed.configureTestingModule({
-    providers: [
-      provideHttpClient(),
-      provideHttpClientTesting(),
-      provideRouter([]),
-      { provide: PermissionService, useValue: { employeeId: signal('me'), has: () => true } },
-    ],
+describe('DepartmentsPage', () => {
+  beforeEach(() => {
+    window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
   });
-  const fixture = TestBed.createComponent(DepartmentsPage);
-  const root = fixture.nativeElement as HTMLElement;
-  document.body.append(root);
-  const http = TestBed.inject(HttpTestingController);
-  const answers = [first];
-  const settle = async (): Promise<void> => {
-    for (let i = 0; i < 4; i++) {
-      fixture.detectChanges();
-      await new Promise((r) => setTimeout(r));
-      for (const r of http.match((q) => q.method === 'GET')) {
-        if (r.cancelled) continue;
-        if (r.request.url === '/api/departments') r.flush([DEPARTMENT]);
-        else if (r.request.url === CANDIDATES_URL) (answers.shift() ?? arrives)(r);
-        else throw new Error(`an unexpected read: ${r.request.url}`);
+
+  const open = () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: PermissionService, useValue: { employeeId: signal('me'), has: () => true } }],
+    });
+    const fixture = TestBed.createComponent(DepartmentsPage);
+    const el = fixture.nativeElement as HTMLElement;
+    const http = TestBed.inject(HttpTestingController);
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 3; i++) {
+        fixture.detectChanges();
+        await new Promise((r) => setTimeout(r));
       }
-    }
-    fixture.detectChanges();
+      fixture.detectChanges();
+    };
+    const press = (name: string): void => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name)!.click();
+    const read = () => http.expectOne((r) => r.method === 'GET' && r.url === '/api/departments');
+    return { el, http, settle, press, read, text: () => (el.textContent ?? '').replace(/\s+/g, ' ') };
   };
-  const press = async (button: HTMLElement | null | undefined): Promise<void> => {
-    if (!button) throw new Error('the button is not on the screen');
-    button.click();
+
+  it('a failed read says so and is read again, and is not told as an association without departments', async () => {
+    const { settle, press, read, text } = open();
     await settle();
-  };
-  const window = () => root.querySelector<HTMLElement>('[data-testid="department-manager"]');
-  const save = () => window()?.querySelector<HTMLButtonElement>('[data-testid="dialog-save"] button, button[data-testid="dialog-save"]');
-  const retry = () => window()?.querySelector<HTMLButtonElement>('ams-load-error [data-testid="load-retry"] button, ams-load-error button');
-  const puts = () => http.match((q) => q.method === 'PUT');
-
-  await settle();
-  await press([...root.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.trim() === 'تعيين مدير'));
-  return { root, window, save, retry, puts, press, settle };
-}
-
-/** A failed candidates read must never leave «بدون مدير» as the only choice with save on (found in the review of ticket 259). */
-describe('الأقسام: «تعيين مدير» when the candidates fail to load', () => {
-  afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
-    document.body.querySelectorAll('app-departments-page, [ng-version]').forEach((e) => e.remove());
+    read().flush(null, { status: 500, statusText: 'x' });
+    await settle();
+    expect(text()).toContain('تعذّر تحميل القائمة.');
+    expect(text()).not.toContain('لا توجد أقسام.');
+    press('إعادة المحاولة');
+    await settle();
+    read().flush([DEPARTMENT]);
+    await settle();
+    expect(text()).toContain('الحسابات');
+    expect(text()).not.toContain('تعذّر');
   });
 
-  it('shows the failure with «إعادة المحاولة», keeps save off and sends nothing', async () => {
-    const page = await openWindow(fails);
-
-    expect(page.window()?.querySelector('ams-load-error')).not.toBeNull();
-    expect(page.retry()?.textContent?.trim()).toBe('إعادة المحاولة');
-    expect(page.window()?.querySelector('select')).toBeNull();
-    expect(page.window()?.textContent).not.toContain('بدون مدير');
-    expect(page.save()?.disabled).toBe(true);
-
-    await page.press(page.save());
-    expect(page.puts()).toHaveLength(0);
+  it('the cards stay in sight while they are read again after a change', async () => {
+    const { el, http, settle, press, read } = open();
+    await settle();
+    read().flush([DEPARTMENT]);
+    await settle();
+    press('إلغاء التفعيل');
+    http.expectOne((r) => r.url.startsWith('/api/departments/d1')).flush(null);
+    await settle();
+    const again = read();
+    expect(el.querySelectorAll('.org-card')).toHaveLength(1);
+    again.flush([{ ...DEPARTMENT, isActive: false }]);
+    await settle();
+    expect(el.querySelector('.org-card')?.textContent).toContain('غير نشط');
   });
 
-  it('after a retry that succeeds, the current manager is chosen and save sends them', async () => {
-    const page = await openWindow(fails);
-    await page.press(page.retry());
-
-    expect(page.window()?.querySelector('ams-load-error')).toBeNull();
-    expect(page.window()?.querySelector<HTMLSelectElement>('select')?.value).toBe('m2');
-    expect(page.save()?.disabled).toBe(false);
-
-    page.save()?.click();
-    await new Promise((r) => setTimeout(r));
-    const sent = page.puts();
-    expect(sent).toHaveLength(1);
-    expect(sent[0].request.url).toBe('/api/departments/d1/manager');
-    expect(sent[0].request.body).toEqual({ managerId: 'm2' });
-    sent[0].flush(null);
-    await page.settle();
-    expect(page.window()).toBeNull();
+  it('while they are read the page has its shape: the root, the heading, and the loading in the place of the cards', async () => {
+    const { el, settle, read, text } = open();
+    await settle();
+    const root = el.querySelector('.org-root')!;
+    expect(root.textContent).toContain('—');
+    expect(text()).toContain('الأقسام التابعة');
+    expect(el.querySelector('ams-loading')).not.toBeNull();
+    expect(text()).not.toContain('لا توجد أقسام.');
+    read().flush([DEPARTMENT]);
+    await settle();
+    expect(el.querySelector('.org-root')).toBe(root);
+    expect(root.textContent).toContain('1');
+    expect(el.querySelector('ams-loading')).toBeNull();
   });
 
-  it('keeps the current manager chosen even when the candidates do not list them', async () => {
-    const page = await openWindow((r) => r.flush(CANDIDATES.filter((c) => c.id !== DEPARTMENT.managerId)));
+  describe('its windows', () => {
+    const REFUSED = { status: 409, statusText: 'x' };
+    const window_ = (el: HTMLElement): HTMLElement => el.querySelector<HTMLElement>('[role="dialog"]')!;
+    /** What stands under a field. */
+    const under = (el: HTMLElement, label: string): string | undefined =>
+      [...window_(el).querySelectorAll('ams-field')].find((f) => f.querySelector('label')?.textContent === label)!.querySelector('[data-field-error]')?.textContent?.trim();
+    /** What stands at the end of the form, about no field. */
+    const atEnd = (el: HTMLElement): (string | undefined)[] => [...window_(el).querySelectorAll('[role="alert"]')].map((e) => e.textContent?.trim());
+    const type = (el: HTMLElement, label: string, value: string): void => {
+      const input = [...window_(el).querySelectorAll('ams-field')].find((f) => f.querySelector('label')?.textContent === label)!.querySelector('input')!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const ready = async () => {
+      const o = open();
+      await o.settle();
+      o.read().flush([DEPARTMENT]);
+      await o.settle();
+      return o;
+    };
 
-    const select = page.window()?.querySelector<HTMLSelectElement>('select');
-    expect(select?.value).toBe('m2');
-    expect(select?.selectedOptions[0]?.textContent?.trim()).toBe('منى السيد');
-  });
+    it.each([
+      ['قسم جديد', 'POST'],
+      ['تعديل', 'PUT'],
+    ])('«%s» says what is wrong under its field, and at its end only what is about no field', async (button, method) => {
+      const { el, http, settle, press } = await ready();
+      press(button);
+      await settle();
+      type(el, 'الرمز', ' ');
+      type(el, 'الاسم بالعربية', '');
+      press('حفظ');
+      await settle();
+      expect([under(el, 'الرمز'), under(el, 'الاسم بالعربية'), atEnd(el)]).toEqual(['الرمز مطلوب.', 'الاسم بالعربية مطلوب.', []]);
+      // Pressed again with nothing typed right, it is said again.
+      type(el, 'الرمز', '  ');
+      await settle();
+      expect(under(el, 'الرمز')).toBeUndefined();
+      press('حفظ');
+      await settle();
+      expect(under(el, 'الرمز')).toBe('الرمز مطلوب.');
+      http.expectNone((r) => r.method === method);
 
-  it("shows the server's own Arabic sentence for a refusal", async () => {
-    const page = await openWindow(refuses);
+      type(el, 'الرمز', 'FIN');
+      type(el, 'الاسم بالعربية', 'المالية');
+      const refuse = async (title: string): Promise<void> => {
+        press('حفظ');
+        await settle();
+        http.expectOne((r) => r.method === method).flush({ type: 'x', title, status: 409, detail: 'رفض الخادم.' }, REFUSED);
+        await settle();
+      };
+      await refuse('Department.CodeTaken');
+      expect([under(el, 'الرمز'), atEnd(el)]).toEqual(['رمز القسم «FIN» مستخدم بالفعل.', []]);
+      await refuse('Department.SomethingNew');
+      expect([under(el, 'الرمز'), under(el, 'الاسم بالعربية'), atEnd(el)]).toEqual([undefined, undefined, ['رفض الخادم.']]);
+    });
 
-    expect(page.window()?.querySelector('ams-load-error')?.textContent).toContain(SERVER_SAYS);
-    expect(page.save()?.disabled).toBe(true);
+    it('the manager: the shared loading while the people are read, then a refusal under the field', async () => {
+      const { el, http, settle, press } = await ready();
+      press('تعيين مدير');
+      await settle();
+      expect(window_(el).querySelector('ams-loading')).not.toBeNull();
+      http.expectOne('/api/departments/manager-candidates').flush([{ id: 'e1', employeeNumber: 'EMP_0001', name: 'منى السيد' }]);
+      await settle();
+      expect(window_(el).querySelector('ams-loading')).toBeNull();
+      const refuse = async (title: string): Promise<void> => {
+        press('حفظ');
+        await settle();
+        http.expectOne((r) => r.method === 'PUT').flush({ type: 'x', title, status: 409, detail: 'رفض الخادم.' }, REFUSED);
+        await settle();
+      };
+      await refuse('Department.ManagerNotActive');
+      expect([under(el, 'مدير القسم'), atEnd(el)]).toEqual(['المدير المختار ليس موظفاً نشطاً.', []]);
+      await refuse('Department.SomethingNew');
+      expect([under(el, 'مدير القسم'), atEnd(el)]).toEqual([undefined, ['رفض الخادم.']]);
+    });
+
+    describe('the manager, when the people fail to be read', () => {
+      const MANAGED = { ...DEPARTMENT, managerId: 'e2', managerName: 'منى السيد' } as DepartmentSummary;
+      const PEOPLE = [
+        { id: 'e1', employeeNumber: 'EMP_0001', name: 'سارة محمود' },
+        { id: 'e2', employeeNumber: 'EMP_0002', name: 'منى السيد' },
+      ];
+      const CANDIDATES = '/api/departments/manager-candidates';
+      const save = (el: HTMLElement): HTMLButtonElement => [...window_(el).querySelectorAll('button')].find((b) => b.textContent?.trim() === 'حفظ')!;
+      const chosen = (el: HTMLElement): string | undefined => window_(el).querySelector('select')?.selectedOptions[0]?.textContent?.trim();
+      /** The window of a department that has a manager, its people not answered yet. */
+      const opened = async () => {
+        const o = open();
+        await o.settle();
+        o.read().flush([MANAGED]);
+        await o.settle();
+        o.press('تعيين مدير');
+        await o.settle();
+        return o;
+      };
+
+      it('says so with «إعادة المحاولة», offers no «بدون مدير» alone, and saves nothing', async () => {
+        const { el, http, settle } = await opened();
+        http.expectOne(CANDIDATES).flush(null, { status: 500, statusText: 'x' });
+        await settle();
+        expect(window_(el).querySelector('ams-load-error')?.textContent).toContain('تعذّر تحميل قائمة المرشحين.');
+        expect(window_(el).querySelector('ams-load-error button')?.textContent?.trim()).toBe('إعادة المحاولة');
+        expect(window_(el).querySelector('select')).toBeNull();
+        expect(save(el).disabled).toBe(true);
+        save(el).click();
+        await settle();
+        http.expectNone((r) => r.method === 'PUT');
+      });
+
+      it('read again and answered, the current manager is the one chosen and save sends them', async () => {
+        const { el, http, settle, press } = await opened();
+        http.expectOne(CANDIDATES).flush(null, { status: 500, statusText: 'x' });
+        await settle();
+        press('إعادة المحاولة');
+        await settle();
+        expect(save(el).disabled).toBe(true);
+        http.expectOne(CANDIDATES).flush(PEOPLE);
+        await settle();
+        expect(window_(el).querySelector('ams-load-error')).toBeNull();
+        expect(chosen(el)).toBe('منى السيد (EMP_0002)');
+        expect(save(el).disabled).toBe(false);
+        save(el).click();
+        await settle();
+        const put = http.expectOne((r) => r.method === 'PUT');
+        expect([put.request.url, put.request.body]).toEqual(['/api/departments/d1/manager', { managerId: 'e2' }]);
+      });
+
+      it("says the server's own sentence for a refusal", async () => {
+        const { el, http, settle } = await opened();
+        http.expectOne(CANDIDATES).flush({ type: 'x', title: 'Department.SomethingNew', status: 403, detail: 'رفض الخادم.' }, { status: 403, statusText: 'x' });
+        await settle();
+        expect(window_(el).querySelector('ams-load-error')?.textContent).toContain('رفض الخادم.');
+        expect(save(el).disabled).toBe(true);
+      });
+
+      it('a manager the people do not list is still the one chosen', async () => {
+        const { el, http, settle } = await opened();
+        http.expectOne(CANDIDATES).flush(PEOPLE.slice(0, 1));
+        await settle();
+        expect(chosen(el)).toBe('منى السيد');
+      });
+    });
   });
 });

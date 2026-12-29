@@ -137,6 +137,14 @@ interface PagedTableDemoRow {
             </table>
           </ams-list-frame>
           <p class="ds__note">ما يفتح شيئًا داخل جملة أو صف كلمة تُضغط، لا زر: <ams-opener (click)="lastAction.set('سجل الصنف')">سجل الصنف</ams-opener></p>
+          <p class="ds__note">وقد يفتح الصف كله ما فيه: الضغط على أي مكان منه.</p>
+          <ul class="ds__rows"><li class="ds__whole-row"><ams-opener look="name" [wholeRow]="true" hover="أرز مصري" (click)="lastAction.set('أرز مصري')">أرز مصري</ams-opener> <ams-pill variant="success">متوفر</ams-pill></li></ul>
+          <p class="ds__note">قائمة جانبية: السطر المختار ملوّن، وما فيه يظهر بجانبه.</p>
+          <div class="ds__side-list" role="group" aria-label="الأقسام" data-testid="ds-side-list">
+            @for (g of ['بقوليات وحبوب', 'زيوت وسكر']; track g) {
+              <ams-opener look="line" [pressed]="sideGroup() === g" (click)="sideGroup.set(g)"><span class="ds__side-item">{{ g }}</span></ams-opener>
+            }
+          </div>
           <app-ds-rules of="row" />
           <p class="ds__note">وقد تسبق القائمةَ أرقام تصفّيها: الرقم المختار ملوّن، وضغطه ثانيةً يعيد الكل.</p>
           <ams-stat-card label="أصناف ناقصة" [value]="3" caption="تحتاج شراء" [pressed]="figureOn()" (picked)="figureOn.set(!figureOn())" data-testid="ds-figure" />
@@ -504,6 +512,7 @@ export class DesignSystemPage {
     { id: 'a2', icon: 'package', title: 'إذن استلام مسودة', meta: 'بانتظار التأكيد', tag: 'مسودة', tagTone: 'neutral', link: '/design-system' },
   ];
   protected readonly figureOn = signal(true);
+  protected readonly sideGroup = signal('بقوليات وحبوب');
   protected readonly lastAction = signal('');
   protected readonly stepsDemo: readonly StepperStep[] = [
     { label: 'إعداد', state: 'done' },

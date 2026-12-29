@@ -4,27 +4,26 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
-  font-size: 13px;
+  min-height: var(--ctl-h-auto);
+  font-size: var(--fs-sm);
   color: var(--text-2);
   cursor: pointer;
 }
 
-.loading {
-  padding: var(--s8) var(--s5);
-  text-align: center;
-  color: var(--text-3);
-  font-size: 14px;
+// While the people are read it takes the room of the field: its name's line and its box.
+.manager-field {
+  min-height: calc(var(--s5) + var(--ctl-h-auto));
 }
 
 .inline-error {
-  margin: var(--s3) 0 0;
-  font-size: 13px;
+  margin: 0;
+  font-size: var(--fs-sm);
   color: var(--danger);
 }
 
 .warning-note {
   margin: var(--s3) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--warning);
   line-height: 1.6;
 }
@@ -38,6 +37,7 @@
 // D3 (artboard HrOrg): the root card, then one card per department.
 .org-root {
   display: flex;
+  flex-direction: row; // `.panel` is a column
   align-items: center;
   gap: var(--s4);
 
@@ -55,8 +55,8 @@
 
 .org-icon {
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: var(--s7);
+  height: var(--s7);
   border-radius: var(--r-btn);
   display: grid;
   place-items: center;
@@ -114,16 +114,21 @@
     border-top: 1px solid var(--border);
   }
 
+  &__link {
+    margin-inline-start: auto;
+  }
+
+  // Cards beside each other are as high as the highest: their buttons end on one line.
   &__foot {
     display: flex;
-    justify-content: flex-end;
     gap: var(--s2);
+    margin-top: auto;
   }
 }
 
 .org-avatar {
-  width: 28px;
-  height: 28px;
+  width: var(--s6);
+  height: var(--s6);
   border-radius: var(--r-pill);
   display: grid;
   place-items: center;
@@ -131,21 +136,6 @@
   color: var(--accent-fg);
   font-size: var(--fs-label);
   font-weight: 700;
-}
-
-.linkbtn {
-  border: 0;
-  background: transparent;
-  color: var(--accent-fg);
-  font: inherit;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-  padding: 0;
-  margin-inline-start: auto;
-
-  &:hover {
-    text-decoration: underline;
-  }
 }
 
 .drawer-form {

@@ -105,6 +105,19 @@
     }
   }
 
+  // Nothing scrolls here: what is around it does (`whole`).
+  &--whole &__list {
+    max-height: none;
+    overflow: clip; // its corners stay round
+  }
+
+  &--whole &__hint {
+    position: sticky;
+    bottom: calc(-1 * var(--page-end, 0px));
+    padding-block: var(--s2);
+    background: var(--surface);
+  }
+
   &__text {
     flex: 1;
     display: grid;

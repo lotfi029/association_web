@@ -7,6 +7,7 @@ import { RoleWrites } from '@data/hr/role-writes';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -32,8 +33,8 @@ const LISTS: readonly { readonly key: RoleList; readonly label: string; readonly
 /** The counts and the kind have a width, so the groups' tables line up. */
 const COLUMNS: readonly TableColumn[] = [
   { key: 'role', label: 'الدور', stackRole: 'main' },
-  { key: 'members', label: 'الأعضاء', numeric: true, width: 120 },
-  { key: 'permissions', label: 'الصلاحيات', numeric: true, width: 120 },
+  { key: 'members', label: 'الأعضاء', numeric: true, width: 120, drops: 2 },
+  { key: 'permissions', label: 'الصلاحيات', numeric: true, width: 120, drops: 1 },
   { key: 'kind', label: 'النوع', stackRole: 'end', width: 200 },
 ];
 
@@ -45,7 +46,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-roles-list-page',
-  imports: [RouterLink, AmsButton, AmsCard, AmsCellTemplateDirective, AmsListFrame, AmsPill, AmsQuickCreate, AmsTable, RoleForm, RoleRecord],
+  imports: [RouterLink, AmsButton, AmsCard, AmsCellTemplateDirective, AmsListFrame, AmsPageFrame, AmsPill, AmsQuickCreate, AmsTable, RoleForm, RoleRecord],
   templateUrl: './roles-list.html',
   styleUrl: './roles-list.scss',
 })

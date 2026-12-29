@@ -4,7 +4,7 @@ import { map, type Observable } from 'rxjs';
 import { totalCount } from '@util/server-paging';
 
 /**
- * The sponsors' reads for «الكفلاء والمتبرعون» - SPN `GET /api/spn/sponsors` (+ `/facets`, `/{id}`) and Kitchen's
+ * The sponsors' reads for «الكفلاء» - SPN `GET /api/spn/sponsors` (+ `/facets`, `/{id}`) and Kitchen's
  * `GET /api/kitchen/reports/sponsors/{id}` (KW0). The list is gated `Inventory.Suppliers.View` OR
  * `Beneficiaries.Sponsorships.View`; without the latter every money field is null and the `money` facet group is absent
  * (decided on the server, never in the web). One data path - no `/api/suppliers` fallback.
@@ -66,9 +66,15 @@ export interface SponsorListItem {
   readonly liveNeedsForSponsor?: number;
 }
 
+type Counts<TValue extends string = string> = Readonly<Record<TValue, number>>;
+/** `money` comes only with `Beneficiaries.Sponsorships.View`, `kitchen` only with a Kitchen view. */
 export interface SponsorFacets {
   readonly total: number;
-  readonly facets: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly facets: Readonly<Record<string, Counts>> & {
+    readonly active?: Counts<'active' | 'inactive'>;
+    readonly money?: Counts<'late' | 'dueThisMonth' | 'advance'>;
+    readonly kitchen?: Counts<'yes'>;
+  };
 }
 
 /** KW0 (API AF-K1) - `Kitchen.Contracts` `SponsorKitchenSummary`, re-declared here (a `data` module never imports another

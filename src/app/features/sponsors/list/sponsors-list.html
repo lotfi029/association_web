@@ -6,9 +6,8 @@
   searchPlaceholder="ابحث بالاسم أو الهاتف أو مسؤول التواصل"
   [search]="searchText()"
   [hasFilters]="true"
-  [filtersChosen]="otherChosen()"
-  [lists]="quickChips()"
-  listsLabel="الحالة"
+  [filtersChosen]="filtersCount()"
+  [lists]="readyLists()"
   [loading]="loading()"
   [failed]="failed()"
   [rowCount]="items().length"
@@ -16,24 +15,23 @@
   [emptyTitle]="emptyText()"
   (searchTyped)="typed($event)"
   (filtersOpened)="filtersOpen.set(true)"
-  (listPicked)="pickChip($event)"
+  (listPicked)="pickReady($event)"
   (retried)="reload()"
   (fitRows)="paging.fitTo($event)"
 >
-  <span listSummary data-testid="sponsors-count"><span dir="ltr">{{ loading() && !items().length ? '—' : total() }}</span> كافل</span>
+  <span listSummary data-testid="sponsors-count"><span dir="ltr">{{ loading() && !items().length ? '—' : total() }}</span> كفيل</span>
   @if (canCreate()) {
-    <ams-button listCreate variant="primary" (click)="dialogOpen.set(true)" data-testid="sponsor-create-open">إضافة كافل</ams-button>
+    <ams-button listCreate variant="primary" (click)="dialogOpen.set(true)" data-testid="sponsor-create-open">كفيل جديد</ams-button>
   }
-  <ams-kpi-row listFigures class="figures" [items]="kpis()" label="مؤشرات الكفلاء" data-testid="sponsors-kpis" />
-  @if (otherChosen() > 0) {
+  @if (filtersCount() > 0) {
     <div class="chosen" listChosen>
-      <ams-facet-chips [groups]="chipGroups()" [selected]="selection()" (selectedChange)="setSelection($event)" />
+      <ams-facet-chips [groups]="groups()" [selected]="ownSelection()" (selectedChange)="setOwn($event)" />
     </div>
   }
 
     <ams-paged-table
       data-testid="sponsors-table"
-      label="الكفلاء والمتبرعون"
+      [label]="T.sponsors"
       [asList]="true"
       [stack]="true"
       [customizable]="false"
@@ -47,23 +45,14 @@
       (pageChanged)="paging.changed($event)"
       [rowId]="rowId"
       [cellText]="cellText"
-      (rowClicked)="open($event.id)"
+      (rowClicked)="open.show($event.id)"
     >
       <ng-template amsCellTemplate="sponsor" let-row>
-        <span class="who">
-          <span class="who__avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
-          <span class="who__text">
-            <b class="ams-row__name" [title]="row.nameAr">{{ row.nameAr }}</b>
-            <span class="ams-row__sub">{{ typeLabel(row.supplierType) }}@if (row.contactPerson) { · {{ row.contactPerson }} }@if (row.sponsorsKitchen) { · يرعى المطبخ }</span>
-          </span>
-        </span>
+        <span class="ams-row__name" [title]="row.nameAr">{{ row.nameAr }}</span>
+        <span class="ams-row__sub">{{ typeLabel(row.supplierType) }}@if (row.contactPerson) { · {{ row.contactPerson }} }</span>
       </ng-template>
       <ng-template amsCellTemplate="status" let-row>
-        @if (row.isLate) {
-          <ams-pill variant="danger" [attr.data-testid]="'sponsor-late-' + row.id">متأخر</ams-pill>
-        } @else {
-          <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
-        }
+        <ams-pill [variant]="state(row).variant">{{ state(row).label }}</ams-pill>
       </ng-template>
       <ng-template amsCellTemplate="contact" let-row>
         <ams-contact-links [phone]="row.phone" [email]="row.email" [name]="row.nameAr" [compact]="true" />
@@ -84,4 +73,7 @@
   </span>
 </ams-dialog>
 
-<app-sponsor-dialog [(open)]="dialogOpen" (saved)="onSaved($event)" />
+<app-sponsor-window [sponsorId]="open.id()" [row]="openRow()" (closed)="open.close()" />
+@if (canCreate()) {
+  <app-sponsor-dialog [(open)]="dialogOpen" (saved)="onSaved($event)" />
+}

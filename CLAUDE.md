@@ -63,7 +63,7 @@ Before you push, run `npm run check` (Git Bash on Windows): every check that CI 
     (`profile/profile-text.ts`). The eleven old tabs are sections of these five and each old address (`/money`,
     `/lendings`, `/history`, …) still opens its section, so link to a section by its id. A new section joins one of the
     five; never add a sixth tab. «احتياج جديد» asks with `?new=need`, a restructure window with `?restructure=`.
-  - BRD menu: four pages - «الأسر», «الاحتياجات», «الكفالات» (the sponsors are its tab `people`), «الإعدادات». The waiting list is a ready list
+  - BRD menu (owner 2026-12-29): five pages - «الأسر», «الاحتياجات», «الكفالات», «الكفلاء» (`/sponsors`), «الإعدادات». The waiting list is a ready list
     of «الأسر» (`?f.onWaitingList=yes`). What a family waits for is said in one place: `familyWaits` (`family/family-now.ts`).
   - BRD: the needs page (`/beneficiaries/needs`) is three groups by whose turn a need is («جاهزة للتنفيذ», «ينقصها شيء
     منك», «عند غيرك»), 20 rows each with «عرض المزيد», and «عرض ما انتهى» (`?done=1`). It has a search and no other

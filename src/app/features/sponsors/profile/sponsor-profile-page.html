@@ -14,11 +14,11 @@
       }
     </span>
   }
-  @if (shown() && canManage()) {
-    <ams-button recordMain variant="primary" (click)="newSponsorship()" data-testid="sponsor-new-sponsorship">كفالة جديدة</ams-button>
+  @if (shown() && actions.canSponsor()) {
+    <ams-button recordMain variant="primary" (click)="actions.newSponsorship(id())" data-testid="sponsor-new-sponsorship">كفالة جديدة</ams-button>
   }
-  @if (shown() && canPay()) {
-    <ams-button recordActions variant="secondary" (click)="recordPayment()" data-testid="sponsor-pay">تسجيل دفعة</ams-button>
+  @if (shown() && actions.canPay()) {
+    <ams-button recordActions variant="secondary" (click)="actions.recordPayment(id())" data-testid="sponsor-pay">تسجيل دفعة</ams-button>
   }
   @if (shown() && canEdit()) {
     <ams-button recordActions variant="secondary" (click)="openEdit()" data-testid="sponsor-edit">تعديل</ams-button>

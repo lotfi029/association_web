@@ -29,7 +29,7 @@ const WINDOWS = [
   ['need-category', '/beneficiaries/settings/tree', id('need-add-root')],
   ['sponsor-create', '/sponsors', id('sponsor-create-open')],
   ['sponsors-filters', '/sponsors', id('filters-open')],
-  ['sponsor-create-tab', '/sponsorships?tab=people', id('sponsor-create-open')],
+  ['sponsor-create-old', '/sponsorships?tab=people', id('sponsor-create-open')],
   ['spn-need', '/sponsorships?tab=needs', id('spn-need-new')],
   ['spn-sponsorship', '/sponsorships?tab=sponsorships', id('spn-sponsorship-new')],
   ['spn-payment', '/sponsorships?tab=payments', id('spn-payment-new')],
@@ -68,7 +68,36 @@ async function walk(device, viewport) {
     }
   }
 }
-await Promise.all([walk('desk', { width: 1440, height: 900 }), walk('phone', { width: 390, height: 844 })]);
+
+/** A sponsor beside their list: the window at the side with its own address, its page, and the focus back on the row. */
+async function sponsorWindow() {
+  const { page } = await login(browser, 'Admin', { viewport: { width: 1440, height: 900 } });
+  const win = page.locator(id('drawer-window'));
+  const row = page.locator(`${id('sponsors-table')} tbody tr[data-row-id]`).first();
+  const at = () => new URL(page.url());
+  try {
+    await visit(page, '/sponsors');
+    await row.waitFor({ timeout: 10000 });
+    const sponsor = await row.getAttribute('data-row-id');
+    await row.click();
+    await win.locator(id('sponsor-window')).waitFor({ timeout: 8000 });
+    await page.waitForTimeout(500);
+    const box = await win.boundingBox();
+    proof.check('a sponsor row opens the window at the side, with ?open=', box.x <= 24 && at().pathname === '/sponsors' && at().searchParams.get('open') === sponsor, JSON.stringify({ box, url: page.url() }));
+    await page.keyboard.press('Escape');
+    await win.waitFor({ state: 'detached', timeout: 5000 });
+    const focused = await page.evaluate(() => document.activeElement?.closest('[data-row-id]')?.getAttribute('data-row-id') ?? null);
+    proof.check('Escape closes it, and the focus is on the row again', !at().searchParams.has('open') && focused === sponsor, JSON.stringify({ focused, url: page.url() }));
+    await row.click();
+    await win.locator(id('drawer-page-link')).click();
+    await page.waitForURL((u) => u.pathname === `/sponsors/${sponsor}`, { timeout: 10000 });
+    await win.waitFor({ state: 'detached', timeout: 5000 });
+    proof.check('«فتح كصفحة» opens the page of the sponsor', at().pathname === `/sponsors/${sponsor}` && (await win.count()) === 0, page.url());
+  } catch (e) {
+    proof.check('a sponsor beside their list', false, String(e).split('\n')[0]);
+  }
+}
+await Promise.all([sponsorWindow(), walk('desk', { width: 1440, height: 900 }), walk('phone', { width: 390, height: 844 })]);
 await browser.close();
 log(proof.failures.length ? `FAILED (${proof.failures.length})\n${proof.failures.join('\n')}` : `brd: all checks passed (${proof.rows.length} rows)`);
 process.exit(proof.failures.length ? 1 : 0);

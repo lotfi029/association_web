@@ -43,6 +43,8 @@ export interface PageFrameHost {
   /** What stands at the end of the title's row; its main button's place has the class `ams-main`. */
   readonly ends: WritableSignal<TemplateRef<unknown> | null>;
   readonly tabs: WritableSignal<TemplateRef<unknown> | null>;
+  /** What a record asks for now, above its tabs. It moves with the content where the figures do. */
+  readonly lead: WritableSignal<TemplateRef<unknown> | null>;
   /** What the page around shows at the end of the title's row, for a list that shows the title itself. */
   readonly aside: Signal<TemplateRef<unknown> | undefined>;
   /** A list that shows the title itself puts `aside` in its row. */
@@ -104,7 +106,7 @@ export function frameLayout(room: number, figures: number, phone: boolean, was: 
   selector: 'ams-page-frame',
   imports: [NgTemplateOutlet],
   template: `
-    <ng-template #figures><div class="ams-frame__figures"><ng-content select="[frameFigures]" /></div></ng-template>
+    <ng-template #figures><div class="ams-frame__figures"><ng-content select="[frameFigures]" />@if (lead(); as part) {<ng-container [ngTemplateOutlet]="part" />}</div></ng-template>
 
     <div class="ams-frame__top">
       <div class="ams-frame__title">
@@ -172,6 +174,7 @@ export class AmsPageFrame implements PageFrameHost {
   readonly top = signal<TemplateRef<unknown> | null>(null);
   readonly ends = signal<TemplateRef<unknown> | null>(null);
   readonly tabs = signal<TemplateRef<unknown> | null>(null);
+  readonly lead = signal<TemplateRef<unknown> | null>(null);
   readonly aside = computed(() => this.around?.aside());
   readonly asideTaken = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

@@ -19,7 +19,7 @@ const MEANINGS: Record<EmploymentStatus, string> = {
   imports: [AmsChoiceCards, AmsField],
   template: `
     <p class="step-now">الحالة الآن: <strong>{{ now() }}</strong></p>
-    <ams-choice-cards label="الحالة الجديدة" [options]="options()" [value]="to()" (valueChange)="choose($any($event))" />
+    <ams-choice-cards label="الحالة الجديدة" [options]="options()" [value]="to()" (valueChange)="choose($event)" />
     @if (to() === 'Terminated') {
       <ams-field label="تاريخ انتهاء الخدمة" kind="date" [minDate]="person().hireDate" [value]="endDate()" (valueChange)="endDate.set($event)" data-testid="emp-end-date" />
     }
@@ -43,9 +43,9 @@ export class EmployeeStatusStep extends EmployeeStep {
   readonly saveLabel = computed(() => (this.to() === 'Terminated' ? 'إنهاء الخدمة' : 'حفظ الحالة'));
   override readonly danger = computed(() => this.to() === 'Terminated');
 
-  protected choose(status: EmploymentStatus): void {
+  protected choose(status: string): void {
     this.error.set(null);
-    this.to.set(status);
+    this.to.set(status as EmploymentStatus);
   }
 
   save(): void {

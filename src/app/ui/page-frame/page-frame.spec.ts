@@ -70,6 +70,7 @@ describe('AmsPageFrame', () => {
             <div amsDrawerPage>
               <ams-record-top heading="دفعة" backLabel="الدفعات" backLink="/"><button recordMain type="button" id="main">صرف</button></ams-record-top>
               <ams-drawer sizeKey="x" [open]="true" [tabs]="[{ id: 'a', label: 'أ' }, { id: 'b', label: 'ب' }]" activeTabId="a">
+                <p amsDrawerLead id="lead">المطلوب الآن</p>
                 <p id="content">المحتوى</p>
                 <button amsDrawerFoot type="button" id="foot">تعديل</button>
               </ams-drawer>
@@ -88,9 +89,11 @@ describe('AmsPageFrame', () => {
     const inTop = () => ['h1', '#main', '[role="tablist"]', '#foot', '#content'].map((q) => !!el.querySelector(`.ams-frame__top ${q}`));
     expect(inTop()).toEqual([true, true, true, true, false]);
     expect(el.querySelectorAll('h1, #main, [role="tablist"], #foot').length).toBe(4);
+    // What the record asks for now is above its tabs, as in its window.
+    expect([...el.querySelectorAll('.ams-frame__top :is(#lead, [role="tablist"])')].map((e) => e.id || 'tabs')).toEqual(['lead', 'tabs']);
     fixture.componentInstance.shown.set(false);
     fixture.detectChanges();
-    expect(el.querySelector('h1, #main, [role="tablist"], #foot')).toBeNull();
+    expect(el.querySelector('h1, #main, #lead, [role="tablist"], #foot')).toBeNull();
   });
 
   it('a list inside counts its rows by its own box, not by the window', () => {

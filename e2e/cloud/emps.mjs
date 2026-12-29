@@ -53,7 +53,8 @@ async function walk(s, role, view) {
     check(`the main button of ${label} is at the bottom, across the screen`, main.y > 844 - 160 && main.width > 330, JSON.stringify(main));
   };
 
-  await visit(pg, '/employees');
+  // The list shows as many rows as the window holds; this proof compares 20.
+  await visit(pg, '/employees?pageSize=20');
   await pg.locator(first).first().waitFor();
   await settled(pg);
 
@@ -135,7 +136,7 @@ async function walk(s, role, view) {
   if (!phone && role === 'Admin') await proof.sweep(s, 'employees', { table: '[data-testid="employees-table"]' });
 
   await pg.locator(first).first().click({ position: { x: 4, y: 4 } });
-  await pg.waitForURL(/\/employees\?open=[0-9a-f-]{36}$/);
+  await pg.waitForURL(/\/employees\?pageSize=20&open=[0-9a-f-]{36}$/);
   await pg.locator('[data-testid="drawer-window"] [data-testid="employee-record"]').waitFor();
   await settled(pg);
   check('a row opens the person at the side', true);

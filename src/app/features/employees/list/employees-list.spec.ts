@@ -62,7 +62,8 @@ async function open(held: readonly string[], { url = '/employees', rows = ROWS, 
   const harness = await RouterTestingHarness.create(url);
   const http = TestBed.inject(HttpTestingController);
   const el = harness.routeNativeElement!.parentElement!;
-  /** Every list read sent so far, as its query; the counts (a page of one) are answered and left out. */
+  /** Every list read sent so far, as its query; the counts (a page of one) are answered and left out. No window can be measured here, so the
+   * list that fits it reads the fewest rows, five. */
   const lists: string[] = [];
   const settle = async (answer = rows): Promise<void> => {
     for (let i = 0; i < 4; i++) {
@@ -133,13 +134,13 @@ describe('EmployeesListPage', () => {
     ]) {
       press(name);
       await settle();
-      expect(lists.at(-1)).toBe(`page=0&pageSize=20&${query}`);
+      expect(lists.at(-1)).toBe(`page=0&pageSize=5&${query}`);
       expect(figure(el, name).getAttribute('aria-pressed')).toBe('true');
       expect(el.querySelectorAll('ams-stat-card [aria-pressed="true"]')).toHaveLength(1);
     }
     press('موقوفون');
     await settle();
-    expect(lists.at(-1)).toBe('page=0&pageSize=20');
+    expect(lists.at(-1)).toBe('page=0&pageSize=5');
     expect(el.querySelector('[data-testid="facet-chips"]')).toBeNull();
   });
 
@@ -148,7 +149,7 @@ describe('EmployeesListPage', () => {
     expect(listed(el)).toEqual(['كل الأقسام 12', 'الموارد البشرية 7', 'المالية 0']);
     press('المالية');
     await settle();
-    expect(lists.at(-1)).toBe('page=0&pageSize=20&departmentId=d2');
+    expect(lists.at(-1)).toBe('page=0&pageSize=5&departmentId=d2');
     expect(el.querySelector('.ams-list__pick.is-on')?.textContent).toContain('المالية');
   });
 
@@ -174,11 +175,11 @@ describe('EmployeesListPage', () => {
     choose('الدخول للنظام', 'false');
     press('تطبيق');
     await settle();
-    expect(lists.at(-1)).toBe('page=0&pageSize=20&status=Inactive&hasSystemAccess=false');
+    expect(lists.at(-1)).toBe('page=0&pageSize=5&status=Inactive&hasSystemAccess=false');
     expect([...el.querySelectorAll('.ams-chip')].map((c) => c.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['الحالة:غير نشط', 'الدخول:بلا دخول']);
     press('إزالة غير نشط');
     await settle();
-    expect(lists.at(-1)).toBe('page=0&pageSize=20&hasSystemAccess=false');
+    expect(lists.at(-1)).toBe('page=0&pageSize=5&hasSystemAccess=false');
   });
 
   it('sends one search when the typing stops; an empty result offers «عرض الكل»', async () => {
@@ -191,11 +192,11 @@ describe('EmployeesListPage', () => {
     await new Promise((r) => setTimeout(r, 350));
     await settle([]);
     expect(lists).toHaveLength(2);
-    expect(lists.at(-1)).toBe('page=0&pageSize=20&searchText=29010');
+    expect(lists.at(-1)).toBe('page=0&pageSize=5&searchText=29010');
     expect(text()).toContain('لا شيء في هذه القائمة');
     press('عرض الكل');
     await settle();
-    expect(lists.at(-1)).toBe('page=0&pageSize=20');
+    expect(lists.at(-1)).toBe('page=0&pageSize=5');
     expect(el.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(box.value).toBe('');
   });
@@ -204,7 +205,7 @@ describe('EmployeesListPage', () => {
     const { el, http, settle, press, text } = await open(HR);
     press('موقوفون');
     TestBed.tick();
-    http.expectOne((q) => q.url === '/api/employees' && q.params.get('pageSize') === '20').flush(null, { status: 500, statusText: 'x' });
+    http.expectOne((q) => q.url === '/api/employees' && q.params.get('pageSize') === '5').flush(null, { status: 500, statusText: 'x' });
     await settle();
     expect(text()).toContain('تعذّر تحميل قائمة الموظفين.');
     press('إعادة المحاولة');
@@ -352,7 +353,8 @@ describe('EmployeesListPage', () => {
       expect(need(el, 2)).toEqual({ says: '', button: null, refused: '' });
       // What was refused is still said.
       expect(need(el).refused).toBe('رفض الخادم.');
-      expect(TestBed.inject(ToastBus).messages().map((m) => m.text)).toEqual(['فُك قفل حساب موظف رقم 2.']);
+      // The row cuts a long refusal on one line, so it is said whole once, with whose it is.
+      expect(TestBed.inject(ToastBus).messages().map((m) => [m.text, m.kind])).toEqual([['موظف رقم 1: رفض الخادم.', 'danger'], ['فُك قفل حساب موظف رقم 2.', 'success']]);
     });
 
     it('«إسناد دور» opens the person at the step of the role, «عرض» at «الصلاحيات الخاصة», and the row itself at the file', async () => {

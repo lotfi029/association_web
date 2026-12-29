@@ -42,7 +42,7 @@
     grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
     align-items: center;
     gap: var(--s3);
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
     padding-block: var(--s1);
     border-top: 1px solid var(--border);
   }
@@ -59,27 +59,6 @@
     margin: 0;
     color: var(--text);
     overflow-wrap: anywhere;
-  }
-}
-
-.rec-link {
-  flex: none;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-
-  &:hover {
-    color: var(--accent-h);
-  }
-
-  @include bp.bp-phone {
-    min-width: 44px;
-    min-height: 44px;
   }
 }
 
@@ -170,26 +149,8 @@
   }
 }
 
-.rec-x {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: var(--r-btn);
-  background: transparent;
+.rec-x ams-icon {
   color: var(--danger);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--danger-bg);
-  }
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.5;
-  }
 }
 
 .rec-why {

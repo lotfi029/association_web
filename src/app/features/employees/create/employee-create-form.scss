@@ -28,7 +28,7 @@
 
   &__error {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--fs-sm);
     color: var(--danger);
     background: var(--danger-bg);
     border: 1px solid var(--danger-bd);

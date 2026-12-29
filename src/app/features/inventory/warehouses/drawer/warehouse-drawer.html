@@ -1,92 +1,72 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="warehouse" [open]="warehouseId() !== null" [title]="detail()?.nameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="onClose()">
-  @if (!detail()) {
-    <div class="drawer-loading">جارٍ التحميل…</div>
-  } @else if (detail(); as d) {
-    @switch (activeTabId()) {
-      @case ('info') {
-        <div class="tab-info">
-          @if (!editingInfo()) {
-            <dl class="deflist">
-              <dt>الكود</dt>
-              <dd>{{ d.code }}</dd>
-              <dt>الاسم</dt>
-              <dd>{{ d.nameAr }}</dd>
-              <dt>النوع</dt>
-              <dd>{{ warehouseTypeLabel(d.warehouseType) }}</dd>
-              <dt>الفئة</dt>
-              <dd>
-                {{ d.categoryNameAr || '—' }}
-                @if (d.outsideMainStock) {
-                  <ams-pill variant="info">خارج المخزون الرئيسي</ams-pill>
-                }
-              </dd>
-              <dt>العنوان</dt>
-              <dd>{{ d.address || '—' }}</dd>
-              <dt>ملاحظات</dt>
-              <dd>{{ d.notes || '—' }}</dd>
-              <dt>الحالة</dt>
-              <dd><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
-              <dt>التحويلات الواردة</dt>
-              <dd data-testid="warehouse-require-receiving">
-                @if (requireReceivingSet() !== null) {
-                  {{ requireReceivingSet() ? 'تنتظر تأكيد الاستلام في المخزن' : 'تُضاف عند الترحيل مباشرة' }}
-                } @else {
-                  <span class="hint">اختر طريقة استلام التحويلات الواردة إلى هذا المخزن.</span>
-                }
-                @if (permissions.has(InventoryPermissions.Warehouses.Update)) {
-                  <span class="receiving-actions">
-                    <ams-button size="sm" variant="secondary" [disabled]="savingReceiving() || requireReceivingSet() === true" (click)="setRequireReceiving(true)">
-                      تتطلب تأكيد الاستلام
-                    </ams-button>
-                    <ams-button size="sm" variant="ghost" [disabled]="savingReceiving() || requireReceivingSet() === false" (click)="setRequireReceiving(false)">
-                      تُضاف مباشرة
-                    </ams-button>
-                  </span>
-                }
-              </dd>
-            </dl>
-            <div class="form-actions">
-              @if (permissions.has(InventoryPermissions.Warehouses.Update)) {
-                <ams-button variant="secondary" size="sm" (click)="startEditInfo()">تعديل</ams-button>
-              }
-              @if (permissions.has(InventoryPermissions.Warehouses.ChangeStatus)) {
-                <ams-button variant="ghost" size="sm" [disabled]="togglingActive()" (click)="toggleActive()">
-                  {{ d.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
-                </ams-button>
+<ams-drawer [pageLink]="pageLink()" sizeKey="warehouse" [open]="warehouseId() !== null" [title]="warehouse()?.nameAr ?? ''" (closed)="close()">
+  @if (warehouse(); as w) {
+    <div amsDrawerFoot class="acts">
+      @if (editing()) {
+        <ams-button variant="primary" [disabled]="saving()" (click)="save()">حفظ</ams-button>
+        <ams-button variant="ghost" [disabled]="saving()" (click)="editing.set(false)">إلغاء</ams-button>
+      } @else {
+        @if (canEdit()) {
+          <ams-button variant="secondary" (click)="startEdit()">تعديل</ams-button>
+        }
+        @if (permissions.has(InventoryPermissions.Warehouses.ChangeStatus)) {
+          <ams-button variant="ghost" [disabled]="togglingActive()" (click)="toggleActive()">{{ w.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
+        }
+      }
+    </div>
+  }
+  @if (warehouse(); as w) {
+    @if (editing()) {
+      <div class="formgrid">
+        <ams-field label="الكود" [value]="w.code" [disabled]="true" hint="يُولَّد تلقائيًا ولا يتغير." />
+        <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="patch({ nameAr: $event ?? '' })" />
+        <ams-field label="النوع" kind="select" [options]="warehouseTypeOptions" [value]="form().warehouseType" (valueChange)="patch({ warehouseType: $event })" />
+        <ams-field label="الفئة" kind="select" [options]="categoryOptions()" [value]="form().categoryId" (valueChange)="patch({ categoryId: $event ?? '' })" />
+        <ams-field label="العنوان" [optional]="true" [value]="form().address" (valueChange)="patch({ address: $event ?? '' })" />
+        <ams-field label="ملاحظات" [optional]="true" [value]="form().notes" (valueChange)="patch({ notes: $event ?? '' })" />
+      </div>
+      @if (formError(); as msg) {
+        <p class="refusal" role="alert">{{ msg }}</p>
+      }
+    } @else {
+      <dl class="facts">
+        <dt>الكود</dt>
+        <dd><bdi dir="ltr">{{ w.code }}</bdi></dd>
+        <dt>الاسم</dt>
+        <dd>{{ w.nameAr }}</dd>
+        <dt>النوع</dt>
+        <dd>{{ warehouseTypeLabel(w.warehouseType) }}</dd>
+        <dt>الفئة</dt>
+        <dd>
+          {{ w.categoryNameAr || '—' }}
+          @if (w.outsideMainStock) {
+            <ams-pill variant="info">خارج المخزون الرئيسي</ams-pill>
+          }
+        </dd>
+        <dt>العنوان</dt>
+        <dd>{{ w.address || '—' }}</dd>
+        <dt>ملاحظات</dt>
+        <dd>{{ w.notes || '—' }}</dd>
+        <dt>الحالة</dt>
+        <dd><ams-pill [variant]="w.isActive ? 'success' : 'archived'">{{ w.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></dd>
+        <dt id="receiving-label">التحويلات الواردة</dt>
+        <dd data-testid="warehouse-require-receiving">
+          @if (canEdit()) {
+            <div role="radiogroup" aria-labelledby="receiving-label">
+              @for (way of receivingWays; track way.label) {
+                <label class="check">
+                  <input type="radio" name="warehouse-receiving" [checked]="requireReceiving() === way.value" [disabled]="savingReceiving()" (change)="setRequireReceiving(way.value)" />
+                  {{ way.label }}
+                </label>
               }
             </div>
           } @else {
-            <div class="formgrid">
-              <ams-field label="الكود" [value]="infoForm().code" [disabled]="true" hint="يُولَّد تلقائيًا ولا يتغير." />
-              <ams-field label="الاسم" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-              <ams-field
-                label="النوع"
-                kind="select"
-                [options]="warehouseTypeOptions"
-                [value]="infoForm().warehouseType"
-                (valueChange)="updateInfoField('warehouseType', $any($event))"
-              />
-              <ams-field
-                label="الفئة"
-                kind="select"
-                [options]="categoryOptions()"
-                [value]="infoForm().categoryId"
-                (valueChange)="updateInfoField('categoryId', $any($event) ?? '')"
-              />
-              <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="updateInfoField('address', $any($event))" />
-              <ams-field label="ملاحظات" [value]="infoForm().notes" (valueChange)="updateInfoField('notes', $any($event))" />
-            </div>
-            <p class="hint">يتغير ربط المخزن بمطبخ فقط وهو بلا رصيد وبلا مستندات مفتوحة.</p>
-            @if (infoError(); as msg) {
-              <p class="inline-error">{{ msg }}</p>
-            }
-            <div class="form-actions">
-              <ams-button variant="primary" size="sm" [disabled]="savingInfo()" (click)="saveInfo()">حفظ</ams-button>
-              <ams-button variant="ghost" size="sm" (click)="editingInfo.set(false)">إلغاء</ams-button>
-            </div>
+            {{ receivingText() }}
           }
-        </div>
-      }
+        </dd>
+      </dl>
     }
+  } @else {
+    <ams-loading />
   }
 </ams-drawer>
+<ams-leave-confirm />

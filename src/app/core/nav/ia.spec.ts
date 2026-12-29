@@ -40,7 +40,7 @@ describe('IA (D1)', () => {
       ['retirement', 'التكهين', 'Inventory.Retirement.Request'],
     ]);
     expect(tabs('invsetup')).toEqual([
-      ['warehouses', 'المخازن وأمناؤها', 'Inventory.Warehouses.View'],
+      ['warehouses', 'المخازن', 'Inventory.Warehouses.View'],
       ['categories', 'الفئات', 'Inventory.Warehouses.View'],
       ['groups', 'الأقسام', 'Inventory.Categories.View'],
       ['attributes', 'السمات', 'Inventory.ItemAttributes.View,Inventory.Products.View'],
@@ -279,7 +279,7 @@ describe('IA (D1)', () => {
 /** D2 (design v2): the side-list hubs and the permission catalog (what Home can create: `create-types.spec.ts`). */
 describe('IA (D2)', () => {
   it('lays out Settings as a side list and Reports as a catalog (UIA-R); the modules\' own settings are one section of links (#67)', () => {
-    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['bset', 'ksetup', 'fset', 'settings']);
+    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['invsetup', 'bset', 'ksetup', 'fset', 'settings']);
     // RD2 (A4): the beneficiaries' settings moved out of the main hub into the module; «إعدادات الوحدات» links to them.
     expect(page('settings').tabs.map((t) => [t.id, t.label])).toEqual([
       ['letterhead', 'بيانات الجمعية'],

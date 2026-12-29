@@ -1,183 +1,42 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { Component, inject, viewChild, viewChildren } from '@angular/core';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
-import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
-import { INVENTORY_SETTING_KEYS, InventorySettingItem } from '@data/inventory/models/inventory.model';
-import { ReferenceStore } from '@data/reference/reference-store';
-import { ToastBus } from '@util/toast-bus';
-import { AmsButton } from '@ui/button/button';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
+import type { InventorySettingItem } from '@data/inventory/models/inventory.model';
 import { AmsCard } from '@ui/card/card';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { safeHttpResource } from '@util/safe-resource';
-
-type SettingEditorKind = 'bool' | 'number' | 'warehouse';
-
-const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
-  [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: 'warehouse',
-  [INVENTORY_SETTING_KEYS.RequireDistributionProof]: 'bool',
-  [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: 'number',
-  [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: 'number',
-  [INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit]: 'number',
-  [INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent]: 'number',
-};
+import { InventoryBalanceCheck } from './balance-check';
+import { SETTING_GROUPS } from './inventory-settings';
+import { InventorySettingCard } from './setting-card';
 
 /**
- * W4 (KS-W1 W1/W4, prototype v3.5 `SETAR` + `SETTINGS`): the Arabic name, group and description of each key — the API's
- * own `description` is English, and the raw key is never shown (Arabic-only). A key the server adds later falls back to
- * «إعداد آخر» and no description, never to its Latin text.
+ * The settings of the inventory (`/inventory/setup?tab=settings`, `Inventory.Settings.Manage`; association_docs#247): a card
+ * each kind of work, each with one save button, and the check of the balances for who may see them (`Inventory.Stock.View`).
  */
-const SETTING_TEXT: Record<string, { readonly label: string; readonly group: string; readonly description: string }> = {
-  [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: {
-    label: 'المخزن الافتراضي للاحتياجات',
-    group: 'الاحتياجات',
-    description: 'يبدأ به كل احتياج جديد، ويمكن تغييره في الاحتياج. عند التنفيذ يُكمَّل الناقص من المخازن الأخرى.',
-  },
-  [INVENTORY_SETTING_KEYS.RequireDistributionProof]: {
-    label: 'إلزام إثبات الاستلام',
-    group: 'الصرف',
-    description: 'يمنع تأكيد الصرف للمستفيد قبل رفع إثبات الاستلام.',
-  },
-  [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: {
-    label: 'حد اعتماد التسويات',
-    group: 'التسويات',
-    description: 'إذا تجاوز إجمالي فروق التسوية هذا الحد لا يؤكّدها منشئها بنفسه. صفر = معطّل. الحد الأقصى 1,000,000,000.',
-  },
-  [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: {
-    label: 'دورية فحص الحد الأدنى (دقيقة)',
-    group: 'المهام الآلية',
-    description: 'دورية فحص الأصناف تحت الحد الأدنى، من 0 إلى 10080 دقيقة (أسبوع).',
-  },
-  [INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit]: {
-    label: 'حد اعتماد المادة الإضافية (ج.م.)',
-    group: 'المطبخ',
-    description: 'تحتاج المادة الإضافية اعتماد المدير المالي إذا تجاوزت قيمتها هذا الحد، أو كانت قيمتها غير معروفة.',
-  },
-  [INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent]: {
-    label: 'نسبة اعتماد المادة الإضافية (٪)',
-    group: 'المطبخ',
-    description: 'وتحتاج اعتمادًا أيضًا إذا تجاوزت قيمتها هذه النسبة من تكلفة خامات أمر الإنتاج (من 0 إلى 100).',
-  },
-};
-
-/** W11: the client mirror of `UpdateInventorySetting.cs` for the two extras keys — the API parses an invariant decimal
- * (limit ≥ 0, percent 0–100); the value is sent as that invariant string. Other keys: the server decides. */
-export function settingValueError(key: string, value: string): string | null {
-  const numeric: readonly string[] = [
-    INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit,
-    INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent,
-    INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold,
-    INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes,
-  ];
-  if (!numeric.includes(key)) return null;
-  const v = value.trim();
-  const n = /^\d+(\.\d+)?$/.test(v) ? Number(v) : NaN;
-  if (Number.isNaN(n)) return 'أدخل رقمًا (مثل 300 أو 12.5).';
-  if (key === INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent && n > 100) return 'النسبة من 0 إلى 100.';
-  // INV3: the API's own bounds (`UpdateInventorySetting`), checked first so the row says why.
-  if (key === INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes && (!Number.isInteger(n) || n > 10080)) return 'عدد دقائق صحيح من 0 إلى 10080.';
-  if (n > 1_000_000_000) return 'القيمة أكبر من الحد المسموح (1,000,000,000).';
-  return null;
-}
-
-/** M9 F5/C5/R8: the server stores/returns bools as `"True"`/`"False"` (`InvariantCulture`), so the
- * options — and everything compared against `item.value` — use that exact casing; the displayed
- * labels read "نعم"/"لا" rather than the raw English word. */
-const BOOL_OPTIONS: readonly FieldOption[] = [
-  { value: 'True', label: 'نعم' },
-  { value: 'False', label: 'لا' },
-];
-
-/** M1 — `/inventory/settings` (prototype `vInvSettings`). Edited key-by-key: each row keeps its
- * own pending value and its own save button, matching the server's own `PUT /{key}` per-key
- * contract exactly (there is no bulk-update endpoint). */
 @Component({
   selector: 'app-inventory-settings-page',
-  imports: [AmsButton, AmsCard, AmsField],
+  imports: [AmsCard, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPageFrame, InventoryBalanceCheck, InventorySettingCard],
   templateUrl: './inventory-settings-page.html',
   styleUrl: './inventory-settings-page.scss',
 })
-export class InventorySettingsPage {
-  private readonly api = inject(InventorySettingsApiService);
-  private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
-  protected readonly permissions = inject(PermissionService);
-  protected readonly InventoryPermissions = InventoryPermissions;
-  protected readonly referenceStore = inject(ReferenceStore);
-
+export class InventorySettingsPage implements AsksBeforeLeaving {
+  protected readonly groups = SETTING_GROUPS;
+  protected readonly canCheck = inject(PermissionService).has(InventoryPermissions.Stock.View);
   protected readonly settings = safeHttpResource<readonly InventorySettingItem[]>(() => '/api/inventory/settings');
-  /** Kitchen-group keys last (prototype order: the kitchen setting sits under «المطبخ»). */
-  protected readonly items = computed(() =>
-    [...(this.settings.value() ?? [])].sort((a, b) => Number(a.category === 'Kitchen') - Number(b.category === 'Kitchen')),
-  );
 
-  protected textFor(key: string): { readonly label: string; readonly group: string; readonly description: string } {
-    return SETTING_TEXT[key] ?? { label: 'إعداد آخر', group: '—', description: '' };
+  /** One that is saved: the card shows it without reading them all again. */
+  protected keep(saved: { readonly key: string; readonly value: string }): void {
+    this.settings.value.update((items) => items?.map((i) => (i.key === saved.key ? { ...i, value: saved.value } : i)));
   }
 
-  protected editorKindFor(key: string): SettingEditorKind {
-    return EDITOR_KIND_BY_KEY[key] ?? 'number';
-  }
+  private readonly cards = viewChildren(InventorySettingCard);
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
 
-  protected optionsFor(key: string): readonly FieldOption[] {
-    const kind = this.editorKindFor(key);
-    if (kind === 'bool') return BOOL_OPTIONS;
-    if (kind === 'warehouse') {
-      return [{ value: '(none)', label: 'بدون (الأكثر رصيدًا)' }, ...[...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr }))];
-    }
-    return [];
-  }
-
-  private readonly pendingValues = signal<ReadonlyMap<string, string>>(new Map());
-  protected readonly savingKey = signal<string | null>(null);
-  protected readonly rowError = signal<ReadonlyMap<string, string>>(new Map());
-
-  /** M9 F5/R8: normalizes a bool-kind setting's raw value to the exact `'True'`/`'False'` casing
-   * `BOOL_OPTIONS` uses, comparing case-insensitively — without this, a `<select>` bound to the
-   * server's own literal casing could fail to match either option and show nothing selected. */
-  protected valueFor(item: InventorySettingItem): string {
-    const raw = this.pendingValues().get(item.key) ?? item.value;
-    if (this.editorKindFor(item.key) === 'bool') {
-      return raw.toLowerCase() === 'true' ? 'True' : 'False';
-    }
-    return raw;
-  }
-
-  protected setValue(key: string, value: string): void {
-    const next = new Map(this.pendingValues());
-    next.set(key, value);
-    this.pendingValues.set(next);
-  }
-
-  protected isDirty(item: InventorySettingItem): boolean {
-    const pending = this.pendingValues().get(item.key);
-    return pending !== undefined && pending !== item.value;
-  }
-
-  protected async save(item: InventorySettingItem): Promise<void> {
-    const value = this.valueFor(item);
-    const clientError = settingValueError(item.key, value);
-    if (clientError) {
-      this.rowError.set(new Map(this.rowError()).set(item.key, clientError));
-      return;
-    }
-    this.savingKey.set(item.key);
-    const errors = new Map(this.rowError());
-    errors.delete(item.key);
-    this.rowError.set(errors);
-    try {
-      await firstValueFrom(this.api.update(item.key, value));
-      this.toast.show('تم الحفظ.', 'success');
-      this.settings.reload();
-    } catch (error: unknown) {
-      const message = error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
-      const next = new Map(this.rowError());
-      next.set(item.key, message);
-      this.rowError.set(next);
-    } finally {
-      this.savingKey.set(null);
-    }
+  /** The route's `leaveGuard` asks here, about every card. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.cards().some((c) => c.saving()), changed: this.cards().some((c) => c.changed()) });
   }
 }

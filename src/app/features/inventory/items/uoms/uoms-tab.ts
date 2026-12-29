@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number as formatNumber } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import type { UnitOfMeasureSummary, UomConversionItem } from '@data/inventory/models/item.model';
 import { UomsApiService } from '@data/inventory/uoms-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -13,12 +14,31 @@ import { AmsCard } from '@ui/card/card';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsConversionPair } from '@ui/conversion-pair/conversion-pair';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { UomCreateDialog } from './uom-create-dialog';
+
+const UNITS: readonly TableColumn[] = [
+  { key: 'name', label: 'الوحدة', stackRole: 'main' },
+  { key: 'fractions', label: 'الكسور' },
+  { key: 'order', label: 'الترتيب', numeric: true },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+const CONVERSIONS: readonly TableColumn[] = [
+  { key: 'from', label: 'من الوحدة', stackRole: 'main' },
+  { key: 'factor', label: 'تساوي' },
+  { key: 'to', label: 'إلى الوحدة' },
+  { key: 'reverse', label: 'والعكس' },
+];
+const ACTIONS: TableColumn = { key: 'actions', label: 'إجراءات', stackRole: 'action' };
 
 interface ConversionForm {
   /** null = a new conversion. */
@@ -36,11 +56,28 @@ interface ConversionForm {
  */
 @Component({
   selector: 'app-uoms-tab',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsConversionPair, AmsDialog, AmsField, AmsOrderCell, AmsPill, UomCreateDialog],
+  imports: [
+    AmsButton,
+    AmsCard,
+    AmsCellTemplateDirective,
+    AmsConfirmDialog,
+    AmsConversionPair,
+    AmsDialog,
+    AmsField,
+    AmsLeaveConfirm,
+    AmsListFrame,
+    AmsLoadError,
+    AmsLoading,
+    AmsOrderCell,
+    AmsPageFrame,
+    AmsPill,
+    AmsTable,
+    UomCreateDialog,
+  ],
   templateUrl: './uoms-tab.html',
   styleUrl: './uoms-tab.scss',
 })
-export class UomsTab {
+export class UomsTab implements AsksBeforeLeaving {
   private readonly api = inject(UomsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -48,6 +85,16 @@ export class UomsTab {
   protected readonly permissions = inject(PermissionService);
   protected readonly P = InventoryPermissions;
   protected readonly formatNumber = formatNumber;
+  protected readonly canEdit = computed(() => this.permissions.has(InventoryPermissions.Units.Update));
+  protected readonly unitColumns = computed(() => (this.canEdit() ? [...UNITS, ACTIONS] : UNITS));
+  protected readonly conversionColumns = computed(() => (this.canEdit() ? [...CONVERSIONS, ACTIONS] : CONVERSIONS));
+  protected readonly rowId = (row: { readonly id: string }): string => row.id;
+  protected readonly unitText = (u: UnitOfMeasureSummary, key: string): string => {
+    if (key === 'order') return String(u.sortOrder ?? '—');
+    return key === 'fractions' ? (u.allowsFractions ? 'تقبل الكسور' : 'أعداد صحيحة فقط') : u.nameAr;
+  };
+  protected readonly reverseText = (c: UomConversionItem): string => `1 ${this.unitName(c.toUomId)} = ${formatNumber(this.reverseFactor(c.factor))} ${this.unitName(c.fromUomId)}`;
+  protected readonly conversionText = (c: UomConversionItem): string => this.unitName(c.fromUomId);
 
   protected readonly unitsRes = safeRxResource({ stream: () => this.api.list(true) });
   protected readonly units = computed<readonly UnitOfMeasureSummary[]>(() => this.unitsRes.value() ?? []);
@@ -120,8 +167,15 @@ export class UomsTab {
       .map((u) => ({ value: u.id, label: u.nameAr })),
   );
 
+  private readonly convAsOpened = signal(this.conv());
+  protected readonly convTyped = computed(() => {
+    const [now, then] = [this.conv(), this.convAsOpened()];
+    return now.fromUomId !== then.fromUomId || now.toUomId !== then.toUomId || now.factor !== then.factor;
+  });
+
   protected openConversion(c: UomConversionItem | null): void {
     this.conv.set(c ? { id: c.id, fromUomId: c.fromUomId, toUomId: c.toUomId, factor: c.factor } : { id: null, fromUomId: '', toUomId: '', factor: null });
+    this.convAsOpened.set(this.conv());
     this.convError.set(null);
     this.convOpen.set(true);
   }
@@ -177,6 +231,15 @@ export class UomsTab {
       this.saving.set(false);
       this.deleteOpen.set(false);
     }
+  }
+
+  private readonly unitForm = viewChild.required(UomCreateDialog);
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+
+  /** The route's `leaveGuard` asks here, about the open window. */
+  mayLeave(): boolean | Promise<boolean> {
+    const unit = this.unitForm();
+    return this.leave().mayLeave({ saving: this.saving() || unit.saving(), changed: (this.unitOpen() && unit.typed()) || (this.convOpen() && this.convTyped()) });
   }
 
   protected afterUnitSaved(): void {

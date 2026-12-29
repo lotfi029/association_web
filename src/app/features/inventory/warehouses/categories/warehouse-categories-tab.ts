@@ -1,19 +1,34 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import type { WarehouseCategorySummary } from '@data/inventory/models/inventory.model';
 import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { checkedOf } from '@util/dom';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'name', label: 'الفئة', stackRole: 'main' },
+  { key: 'order', label: 'الترتيب', numeric: true },
+  { key: 'warehouses', label: 'المخازن', numeric: true },
+  { key: 'kind', label: 'النوع' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+const ACTIONS: TableColumn = { key: 'actions', label: 'إجراءات', stackRole: 'action' };
 
 /**
  * PNK: «الفئات» in the inventory's «الإعدادات» — warehouse categories (`/api/inventory/warehouse-categories`, inactive included). A
@@ -22,72 +37,41 @@ import { ToastBus } from '@util/toast-bus';
  */
 @Component({
   selector: 'app-warehouse-categories-tab',
-  imports: [AmsButton, AmsCard, AmsField, AmsOrderCell, AmsPill, AmsQuickCreate],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsField, AmsLeaveConfirm, AmsListFrame, AmsOrderCell, AmsPageFrame, AmsPill, AmsQuickCreate, AmsTable],
   template: `
-    <div class="pagehead">
-      <div>
-        <h1>فئات المخازن</h1>
-        <p>لكل مخزن فئة. الفئة «خارج المخزون الرئيسي» لا تظهر مخازنها في أرصدة المخزون الرئيسي وتقاريره إلا عند اختيارها.</p>
-      </div>
-      @if (canEdit()) {
-        <div class="pagehead__actions">
-          <ams-button variant="primary" data-testid="wcat-new" (click)="openForm(null)">فئة جديدة</ams-button>
-        </div>
-      }
-    </div>
-
-    <ams-card>
-      @if (res.isLoading() && !res.hasValue()) {
-        <p class="note">جارٍ التحميل…</p>
-      } @else if (res.error()) {
-        <p class="note" role="alert">
-          تعذّر تحميل الفئات.
-          <ams-button size="sm" (click)="res.reload()">إعادة المحاولة</ams-button>
-        </p>
-      } @else {
-        <div class="rows">
-          @for (c of rows(); track c.id; let i = $index) {
-            <div class="row" data-testid="wcat-row">
-              <ams-order-cell
-                [order]="c.sortOrder"
-                [index]="i"
-                [count]="rows().length"
-                [canEdit]="canEdit()"
-                [busy]="reordering()"
-                (moved)="move(i, $event)"
-              />
-              <div class="main">
-                <b>{{ c.nameAr }}</b>
-                <span class="code" dir="ltr">{{ c.code || '—' }}</span>
-                @if (c.notes) {
-                  <span class="notes">{{ c.notes }}</span>
-                }
-              </div>
-              <div class="end">
-                <span class="count">{{ c.warehouseCount }} مخزن</span>
-                @if (c.outsideMainStock) {
-                  <ams-pill variant="warning">خارج المخزون الرئيسي</ams-pill>
-                }
-                @if (c.isGeneral) {
-                  <ams-pill variant="info">الفئة العامة</ams-pill>
-                }
-                <ams-pill [variant]="c.isActive ? 'success' : 'archived'">{{ c.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
-                @if (canEdit()) {
-                  <ams-button variant="ghost" size="sm" (click)="openForm(c)">تعديل</ams-button>
-                  @if (!c.isGeneral) {
-                    <ams-button variant="ghost" size="sm" [disabled]="busyId() === c.id" (click)="toggle(c)">
-                      {{ c.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
-                    </ams-button>
-                  }
-                }
-              </div>
-            </div>
-          } @empty {
-            <p class="note">لا توجد فئات.</p>
-          }
-        </div>
-      }
-    </ams-card>
+    <ams-page-frame>
+      <ams-list-frame
+        heading="فئات المخازن"
+        testId="wcat"
+        [loading]="res.isLoading()"
+        [failed]="!!res.error()"
+        [rowCount]="rows().length"
+        errorMessage="تعذّر تحميل الفئات."
+        emptyTitle="لا توجد فئات."
+        (retried)="res.reload()"
+      >
+        <span listSummary>لكل مخزن فئة. الفئة «خارج المخزون الرئيسي» لا تظهر مخازنها في أرصدة المخزون الرئيسي وتقاريره إلا عند اختيارها.</span>
+        @if (canEdit()) {
+          <ams-button listCreate variant="primary" data-testid="wcat-new" (click)="openForm(null)">فئة جديدة</ams-button>
+        }
+        <ams-table label="فئات المخازن" [asList]="true" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="columns()" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
+          <ng-template amsCellTemplate="name" let-c>
+            <span class="ams-row__name" [title]="c.nameAr">{{ c.nameAr }}</span>
+            <span class="ams-row__sub" [title]="c.notes ?? ''"><bdi dir="ltr">{{ c.code || '—' }}</bdi>{{ c.notes ? ' · ' + c.notes : '' }}</span>
+          </ng-template>
+          <ng-template amsCellTemplate="status" let-c>
+            <ams-pill [variant]="c.isActive ? 'success' : 'archived'">{{ c.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
+          </ng-template>
+          <ng-template amsCellTemplate="actions" let-c>
+            <ams-order-cell [showOrder]="false" [order]="c.sortOrder" [index]="rows().indexOf(c)" [count]="rows().length" [canEdit]="true" [busy]="reordering()" (moved)="move(rows().indexOf(c), $event)" />
+            <ams-button variant="ghost" size="sm" (click)="openForm(c)">تعديل</ams-button>
+            @if (!c.isGeneral) {
+              <ams-button variant="ghost" size="sm" [disabled]="busyId() === c.id" (click)="toggle(c)">{{ c.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
+            }
+          </ng-template>
+        </ams-table>
+      </ams-list-frame>
+    </ams-page-frame>
 
     <ams-quick-create
       [title]="editing() ? 'تعديل الفئة' : 'فئة جديدة'"
@@ -95,49 +79,63 @@ import { ToastBus } from '@util/toast-bus';
       [showMore]="false"
       [(open)]="formOpen"
       [busy]="saving()"
+      [dirty]="typed()"
       testId="wcat-form"
       (saved)="save()"
     >
-      <ams-field label="اسم الفئة" [value]="name()" (valueChange)="name.set($any($event) ?? '')" />
-      <label class="check">
-        <input type="checkbox" [checked]="outside()" (change)="outside.set($any($event.target).checked)" />
-        خارج المخزون الرئيسي
-      </label>
-      <ams-field kind="textarea" label="ملاحظات" [value]="notes()" (valueChange)="notes.set($any($event) ?? '')" />
+      <div class="form">
+        <ams-field label="اسم الفئة" [value]="name()" (valueChange)="name.set($event ?? '')" />
+        <label class="check">
+          <input type="checkbox" [checked]="outside()" (change)="outside.set(checkedOf($event))" />
+          خارج المخزون الرئيسي
+        </label>
+        <ams-field kind="textarea" label="ملاحظات" [value]="notes()" (valueChange)="notes.set($event ?? '')" />
+      </div>
       @if (formError(); as e) {
-        <p class="inline-error" role="alert">{{ e }}</p>
+        <p class="refusal" role="alert">{{ e }}</p>
       }
     </ams-quick-create>
+    <ams-leave-confirm />
   `,
-  styles: `
-    .rows { display: grid; gap: 8px; }
-    .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--border); }
-    .row:last-child { border-bottom: 0; }
-    .main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
-    .code, .notes, .count, .note { color: var(--text-2); font-size: 13px; }
-    .end { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .check { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
-    .inline-error { color: var(--danger); margin: 8px 0 0; }
-  `,
+  styleUrl: '../../settings/_section.scss',
 })
-export class WarehouseCategoriesTab {
+export class WarehouseCategoriesTab implements AsksBeforeLeaving {
   private readonly api = inject(WarehousesApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
 
+  protected readonly checkedOf = checkedOf;
   protected readonly canEdit = computed(() => this.permissions.has(InventoryPermissions.Warehouses.Update));
+  protected readonly columns = computed(() => (this.canEdit() ? [...COLUMNS, ACTIONS] : COLUMNS));
 
   protected readonly res = safeRxResource({ stream: () => this.api.categories(true) });
   protected readonly rows = computed<readonly WarehouseCategorySummary[]>(() =>
     [...(this.res.value() ?? [])].sort((a, b) => a.sortOrder - b.sortOrder || a.nameAr.localeCompare(b.nameAr, 'ar')),
   );
+  protected readonly rowId = (c: WarehouseCategorySummary): string => c.id;
+  protected readonly cellText = (c: WarehouseCategorySummary, key: string): string => {
+    switch (key) {
+      case 'order':
+        return String(c.sortOrder);
+      case 'warehouses':
+        return number(c.warehouseCount);
+      case 'kind':
+        return [c.isGeneral ? 'الفئة العامة' : '', c.outsideMainStock ? 'خارج المخزون الرئيسي' : ''].filter(Boolean).join('، ') || '—';
+      default:
+        return c.nameAr;
+    }
+  };
 
   protected readonly formOpen = signal(false);
   protected readonly editing = signal<WarehouseCategorySummary | null>(null);
   protected readonly name = signal('');
   protected readonly outside = signal(false);
   protected readonly notes = signal('');
+  protected readonly typed = computed(() => {
+    const c = this.editing();
+    return this.name() !== (c?.nameAr ?? '') || this.outside() !== (c?.outsideMainStock ?? false) || this.notes() !== (c?.notes ?? '');
+  });
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
   protected readonly busyId = signal<string | null>(null);
@@ -201,7 +199,14 @@ export class WarehouseCategoriesTab {
     }
   }
 
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+
+  /** The route's `leaveGuard` asks here, about the open window. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.saving(), changed: this.formOpen() && this.typed() });
+  }
+
   private text(e: unknown): string {
-    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'حدث خطأ.';
+    return e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'حدث خطأ.';
   }
 }

@@ -1,0 +1,96 @@
+<ams-page-frame>
+  <!-- The types and the rules are two cards that scroll together; each says itself when it loads, fails or is empty. -->
+  <ams-list-frame heading="أنواع الموردين" testId="stype" [ownCards]="true" [rowCount]="1">
+    <span listSummary>الأنواع التي يُختار منها عند إضافة مورد أو كفيل، والقواعد التي تحدد أين يُقبل كل نوع.</span>
+    @if (canEdit()) {
+      <ams-button listCreate variant="primary" data-testid="stype-new" (click)="openForm(null)">نوع جديد</ams-button>
+    }
+
+    <ams-card heading="الأنواع">
+      @if (types.error()) {
+        <ams-load-error [compact]="true" message="تعذّر تحميل الأنواع." (retried)="types.reload()" />
+      } @else if (!types.hasValue()) {
+        <ams-loading />
+      } @else if (rows().length) {
+        <ams-table label="أنواع الموردين" [oneLine]="true" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="columns()" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
+          <ng-template amsCellTemplate="name" let-t>
+            <span class="ams-row__name" [title]="t.nameAr">{{ t.nameAr }}</span>
+            <span class="ams-row__sub ams-row__sub--whole"><bdi dir="ltr">{{ t.code }}</bdi></span>
+          </ng-template>
+          <ng-template amsCellTemplate="status" let-t>
+            <ams-pill [variant]="t.isActive ? 'success' : 'archived'">{{ t.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+          </ng-template>
+          <ng-template amsCellTemplate="actions" let-t>
+            <ams-order-cell [showOrder]="false" [order]="t.sortOrder" [index]="rows().indexOf(t)" [count]="rows().length" [canEdit]="true" [busy]="reordering()" (moved)="move(rows().indexOf(t), $event)" />
+            <ams-button variant="ghost" size="sm" (click)="openForm(t)">تعديل</ams-button>
+            <ams-button variant="ghost" size="sm" [disabled]="busyId() === t.id" (click)="toggle(t)">{{ t.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
+          </ng-template>
+        </ams-table>
+      } @else {
+        <p class="note">لا توجد أنواع.</p>
+      }
+    </ams-card>
+
+    <ams-card heading="قواعد الأنواع" subheading="اختر الأنواع المقبولة في كل مكان. لا بد من نوع واحد على الأقل.">
+      @if (rules.error()) {
+        <ams-load-error [compact]="true" message="تعذّر تحميل القواعد." (retried)="rules.reload()" />
+      } @else if (!rules.hasValue()) {
+        <ams-loading />
+      } @else {
+        <div class="rules">
+          @for (r of ruleRows(); track r.feature) {
+            <fieldset class="rule" data-testid="stype-rule">
+              <legend>{{ r.nameAr }}</legend>
+              <div class="checks">
+                @for (t of activeTypes(); track t.id) {
+                  <label class="check">
+                    <input type="checkbox" [disabled]="!canEdit() || ruleBusy() === r.feature" [checked]="picked(r).has(t.id)" (change)="togglePick(r, t.id, checkedOf($event))" />
+                    {{ t.nameAr }}
+                  </label>
+                }
+              </div>
+              @if (ruleError()?.feature === r.feature) {
+                <p class="refusal" role="alert" data-testid="stype-rule-error">{{ ruleError()!.text }}</p>
+                @if (ruleError()!.numbers.length > 20) {
+                  <ams-button variant="ghost" data-testid="stype-rule-all" (click)="allOpen.set(true)">عرض الكل ({{ ruleError()!.numbers.length }})</ams-button>
+                }
+              }
+              @if (canEdit() && dirty(r)) {
+                <div class="rule__actions">
+                  <ams-button variant="primary" [disabled]="ruleBusy() === r.feature" (click)="saveRule(r)">حفظ</ams-button>
+                  <ams-button variant="ghost" (click)="resetRule(r)">تجاهل</ams-button>
+                </div>
+              }
+            </fieldset>
+          }
+        </div>
+      }
+    </ams-card>
+  </ams-list-frame>
+</ams-page-frame>
+
+<!-- PTY close-out D: every number a SupplierType.RuleInUse refusal names (the message lists the first 20). -->
+<ams-dialog [(open)]="allOpen" title="مستخدَم في" [subtitle]="(ruleError()?.numbers?.length ?? 0) + ' رقمًا'" size="sm" [showSave]="false" cancelLabel="إغلاق" testId="stype-rule-all-window">
+  <ul class="numbers">
+    @for (n of ruleError()?.numbers ?? []; track n) {
+      <li dir="ltr">{{ n }}</li>
+    }
+  </ul>
+</ams-dialog>
+
+<ams-quick-create
+  [title]="editing() ? 'تعديل النوع' : 'نوع جديد'"
+  saveLabel="حفظ"
+  [showMore]="false"
+  [(open)]="formOpen"
+  [busy]="saving()"
+  [dirty]="typed()"
+  testId="stype-form"
+  (saved)="save()"
+>
+  <ams-field label="اسم النوع" [value]="name()" (valueChange)="name.set($event ?? '')" />
+  @if (formError(); as e) {
+    <p class="refusal" role="alert">{{ e }}</p>
+  }
+</ams-quick-create>
+<ams-leave-confirm />

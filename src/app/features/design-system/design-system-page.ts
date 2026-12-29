@@ -268,6 +268,7 @@ interface PagedTableDemoRow {
             <ams-conversion-pair data-testid="ds-conversion" fromName="شوال - 50" [toQty]="50" toName="كيلو" [reverse]="true" />
             <ams-conversion-pair fromName="KG 5" [toQty]="5" toName="كيلو" />
             <ul class="ds__rows"><li>أرز مصري <ams-order-cell [order]="2" [index]="1" [count]="3" [canEdit]="true" /></li></ul>
+            <ul class="ds__rows"><li>في قائمة، مع أزرار الصف <ams-order-cell [showOrder]="false" [order]="2" [index]="1" [count]="3" [canEdit]="true" /></li></ul>
             <span class="j-count">44</span>
           </div>
         </section>

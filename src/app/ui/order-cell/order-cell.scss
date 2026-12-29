@@ -5,6 +5,10 @@
   gap: var(--s1);
 }
 
+.ams-order-cell--md {
+  --ctl-h-row-auto: var(--ctl-h-auto);
+}
+
 .ams-order-cell__n {
   min-width: 24px;
   text-align: center;

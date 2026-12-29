@@ -15,12 +15,9 @@ nothing src/app/features/inventory/lending/retirement-tab.html
 nothing src/app/features/inventory/lending/retirement-tab.ts
 nothing src/app/features/inventory/lending/units-tab.html
 nothing src/app/features/inventory/lending/units-tab.ts
-nothing src/app/features/inventory/items/attributes
-nothing src/app/features/inventory/items/groups
-nothing src/app/features/inventory/items/uoms
-nothing src/app/features/inventory/settings
-nothing src/app/features/inventory/warehouses
-nothing src/app/features/suppliers
+nothing src/app/features/suppliers/catalogue
+nothing src/app/features/suppliers/drawer
+nothing src/app/features/suppliers/list
 first-rules src/styles/_j.scss
 
 # Employees, departments, roles and permissions

@@ -9,6 +9,9 @@
   @if (main(); as step) {
     <ams-button variant="primary" [attr.data-testid]="'doc-' + step.action" [disabled]="busy() || step.wait" (click)="act(d, step.action)">{{ step.label }}</ams-button>
   }
+  @if (isFinished()) {
+    <ams-button variant="primary" data-testid="doc-print" [disabled]="busy()" (click)="print(d)">طباعة</ams-button>
+  }
   <!-- With the main button, so on a phone the reason is beside the button that was pressed. -->
   @if (error(); as e) {
     <p class="refusal" role="alert" data-testid="doc-error">{{ e }}</p>
@@ -172,6 +175,9 @@
   }
 </ams-drawer>
 
+@if (isFinished() && d(); as d) {
+  <app-document-sheet [doc]="d" />
+}
 @if (d(); as d) {
   <app-transfer-receive [(open)]="receiveOpen" [lines]="d.lines" [busy]="busy()" [refusal]="receiveRefused()" (confirmed)="confirmReceive(d, $event)" />
   <ams-reason-dialog

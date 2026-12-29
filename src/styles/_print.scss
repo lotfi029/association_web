@@ -27,6 +27,11 @@
     visibility: visible !important;
   }
 
+  // What is not on the paper takes no room either: hidden only, a long page behind a short sheet adds empty pages after it.
+  body *:not(.ams-print, .ams-print *, :has(.ams-print)) {
+    display: none !important;
+  }
+
   .ams-print {
     position: absolute;
     inset: 0 0 auto 0;

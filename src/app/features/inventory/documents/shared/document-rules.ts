@@ -1,6 +1,6 @@
 import type { PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
-import type { DocAction, DocStatus, DocType, DocumentSummary } from '@data/inventory/models/document.model';
+import type { DocAction, DocStatus, DocType, DocumentLine, DocumentSummary } from '@data/inventory/models/document.model';
 
 /**
  * INV3-W2. The rules of the five V3 stock documents in one place - the list, the create window and the document page all
@@ -159,6 +159,17 @@ export function docWait(doc: Pick<DocumentSummary, 'docType' | 'isReturn' | 'sta
   const step = action && { action, label: action === 'edit' ? 'إكمال البيانات' : actionLabel(action, doc) };
   const waits = doc.status === 'InTransit' ? 'ينتظر الاستلام' : 'ينتظر التنفيذ';
   return { text: doc.blockedReason ?? (step ? null : waits), step };
+}
+
+/** What a line is worth at its own price; null when the price is not typed yet or is hidden from the reader. */
+export function lineAmount(line: Pick<DocumentLine, 'qty' | 'rate'>): number | null {
+  return line.rate === null ? null : Math.round(line.qty * line.rate * 100) / 100;
+}
+
+/** Known only when every price is: a price that is missing or hidden makes no total. */
+export function linesTotal(lines: readonly Pick<DocumentLine, 'qty' | 'rate'>[]): number | null {
+  const amounts = lines.map(lineAmount);
+  return amounts.some((a) => a === null) ? null : amounts.reduce<number>((sum, a) => sum + (a ?? 0), 0);
 }
 
 /** The flow steps of a document (prototype `flowHtml`): two-step transfers pass «في الطريق». */

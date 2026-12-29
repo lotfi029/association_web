@@ -194,7 +194,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
 
     <section class="panel" data-testid="ds-print">
       <h2>صفحة الطباعة</h2>
-      <ams-print-page title="إذن صرف" subtitle="للتجربة" [signatures]="['المستلم']">
+      <ams-print-page title="إذن صرف" subtitle="للتجربة" [signatures]="['المستلم']" [signers]="['سلَّم', 'استلم']">
         <p>يظهر المحتوى هنا كما هو. الترويسة والتوقيعات تظهر على الورق فقط.</p>
       </ams-print-page>
     </section>

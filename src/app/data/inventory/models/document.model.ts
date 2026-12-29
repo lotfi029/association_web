@@ -89,6 +89,8 @@ export interface DocumentLine {
   readonly purchaseOrderLineId: string | null;
   readonly serialNumbers: readonly string[] | null;
   readonly unitIds: readonly string[] | null;
+  /** association_docs#240, on one document only: the serial numbers of the devices in `unitIds`, without those that have none. */
+  readonly unitSerials?: readonly string[] | null;
   readonly isLendable: boolean;
   readonly notes: string | null;
   readonly updatePrice?: boolean;

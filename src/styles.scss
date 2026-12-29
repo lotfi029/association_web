@@ -39,6 +39,16 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+// An amount keeps its currency beside it. (A `dd` may also hold names.)
+.num:not(dd) {
+  white-space: nowrap;
+}
+
+// A code, a date or a phone number is never broken into lines: «RCV-000087» would break after its hyphen.
+[dir='ltr']:is(bdi, span, a, b, strong) {
+  white-space: nowrap;
+}
+
 h1,
 h2,
 h3 {

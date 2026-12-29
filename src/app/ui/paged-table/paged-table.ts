@@ -36,6 +36,8 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
       [asList]="asList()"
       [label]="label()"
       [customizable]="customizable()"
+      [dropsColumns]="dropsColumns()"
+      [oneLine]="oneLine()"
       (rowClicked)="rowClicked.emit($event)"
     >
       <ng-content select="[amsTableToolbar]" ngProjectAs="[amsTableToolbar]" />
@@ -76,6 +78,10 @@ export class AmsPagedTable<T> {
   readonly asList = input(false);
   readonly label = input('جدول البيانات');
   readonly customizable = input(true);
+  /** Forwarded to `ams-table`: rows like a list's, each text on one line, in a table that is one part of its page. */
+  readonly oneLine = input(false);
+  /** Forwarded to `ams-table`: with too little room on a desktop the least important columns go, and it stays a table. */
+  readonly dropsColumns = input(true);
   protected readonly cellTemplateDirs = contentChildren<AmsCellTemplateDirective<T>>(AmsCellTemplateDirective);
 
   readonly page = input.required<number>();

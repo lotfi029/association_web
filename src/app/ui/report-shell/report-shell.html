@@ -1,6 +1,7 @@
 @let v = vm();
 @let values = query().values();
 @if (!embedded()) {
+  <div class="rshell__line">
   <nav class="rshell__crumbs" aria-label="مسار التنقل">
     <ol>
       <li><a routerLink="/reports">التقارير</a></li>
@@ -10,6 +11,11 @@
       <li aria-current="page">{{ v.title }}</li>
     </ol>
   </nav>
+  <!-- What the report is, on the free half of this line: over the rows it would take the room of one. -->
+  @if (aboutAtTop()) {
+    <div class="rshell__about rshell__about--line" [title]="v.description"><ng-container [ngTemplateOutlet]="about" /></div>
+  }
+  </div>
 }
 
 <!-- On a page frame the name, the buttons and the filters stay; what the report is scrolls with its rows. -->
@@ -153,8 +159,8 @@
 <!-- The rows and their pager. On a page frame the rows scroll between what is above and the pager, under their column titles. -->
 <div class="rshell__main">
 <!-- Here in every state, so the rows that fit are known before the first are asked for. -->
-<div class="rshell__body ams-frame-scroll" amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="onFit($event)">
-@if (frame) {
+<div class="rshell__body ams-frame-scroll" amsWholeRows amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="onFit($event)">
+@if (frame && !aboutAtTop()) {
   <div class="rshell__about">
     @if (underTitle()) {
       <h2>{{ v.title }}</h2>

@@ -96,6 +96,8 @@ export class FundsListPage {
   protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions) && this.all().filter((f) => f.isActive).length > 1);
   protected readonly transferring = signal(false);
 
+  /** «داخل …» and «خارج …», each on its line. */
+  protected readonly waits = (row: FundSummary): readonly string[] => waitingText(row)?.split(' / ') ?? [];
   protected readonly rowId = (row: FundSummary) => row.id;
   protected readonly cellText = (row: FundSummary, key: string): string => {
     switch (key) {

@@ -79,7 +79,7 @@
               @for (r of scheduleRows(); track r.key) {
                 @if (r.kind === 'run') {
                   <tr class="paid-run" data-testid="schedule-paid-run">
-                    <td class="num" dir="ltr">{{ r.first.seqNo }}–{{ r.last.seqNo }}</td>
+                    <td class="row-key"><bdi dir="ltr">{{ r.first.seqNo }}–{{ r.last.seqNo }}</bdi></td>
                     <td>{{ formatDateOnly(r.first.dueDate) }} – {{ formatDateOnly(r.last.dueDate) }}</td>
                     <td class="num">{{ money(r.amount) }}</td>
                     <td class="num">{{ money(r.paid) }}</td>
@@ -87,7 +87,7 @@
                   </tr>
                 } @else {
                   <tr [attr.data-seq]="r.item.seqNo" [attr.data-state]="r.item.state">
-                    <td class="num">{{ r.item.seqNo }}</td>
+                    <td class="row-key">{{ r.item.seqNo }}</td>
                     <td>{{ formatDateOnly(r.item.dueDate) }}</td>
                     <td class="num">{{ money(r.item.amount) }}</td>
                     <td class="num">{{ money(r.item.paidAmount) }}</td>

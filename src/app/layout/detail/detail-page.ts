@@ -125,7 +125,8 @@ export interface DetailRouteData {
       font-weight: 700;
       color: var(--heading);
     }
-    .head__number {
+    .head__number.head__number {
+      white-space: normal; /* some records have a name here */
       font-size: var(--fs-sm);
       font-weight: 700;
       color: var(--text-2);

@@ -19,13 +19,14 @@ import { formatDateOnly, todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { SpnEndDialog, type SpnEndInput } from '../spn-end-dialog';
 import { SpnEvents } from '../spn-events';
-import { httpError, needStatusVariant, options, recipientLink, recipientText, spnLabel } from '../spn-shared';
+import { httpError, needStatusVariant, options, recipientLink, spnLabel } from '../spn-shared';
+import { SpnRecipientName } from '../spn-recipient-name';
 import { spnTable } from '../spn-table';
 
 /** SPN: one need in a floating window - its data, costs (propose, apply, withdraw), «تفعيل», assignments and history. */
 @Component({
   selector: 'app-spn-need-window',
-  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsLoadError, AmsLoading, AmsPill, AmsReasonDialog, AmsTable, SpnEndDialog, SpnEvents],
+  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsLoadError, AmsLoading, AmsPill, AmsReasonDialog, AmsTable, SpnEndDialog, SpnEvents, SpnRecipientName],
   template: `
     <ams-dialog [(open)]="open" [title]="heading()" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="spn-need-window">
       @if (detail(); as d) {
@@ -38,7 +39,7 @@ import { spnTable } from '../spn-table';
         </div>
 
         <dl class="review">
-          <dt>المستفيد</dt><dd><a [routerLink]="recipientLink(d.need.recipient)">{{ recipientText(d.need.recipient) }}</a></dd>
+          <dt>المستفيد</dt><dd><a [routerLink]="recipientLink(d.need.recipient)"><app-spn-recipient-name [of]="d.need.recipient" /></a></dd>
           @if (d.need.recipient.kind === 'Family') {
             <dt>الفرد</dt><dd>{{ d.need.beneficiaryNameAr ?? 'الأسرة كلها' }}</dd>
           }
@@ -164,7 +165,6 @@ export class SpnNeedWindow {
     { key: 'to', label: 'إلى', text: (a) => (a.toDate ? formatDateOnly(a.toDate) : '—') },
     { key: 'status', label: 'الحالة', stackRole: 'end', text: (a) => (a.status === 'Active' ? 'نشط' : 'منتهٍ') },
   ]);
-  protected readonly recipientText = recipientText;
   protected readonly recipientLink = recipientLink;
   protected readonly api = inject(SpnApiService);
   private readonly errors = inject(ErrorDisplayService);

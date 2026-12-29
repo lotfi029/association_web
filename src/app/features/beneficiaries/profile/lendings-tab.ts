@@ -136,7 +136,7 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
         <p class="empty-note">لا بنود بهذه التصفية.</p>
       } @else {
         <ams-paged-table
-          class="ams-table-list even"
+          [oneLine]="true"
           label="سجل العهد"
           [stack]="true"
           [columns]="columns"

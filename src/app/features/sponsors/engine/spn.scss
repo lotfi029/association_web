@@ -11,7 +11,7 @@
 .error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
 .sec { margin: var(--s3) 0 var(--s2); font-size: var(--fs-card); color: var(--heading); display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .review {
-  display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); gap: var(--s2) var(--s4); margin: 0;
+  display: grid; grid-template-columns: fit-content(180px) minmax(0, 1fr); gap: var(--s2) var(--s4); margin: 0;
   dt { color: var(--text-3); font-size: var(--fs-sm); }
   dd { margin: 0; overflow-wrap: anywhere; }
   @include bp.bp-phone { grid-template-columns: minmax(0, 1fr); gap: 0; dd { margin-bottom: var(--s2); } }
@@ -32,7 +32,7 @@
 .warn { color: var(--danger); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .chip { display: inline-flex; align-items: center; gap: var(--s1); padding-inline-start: var(--s2); border: 1px solid var(--border); border-radius: var(--r-input); font-size: var(--fs-sm); }
-.late-value { color: var(--danger); font-weight: 700; }
+.late-value { color: var(--danger); font-weight: 700; white-space: nowrap; }
 // The name of a settings section, on the line over its rows: the page's title is the settings'.
 .section { margin-inline-end: var(--s2); color: var(--heading); font-weight: 700; }
 .link { color: var(--accent-fg); font-weight: 700; }

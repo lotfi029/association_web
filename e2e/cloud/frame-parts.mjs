@@ -133,7 +133,7 @@ const sameRoom = (id) => async (where) => {
 const limit = (where) =>
   on('stock.ledger', SMALL, where, async (page, say) => {
     const looks = new Set();
-    for (let height = 660; height >= 560; height -= 5) {
+    for (let height = 630; height >= 510; height -= 6) {
       await resize(page, { width: 1366, height });
       if (!(await settle(page, { most: 1500 }))) say(`never comes to rest in a window of ${height}px`);
       looks.add(await page.evaluate(() => document.querySelector('.ams-frame').classList.contains('ams-frame--tight')));

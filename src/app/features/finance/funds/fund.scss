@@ -84,8 +84,26 @@
   }
 }
 
+.fund-waits {
+  display: block;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
 .fund-docs__account {
-  width: 20%;
+  width: 15%;
+}
+
+// Beside a window's other columns: the number and the date fit under the name, and two states stand under each other.
+.fund-docs:not(.ams-cards) {
+  .lines__name {
+    min-width: 230px;
+  }
+
+  .row-marks {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .fund-effect {

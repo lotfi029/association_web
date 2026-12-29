@@ -61,6 +61,13 @@ const ORDER: readonly NeedTurn[] = ['Now', 'Step', 'Other', 'Done'];
       margin: 0;
       padding: var(--s2) 0;
       border-bottom: 1px solid var(--border);
+
+      /* The name keeps the most of the line; a long state is cut in its pill. */
+      > a {
+        flex: 1;
+        min-width: 60%;
+        overflow-wrap: anywhere;
+      }
     }
   `,
 })

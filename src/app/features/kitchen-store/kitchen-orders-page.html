@@ -29,7 +29,7 @@
       <ng-template amsCellTemplate="items" let-row>
         <span class="ams-cell">{{ cellText(row, 'items') }}</span>
         @if (row.receivedQuantity > 0) {
-          <span class="ams-row__sub">{{ received(row) }}</span>
+          <span class="ams-row__sub ams-row__sub--whole">{{ received(row) }}</span>
         }
       </ng-template>
       <ng-template amsCellTemplate="store" let-row>

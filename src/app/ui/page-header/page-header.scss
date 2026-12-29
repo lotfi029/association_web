@@ -29,9 +29,11 @@
     }
   }
 
+  // As high as the buttons at the end of its row: they stand on one line.
   &__title {
     display: flex;
     align-items: center;
+    min-height: var(--ctl-h);
     gap: var(--s3);
     flex-wrap: wrap;
   }
@@ -60,7 +62,6 @@
     gap: var(--s2);
     flex-wrap: wrap;
     align-items: center;
-    padding-top: var(--s1);
 
     &:empty {
       display: none;

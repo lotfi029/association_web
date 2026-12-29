@@ -127,6 +127,7 @@
 }
 
 .ams-attention__btn {
+  min-width: 112px; // short labels of different lengths: the buttons of all rows start at one line
   height: var(--ctl-h-row);
   padding: 0 var(--s3);
   border: 1px solid var(--border-2);

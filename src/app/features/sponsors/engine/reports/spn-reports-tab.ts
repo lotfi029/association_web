@@ -49,6 +49,7 @@ import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { SpnSearches } from '../spn-searches';
 import { spnTable } from '../spn-table';
 import { EXPORT_FORMATS, httpError, needStatusVariant, paymentStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
+import { SpnRecipientName } from '../spn-recipient-name';
 
 type ReportKind = 'overall' | 'sponsorship' | 'sponsor' | 'family' | 'statement';
 
@@ -64,7 +65,7 @@ interface Run {
  */
 @Component({
   selector: 'app-spn-reports-tab',
-  imports: [NgTemplateOutlet, RouterLink, AmsIcon, AmsLoadError, AmsLoading, AmsPageFrame, AmsButton, AmsCard, AmsCellTemplateDirective, AmsDate, AmsDateRange, AmsEmpty, AmsTable, AmsField, AmsKpiRow, AmsPill, AmsSegmented, SpnLookupPicker],
+  imports: [NgTemplateOutlet, RouterLink, AmsIcon, AmsLoadError, AmsLoading, AmsPageFrame, AmsButton, AmsCard, AmsCellTemplateDirective, AmsDate, AmsDateRange, AmsEmpty, AmsTable, AmsField, AmsKpiRow, AmsPill, AmsSegmented, SpnLookupPicker, SpnRecipientName],
   template: `
     <ng-template #choices>
     <div class="choices">
@@ -171,7 +172,7 @@ interface Run {
             <h3 class="sec">الاحتياجات</h3>
             <ams-card [flush]="true">
               <ams-table label="الاحتياجات" [stack]="true" [customizable]="false" [columns]="t.spNeeds.columns" [cellText]="t.spNeeds.cellText" [rows]="s.needs" [rowId]="byNeed" (rowClicked)="openRecipient($event.recipient)">
-                <ng-template amsCellTemplate="family" let-row>{{ recipientText(row.recipient) }}</ng-template>
+                <ng-template amsCellTemplate="family" let-row><app-spn-recipient-name [of]="row.recipient" /></ng-template>
                 <ng-template amsCellTemplate="need" let-row><span dir="ltr">{{ row.needNumber }}</span> {{ row.titleAr }}</ng-template>
               </ams-table>
             </ams-card>
@@ -398,7 +399,6 @@ export class SpnReportsTab {
     if (id) void this.router.navigate(['/beneficiaries', id]);
   }
 
-  protected readonly recipientText = recipientText;
 
   /** SPN-R: a need row opens its family's page, or its sponsor's when the sponsor is the recipient. */
   protected openRecipient(r: SpnRecipient | null | undefined): void {

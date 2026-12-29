@@ -3,6 +3,7 @@
 // to 900px wide. A fault is made by `l.fault(rule, element, 'what is wrong')`.
 // The numbers stand here and, for the letters, in `ink.mjs`.
 import { look } from './look.mjs';
+import { lists, place, text } from './eye.mjs';
 import { cells, figures, rows, titles } from './rows.mjs';
 import { menus, press } from './windows.mjs';
 
@@ -251,7 +252,7 @@ export function letters(l, w) {
 }
 
 /** Every rule that is measured, in the order of the report. A new one is added here and broken once in `self-test.mjs`. */
-export const RULES = { heights, row, rows, cells, titles, field, cut, cards, figures, touch, main, window: window_ };
+export const RULES = { heights, row, rows, cells, titles, field, cut, cards, figures, touch, main, window: window_, text, lists, place };
 /** `letters` needs a picture too, `menus` presses first (`windows.mjs`), and `scrolling` has a file of its own (`scrolling.mjs`). */
 export const RULE_NAMES = ['letters', ...Object.keys(RULES), 'menus', 'scrolling'];
 

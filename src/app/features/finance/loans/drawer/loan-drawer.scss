@@ -69,7 +69,7 @@
   }
 
   .ln-figures {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); // an amount and its currency on one line
 
     > div {
       padding: var(--s2);

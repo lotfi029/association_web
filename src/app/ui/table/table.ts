@@ -20,6 +20,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { AmsButton } from '@ui/button/button';
+import { AmsWholeRows } from '@ui/fit-rows/whole-rows';
 import { AmsIcon } from '@ui/icon/icon';
 import { useFixedPopup } from '@ui/overlay/fixed-popup';
 import { FocusReturn } from '@ui/overlay/focus-return';
@@ -42,6 +43,9 @@ export interface TableColumn {
   readonly sortable?: boolean;
   /** The column names its row (who, which order): a screen reader says it with each of the row's cells. */
   readonly rowHeader?: boolean;
+  /** With less room than the table needs on a desktop its columns go one by one, and it stays a table (`dropsColumns`): the lowest number first, then those
+   * with a `hideAt`, then the others from the last one. What names the row, its state and its buttons never go. */
+  readonly drops?: number;
   /** This column's width in px, so that several tables under each other line up; the columns without one share the rest. */
   readonly width?: number;
 }
@@ -98,6 +102,11 @@ export class AmsCellTemplateDirective<T> {
 /** See the class doc comment above (S3) for how this number was derived. */
 export const CARD_BREAKPOINT_PX = 1080;
 
+/** From this width of the window, and with this much room, a table stays a table: the desktop of the spec, and the least width of a table (`table.scss`). */
+const DESKTOP = 1181;
+const TABLE_ROOM = 760;
+const FEW = 5;
+
 /** `asList`: a row of the table, its column titles (less one pixel: a row that lacks a part of a pixel still fits), about one card, and the line of
  * its «تخصيص الأعمدة» button. */
 const LIST_ROW = 56;
@@ -109,7 +118,7 @@ const KEPT_WHOLE = 24;
 
 @Component({
   selector: 'ams-table',
-  imports: [NgTemplateOutlet, AmsButton, AmsIcon],
+  imports: [NgTemplateOutlet, AmsButton, AmsIcon, AmsWholeRows],
   templateUrl: './table.html',
   styleUrl: './table.scss',
   host: { style: 'display: block' },
@@ -143,6 +152,12 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
    * row's buttons is the last one, with `stackRole: 'action'`.
    */
   readonly asList = input(false);
+  /** Its rows are like a list's, each text on one line, but the table is one of several parts of its page: it does not scroll by itself. */
+  readonly oneLine = input(false);
+  protected readonly listed = computed(() => this.asList() || this.oneLine());
+  /** On a desktop a table that lacks room leaves its least important columns out (`TableColumn.drops`); its button «تخصيص الأعمدة» shows which, and brings
+   * them back. False for a report, whose columns are the report, and where the person chose the columns: cards then. */
+  readonly dropsColumns = input(true);
   /** The sort in use, shown on its title (↑ / ↓); the other `sortable` titles show ↕. Cards have no titles, so no sorting. */
   readonly sort = input<TableSort | null>(null);
   /** A sortable title was pressed: its column's key. */
@@ -169,13 +184,20 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
   }
 
   protected readonly visibleKeys = signal<Set<string> | null>(null);
+  /** The columns left out for want of room, and the room there was. */
+  private readonly dropped = signal<ReadonlySet<string>>(new Set());
+  private droppedIn = 0;
+  /** It has the button of the columns: also where columns are left out and a row opens nothing that would show them. */
+  protected readonly choosable = computed(() => this.customizable() || (!this.interactiveRows() && this.dropsColumns() && (this.visibleKeys() !== null || (!this.onPaper() && this.dropped().size > 0))));
+  /** Its columns stand closer, before it is cards. */
+  protected readonly close = signal(false);
   protected readonly popoverOpen = signal(false);
 
   protected readonly effectiveColumns = computed(() => {
     const visible = this.visibleKeys();
     const all = this.columns();
     if (!visible) {
-      return all.filter((c) => c.visible !== false);
+      return all.filter((c) => c.visible !== false && (this.onPaper() || !this.dropped().has(c.key)));
     }
     return all.filter((c) => visible.has(c.key));
   });
@@ -196,7 +218,7 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
   /** On a page frame the rows scroll here; in a list (`ams-list-frame`) that one scrolls them. */
   protected readonly scrolls = computed(() => this.asList() && !this.list);
   readonly rowHeight = computed(() => (this.cardMode() ? LIST_CARD : LIST_ROW));
-  readonly head = computed(() => (this.cardMode() ? 0 : LIST_HEAD) + (this.customizable() ? LIST_TOOLS : 0));
+  readonly head = computed(() => (this.cardMode() ? (this.choosable() ? LIST_TOOLS : 0) : LIST_HEAD));
   /** The stacked card's fields, in their role groups. */
   protected readonly stackMain = computed(() => this.effectiveColumns().filter((c) => c.stackRole === 'main'));
   protected readonly stackEnd = computed(() => this.effectiveColumns().filter((c) => c.stackRole === 'end'));
@@ -230,12 +252,16 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
     inject(DestroyRef).onDestroy(() => this.list?.table.update((t) => (t === this ? null : t)));
     // Other columns need another width.
     effect(() => {
-      this.effectiveColumns();
+      this.columns();
+      this.visibleKeys();
       this.needs.set(null);
+      this.dropped.set(new Set());
+      this.close.set(false);
     });
     afterRenderEffect(() => {
       this.rows();
       this.effectiveColumns();
+      this.close();
       this.cardMode();
       untracked(() => this.fitWidth(host));
     });
@@ -246,7 +272,7 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
     }
   }
 
-  /** Cards as soon as the table is wider than its room, and a table again once the room is as wide as it was. */
+  /** A table wider than its room leaves out columns, or is cards; it is whole again once the room is as wide as it was. */
   private fitWidth(host: HTMLElement): void {
     const room = host.clientWidth;
     if (!room || this.onPaper()) return;
@@ -255,13 +281,46 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
       if (room >= needs) this.needs.set(null);
       return;
     }
+    if ((this.dropped().size || this.close()) && room > this.droppedIn + 1) {
+      this.dropped.set(new Set());
+      this.close.set(false);
+      return;
+    }
     const table = host.querySelector<HTMLElement>('.ams-tablewrap > table');
-    if (table && table.offsetWidth > room + 1) this.needs.set(table.offsetWidth);
+    if (!table || table.offsetWidth <= room + 1) return;
+    if (window.innerWidth >= DESKTOP && room >= TABLE_ROOM) {
+      // Of a few columns each says much: they stand closer first.
+      const may = this.dropsColumns() && this.visibleKeys() === null && (this.close() || this.columns().length > FEW);
+      const next = may ? this.leastImportant() : undefined;
+      if (next || !this.close()) {
+        this.droppedIn = room;
+        if (next) this.dropped.update((d) => new Set(d).add(next.key));
+        else this.close.set(true);
+        return;
+      }
+    }
+    // Cards show every column.
+    this.dropped.set(new Set());
+    this.close.set(false);
+    this.needs.set(table.offsetWidth);
+  }
+
+  private leastImportant(): TableColumn | undefined {
+    const rank = (c: TableColumn, i: number): number => c.drops ?? (c.hideAt ? { phone: 100, drawer: 200, tablet: 100 }[c.hideAt] : 1000) - i;
+    return this.effectiveColumns()
+      .map((c, i) => ({ c, rank: rank(c, i) }))
+      .filter(({ c }) => !c.rowHeader && (!c.stackRole || c.stackRole === 'wide'))
+      .sort((a, b) => a.rank - b.rank)[0]?.c;
+  }
+
+  /** The column that names the rows of a list keeps room for a few words. */
+  protected keepsName(col: TableColumn): boolean {
+    return this.asList() && this.dropsColumns() && this.visibleKeys() === null && (!!col.rowHeader || col.stackRole === 'main');
   }
 
   /** A cell's text is short enough to stay whole (`asList`). */
-  protected keptWhole(col: TableColumn, text: string): boolean {
-    return !!col.numeric || text.length <= KEPT_WHOLE;
+  protected keptWhole(col: TableColumn, text: string | null | undefined): boolean {
+    return !!col.numeric || (text ?? '').length <= KEPT_WHOLE;
   }
 
   /** A press on a control inside the row (a button, a link, a field) is that control's own, never the row's. */
@@ -278,7 +337,7 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
 
   protected toggleColumn(key: string): void {
     const current =
-      this.visibleKeys() ?? new Set(this.columns().filter((c) => c.visible !== false).map((c) => c.key));
+      this.visibleKeys() ?? new Set(this.effectiveColumns().map((c) => c.key));
     const next = new Set(current);
     if (next.has(key)) {
       next.delete(key);
@@ -291,7 +350,7 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
   protected isColumnVisible(key: string): boolean {
     const visible = this.visibleKeys();
     if (!visible) {
-      return this.columns().find((c) => c.key === key)?.visible !== false;
+      return this.columns().find((c) => c.key === key)?.visible !== false && !this.dropped().has(key);
     }
     return visible.has(key);
   }

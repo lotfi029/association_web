@@ -15,8 +15,8 @@
   }
 
   &__value {
-    font-size: clamp(var(--fs-card), 12cqi, var(--fs-kpi)); // a long amount shrinks with its box, then breaks at a space
-    overflow-wrap: break-word;
+    font-size: clamp(var(--fs-label), 100cqi / (var(--letters, 17) * 0.56), var(--fs-kpi)); // a long amount shrinks to its box, and stays on one line
+    white-space: nowrap;
     font-weight: 700;
     letter-spacing: -0.025em;
     line-height: 1.2;

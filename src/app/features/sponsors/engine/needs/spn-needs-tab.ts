@@ -23,6 +23,7 @@ import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { queryValue, useOpenParam } from '../spn-open-param';
 import { httpError, needStatusVariant, options, recipientText, spnLabel } from '../spn-shared';
+import { SpnRecipientName } from '../spn-recipient-name';
 import { SpnLookupPicker } from '../spn-lookup-picker';
 import { SpnSearches } from '../spn-searches';
 import { SpnNeedForm } from './spn-need-form';
@@ -32,7 +33,7 @@ import { SpnNeedWindow } from './spn-need-window';
  * («بانتظار التفعيل») are its second ready list, there while something waits. */
 @Component({
   selector: 'app-spn-needs-tab',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnLookupPicker, SpnNeedForm, SpnNeedWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnLookupPicker, SpnNeedForm, SpnNeedWindow, SpnRecipientName],
   template: `
     <ams-page-frame>
     <ams-list-frame
@@ -107,7 +108,7 @@ import { SpnNeedWindow } from './spn-need-window';
           <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
         </ng-template>
         <ng-template amsCellTemplate="family" let-row>
-          <span class="ams-cell" [title]="cellText(row, 'family')">{{ cellText(row, 'family') }}</span>
+          <span class="ams-cell" [title]="cellText(row, 'family')"><app-spn-recipient-name [of]="row.recipient" /></span>
           @if (row.beneficiaryNameAr) { <span class="ams-row__sub" [title]="row.beneficiaryNameAr">{{ row.beneficiaryNameAr }}</span> }
         </ng-template>
         <ng-template amsCellTemplate="kind" let-row>

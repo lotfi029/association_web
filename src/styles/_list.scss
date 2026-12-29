@@ -32,6 +32,13 @@
     vertical-align: middle;
   }
 
+  // Three columns on a phone have no room for wide edges.
+  @include bp.bp-phone {
+    :is(th, td) {
+      padding-inline: var(--s3);
+    }
+  }
+
   tbody tr {
     cursor: pointer;
 
@@ -153,8 +160,23 @@
     overflow-wrap: break-word;
   }
 
+  .ams-cell > ams-opener > .ams-opener {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+    overflow-wrap: break-word;
+  }
+
   .ams-cell--whole {
     display: inline;
+    white-space: nowrap;
+  }
+
+  // A short second line that says a number or a code: never cut, the names beside it give way.
+  .ams-row__sub--whole {
+    display: block;
+    overflow: visible;
     white-space: nowrap;
   }
 

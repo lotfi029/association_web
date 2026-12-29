@@ -96,7 +96,7 @@
                       <div class="frd-title">
                         <div class="one-line"><ams-opener look="name" testId="fund-doc-open" [hover]="documentTitle(r)">{{ documentTitle(r) }}</ams-opener></div>
                         <span class="frd-title__sub one-line">
-                          {{ enumLabel('transactionType', r.type) }} <bdi dir="ltr">{{ r.number }}</bdi> · {{ formatDateOnly(r.date) }}
+                          <bdi dir="ltr">{{ r.number }}</bdi> · {{ formatDateOnly(r.date) }} · {{ enumLabel('transactionType', r.type) }}
                           @if (otherFund(r); as other) {
                             · <span class="fund-doc__other" data-testid="fund-doc-other">{{ other }}</span>
                           }
@@ -209,7 +209,8 @@
           } @else if (!access.hasValue()) {
             <ams-loading [compact]="true" />
           } @else {
-            <ams-table data-testid="fund-access" label="من يستخدم الصندوق" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="accessColumns" [rows]="accessRows()" [rowId]="accessId" [cellText]="accessText">
+            <ams-table [oneLine]="true" data-testid="fund-access" label="من يستخدم الصندوق" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="accessColumns" [rows]="accessRows()" [rowId]="accessId" [cellText]="accessText">
+              <ng-template amsCellTemplate="number" let-a><bdi dir="ltr">{{ accessText(a, 'number') }}</bdi></ng-template>
               <ng-template amsCellTemplate="name" let-a>
                 <span class="row-name">
                   <span class="one-line" [title]="a.fullNameAr">{{ a.fullNameAr }}</span>

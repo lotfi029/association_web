@@ -46,6 +46,7 @@ export interface StockLevelRow {
     </div>
   `,
   styles: `
+    :host { display: block; container-type: inline-size; }
     .ams-sl { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--s4); }
     .ams-sl__legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--fs-label); color: var(--text-2); }
     .k { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 4px; vertical-align: middle; }
@@ -59,7 +60,11 @@ export interface StockLevelRow {
     .ams-sl__nums--low { color: var(--danger); }
     .ams-sl__empty { margin: 0; color: var(--text-3); }
     .ams-sl__uom { color: var(--text-2); font-size: var(--fs-label); }
-    @media (max-width: 560px) { .ams-sl__row { grid-template-columns: minmax(0, 1fr); } }
+    /* A phone or a narrow window: the three parts under each other, and a long name goes on to another line. */
+    @container (max-width: 480px) {
+      .ams-sl__row { grid-template-columns: minmax(0, 1fr); }
+      .ams-sl__wh, .ams-sl__nums.ams-sl__nums { white-space: normal; overflow-wrap: anywhere; }
+    }
   `,
 })
 export class AmsStockLevels {

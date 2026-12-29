@@ -2,6 +2,16 @@
 
 // The figures of a cell, each with its name before it, on two lines at most. None is ever cut: a table without the room for them
 // becomes cards, and on a phone each figure has a line of its own.
+// The two states of a type stand under each other in its row.
+ams-table ::ng-deep .ams-tablewrap .row-marks {
+  flex-direction: column;
+  align-items: flex-start;
+
+  .ams-pill {
+    line-height: 20px;
+  }
+}
+
 .facts {
   display: grid;
   grid-auto-flow: column;

@@ -52,7 +52,7 @@
                 }
               </div>
             </ng-template>
-            <ng-template amsCellTemplate="balance" let-row><strong class="num row-marks" dir="ltr">{{ money(row.balance) }}</strong></ng-template>
+            <ng-template amsCellTemplate="balance" let-row><strong class="num row-marks">{{ money(row.balance) }}</strong></ng-template>
             <ng-template amsCellTemplate="reconciled" let-row>
               @if (isDue(row) && row.lastReconciledOn !== undefined) {
                 <ams-pill variant="warning" data-testid="account-due">{{ lastCheck(row) }}</ams-pill>

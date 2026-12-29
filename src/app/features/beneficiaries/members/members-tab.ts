@@ -154,9 +154,9 @@ export class FamilyMembersTab {
     { key: 'relation', label: 'صلة القرابة' },
     { key: 'social', label: 'الحالة الاجتماعية' },
     { key: 'identity', label: 'الهوية' },
-    { key: 'education', label: 'التعليم' },
-    { key: 'work', label: 'العمل' },
-    ...(this.canHealth() ? [{ key: 'health', label: 'الصحة' }] : []),
+    { key: 'education', label: 'التعليم', drops: 3 },
+    { key: 'work', label: 'العمل', drops: 2 },
+    ...(this.canHealth() ? [{ key: 'health', label: 'الصحة', drops: 1 }] : []),
     { key: 'status', label: 'الحالة', stackRole: 'end' },
     { key: 'actions', label: 'إجراءات', stackRole: 'action' },
   ]);

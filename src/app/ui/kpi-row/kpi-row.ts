@@ -20,7 +20,7 @@ export interface KpiItem {
     <div class="ams-kpis" role="list" tabindex="0" [attr.aria-label]="label()">
       @for (k of items(); track k.key) {
         <div class="ams-kpi" role="listitem" [class]="k.tone ? 'ams-kpi ams-kpi--' + k.tone : 'ams-kpi'" [attr.data-kpi]="k.key">
-          <span class="ams-kpi__value" dir="auto">{{ k.value }}</span>
+          <span class="ams-kpi__value" dir="auto" [style.--letters]="k.value.length">{{ k.value }}</span>
           <span class="ams-kpi__label">{{ k.label }}</span>
           @if (k.detail) {
             <small class="ams-kpi__detail">{{ k.detail }}</small>

@@ -1,8 +1,6 @@
-<div class="ams-table-shell" [class.ams-table-list]="asList()">
-  <div class="ams-table-shell__toolbar" [class.ams-table-shell__toolbar--bare]="!customizable()">
-    <ng-content select="[amsTableToolbar]" />
-    <span class="ams-table-shell__spacer"></span>
-    @if (customizable()) {
+<div class="ams-table-shell" [class.ams-table-list]="listed()" [class.ams-table-shell--close]="close()" [class.ams-table-shell--beside]="choosable() && cardMode() && rows().length > 0">
+  <!-- The button of the columns: at the end of the column titles, and on a line of its own only over cards, which have none. -->
+  <ng-template #chooser>
     <div class="ams-popwrap">
       <ams-button variant="ghost" [icon]="true" (click)="popoverOpen.set(!popoverOpen())" popup="menu" [expanded]="popoverOpen()" aria-label="تخصيص الأعمدة">
         <ams-icon name="sliders" [size]="16" />
@@ -30,6 +28,12 @@
         </div>
       }
     </div>
+  </ng-template>
+  <div class="ams-table-shell__toolbar" [class.ams-table-shell__toolbar--bare]="!choosable() || !cardMode() || !rows().length">
+    <ng-content select="[amsTableToolbar]" />
+    <span class="ams-table-shell__spacer"></span>
+    @if (choosable() && cardMode() && rows().length) {
+      <ng-container [ngTemplateOutlet]="chooser" />
     }
   </div>
 
@@ -194,7 +198,7 @@
     </div>
   } @else {
     <!-- The rows of a list scroll here: focusable so the keyboard can scroll them (axe scrollable-region-focusable, D9). -->
-    <div class="ams-tablewrap" [class.ams-frame-scroll]="scrolls()" tabindex="0" role="region" [attr.aria-label]="label()">
+    <div class="ams-tablewrap" amsWholeRows [class.ams-frame-scroll]="scrolls()" tabindex="0" role="region" [attr.aria-label]="label()">
       <table [style.--columns]="effectiveColumns().length">
         <thead>
           <tr>
@@ -218,13 +222,16 @@
             }
             @for (col of effectiveColumns(); track col.key) {
               @let sorted = ariaSort(col);
-              <th [class]="hideClass(col)" [style.inline-size.px]="col.width" [attr.aria-sort]="sorted">
+              <th [class]="hideClass(col)" [class.ams-col--names]="keepsName(col)" [class.ams-th--tools]="$last && choosable()" [style.inline-size.px]="col.width" [attr.aria-sort]="sorted">
                 @if (sorted) {
                   <button type="button" class="ams-sort" [class.ams-sort--on]="sorted !== 'none'" [title]="'رتّب حسب ' + col.label" (click)="sortChanged.emit(col.key)">
                     {{ col.label }}<span class="ams-sort__mark" aria-hidden="true">{{ sorted === 'ascending' ? '↑' : sorted === 'descending' ? '↓' : '↕' }}</span>
                   </button>
                 } @else {
                   {{ col.label }}
+                }
+                @if ($last && choosable()) {
+                  <ng-container [ngTemplateOutlet]="chooser" />
                 }
               </th>
             }
@@ -261,7 +268,7 @@
                 @if (col.rowHeader) {
                   <th scope="row" [class]="hideClass(col)"><ng-container *ngTemplateOutlet="inRow; context: { $implicit: row, col: col }" /></th>
                 } @else {
-                  <td [class]="hideClass(col)"><ng-container *ngTemplateOutlet="inRow; context: { $implicit: row, col: col }" /></td>
+                  <td [class]="hideClass(col)" [class.ams-td--tools]="$last && col.numeric && choosable()"><ng-container *ngTemplateOutlet="inRow; context: { $implicit: row, col: col }" /></td>
                 }
               }
             </tr>
@@ -286,9 +293,9 @@
 
 <!-- A cell of the table: in a list a plain text is cut on one line, and the buttons of the row stand together. -->
 <ng-template #inRow let-row let-col="col">
-  @if (asList() && col.stackRole === 'action') {
+  @if (listed() && col.stackRole === 'action') {
     <div class="ams-table__acts"><ng-container *ngTemplateOutlet="cell; context: { $implicit: row, col: col }" /></div>
-  } @else if (asList() && !templateFor(col.key)) {
+  } @else if (listed() && !templateFor(col.key)) {
     @let text = cellText()(row, col.key);
     <span class="ams-cell" [class.ams-cell--whole]="keptWhole(col, text)" [title]="keptWhole(col, text) ? '' : text">{{ text }}</span>
   } @else {

@@ -41,6 +41,36 @@
   }
 }
 
+.rshell__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s5);
+}
+
+// One line, cut with «…»; it is whole in its title and in the catalogue of the reports.
+.rshell__about--line.rshell__about--line {
+  display: flex;
+  gap: var(--s2);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+
+  p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  p + p {
+    flex: none;
+
+    &::before {
+      content: '· ';
+    }
+  }
+}
+
 .rshell__head {
   background: var(--surface);
   border: 1px solid var(--border-card);
@@ -184,9 +214,29 @@
     margin-bottom: 0;
   }
 
+  // The report's own button stands on the line of the fields; what is said to the person takes a line.
   .rshell__head {
-    gap: var(--s2);
+    flex-flow: row wrap;
+    align-items: flex-end;
+    gap: var(--s2) var(--s3);
     padding: var(--s2) var(--s4);
+
+    > p {
+      flex-basis: 100%;
+    }
+
+    &::ng-deep > ams-button > .ams-btn {
+      align-self: flex-end;
+    }
+
+    > .rshell__filters {
+      flex: 1;
+      min-width: min(100%, 320px);
+
+      @include bp.bp-narrow {
+        min-width: 0; // one button, beside the report's own
+      }
+    }
 
     // Nothing to choose and nothing to say.
     &:empty {
@@ -197,6 +247,11 @@
   .rshell__filters {
     padding-top: 0;
     border-top: 0;
+  }
+
+  // Six fields on one line of a small laptop.
+  .rshell__field:not(.rshell__field--check) {
+    flex-basis: 150px;
   }
 }
 

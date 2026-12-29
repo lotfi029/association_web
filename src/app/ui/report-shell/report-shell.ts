@@ -20,6 +20,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsWholeRows } from '@ui/fit-rows/whole-rows';
 import { AmsIcon, IconName } from '@ui/icon/icon';
 import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsMetric } from '@ui/metric/metric';
@@ -30,7 +31,7 @@ import { AmsPrintPage } from '@ui/print-page/print-page';
 import { CARD_BREAKPOINT_PX } from '@ui/table/table';
 import { AmsTableGroup } from '@ui/table/table-group';
 import { formatInstantCairo } from '@util/date';
-import { mediaSignal, PHONE_QUERY } from '@util/media';
+import { mediaSignal, NARROW_QUERY, PHONE_QUERY } from '@util/media';
 import { Paper } from '@util/paper';
 import { ToastBus } from '@util/toast-bus';
 import {
@@ -48,14 +49,15 @@ import {
 const ROW_HEIGHT = 56;
 const DENSE_ROW_HEIGHT = 36;
 const CARD_HEIGHT = 240;
-/** What a report puts around its rows: the table's toolbar and head, the footer and the page's end. */
-const AROUND_ROWS = 220;
+/** What a report puts around its rows: the table's head, the footer and the page's end. Over cards there is the line of the table's button. */
+const AROUND_ROWS = 173;
+const TOOLS = 47;
 const METRICS_HEIGHT = 130;
-/** Over the rows: the table's toolbar and its column titles. */
-const OVER_ROWS = 107;
-/** On a page frame the toolbar is lower, and the count is of the frame's own room, which also holds what the report is and the pager. */
-const OVER_ROWS_IN_FRAME = 89;
-const AROUND_ROWS_IN_FRAME = OVER_ROWS_IN_FRAME + 35 + 75;
+/** Over the rows: the column titles. */
+const OVER_ROWS = 46;
+/** On a page frame the count is of the frame's own room, which also holds the pager, and what the report is where that is not in the top. */
+const AROUND_ROWS_IN_FRAME = OVER_ROWS + 75;
+const ABOUT = 35;
 
 export type ReportStatus = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -100,6 +102,7 @@ interface PrintRun {
     AmsPhoneFilters,
     AmsPrintPage,
     AmsTableGroup,
+    AmsWholeRows,
   ],
   templateUrl: './report-shell.html',
   styleUrl: './report-shell.scss',
@@ -142,6 +145,8 @@ export class AmsReportShell {
   protected readonly frame = inject(AMS_PAGE_FRAME, { optional: true });
   protected readonly underTitle = computed(() => !!this.frame?.named());
   private readonly phone = mediaSignal(PHONE_QUERY);
+  private readonly narrow = mediaSignal(NARROW_QUERY);
+  protected readonly aboutAtTop = computed(() => !!this.frame && !this.embedded() && !this.narrow());
   private readonly onPaper = inject(Paper).on;
   protected readonly figuresStay = computed(() => !!this.frame && this.status() === 'ready' && !this.phone() && !this.onPaper());
   private readonly ends = viewChild<TemplateRef<unknown>>('ends');
@@ -220,10 +225,10 @@ export class AmsReportShell {
     // Inventory and Kitchen pages draw their tables closer (`styles/_j.scss`).
     return this.host.closest('[data-density="compact"]') ? DENSE_ROW_HEIGHT : ROW_HEIGHT;
   });
-  protected readonly reserve = computed(() => (this.frame ? AROUND_ROWS_IN_FRAME : AROUND_ROWS) + (this.vm().hasMetrics && !(this.frame && !this.phone()) ? METRICS_HEIGHT : 0));
+  protected readonly reserve = computed(() => (this.frame ? AROUND_ROWS_IN_FRAME + (this.aboutAtTop() ? 0 : ABOUT) : AROUND_ROWS) + (this.inCards() ? TOOLS : 0) + (this.vm().hasMetrics && !(this.frame && !this.phone()) ? METRICS_HEIGHT : 0));
   /** As many bars stand where the rows will be. */
   protected readonly fitted = signal(5);
-  protected readonly overRows = this.frame ? OVER_ROWS_IN_FRAME : OVER_ROWS;
+  protected readonly overRows = OVER_ROWS;
   /** What the measure in use was taken for. */
   private fittedFor = '';
 

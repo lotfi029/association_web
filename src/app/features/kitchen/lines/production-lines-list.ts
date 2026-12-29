@@ -120,7 +120,7 @@ const COLUMNS: readonly TableColumn[] = [
         <ng-template amsCellTemplate="servings" let-row>
           <span class="ams-cell"><b>{{ number(row.plannedServings) }}</b></span>
           @if (row.producedServings > 0) {
-            <span class="ams-row__sub">أُنتج {{ number(row.producedServings) }}</span>
+            <span class="ams-row__sub ams-row__sub--whole">أُنتج {{ number(row.producedServings) }}</span>
           }
         </ng-template>
         <ng-template amsCellTemplate="status" let-row>

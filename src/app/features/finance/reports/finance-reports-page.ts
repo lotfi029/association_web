@@ -103,7 +103,6 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
     </ams-report-shell>
     </ams-page-frame>
   `,
-  styles: '.pockets-toggle { align-self: flex-start; }',
 })
 export class FinanceReportsPage {
   private readonly api = inject(FinanceReportsApiService);

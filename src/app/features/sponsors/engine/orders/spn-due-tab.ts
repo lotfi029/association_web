@@ -29,6 +29,7 @@ import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { CARD_ROWS } from '../spn-now';
 import { fundingVariant, httpError, options, recipientText, spnLabel } from '../spn-shared';
+import { SpnRecipientName } from '../spn-recipient-name';
 
 const keyOf = (r: SpnDueRow): string => `${r.assignmentId}|${r.day}`;
 
@@ -69,7 +70,7 @@ function totalDueKpi(d: SpnDueList): KpiItem {
  */
 @Component({
   selector: 'app-spn-due-tab',
-  imports: [RouterLink, AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsField, AmsKpiRow, AmsListFrame, AmsLoadError, AmsLoading, AmsOpener, AmsPageFrame, AmsPagedTable, AmsPill, AmsTable, SpnLookupPicker],
+  imports: [RouterLink, AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsField, AmsKpiRow, AmsListFrame, AmsLoadError, AmsLoading, AmsOpener, AmsPageFrame, AmsPagedTable, AmsPill, AmsTable, SpnLookupPicker, SpnRecipientName],
   template: `
     @if (now()) {
       <ams-card heading="كفالات حان صرفها" data-testid="spn-now-due">
@@ -84,7 +85,7 @@ function totalDueKpi(d: SpnDueList): KpiItem {
                 <ng-template amsCellTemplate="name" let-row>
                   <ams-opener look="name" [hover]="row.sponsorshipNameAr" (click)="sponsorshipPicked.emit(row.sponsorshipId)" testId="spn-now-open">{{ row.sponsorshipNameAr }}</ams-opener>
                 </ng-template>
-                <ng-template amsCellTemplate="family" let-row><span class="ams-cell" [title]="cellText(row, 'family')">{{ cellText(row, 'family') }}</span></ng-template>
+                <ng-template amsCellTemplate="family" let-row><span class="ams-cell" [title]="cellText(row, 'family')"><app-spn-recipient-name [of]="row.recipient" /></span></ng-template>
                 <ng-template amsCellTemplate="when" let-row>
                   <span class="ams-cell" [class.late-value]="lateDays(row) > 0">{{ whenText(row) }}</span>
                 </ng-template>
@@ -159,12 +160,12 @@ function totalDueKpi(d: SpnDueList): KpiItem {
             <span class="ams-row__sub"><bdi dir="ltr">{{ row.needNumber }}</bdi></span>
           </ng-template>
           <ng-template amsCellTemplate="family" let-row>
-            <span class="ams-cell" [title]="cellText(row, 'family')">{{ cellText(row, 'family') }}</span>
+            <span class="ams-cell" [title]="cellText(row, 'family')"><app-spn-recipient-name [of]="row.recipient" /></span>
             @if (row.beneficiaryNameAr) { <span class="ams-row__sub" [title]="row.beneficiaryNameAr">{{ row.beneficiaryNameAr }}</span> }
           </ng-template>
           <ng-template amsCellTemplate="amount" let-row>
             <span class="ams-cell--whole">{{ cellText(row, 'amount') }}</span>
-            <span class="ams-row__sub">{{ label('spnNature', row.kind) }}@if (row.isCashAlternative) { (بديل نقدي)}</span>
+            <span class="ams-row__sub ams-row__sub--whole">{{ label('spnNature', row.kind) }}@if (row.isCashAlternative) { (بديل نقدي)}</span>
           </ng-template>
           <ng-template amsCellTemplate="funding" let-row><ams-pill [variant]="fundingVariant(row.funding)">{{ label('spnFunding', row.funding) }}</ams-pill></ng-template>
         </ams-paged-table>
@@ -262,12 +263,12 @@ export class SpnDueTab {
   ]);
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     ...(this.canPrepare() ? [{ key: 'pick', label: 'اختيار', stackRole: 'action' } as TableColumn] : []),
-    { key: 'sponsorship', label: 'الكفالة', hideAt: 'phone' },
+    { key: 'sponsorship', label: 'الكفالة', hideAt: 'phone', drops: 2 },
     { key: 'need', label: 'الاحتياج', stackRole: 'main' },
     { key: 'family', label: 'المستفيد' },
     { key: 'day', label: 'التاريخ' },
     { key: 'amount', label: 'المبلغ / الكمية', numeric: true, stackRole: 'end' },
-    { key: 'member', label: 'الكفيل', hideAt: 'tablet' },
+    { key: 'member', label: 'الكفيل', hideAt: 'tablet', drops: 1 },
     { key: 'funding', label: 'التمويل' },
   ]);
 

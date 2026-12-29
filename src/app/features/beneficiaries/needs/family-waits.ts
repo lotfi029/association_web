@@ -72,7 +72,7 @@ import { needState } from './need-rules';
                     <ams-opener look="name" [hover]="title(n)" (click)="opened.emit(n)">{{ title(n) }}</ams-opener>
                   </th>
                   <td><ams-date [value]="n.statusDate" /></td>
-                  <td>{{ value(n) }}</td>
+                  <td [title]="value(n)">{{ value(n) }}</td>
                 </tr>
               }
             </tbody>

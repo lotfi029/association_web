@@ -34,6 +34,7 @@ import { SpnEndDialog, type SpnEndInput } from '../spn-end-dialog';
 import { SpnEvents } from '../spn-events';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { EXPORT_FORMATS, httpError, paymentStatusVariant, recipientLink, recipientText, spnLabel, sponsorshipStatusVariant } from '../spn-shared';
+import { SpnRecipientName } from '../spn-recipient-name';
 import { spnTable } from '../spn-table';
 import { SpnMemberForm } from './spn-member-form';
 
@@ -67,6 +68,7 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
     SpnLookupPicker,
     SpnMemberForm,
     SpnPaymentForm,
+    SpnRecipientName,
   ],
   template: `
     <ng-template #mainAct>
@@ -216,7 +218,7 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
         @if (d.assignments.length) {
           <ams-table data-testid="spn-sp-assignments" label="الاحتياجات المكفولة" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="assignmentsTable.columns" [cellText]="assignmentsTable.cellText" [rows]="d.assignments" [rowId]="byId">
             <ng-template amsCellTemplate="need" let-row><span class="ams-row__name" [title]="row.titleAr">{{ row.titleAr }}</span><span class="ams-row__sub"><a routerLink="/sponsorships" [queryParams]="{ tab: 'needs', open: row.needId }" dir="ltr">{{ row.needNumber }}</a></span></ng-template>
-            <ng-template amsCellTemplate="recipient" let-row><a [routerLink]="recipientLink(row.recipient)" [title]="recipientText(row.recipient)">{{ recipientText(row.recipient) }}</a></ng-template>
+            <ng-template amsCellTemplate="recipient" let-row><a [routerLink]="recipientLink(row.recipient)" [title]="recipientText(row.recipient)"><app-spn-recipient-name [of]="row.recipient" /></a></ng-template>
             <ng-template amsCellTemplate="actions" let-row>
               @if (canManage() && row.status === 'Active' && d.sponsorship.status !== 'Closed') {
                 <span class="cell-actions">

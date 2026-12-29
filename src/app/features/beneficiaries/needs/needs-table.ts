@@ -133,14 +133,28 @@ import { byNeedOrder, needState } from './need-rules';
       min-width: 0;
       overflow: hidden;
     }
-    /* The number and the kind first; «عاجل» after them. */
+    /* The number is whole and the kind gives way; «عاجل» after them. */
     .need-line > .one {
       flex: 0 1 auto;
-      min-width: 120px;
+      min-width: min(112px, 60%);
     }
-    .need-line > ams-pill {
-      min-width: 0;
-      overflow: hidden;
+    /* «عاجل» is always whole: the number and the kind give way to it, and a long stored word is cut in the pill. */
+    ams-table ::ng-deep .ams-tablewrap .need-line > ams-pill .ams-pill {
+      flex: none;
+      max-width: 88px;
+    }
+    /* On a card it has a line of its own when it is long. */
+    ams-table ::ng-deep .ams-table-card .need-line {
+      flex-wrap: wrap;
+    }
+    /* A long stored state is cut in its pill, and leaves the room to the names. */
+    ams-table ::ng-deep .ams-tablewrap .need-status .ams-pill {
+      max-width: 200px;
+    }
+    @media (max-width: 1180px) {
+      ams-table ::ng-deep .ams-tablewrap .need-status .ams-pill {
+        max-width: 120px;
+      }
     }
     .is-short {
       color: var(--danger);

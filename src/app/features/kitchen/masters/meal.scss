@@ -8,17 +8,22 @@
   gap: var(--s4);
 }
 
-// A recipe with an item marked «قالب» keeps the mark's room after every name, so all its rows are as high.
+// An item marked «قالب»: the mark stands after its name, whole, and takes no height of its own, so all the rows are as high.
 .marked strong {
-  position: relative;
-  justify-self: start;
-  padding-inline-end: calc(var(--s8) + var(--s2));
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.mark-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mark {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+  flex: none;
+  margin-block: calc(-1 * var(--s1));
 }
 
 .filters {

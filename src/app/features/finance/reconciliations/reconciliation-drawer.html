@@ -3,7 +3,7 @@
     @if (v.difference !== null) {
       <div amsDrawerFigure class="tx-figure" data-testid="reconciliation-difference">
         <span class="tx-figure__label">الفرق</span>
-        <b class="tx-figure__num" dir="ltr">{{ money(v.difference) }}</b>
+        <b class="tx-figure__num num">{{ money(v.difference) }}</b>
       </div>
     }
   }
@@ -95,7 +95,7 @@
           @if (rec.cashCount.length > 0 && !isAmountOnly(rec.cashCount)) {
             <h3 class="sechead">العد بالفئات</h3>
             <div class="table-wrap" tabindex="0" role="region" aria-label="العد بالفئات">
-              <table class="lines ams-cards-phone" data-testid="cash-count">
+              <table amsCards class="lines ams-cards-phone" data-testid="cash-count">
                 <thead>
                   <tr>
                     <th scope="col">الفئة</th>
@@ -104,9 +104,10 @@
                   </tr>
                 </thead>
                 <tbody>
+                  <!-- The first column names its row, so it starts at the right like its title. -->
                   @for (line of rec.cashCount; track line.denomination) {
                     <tr>
-                      <td class="num" data-label="الفئة">{{ money(line.denomination) }}</td>
+                      <td class="row-key" data-label="الفئة">{{ money(line.denomination) }}</td>
                       <td class="num" data-label="العدد">{{ number(line.count) }}</td>
                       <td class="num" data-label="القيمة">{{ money(line.total) }}</td>
                     </tr>
@@ -209,7 +210,7 @@
     <ng-container [ngTemplateOutlet]="bookBox" />
     @if (byDenomination()) {
       <div class="table-wrap" tabindex="0" role="region" aria-label="العد بالفئات">
-        <table class="lines ams-cards-phone" data-testid="cash-count">
+        <table amsCards class="lines ams-cards-phone" data-testid="cash-count">
           <thead>
             <tr>
               <th scope="col">الفئة</th>
@@ -220,7 +221,7 @@
           <tbody>
             @for (den of denominations(); track den) {
               <tr [attr.data-denomination]="den">
-                <td class="num" data-label="الفئة">{{ money(den) }}</td>
+                <td class="row-key" data-label="الفئة">{{ money(den) }}</td>
                 <td class="num" data-label="العدد">
                   <input
                     #box

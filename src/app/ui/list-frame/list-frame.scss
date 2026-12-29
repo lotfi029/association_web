@@ -28,6 +28,20 @@
   }
 }
 
+// The way to the module's settings, beside the buttons.
+.ams-list__aside {
+  margin-inline-start: auto;
+}
+.ams-list__head:has(> .ams-list__aside) > :first-child {
+  flex: 1 1 0;
+  min-width: 0;
+
+  // A long line under the title wraps in its place, and moves no button.
+  &:has(.ams-list__summary > *) {
+    flex-basis: 280px;
+  }
+}
+
 .ams-list__summary {
   color: var(--text-2);
   font-size: var(--fs-desc);

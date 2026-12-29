@@ -63,4 +63,25 @@ describe('a table written by hand', () => {
     const cells = [...(fixture.nativeElement as HTMLElement).querySelectorAll('td')];
     expect(cells.map((c) => c.dataset['label'])).toEqual([undefined, 'الكمية', undefined, undefined]);
   });
+
+  it('with a table\'s room on a desktop its long texts are cut first, and say themselves whole; only then is it cards', () => {
+    let needs = 900; // what the table takes with its texts cut
+    vi.stubGlobal('innerWidth', 1366);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 1000);
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('ams-fits--cut') ? needs : 1600;
+    });
+    const table = () => {
+      const fixture = TestBed.createComponent(Host);
+      TestBed.inject(ApplicationRef).tick();
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('table')!;
+    };
+    const cut = table();
+    expect([cut.classList.contains('ams-fits--cut'), cut.classList.contains('ams-cards'), cut.querySelector('td')!.title === cut.querySelector('td')!.textContent!.trim()]).toEqual([true, false, true]);
+    needs = 1100;
+    const cards = table();
+    expect([cards.classList.contains('ams-fits--cut'), cards.classList.contains('ams-cards')]).toEqual([false, true]);
+    vi.unstubAllGlobals();
+  });
 });

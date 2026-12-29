@@ -275,7 +275,7 @@ import { NeedUndo } from './need-undo';
               <h3 class="need-h">المتاح في المخازن</h3>
               <ams-stock-levels [rows]="rows" [format]="fmtNumber" />
               @if (openOrders().length) {
-                <p class="muted" data-testid="need-open-orders">أوامر شراء مفتوحة: <span dir="ltr">{{ openOrders().join('، ') }}</span></p>
+                <p class="muted" data-testid="need-open-orders">أوامر شراء مفتوحة: @for (number of openOrders(); track number) {<bdi dir="ltr">{{ number }}</bdi>{{ $last ? '' : '، ' }}}</p>
               }
             </section>
           }

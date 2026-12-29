@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { afterEveryRender, afterNextRender, Component, computed, DestroyRef, effect, ElementRef, forwardRef, inject, InjectionToken, Injector, input, signal, type Signal, type TemplateRef, untracked, viewChild, type WritableSignal } from '@angular/core';
+import { leftUnderRows } from '@ui/fit-rows/whole-rows';
 import { mediaSignal, NARROW_QUERY, PHONE_QUERY } from '@util/media';
 
 /** The least height the content may have. With less (a text enlarged to 200 %, a window lower than any screen of the spec) the figures
@@ -42,6 +43,10 @@ export interface PageFrameHost {
   /** What stands at the end of the title's row; its main button's place has the class `ams-main`. */
   readonly ends: WritableSignal<TemplateRef<unknown> | null>;
   readonly tabs: WritableSignal<TemplateRef<unknown> | null>;
+  /** What the page around shows at the end of the title's row, for a list that shows the title itself. */
+  readonly aside: Signal<TemplateRef<unknown> | undefined>;
+  /** A list that shows the title itself puts `aside` in its row. */
+  readonly asideTaken: WritableSignal<boolean>;
 }
 export const AMS_PAGE_FRAME = new InjectionToken<PageFrameHost | null>('AMS_PAGE_FRAME');
 
@@ -110,8 +115,8 @@ export function frameLayout(room: number, figures: number, phone: boolean, was: 
         @if (top(); as record) {
           <div class="ams-frame__own"><ng-container [ngTemplateOutlet]="record" /></div>
         }
-        @if (around?.aside(); as aside) {
-          <ng-container [ngTemplateOutlet]="aside" />
+        @if (!asideTaken() && aside(); as part) {
+          <ng-container [ngTemplateOutlet]="part" />
         }
         @if (around?.menu(); as menu) {
           <div class="ams-frame__menu" [class.ams-main]="!ownMain()"><ng-container [ngTemplateOutlet]="menu" [ngTemplateOutletContext]="{ $implicit: !ownMain() }" /></div>
@@ -167,6 +172,8 @@ export class AmsPageFrame implements PageFrameHost {
   readonly top = signal<TemplateRef<unknown> | null>(null);
   readonly ends = signal<TemplateRef<unknown> | null>(null);
   readonly tabs = signal<TemplateRef<unknown> | null>(null);
+  readonly aside = computed(() => this.around?.aside());
+  readonly asideTaken = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
@@ -239,7 +246,7 @@ export class AmsPageFrame implements PageFrameHost {
     const scrolls = this.area();
     observer?.observe(scrolls); // it alone gives way when a pager comes under it
     const figures = host.querySelector<HTMLElement>('.ams-frame__figures')?.offsetHeight ?? 0;
-    const fixed = parts[parts.length - 1].bottom - parts[0].top - scrolls.offsetHeight - (this.figuresMove() ? 0 : figures);
+    const fixed = parts[parts.length - 1].bottom - parts[0].top - scrolls.offsetHeight - leftUnderRows(scrolls) - (this.figuresMove() ? 0 : figures);
     const layout = frameLayout(box.height - under - fixed, figures, this.phone(), { figuresMove: this.figuresMove(), tight: this.tight() });
     this.short.set(layout.figuresMove);
     this.tight.set(layout.tight);

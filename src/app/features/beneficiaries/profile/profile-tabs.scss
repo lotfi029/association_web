@@ -217,7 +217,7 @@
 }
 
 // Several tables on one tab: inside `.ams-table-list` their rows have one height, and here a long text is cut on one line with «…».
-.even ::ng-deep .ams-tablewrap tbody td:not(:last-child) {
+.even ::ng-deep .ams-tablewrap tbody td:not(:last-child:has(ams-button, ams-menu-button)) {
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;

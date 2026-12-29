@@ -1,21 +1,22 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, forwardRef, inject, input, output, signal, type TemplateRef, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, forwardRef, inject, input, output, signal, type TemplateRef, viewChild } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsWholeRows } from '@ui/fit-rows/whole-rows';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AMS_PAGE_FRAME, givesFrame } from '@ui/page-frame/page-frame';
 import { AMS_LIST_ROWS, type ListRows, type ListTable } from '@ui/table/list-rows';
 import { inputValue } from '@util/dom';
-import { mediaSignal, NARROW_QUERY, PHONE_QUERY } from '@util/media';
+import { LOW_QUERY, mediaSignal, NARROW_QUERY, PHONE_QUERY } from '@util/media';
 
 /** The rows of `styles/_list.scss`: a row, a card with the space under it, and the column titles. */
 const ROW = 76;
 const ROW_CARD = 116;
 const TITLES = 44;
 /** The height of `ams-pager` under them. */
-const PAGER = { wide: 57, narrow: 65, phone: 109 };
+const PAGER = { wide: 57, low: 49, narrow: 65, phone: 109 };
 
 /** One ready list: a button with its count (`null` = not known yet, shown as «—»). */
 export interface ReadyList<TKey extends string = string> {
@@ -42,7 +43,7 @@ export interface ReadyList<TKey extends string = string> {
  */
 @Component({
   selector: 'ams-list-frame',
-  imports: [AmsButton, AmsCard, AmsFitRows, AmsIcon, AmsLoadError, AmsLoading, NgTemplateOutlet],
+  imports: [AmsButton, AmsCard, AmsFitRows, AmsIcon, AmsLoadError, AmsLoading, AmsWholeRows, NgTemplateOutlet],
   template: `
     <ng-template #ends>
       <div class="ams-list__actions">
@@ -56,6 +57,9 @@ export interface ReadyList<TKey extends string = string> {
         <div class="ams-list__summary"><ng-content select="[listSummary]" /></div>
       </div>
       @if (!underTitle()) {
+        @if (frame?.aside(); as aside) {
+          <span class="ams-list__aside"><ng-container [ngTemplateOutlet]="aside" /></span>
+        }
         <ng-container [ngTemplateOutlet]="ends" />
       }
     </header>
@@ -109,7 +113,7 @@ export interface ReadyList<TKey extends string = string> {
     <ng-template #pager><ng-content select="[listPager]" /></ng-template>
 
     @if (ownCards() && state() === 'rows') {
-      <div class="ams-list__cards ams-frame-scroll ams-frame-scroll--open" [attr.aria-busy]="loading()">
+      <div class="ams-list__cards ams-frame-scroll ams-frame-scroll--open" amsWholeRows [attr.aria-busy]="loading()">
         @if (figuresMove()) {
           <ng-container [ngTemplateOutlet]="figures" />
         }
@@ -117,7 +121,7 @@ export interface ReadyList<TKey extends string = string> {
       </div>
     } @else {
       <ams-card class="ams-list__card" [flush]="true">
-        <div class="ams-list__rows ams-frame-scroll" amsFitRows [rowHeight]="oneRow()" [reserve]="notRows()" (fitRows)="onFit($event)" [attr.aria-busy]="loading()">
+        <div class="ams-list__rows ams-frame-scroll" amsWholeRows amsFitRows [rowHeight]="oneRow()" [reserve]="notRows()" (fitRows)="onFit($event)" [attr.aria-busy]="loading()">
           @if (figuresMove()) {
             <div class="ams-list__rolls"><ng-container [ngTemplateOutlet]="figures" /></div>
           }
@@ -211,13 +215,14 @@ export class AmsListFrame<TKey extends string = string> implements ListRows {
   private readonly listTable = computed(() => (this.table()?.asList() ? this.table() : null));
   private readonly narrow = mediaSignal(NARROW_QUERY);
   private readonly phone = mediaSignal(PHONE_QUERY);
+  private readonly low = mediaSignal(LOW_QUERY);
   protected readonly figuresMove = computed(() => !!this.frame && this.phone());
   protected readonly oneRow = computed(() => this.rowHeight() ?? this.listTable()?.rowHeight() ?? (this.frame && this.narrow() ? ROW_CARD : ROW));
   protected readonly titles = computed(() => this.listTable()?.head() ?? (this.frame && this.narrow() ? 0 : TITLES));
   protected readonly notRows = computed(() => {
     const given = this.reserve();
     if (given !== null || !this.frame) return given ?? 130;
-    return this.titles() + (this.phone() ? PAGER.phone : this.narrow() ? PAGER.narrow : PAGER.wide);
+    return this.titles() + (this.phone() ? PAGER.phone : this.narrow() ? PAGER.narrow : this.low() ? PAGER.low : PAGER.wide);
   });
   /** The rows that fit: as many bars stand in their place while they load. */
   protected readonly fitted = signal(5);
@@ -227,13 +232,15 @@ export class AmsListFrame<TKey extends string = string> implements ListRows {
   }
 
   // ─── the page frame ──────────────────────────────────────────────────────────────────────────────────────────────
-  private readonly frame = inject(AMS_PAGE_FRAME, { optional: true });
+  protected readonly frame = inject(AMS_PAGE_FRAME, { optional: true });
   /** The page around shows the title, so the list's buttons stand in its row. */
   protected readonly underTitle = computed(() => !!this.frame?.named());
   private readonly ends = viewChild<TemplateRef<unknown>>('ends');
 
   constructor() {
     givesFrame(this.frame?.ends, () => this.ends(), () => this.underTitle());
+    effect(() => this.frame?.asideTaken.set(!this.underTitle()));
+    inject(DestroyRef).onDestroy(() => this.frame?.asideTaken.set(false));
   }
 
   /** A reload keeps the rows on screen; only a list with nothing to show says it is loading. */

@@ -79,7 +79,7 @@ export function answerer({ reads, defs, dates }, amount) {
     if (/nationalId/i.test(name)) return '29001011234567';
     if (/email/i.test(name)) return 'name@example.org';
     if (/(url|href|path)$/i.test(name)) return '';
-    if (/(code|number|no|sku|reference|serial|barcode)$/i.test(name)) return `REC-${String(i + 1).padStart(amount === 'much' ? 9 : 4, '0')}`;
+    if (/(code|numbers?|no|sku|reference|serial|barcode)$/i.test(name)) return `REC-${String(i + 1).padStart(amount === 'much' ? 9 : 4, '0')}`;
     if (name === 'voucherType') return at(VOUCHERS);
     if (/(status|state|kind|type|mode|source|direction|method|role|module|entity|category)$/i.test(name)) return at(STATES);
     if (/key$/i.test(name)) return `key-${i + 1}`;
@@ -110,6 +110,7 @@ export function answerer({ reads, defs, dates }, amount) {
       case 'boolean': return /active|enabled|allow|can|inScope|valid/i.test(name) ? true : i % 3 === 1;
       case 'number': return number(name, i);
       case 'string': {
+        if (/nationalId$/i.test(name)) return text(name, i, owner);
         if (/^parent.*Id$/.test(name)) return i % 3 === 0 && s.empty ? null : guid(kind, i - (i % 3));
         if (/^ids?$/.test(name)) return guid(kind, i);
         if (/Ids?$/.test(name)) return guid(kindOf(name.replace(/Ids?$/, '').replace(/.*[a-z](?=[A-Z])/, '')), i % 5);

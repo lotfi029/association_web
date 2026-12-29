@@ -6,6 +6,7 @@
 }
 .waits {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); // a long name is cut in its box, and does not widen it past the card
   gap: var(--s2);
   margin: 0;
   padding: 0;
@@ -73,6 +74,12 @@
   th:first-child {
     width: 100%;
     max-width: 0;
+  }
+  // An amount is whole; a number with a long unit is cut in the unit.
+  td:last-child {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   thead th {
     height: var(--ctl-h-touch);

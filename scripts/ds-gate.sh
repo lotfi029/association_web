@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The design-system gate (first built as NWF N5, association_docs needs-workflow 08 §3.4; the numbers: association_docs#232). It reads the
-# all the app's code: everything under src (its specs aside). It fails on:
+# The design-system gate (first built as NWF N5, association_docs needs-workflow 08 §3.4; the numbers: association_docs#232). It reads
+# all the app's code: everything under src (src/app, index.html, main.ts, the styles), without the specs. It fails on:
 #   1. a colour that is not a token: hex, rgb()/rgba()/hsl(), or a named colour on a colour property;
 #   2. a font size that is not a name of the type scale (--fs-*), and a name that is given a size outside it;
 #   3. spacing off the scale (margin / padding / gap / inset in px: 0 4 8 12 16 24 32 40 48 only);

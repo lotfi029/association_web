@@ -154,6 +154,42 @@ test('remove: refuses when a commit is not pushed or there is no upstream, and r
   assert.ok(!existsSync(made));
 });
 
+/** A worktree of `branch` with one commit that was pushed, and whose branch on origin was then deleted and pruned. `merge` puts its work on master. */
+function mergedAndPruned(branch, ...merge) {
+  assert.equal(run('make', branch).status, 0);
+  const made = join(root, `web-${branch.replace('/', '-')}`);
+  const other = join(root, 'other');
+  put(join(made, `${branch}.txt`), 'work\n');
+  git(made, 'add', `${branch}.txt`);
+  git(made, 'commit', '-m', 'work');
+  git(made, 'push', '-u', 'origin', branch);
+  git(other, 'pull', 'origin', 'master');
+  git(other, 'fetch', 'origin', branch);
+  git(other, 'merge', ...merge, 'FETCH_HEAD');
+  if (merge.includes('--squash')) git(other, 'commit', '-m', 'squashed');
+  git(other, 'push', 'origin', 'master');
+  git(other, 'push', 'origin', '--delete', branch);
+  git(made, 'update-ref', '-d', `refs/remotes/origin/${branch}`);
+  return made;
+}
+
+test('remove: takes a merged worktree whose branch on origin is gone, also when origin/master here is old', () => {
+  const made = mergedAndPruned('claude/merged', '--no-ff', '-m', 'merged');
+  const { status, said } = run('remove', 'claude/merged');
+  assert.equal(status, 0, said);
+  assert.ok(!existsSync(made));
+});
+
+test('remove: a squash merge is not recognised: refuses, says the way out, and that way out works', () => {
+  const made = mergedAndPruned('claude/squashed', '--squash');
+  refuses('claude/squashed', 'Not pushed yet: git push -u origin HEAD');
+  refuses('claude/squashed', 'Already merged and its branch on origin is gone: a squash merge cannot be recognised');
+  git(made, 'push', '-u', 'origin', 'HEAD');
+  const { status, said } = run('remove', 'claude/squashed');
+  assert.equal(status, 0, said);
+  assert.ok(!existsSync(made));
+});
+
 test('remove: refuses a worktree that git has locked, with its links still in it', () => {
   assert.equal(run('make', 'claude/locked').status, 0);
   git(main, 'worktree', 'lock', join(root, 'web-claude-locked'));

@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { map } from 'rxjs';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { roleLabel } from '@util/enum-labels';
@@ -65,7 +66,7 @@ export class RoleDelete {
     this.busy.set(true);
     this.refusal.set(null);
     const { id } = this.role();
-    const refusal = await this.writer.send(this.api.remove(id), { roleId: id, deleted: true }, { done: 'حذف الدور تم', said: 'حُذف الدور.' });
+    const refusal = await this.writer.send(this.api.remove(id).pipe(map(() => null)), { roleId: id, deleted: true }, { done: 'حذف الدور تم', said: 'حُذف الدور.' });
     if (this.writer.gone) return;
     if (refusal) {
       this.refusal.set(refusal.text);

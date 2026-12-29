@@ -24,15 +24,6 @@ export const DOCUMENT_ROUTES: Readonly<Record<DocType, string>> = {
   StockAdjustment: 'stock-adjustments',
 };
 
-/** The short code of each type (the prototype's OB / PR / SI / ST / SA, also the number prefix `OB-2026-0001`). */
-export const DOC_CODES: Readonly<Record<DocType, string>> = {
-  OpeningBalance: 'OB',
-  PurchaseReceipt: 'PR',
-  StockIssue: 'SI',
-  StockTransfer: 'ST',
-  StockAdjustment: 'SA',
-};
-
 export interface DocumentHeaderInput {
   readonly postingDate: string;
   readonly sourceWarehouseId: string | null;

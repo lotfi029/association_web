@@ -263,27 +263,17 @@ describe('app-shell: «المثبّتة»', () => {
 @Component({ template: '' })
 class Blank {}
 
-describe('app-shell: the compact size', () => {
+describe('app-shell: the sizes', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('is the Inventory pages\' own: the kitchen has the sizes of the design system, like every other module', async () => {
+  it('ticket 250: are those of the design system on every page of the menu: no module has smaller ones of its own', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: Blank }]), provideHttpClient(), provideHttpClientTesting()] });
     const fixture = TestBed.createComponent(Shell);
-    const densityAt = async (url: string) => {
-      await TestBed.inject(Router).navigateByUrl(url);
+    for (const page of IA_GROUPS.flatMap((g) => g.pages)) {
+      await TestBed.inject(Router).navigateByUrl(page.path);
       fixture.detectChanges();
-      return (fixture.nativeElement as HTMLElement).querySelector('#main')!.getAttribute('data-density');
-    };
-    for (const page of IA_GROUPS.find((g) => g.id === 'kit')!.pages) expect(await densityAt(page.path), page.id).toBeNull();
-    expect(await densityAt('/kitchen/lines/1')).toBeNull();
-    expect(await densityAt('/inventory/items')).toBe('compact');
-    // association_docs#247, #238, #248: a page of the inventory that has moved to the page frame has the normal sizes too.
-    expect(await densityAt('/inventory')).toBeNull();
-    expect(await densityAt('/inventory/documents')).toBeNull();
-    expect(await densityAt('/inventory/documents/new?type=StockIssue')).toBeNull();
-    expect(await densityAt('/inventory/setup?tab=uoms')).toBeNull();
-    expect(await densityAt('/inventory/warehouses/0193a000-0000-7000-8000-000000000001')).toBeNull();
-    expect(await densityAt('/finance')).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-density]'), page.id).toBeNull();
+    }
   });
 });
 

@@ -43,8 +43,6 @@ const WIDTH_KEY = 'ams.sidebar.width';
 const NARROW_QUERY = '(max-width: 900px)';
 /** HR-REDESIGN: the bottom bar's module order (the owner's order), whatever the order of `IA_GROUPS`. */
 const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'];
-/** The inventory's pages that have moved to the page frame, with the normal sizes: their ids (association_docs#233). */
-const MOVED: ReadonlySet<string> = new Set(['invov', 'docs', 'invsetup']);
 
 @Component({
   selector: 'app-shell',
@@ -80,7 +78,7 @@ const MOVED: ReadonlySet<string> = new Set(['invov', 'docs', 'invsetup']);
           (bellRetried)="retryCounts()"
           (menuToggled)="drawerOpen.set(!drawerOpen())"
         />
-        <main class="app-shell__content" id="main" [attr.data-density]="compact() ? 'compact' : null">
+        <main class="app-shell__content" id="main">
           <router-outlet />
         </main>
       </div>
@@ -174,14 +172,6 @@ export class Shell {
   });
 
   protected readonly activePage = computed<IaPage | null>(() => pageForPath(this.urlParts().path));
-
-  /** J (D-1, R9): the Inventory pages use the compact density (`styles/_j.scss`) until they move; every other page has the normal sizes. */
-  protected readonly compact = computed(() => {
-    const id = this.activePage()?.id;
-    if (!id || MOVED.has(id)) return false;
-    const group = IA_GROUPS.find((g) => g.pages.some((p) => p.id === id));
-    return group?.id === 'inv';
-  });
 
   private readonly narrow = mediaSignal(NARROW_QUERY);
 

@@ -74,12 +74,6 @@ export interface PurchaseOrderDetail {
   readonly needs?: readonly { readonly id: string | null; readonly number: string | null; readonly hidden: boolean }[] | null;
 }
 
-/** KD-3: the kitchen's approval - the vendor (required on the order before or with it) and optional line estimates. */
-export interface KitchenApprovePurchaseOrderRequest {
-  readonly supplierId: string | null;
-  readonly lines: readonly { readonly lineId: string; readonly estimatedUnitCost: number | null }[] | null;
-}
-
 /** PO-6S (G2/G3): `GET /purchase-orders/{id}/money` (`Finance.Transactions.View`) - the order's money and its fund. */
 export interface PurchaseOrderMoneyDocument {
   readonly id: string;
@@ -148,7 +142,3 @@ export interface AddPurchaseOrderLineRequest {
   readonly uomId?: string | null;
 }
 
-export interface UpdatePurchaseOrderLineRequest {
-  readonly quantity: number;
-  readonly notes?: string | null;
-}

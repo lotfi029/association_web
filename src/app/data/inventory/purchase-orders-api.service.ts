@@ -6,10 +6,8 @@ import type {
   CreatePurchaseOrderCommand,
   PurchaseOrderDetail,
   PurchaseOrderFilters,
-  PurchaseOrderMoney,
   PurchaseOrderSummary,
   UpdatePurchaseOrderHeaderRequest,
-  UpdatePurchaseOrderLineRequest,
 } from './models/purchase-order.model';
 import { toParams } from './query-params';
 
@@ -68,10 +66,6 @@ export class PurchaseOrdersApiService {
     return this.http.post<{ id: string }>(`/api/inventory/purchase-orders/${id}/lines`, request);
   }
 
-  updateLine(lineId: string, request: UpdatePurchaseOrderLineRequest) {
-    return this.http.put<void>(`/api/inventory/purchase-orders/lines/${lineId}`, request);
-  }
-
   removeLine(lineId: string) {
     return this.http.delete<void>(`/api/inventory/purchase-orders/lines/${lineId}`);
   }
@@ -85,11 +79,6 @@ export class PurchaseOrdersApiService {
   /** Draft/InProgress with a reason; 409 `PurchaseOrder.HasReceipts` once something was received. */
   cancel(id: string, reason: string) {
     return this.http.put<void>(`/api/inventory/purchase-orders/${id}/cancel`, { reason });
-  }
-
-  /** PO-6S (G2/G3): the order's money (`Finance.Transactions.View`). */
-  money(id: string) {
-    return this.http.get<PurchaseOrderMoney>(`/api/inventory/purchase-orders/${id}/money`);
   }
 
   /** FIX-1 (A1): PartiallyReceived → ClosedShort «أُغلق بالمستلم». */

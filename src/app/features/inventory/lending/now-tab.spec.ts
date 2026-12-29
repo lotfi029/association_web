@@ -27,7 +27,7 @@ describe('LendingNowTab', () => {
   it('is one list in the order of the server: the family with its member, the devices, the date and the receiver with the phone', async () => {
     const { rows } = await openScreen(LendingNowTab, { answer });
     expect(rows()).toHaveLength(3);
-    for (const text of ['أسرة 1', 'منى أحمد', 'LND_000001', 'كرسي متحرك ×2', 'متأخرة 5 أيام', 'مستلم 1', '01000000001']) expect(rows()[0]).toContain(text);
+    for (const text of ['أسرة 1', 'منى أحمد', 'LND_000001', 'كرسي متحرك', 'جهازان', 'متأخرة 5 أيام', 'مستلم 1', '01000000001']) expect(rows()[0]).toContain(text);
     for (const text of ['أسرة 2', 'باقٍ 3 أيام']) expect(rows()[1]).toContain(text);
     for (const text of ['أسرة 3', 'مفتوحة منذ 200 يوم']) expect(rows()[2]).toContain(text);
   });

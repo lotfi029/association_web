@@ -15,7 +15,7 @@ import { telHref, waHref } from '@util/phone';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { lendingAddress } from './lending-address';
-import { devicesText, dueText, rowSteps, type RowStep } from './lending-now';
+import { deviceLines, devicesText, dueText, rowSteps, type RowStep } from './lending-now';
 import { LendingReconcile } from './lending-reconcile';
 import { LendingSteps } from './lending-steps';
 import { LendingWindow } from './lending-window';
@@ -64,6 +64,13 @@ const COLUMNS: readonly TableColumn[] = [
               <bdi dir="ltr">{{ row.number }}</bdi>
             </span>
           </ng-template>
+          <ng-template amsCellTemplate="devices" let-row>
+            @let devices = deviceLines(row);
+            <span class="ams-cell" [title]="devicesText(row)">{{ devices.names }}</span>
+            @if (devices.count) {
+              <span class="ams-row__sub">{{ devices.count }}</span>
+            }
+          </ng-template>
           <ng-template amsCellTemplate="due" let-row>
             <span class="due" [class.due--late]="row.isOverdue">{{ dueText(row, today) }}</span>
           </ng-template>
@@ -103,6 +110,8 @@ export class LendingNowTab {
   protected readonly canReconcile = computed(() => this.permissions.has(InventoryPermissions.Stock.View));
   protected readonly reconcileOpen = signal(false);
   protected readonly columns = COLUMNS;
+  protected readonly deviceLines = deviceLines;
+  protected readonly devicesText = devicesText;
   protected readonly dueText = dueText;
   protected readonly telHref = telHref;
   protected readonly waHref = waHref;
@@ -150,5 +159,5 @@ export class LendingNowTab {
   }
 
   protected readonly rowId = (row: LendingSummary): string => row.id;
-  protected readonly cellText = (row: LendingSummary, key: string): string => (key === 'devices' ? devicesText(row) : '');
+  protected readonly cellText = (): string => ''; // every column has its own template
 }

@@ -144,7 +144,7 @@
     border-spacing: 0;
   }
 
-  // Twice, so a page's closer rows (`_j.scss`) do not change it: the count of rows that fit knows this height.
+  // Twice, so no other rule for a cell changes it: the count of rows that fit knows this height.
   &.ams-table-list .ams-tablewrap tbody :is(td, th) {
     height: var(--row-h);
     line-height: 1.4;

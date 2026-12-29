@@ -1,6 +1,6 @@
 // Linux cloud container only. LR-FIX-1 (the two implementation reviews) - the web side:
 //   1. (INV3-W) «تسجيل أجهزة»: no batch field (V3 has none); the dialog offers lending items only and the date;
-//   2. a lost device: the retirement page says so, offers no «رفض» / «إلغاء الطلب»; once approved, «عُثر عليه» brings it back
+//   2. a lost device: the retirement page says so, offers no «إلغاء الطلب»; once carried out, «عُثر عليه» brings it back
 //      (status «متاحة», stock +1);
 //   3. «قرض قائم» (M1, InventoryManager): saved and handed over, the lending page says «قرض قائم عند بدء النظام»;
 //   5. (LR-FIX-2) the «كل الحالات» filter can be chosen again; «عُثر عليه» disappears once found; the opening-loan dialog
@@ -76,8 +76,8 @@ try {
   // 2. the lost device's request
   await visit(page, `/inventory/lending?tab=retirement&open=${ret.retirementRequestId}`);
   await page.getByTestId('rtr-page').waitFor({ timeout: 15000 });
-  check('2.1 the lost request says it can only be approved; no «رفض»',
-    (await page.getByTestId('rtr-lost-note').count()) === 1 && (await page.getByTestId('rtr-reject').count()) === 0 && (await page.getByTestId('rtr-approve').count()) === 1);
+  check('2.1 the lost request says why it is there, with its one step',
+    (await page.getByTestId('rtr-lost-note').count()) === 1 && (await page.getByTestId('rtr-approve').count()) === 1);
   check('2.2 the line is marked «مفقود»', (await text(page.getByTestId('rtr-page'))).includes('مفقود'));
   check('2.3 no «إلغاء الطلب» for a request raised by a return', (await page.getByTestId('rtr-cancel').count()) === 0);
   await page.getByTestId('rtr-approve').click();

@@ -47,7 +47,6 @@ import {
 
 // The sizes the fit is worked out from, before there is a row to measure.
 const ROW_HEIGHT = 56;
-const DENSE_ROW_HEIGHT = 36;
 const CARD_HEIGHT = 240;
 /** What a report puts around its rows: the table's head, the footer and the page's end. Over cards there is the line of the table's button. */
 const AROUND_ROWS = 173;
@@ -220,11 +219,7 @@ export class AmsReportShell {
   /** The tables turn into cards at the width `ams-table` does, whatever else is on the page. */
   private readonly cards = window.matchMedia(`screen and (max-width: ${CARD_BREAKPOINT_PX}px)`);
   protected readonly inCards = signal(this.cards.matches);
-  protected readonly rowHeight = computed(() => {
-    if (this.inCards()) return CARD_HEIGHT;
-    // Inventory and Kitchen pages draw their tables closer (`styles/_j.scss`).
-    return this.host.closest('[data-density="compact"]') ? DENSE_ROW_HEIGHT : ROW_HEIGHT;
-  });
+  protected readonly rowHeight = computed(() => (this.inCards() ? CARD_HEIGHT : ROW_HEIGHT));
   protected readonly reserve = computed(() => (this.frame ? AROUND_ROWS_IN_FRAME + (this.aboutAtTop() ? 0 : ABOUT) : AROUND_ROWS) + (this.inCards() ? TOOLS : 0) + (this.vm().hasMetrics && !(this.frame && !this.phone()) ? METRICS_HEIGHT : 0));
   /** As many bars stand where the rows will be. */
   protected readonly fitted = signal(5);

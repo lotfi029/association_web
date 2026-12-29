@@ -1,6 +1,5 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { InventorySettingItem } from './models/inventory.model';
 
 /**
  * M1. `/api/inventory/settings` — read verbatim from
@@ -13,11 +12,6 @@ import type { InventorySettingItem } from './models/inventory.model';
 @Injectable({ providedIn: 'root' })
 export class InventorySettingsApiService {
   private readonly http = inject(HttpClient);
-
-  /** `Inventory.Settings.Manage`. */
-  list() {
-    return this.http.get<readonly InventorySettingItem[]>('/api/inventory/settings');
-  }
 
   /** `Inventory.Settings.Manage`. `key` is the route param (e.g. `Inventory.RequireDistributionProof`). */
   update(key: string, value: string) {

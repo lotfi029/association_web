@@ -31,6 +31,14 @@ export function devicesText(loan: Pick<LendingSummary, 'status' | 'devices'>): s
   return loan.status === 'Returned' ? 'أُعيدت كلها' : '—';
 }
 
+/** The same in two lines, for a column that may be narrow: the names, which may end in «…», and how many devices they are, which may not. */
+export function deviceLines(loan: Pick<LendingSummary, 'status' | 'devices'>): { readonly names: string; readonly count: string | null } {
+  const devices = loan.devices.reduce((n, d) => n + d.count, 0);
+  return devices > 1
+    ? { names: loan.devices.map((d) => d.nameAr).join('، '), count: countAr(devices, 'جهاز', 'جهازان', 'أجهزة', 'جهازًا') }
+    : { names: devicesText(loan), count: null };
+}
+
 /** The buttons of a loan that is with a family, for who may change loans. */
 export function rowSteps(loan: Pick<LendingSummary, 'status' | 'periodType'>, canManage: boolean): readonly RowStep[] {
   if (!canManage || !isOut(loan.status)) return [];

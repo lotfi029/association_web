@@ -3,7 +3,3 @@
 #   first-rules <folder>  colours, font sizes, spacing (20px still allowed), sides, inline styles and `any` are checked; control heights,
 #                         weights, 20px and plain buttons are not
 # The ticket that moves a page takes its folder off, or splits the line into the folders inside it that still wait.
-
-# Inventory and suppliers. _j.scss is the inventory's own smaller sizes: it goes when those pages move.
-nothing src/app/features/suppliers/catalogue
-first-rules src/styles/_j.scss

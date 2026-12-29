@@ -138,8 +138,8 @@ async function phone(browser, role, [first, second]) {
 
 const pin = (module, name, report, text) => ({ id: `${module}:${report}`, module, name, report, search: text });
 const REPORTS = {
-  Admin: [pin('kitchen', 'المطبخ', 'production-cost', 'تكلفة'), pin('inventory', 'المخزون', 'low-stock', 'الحد الأدنى')],
-  InventoryManager: [pin('inventory', 'المخزون', 'stock-ledger', 'دفتر حركة'), pin('inventory', 'المخزون', 'low-stock', 'الحد الأدنى')],
+  Admin: [pin('kitchen', 'المطبخ', 'production-cost', 'تكلفة'), pin('inventory', 'المخزون', 'low-stock', 'حد الطلب')],
+  InventoryManager: [pin('inventory', 'المخزون', 'stock-ledger', 'دفتر حركة'), pin('inventory', 'المخزون', 'low-stock', 'حد الطلب')],
 };
 
 const before = new Map();

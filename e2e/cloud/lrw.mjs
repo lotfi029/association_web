@@ -5,9 +5,8 @@
 //   2. «إعارة جديدة», one window (association_docs#244): household, unit, period (default from the setting), signed pledge, «تسليم»;
 //      the lending page shows «لدى الأسرة», psql shows the unit OnLoan and the stock down by one;
 //   3. «إرجاع»: the lending is «مُعاد», the unit Available, the stock back;
-//   4. «طلبات التكهين»: request as Admin («طلبته أنت — يعتمده شخص آخر»), approve as InventoryManager;
-//   5. the product drawer's «جعله قابلًا للإعارة»;
-//   6. responsive sweep 390 / 768 / 1100 / 1440 of the three lists (no horizontal scroll).
+//   4. «التكهين»: a request as Admin, carried out as InventoryManager;
+//   5. responsive sweep 390 / 768 / 1100 / 1440 of the three lists (no horizontal scroll).
 // Run: source the API env (AMS_KPROOF_DB, AMS_TEST_PASSWORD), then `node e2e/cloud/lrw.mjs`.
 
 import { join } from 'node:path';
@@ -116,15 +115,11 @@ try {
   check('4.3 no 403 for InventoryManager', !im.net.some((r) => r.status === 403), im.net.filter((r) => r.status === 403).map((r) => r.path).join(','));
   await im.context.close();
 
-  // 5. ITEM-ATTR (owner, 2026-11-18): the item page has no lending switch - the flag is chosen in «صنف جديد» only.
-  await visit(page, `/inventory/items/${w.ids.bed}`);
-  check('5.1 no lending switch on the item page', (await page.getByTestId('item-lendable').count()) === 0);
-
-  // 6. responsive
+  // 5. responsive
   for (const tab of ['dash', 'lendings', 'units', 'retirement']) {
     await visit(page, `/inventory/lending?tab=${tab}`);
     const res = await responsiveSweep(page, `lrw-${tab}`, { table: tab === 'dash' ? undefined : true });
-    check(`6 ${tab}: no horizontal scroll at 390/768/1100/1440`, res.every((r) => r.scrollWidth <= r.innerWidth), JSON.stringify(res.map((r) => [r.width, r.scrollWidth])));
+    check(`5 ${tab}: no horizontal scroll at 390/768/1100/1440`, res.every((r) => r.scrollWidth <= r.innerWidth), JSON.stringify(res.map((r) => [r.width, r.scrollWidth])));
   }
   check('no 403 for Admin', !admin.net.some((r) => r.status === 403), admin.net.filter((r) => r.status === 403).map((r) => r.path).join(','));
   check('no 5xx', !admin.net.some((r) => r.status >= 500), admin.net.filter((r) => r.status >= 500).map((r) => r.path).join(','));

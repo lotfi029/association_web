@@ -1,4 +1,4 @@
-// OP-81 live proof: «أمر شراء» on «أصناف تحت الحد الأدنى».
+// OP-81 live proof: «أمر شراء» on «أصناف تحت حد الطلب».
 // - Admin, desktop: the button is on this report only; the window lists every short item, ticked with its shortage; items of
 //   two warehouses make two draft orders with no supplier, listed as links that open the purchase-order window; the same
 //   items then read «في أمر شراء مفتوح» and start unticked.

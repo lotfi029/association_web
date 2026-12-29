@@ -4,11 +4,7 @@ import { ScopeStore } from '@data/reference/scope.store';
 import type { PillVariant } from '@ui/pill/pill';
 import type { FieldOption } from '@ui/field/field';
 import { enumOptions } from '@util/enum-labels';
-import type {
-  LendingStatus,
-  LendingSummary,
-  UnitStatus,
-} from '@data/inventory/models/lending.model';
+import type { LendingStatus, UnitStatus } from '@data/inventory/models/lending.model';
 
 /** LR: the status pill colours (local - `STATUS_MAP` stays untouched, the R2W rule). */
 export function unitStatusVariant(status: UnitStatus): PillVariant {
@@ -39,19 +35,6 @@ export function lendingStatusVariant(status: LendingStatus): PillVariant {
     default:
       return 'neutral';
   }
-}
-
-/** The due badge of plan §7.3: في الموعد · قرب الموعد · متأخرة · مفتوحة منذ مدة طويلة (Open loans are never overdue - D8). */
-export function dueBadge(
-  row: Pick<LendingSummary, 'isOverdue' | 'isDueSoon' | 'isOpenFollowUp' | 'status' | 'periodType'>,
-): { readonly label: string; readonly variant: PillVariant } | null {
-  if (row.status !== 'Active' && row.status !== 'PartiallyReturned') return null;
-  if (row.isOverdue) return { label: 'متأخرة', variant: 'danger' };
-  if (row.isDueSoon) return { label: 'قرب الموعد', variant: 'warning' };
-  if (row.isOpenFollowUp) return { label: 'مفتوحة منذ مدة طويلة', variant: 'warning' };
-  return row.periodType === 'Open'
-    ? { label: 'مفتوحة', variant: 'accent' }
-    : { label: 'في الموعد', variant: 'success' };
 }
 
 /** The warehouses this person may lend from and take back into: active, not the kitchen's, and one they work in. */

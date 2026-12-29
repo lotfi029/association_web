@@ -1,5 +1,5 @@
 /**
- * INV3-W1. The five V3 stock reports and the dashboard, copied from API
+ * INV3-W1. The five V3 stock reports, copied from API
  * `Inventory.Contracts/Reports/StockReportContracts.cs` (API `inv-v3`). Quantities are in each item's stock unit,
  * values in money. Every report is warehouse-scoped; `?format=csv` needs `Inventory.Reports.Export`. Gates (AF-7):
  * the ledger `Reports.View` or `Transactions.View`; the balance and low stock `Reports.View` or `Stock.View`; the two
@@ -34,17 +34,6 @@ export interface StockLedgerReport {
   readonly openingValue: number | null;
   readonly totalCount: number;
   readonly rows: readonly StockLedgerRow[];
-}
-
-export interface StockLedgerQuery {
-  readonly itemId?: string;
-  readonly templateId?: string;
-  readonly warehouseId?: string;
-  readonly voucherType?: string;
-  readonly from?: string;
-  readonly to?: string;
-  readonly page?: number;
-  readonly pageSize?: number;
 }
 
 export type StockBalanceGroupBy = 'item' | 'template' | 'group' | 'warehouse';
@@ -119,21 +108,4 @@ export interface ReceiptsBySupplierRow {
   readonly documents: number;
   readonly qty: number;
   readonly value: number;
-}
-
-/** `GET /api/inventory/dashboard` (V3). The five figures of «نظرة عامة» (association_docs#248) are each the number of rows of the list they
- * open: `itemCount`, `belowMinimum` (an item once), `devicesWithFamilies`, `receiptsThisMonth`, `issuesThisMonth`. The others: stock value in the
- * main warehouses and in kitchen stores, drafts per document type, transfers in transit, donations received this month. */
-export interface InventoryDashboardV3 {
-  readonly stockValue: number | null;
-  readonly kitchenStoreValue: number | null;
-  readonly belowMinimum: number;
-  readonly draftsByType: Readonly<Record<string, number>>;
-  readonly inTransit: number;
-  readonly donationsThisMonth: number;
-  readonly donationsThisMonthValue: number | null;
-  readonly itemCount: number;
-  readonly devicesWithFamilies: number;
-  readonly receiptsThisMonth: number;
-  readonly issuesThisMonth: number;
 }

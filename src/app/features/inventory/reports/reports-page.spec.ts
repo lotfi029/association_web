@@ -105,7 +105,7 @@ describe('InventoryReportsPage', () => {
 
     const HELD = ['Inventory.Stock.View', 'Inventory.Transactions.View', 'Inventory.Lending.View', 'Inventory.Reports.Export'];
     const REPORTS: readonly (readonly [string, readonly string[], readonly string[]])[] = [
-      ['stock-balance', ['الاسم', 'الرصيد', 'الوحدة', 'الحد الأدنى', 'تحت الحد'], ['متوسط التكلفة', 'القيمة']],
+      ['stock-balance', ['الاسم', 'الرصيد', 'الوحدة', 'حد الطلب', 'تحت الحد'], ['متوسط التكلفة', 'القيمة']],
       ['stock-ledger', ['الحركة', 'التاريخ', 'الصنف', 'المخزن', 'الكمية', 'الرصيد بعدها'], ['التكلفة', 'تغير القيمة', 'القيمة بعدها']],
       ['retirements', ['المخزن', 'السبب', 'التصرف', 'البنود', 'تاريخ الطلب', 'الحالة'], ['القيمة']],
     ];
@@ -222,6 +222,12 @@ describe('InventoryReportsPage', () => {
     });
   });
 
+  it('ticket 250: calls the level «حد الطلب» everywhere, in the list of the reports and in each report', () => {
+    const said = INVENTORY_REPORTS.flatMap((r) => [r.label, r.description, ...r.columns.map((c) => c.label), ...r.filters.map((f) => f.label)]);
+    expect(said.filter((words) => words.includes('الحد الأدنى'))).toEqual([]);
+    expect(said).toContain('أصناف تحت حد الطلب');
+  });
+
   describe('the columns', () => {
     const titles = (el: HTMLElement) => [...el.querySelectorAll('th')].map((h) => h.textContent!.replace(/[↕↑↓]/, '').trim());
     const first = (el: HTMLElement) => [...el.querySelectorAll('tbody td:first-child')].map((c) => c.textContent!.trim());
@@ -258,7 +264,7 @@ describe('InventoryReportsPage', () => {
           : null;
       const { el, settle } = await open('r=low-stock&page=2&pageSize=20');
       await settle();
-      expect(sorting(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'الحد الأدنى', 'العجز', 'الحالة']);
+      expect(sorting(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'حد الطلب', 'العجز', 'الحالة']);
       expect(first(el)).toEqual(served['']);
       const press = async () => {
         [...el.querySelectorAll<HTMLElement>('th .ams-sort')].find((b) => b.textContent!.includes('الرصيد'))!.click();

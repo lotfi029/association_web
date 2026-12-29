@@ -1,5 +1,3 @@
-import { AmsCardHeader } from '@ui/card-header/card-header';
-import { AmsConnectionsGrid } from '@ui/connections-grid/connections-grid';
 import { AmsOrderCell } from '@ui/order-cell/order-cell';
 import { AmsStockLevels } from '@ui/stock-levels/stock-levels';
 import { AmsConversionPair } from '@ui/conversion-pair/conversion-pair';
@@ -55,7 +53,7 @@ interface PagedTableDemoRow {
  */
 @Component({
   selector: 'app-design-system-page',
-  imports: [AmsOrderCell, AmsCardHeader, AmsConnectionsGrid, AmsStockLevels, AmsConversionPair, 
+  imports: [AmsOrderCell, AmsStockLevels, AmsConversionPair,
     DsFrames,
     DsParts,
     DsRules,
@@ -268,16 +266,13 @@ interface PagedTableDemoRow {
         <app-ds-windows />
 
         <section class="panel panel--wide" data-testid="ds-j">
-          <h2>تصميم J — المخزون والمطبخ</h2>
-          <div data-density="compact" class="j-demo">
-            <ams-card-header heading="الارتباطات" [count]="12"><a href="#">عرض الكل</a></ams-card-header>
-            <ams-connections-grid [columns]="jColumns" />
+          <h2>أجزاء المخزون</h2>
+          <div class="j-demo">
             <ams-stock-levels [rows]="jLevels" />
             <ams-conversion-pair data-testid="ds-conversion" fromName="شوال - 50" [toQty]="50" toName="كيلو" [reverse]="true" />
             <ams-conversion-pair fromName="KG 5" [toQty]="5" toName="كيلو" />
             <ul class="ds__rows"><li>أرز مصري <ams-order-cell [order]="2" [index]="1" [count]="3" [canEdit]="true" /></li></ul>
             <ul class="ds__rows"><li>في قائمة، مع أزرار الصف <ams-order-cell [showOrder]="false" [order]="2" [index]="1" [count]="3" [canEdit]="true" /></li></ul>
-            <span class="j-count">44</span>
           </div>
         </section>
         <section class="panel panel--wide">
@@ -624,12 +619,7 @@ export class DesignSystemPage {
   protected readonly formatNumberDemo = number(12345.678);
   protected readonly formatCodeDemo = code('RCV_000087');
 
-  // ─── J (W2) demo data ───
-  protected readonly jColumns = [
-    { heading: 'الحركة', rows: [{ label: 'الاستلام', count: 4 }, { label: 'الصرف', count: 9 }, { label: 'التحويل', count: 1 }] },
-    { heading: 'المطبخ', rows: [{ label: 'طلبات المواد', count: 2 }] },
-    { heading: 'المصادر والاحتياج', rows: [{ label: 'أوامر الشراء', count: 1 }, { label: 'الوحدات', count: 0 }] },
-  ];
+  // ─── the parts of the inventory ───
   protected readonly jLevels = [
     { warehouseNameAr: 'المخزن الرئيسي', onHand: 120, reserved: 20, inTransit: 10, onOrder: 40, minimum: 150, projected: 150, belowMinimum: true },
     { warehouseNameAr: 'مخزن الفرع', onHand: 45, reserved: 0, inTransit: 0, onOrder: 0, minimum: null, projected: 45, belowMinimum: false },

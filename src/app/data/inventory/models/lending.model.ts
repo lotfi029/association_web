@@ -77,11 +77,6 @@ export interface UnitEventItem {
   readonly familyNameAr?: string | null;
 }
 
-export interface UnitFacets {
-  readonly total: number;
-  readonly facets: Readonly<Record<string, Readonly<Record<string, number>>>>;
-}
-
 export interface LendingSummary {
   readonly id: string;
   readonly number: string;

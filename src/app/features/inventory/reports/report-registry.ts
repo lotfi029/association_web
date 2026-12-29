@@ -138,7 +138,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'stock-balance',
     label: 'أرصدة المخزون',
     description:
-      'الرصيد والقيمة لكل صنف أو قالب أو قسم أو مخزن، في تاريخ معيّن، مع الأصناف تحت الحد الأدنى.',
+      'الرصيد والقيمة لكل صنف أو قالب أو قسم أو مخزن، في تاريخ معيّن، مع الأصناف تحت حد الطلب.',
     group: 'الأرصدة والحركة',
     requires: [],
     alsoAllowed: ['Inventory.Stock.View'],
@@ -147,7 +147,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'groupBy', label: 'التجميع حسب', kind: 'groupBy' },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'groupId', label: 'القسم', kind: 'category' },
-      { param: 'belowMinimum', label: 'تحت الحد الأدنى فقط', kind: 'checkbox' },
+      { param: 'belowMinimum', label: 'تحت حد الطلب فقط', kind: 'checkbox' },
       { param: 'asOf', label: 'في تاريخ', kind: 'date' },
     ],
     serverSort: 'columns',
@@ -183,7 +183,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       },
       {
         key: 'min',
-        label: 'الحد الأدنى',
+        label: 'حد الطلب',
         value: (r: StockBalanceRow) => qty(r.minQty),
         csvValue: (r: StockBalanceRow) => r.minQty,
       },
@@ -274,7 +274,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
   },
   {
     key: 'low-stock',
-    label: 'أصناف تحت الحد الأدنى',
+    label: 'أصناف تحت حد الطلب',
     description: 'الأصناف التي نزل رصيدها في مخزن عن حد الطلب، والعجز.',
     group: 'الأرصدة والحركة',
     requires: [],
@@ -294,7 +294,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       },
       {
         key: 'min',
-        label: 'الحد الأدنى',
+        label: 'حد الطلب',
         value: (r: LowStockRow) => number(r.minQty),
         csvValue: (r: LowStockRow) => r.minQty,
       },

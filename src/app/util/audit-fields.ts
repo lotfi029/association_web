@@ -365,7 +365,7 @@ const FIELDS: Readonly<Record<string, string>> = {
   Symbol: 'الرمز',
   UnitLabel: 'اسم الوحدة',
   AllowsFractions: 'تقبل الكسور',
-  MinQty: 'الحد الأدنى',
+  MinQty: 'حد الطلب',
   WarehouseId: 'المخزن',
   SourceWarehouseId: 'من مخزن',
   TargetWarehouseId: 'إلى مخزن',

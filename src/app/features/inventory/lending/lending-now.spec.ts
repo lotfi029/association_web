@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LendingSummary } from '@data/inventory/models/lending.model';
-import { devicesText, dueText, rowSteps } from './lending-now';
+import { deviceLines, devicesText, dueText, rowSteps } from './lending-now';
 
 const TODAY = '2026-06-15';
 const loan = (over: Partial<LendingSummary>) => ({ status: 'Active', periodType: 'Fixed', lentOn: '2026-01-01', expectedReturnDate: null, ...over }) as LendingSummary;
@@ -33,6 +33,14 @@ describe('what a loan says about its date', () => {
 describe('the devices of a loan', () => {
   it('names each item, with the count when there are more', () => {
     expect(devicesText(loan({ devices: [{ nameAr: 'سرير طبي', count: 1 }, { nameAr: 'كرسي متحرك', count: 2 }] }))).toBe('سرير طبي، كرسي متحرك ×2');
+  });
+
+  it('in a narrow column: the names, and under them how many there are, so a cut name never hides the number', () => {
+    const lines = (...devices: { nameAr: string; count: number }[]) => deviceLines(loan({ devices }));
+    expect(lines({ nameAr: 'كرسي متحرك', count: 1 })).toEqual({ names: 'كرسي متحرك', count: null });
+    expect(lines({ nameAr: 'كرسي متحرك', count: 2 })).toEqual({ names: 'كرسي متحرك', count: 'جهازان' });
+    expect(lines({ nameAr: 'سرير طبي', count: 1 }, { nameAr: 'كرسي متحرك', count: 3 })).toEqual({ names: 'سرير طبي، كرسي متحرك', count: '4 أجهزة' });
+    expect(deviceLines(loan({ status: 'Returned', devices: [] }))).toEqual({ names: 'أُعيدت كلها', count: null });
   });
 
   it('says that all came back, and nothing for a cancelled loan', () => {

@@ -4,8 +4,7 @@
 //   SHOTS=<folder> keeps a picture of every page, size and set of data; ONLY=<words> runs the checks whose name has them;
 //   FIT_CALLS=1 prints the reads nobody answered. The checks are independent and run side by side.
 // That a page fills the window and never scrolls is measured on every page by `rules.mjs`. Here is only what that check does not
-// do: how many rows a list and a home show, text at 200 %, a phone's keyboard, paper, and that a page that has not moved to the
-// frame still scrolls as a whole.
+// do: how many rows a list and a home show, text at 200 %, a phone's keyboard, and paper.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUILD, id, measure, NARROW, openAt, reach, serve, settled, sideBySide } from './fitlib.mjs';
@@ -137,8 +136,6 @@ const PAGES = [
   { name: 'its tab «المواد»', path: `/kitchen/lines/${LINE}?at=materials`, ready: '[data-testid="line-materials"]' },
   { name: 'the form «أسرة جديدة»', path: '/beneficiaries/new' },
 ];
-/** A page that has not moved: the whole page scrolls. */
-const NOT_MOVED = { name: 'the inventory\'s «الأجهزة», which has not moved', path: '/inventory/lending?tab=units', ready: '#main table, #main .ams-table-card' };
 
 const faults = [];
 const fail = (where, part, fault) => faults.push(`${where}: ${part}: ${fault}`);
@@ -300,22 +297,6 @@ async function namesOnPaper(browser, site, where) {
   await done(p, where);
 }
 
-/** A page that has not moved is as it was: the whole page scrolls, and nothing in it does. */
-async function notMoved(browser, site, size, where) {
-  const p = await openAt(browser, site.url, NOT_MOVED.path, size, NOT_MOVED);
-  const seen = await p.evaluate(() => {
-    window.scrollTo(0, 1e6);
-    const inner = [...document.querySelectorAll('#main *')].filter((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).length;
-    const pager = document.querySelector('#main nav.ams-pager').getBoundingClientRect();
-    return { height: document.scrollingElement.scrollHeight, moved: window.scrollY, window: innerHeight, inner, shell: document.querySelector('.app-shell').offsetHeight, pager: pager.bottom };
-  });
-  log(`  ${where}: ${seen.height}px tall`);
-  if (seen.height <= seen.window || seen.moved !== seen.height - seen.window) fail(where, 'the page', `does not scroll: ${JSON.stringify(seen)}`);
-  if (seen.inner) fail(where, 'the content', 'scrolls inside the page');
-  if (seen.shell !== seen.height) fail(where, 'the shell', `is ${seen.shell}px on a page of ${seen.height}px`);
-  await done(p, where);
-}
-
 /** The sample on `/design-system` lives in a box of its own: another window's height changes nothing in it. */
 async function sample(browser, site) {
   const box = async (height) => {
@@ -336,7 +317,6 @@ const checks = [
   ...PAGES.filter((t) => t.kind).flatMap((t) => SIZES.map((size) => [`${t.name}, ${sizeName(size)}, too much`, (where) => rowsShown(browser, full, t, size, 'too much', where)])),
   ...PAGES.filter((t) => t.kind === 'home').flatMap((t) => SIZES.map((size) => [`${t.name}, ${sizeName(size)}, an ordinary day`, (where) => rowsShown(browser, usual, t, size, 'an ordinary day', where)])),
   ...PAGES.flatMap((t) => SIZES.filter((s) => s.width > 560).map((size) => [`${t.name}, ${sizeName(size)} at 200 %`, (where) => enlarged(browser, full, t, size, where)])),
-  ...SIZES.map((size) => [`${NOT_MOVED.name}, ${sizeName(size)}`, (where) => notMoved(browser, full, size, where)]),
   ['the form «أسرة جديدة», phone, with the keyboard open', (where) => keyboard(browser, full, where)],
   ['the production line on paper', (where) => paper(browser, full, where)],
   ['the names in a report on paper', (where) => namesOnPaper(browser, full, where)],

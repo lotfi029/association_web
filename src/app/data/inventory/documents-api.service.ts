@@ -237,10 +237,4 @@ export class DocumentsApiService {
   attachmentUrl(type: DocType, id: string, attachmentId: string): string {
     return `${this.base(type)}/${id}/attachments/${attachmentId}/download`;
   }
-
-  downloadAttachment(type: DocType, id: string, attachmentId: string) {
-    return this.http.get(`${this.base(type)}/${id}/attachments/${attachmentId}/download`, {
-      responseType: 'blob',
-    });
-  }
 }

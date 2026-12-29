@@ -77,7 +77,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
   ItemGroup: 'مجموعة أصناف',
   ItemAttribute: 'سمة',
   ItemAttributeValue: 'قيمة سمة',
-  ItemReorderLevel: 'حد أدنى لصنف',
+  ItemReorderLevel: 'حد الطلب لصنف',
   UnitOfMeasure: 'وحدة قياس',
   UomConversion: 'تحويل وحدات',
   StockDocument: 'مستند مخزون',

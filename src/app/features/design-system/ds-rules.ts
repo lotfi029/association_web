@@ -185,7 +185,7 @@ const RULES: Readonly<Record<RulesOf, readonly Rule[]>> = {
           <span class="s-screen s-list"><b></b>@if (wrong) {<i class="s-short"></i>} @else {<i></i><i></i><i></i>}</span>
         }
         @case ('card-save') {
-          <span class="s-card"><ams-field label="الحد الأدنى" />@if (wrong) {<span class="s-line"><span class="s-push"></span><ams-button variant="primary">حفظ</ams-button></span>} @else {<ams-button variant="primary">حفظ</ams-button>}</span>
+          <span class="s-card"><ams-field label="حد الطلب" />@if (wrong) {<span class="s-line"><span class="s-push"></span><ams-button variant="primary">حفظ</ams-button></span>} @else {<ams-button variant="primary">حفظ</ams-button>}</span>
         }
         @case ('cards') {
           <span class="s-cards"><i></i><i [style.flex]="wrong ? '2 1 0' : null" [style.margin-block-start.px]="wrong ? 14 : null"></i></span>

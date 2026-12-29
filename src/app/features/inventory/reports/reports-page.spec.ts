@@ -90,6 +90,53 @@ describe('InventoryReportsPage', () => {
     expect(el.textContent).not.toContain('لمن يملك صلاحية عرضه');
   });
 
+  describe('ticket 249: a reader the API sends no values to', () => {
+    const titles = (el: HTMLElement) => [...el.querySelectorAll('thead th')].map((th) => th.textContent!.replace(/[↕↑↓]/, '').trim());
+    const tiles = (el: HTMLElement) => el.querySelector('.rshell__metrics')?.textContent ?? '';
+    const balance = (value: number | null) => ({ rows: [{ id: 'i1', code: null, nameAr: 'عدس', qty: 5, value, rate: value, minQty: null, belowMinimum: false }], totalCount: 1, totalValue: value });
+    const move = { id: 'm1', postingDate: '2026-12-01', voucherNo: 'K-1', voucherType: 'KitchenUse', voucherTypeAr: 'استهلاك', itemNameAr: 'عدس', warehouseNameAr: 'مخزن', qty: 2, qtyAfter: 7 };
+    const ledger = (value: number | null) => ({ rows: [{ ...move, incomingRate: value, valuationRate: value, valueDifference: value, valueAfter: value }], totalCount: 1, openingQty: 5, openingValue: value });
+    const send = (value: number | null) => (req: HttpRequest<unknown>) => {
+      if (req.url.endsWith('/stock-balance')) return ok(balance(value), 1);
+      if (req.url.endsWith('/stock-ledger')) return ok(ledger(value), 1);
+      if (req.url === '/api/inventory/retirement-requests') return ok([{ number: 'RTR-1', warehouseId: 'w1', reasonAr: 'تالف', disposalMethodAr: null, lines: 1, totalValue: value, requestedAtUtc: '2026-12-01T08:00:00Z', status: 'Pending', statusAr: 'قيد الانتظار' }], 1);
+      return null;
+    };
+
+    const HELD = ['Inventory.Stock.View', 'Inventory.Transactions.View', 'Inventory.Lending.View', 'Inventory.Reports.Export'];
+    const REPORTS: readonly (readonly [string, readonly string[], readonly string[]])[] = [
+      ['stock-balance', ['الاسم', 'الرصيد', 'الوحدة', 'الحد الأدنى', 'تحت الحد'], ['متوسط التكلفة', 'القيمة']],
+      ['stock-ledger', ['الحركة', 'التاريخ', 'الصنف', 'المخزن', 'الكمية', 'الرصيد بعدها'], ['التكلفة', 'تغير القيمة', 'القيمة بعدها']],
+      ['retirements', ['المخزن', 'السبب', 'التصرف', 'البنود', 'تاريخ الطلب', 'الحالة'], ['القيمة']],
+    ];
+
+    it.each(REPORTS)('%s has its other columns and no column or figure of value', async (report, others) => {
+      answer = send(null);
+      only = HELD;
+      const { el, settle } = await open(`r=${report}&pageSize=20&f.from=2026-12-01`);
+      await settle();
+      expect(titles(el)).toEqual(others);
+      expect(tiles(el)).not.toContain('القيمة');
+    });
+
+    it.each(REPORTS)('%s keeps them for who holds Inventory.Reports.View', async (report, others, priced) => {
+      answer = send(40);
+      only = [...HELD, 'Inventory.Reports.View'];
+      const { el, settle } = await open(`r=${report}&pageSize=20&f.from=2026-12-01`);
+      await settle();
+      expect(titles(el)).toHaveLength(others.length + priced.length);
+      expect(titles(el).filter((title) => !others.includes(title))).toEqual(priced);
+      expect(el.querySelector('tbody')!.textContent).toContain('40.00 ج.م.');
+    });
+
+    it('a saved address that sorts by a value is not sent on', async () => {
+      answer = send(null);
+      only = ['Inventory.Stock.View'];
+      await open('r=stock-balance&pageSize=20&sort=value');
+      expect(calls.filter((c) => c.url.endsWith('/stock-balance')).map((c) => c.params.get('sort'))).toEqual([null]);
+    });
+  });
+
   it('every report opens with exactly its own filters in the row, required first', async () => {
     const { harness, el, settle } = await open('r=stock-balance');
     for (const report of INVENTORY_REPORTS) {

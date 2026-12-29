@@ -458,7 +458,8 @@ export interface LendingItemHeader {
   readonly itemGroupNameAr: string | null;
   readonly variantValuesAr: readonly string[];
   readonly defaultLoanDays: number | null;
-  readonly totalValue: number;
+  /** Null for a reader without `Inventory.Reports.View` (association_docs#249). */
+  readonly totalValue: number | null;
 }
 
 export interface LendingItemKpis {

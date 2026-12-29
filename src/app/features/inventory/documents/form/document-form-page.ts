@@ -589,9 +589,11 @@ export class DocumentFormPage {
     return line.countedQty === null || line.systemQty === null ? null : line.countedQty - line.systemQty;
   }
 
+  /** Null while no line has a price: a total of 0 would read as a gift. */
   protected readonly totalValue = computed(() => {
     if (!this.hasRate()) return this.doc()?.header.totalValue ?? null;
-    return this.lines().reduce((sum, l) => sum + (this.lineAmount(l) ?? 0), 0);
+    const amounts = this.lines().map((l) => this.lineAmount(l)).filter((a) => a !== null);
+    return amounts.length ? amounts.reduce((sum, a) => sum + a, 0) : null;
   });
 
   protected itemName(id: string): string {

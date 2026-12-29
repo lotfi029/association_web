@@ -191,7 +191,8 @@ export class FamilyDistributionsTab {
   protected qty(v: number): string {
     return number(Math.abs(v));
   }
-  protected value(v: number): string {
-    return money(Math.abs(v));
+  /** «—» when the API holds the value back (association_docs#249). */
+  protected value(v: number | null): string {
+    return money(v === null ? null : Math.abs(v));
   }
 }

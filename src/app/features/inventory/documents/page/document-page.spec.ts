@@ -5,7 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DocumentDetail } from '@data/inventory/models/document.model';
 import { DocumentFormPage } from '../form/document-form-page';
-import { DOC_ID, DOC_URL, KEEPER, MAIN, detail, documentProviders, effect, reader, screen, words } from '../document.fixture';
+import { DOC_ID, DOC_URL, KEEPER, MAIN, VENDOR, detail, documentProviders, effect, oil, reader, screen, words } from '../document.fixture';
 import { DocumentPage } from './document-page';
 
 const PAGE = `/inventory/documents/${DOC_ID}`;
@@ -81,6 +81,28 @@ describe('DocumentPage: a stock document as a page', () => {
     await answer(detail({ status: 'Submitted' }));
     expect(words(page.byId('doc-status'))).toBe('منفَّذ');
     expect(page.byId('doc-save')).toBeNull();
+  });
+
+  describe('ticket 249: the prices of a receipt, for «أمين المخزن»', () => {
+    const receipt = { docType: 'PurchaseReceipt', number: 'PR-2026-0004', sourceWarehouseId: null, targetWarehouseId: MAIN, issueTo: null, familyId: null, receiptKind: 'Purchase', supplierId: VENDOR } as const;
+    const PRICE = 'input[aria-label="سعر الوحدة"]';
+
+    it('are on the draft the reader may edit, and a save sends back what was not touched', async () => {
+      await open(`${PAGE}?edit=1`, detail(receipt, { allowedActions: ['edit'], lines: [oil({ rate: 30 }), oil({ id: 'line-3', rate: 5 })] }));
+      expect(page.all<HTMLInputElement>(PRICE).map((i) => i.value)).toEqual(['30', '5']);
+      await page.type(page.all<HTMLInputElement>(PRICE)[1], '7');
+      await page.press('حفظ');
+      http.expectOne({ method: 'PUT', url: `/api/inventory/purchase-receipts/${DOC_ID}` }).flush(null, { headers: { ETag: '"12"' } });
+      await settle();
+      const sent = http.expectOne({ method: 'PUT', url: `/api/inventory/purchase-receipts/${DOC_ID}/lines` });
+      expect((sent.request.body as { lines: { rate: number }[] }).lines.map((l) => l.rate)).toEqual([30, 7]);
+    });
+
+    it('a return has none to type: its total is not 0', async () => {
+      await open(`${PAGE}?edit=1`, detail({ ...receipt, isReturn: true }, { allowedActions: ['edit'], lines: [oil()] }));
+      expect(page.byId('doc-save')).not.toBeNull();
+      expect(words(root().querySelector('.stickybar__totals'))).toBe('');
+    });
   });
 
   it('a deleted draft goes back to its list', async () => {

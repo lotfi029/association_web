@@ -121,6 +121,10 @@ export class InventoryReportsPage {
   protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'stock-balance');
   protected readonly report = computed(() => findInventoryReport(this.reportKey()));
 
+  /** The columns this person is sent (association_docs#249): the rows, the paper, the file and the sort all go by them. */
+  private readonly seesPrices = computed(() => this.permissions.has(InventoryPermissions.Reports.View));
+  private readonly columns = computed(() => (this.report()?.columns ?? []).filter((c) => !c.priced || this.seesPrices()));
+
   /** The tab also opens for who may run only some of its reports, so each is asked about here. */
   private readonly allowed = computed(() => {
     const def = this.report();
@@ -196,7 +200,7 @@ export class InventoryReportsPage {
     // CAT: a `defaultOn` checkbox is on until the user turns it off.
     defaultFor: (param) =>
       this.report()?.filters.find((f) => f.param === param)?.defaultOn ? 'true' : '',
-    sortKeys: () => sortKeysOf(this.report(), (p) => this.permissions.has(p)),
+    sortKeys: () => sortKeysOf({ serverSort: this.report()?.serverSort, columns: this.columns() }, (p) => this.permissions.has(p)),
   });
 
   private readonly filterVms = computed<readonly ReportFilterVm[]>(() =>
@@ -326,7 +330,7 @@ export class InventoryReportsPage {
   private readonly metrics = computed(() => {
     const def = this.report();
     if (!def?.metrics || !this.result.hasValue()) return undefined;
-    return def.metrics(this.result.value().meta ?? {});
+    return def.metrics(this.result.value().meta ?? {}).filter((m) => !m.priced || this.seesPrices());
   });
 
   protected readonly vm = computed<ReportViewModel>(() => {
@@ -340,7 +344,7 @@ export class InventoryReportsPage {
       hasMetrics: !!def?.metrics,
       tables: [
         {
-          columns: (def?.columns ?? []).map((c) => ({ key: c.key, label: c.label })),
+          columns: this.columns().map((c) => ({ key: c.key, label: c.label })),
           rows: this.items(),
           cell: this.cell,
           sortValue: this.sortValue,
@@ -431,6 +435,7 @@ export class InventoryReportsPage {
       }
       const rows: unknown[] = [];
       // Read once: a title pressed or a filter changed meanwhile must not reach the pages still to come.
+      const columns = this.columns();
       const params = this.buildRequestParams(def, false);
       if (def.notPaged) {
         const data = await firstValueFrom(def.fetch(this.api, params));
@@ -450,7 +455,7 @@ export class InventoryReportsPage {
       }
       const csv = toCsv(
         rows,
-        def.columns.flatMap((c) => [
+        columns.flatMap((c) => [
           ...(c.codeLabel ? [{ header: c.codeLabel, value: (r: unknown) => c.code?.(r) ?? '' }] : []),
           {
             header: c.label,

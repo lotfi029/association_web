@@ -4,18 +4,6 @@
 #                         weights, 20px and plain buttons are not
 # The ticket that moves a page takes its folder off, or splits the line into the folders inside it that still wait.
 
-# Beneficiaries and sponsorships
-first-rules src/app/features/beneficiaries/attachments
-first-rules src/app/features/beneficiaries/case-data
-first-rules src/app/features/beneficiaries/export
-first-rules src/app/features/beneficiaries/family
-first-rules src/app/features/beneficiaries/history
-first-rules src/app/features/beneficiaries/members
-first-rules src/app/features/beneficiaries/needs
-first-rules src/app/features/beneficiaries/profile
-first-rules src/app/features/beneficiaries/restructure
-first-rules src/app/features/beneficiaries/settings
-nothing src/app/features/sponsors
 
 # The kitchen
 first-rules src/app/features/kitchen/deletion

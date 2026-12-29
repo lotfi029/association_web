@@ -1,73 +1,59 @@
-<nav class="crumbs" aria-label="مسار التنقل">
-  <a [attr.href]="returnUrl()" (click)="goBack($event)" data-testid="sponsor-back">{{ T.sponsors }}</a>
-  <ams-icon name="chevronL" [size]="14" />
-  <span>{{ sponsor()?.nameAr ?? '…' }}</span>
-</nav>
+<ams-page-frame>
+<ams-record-top [heading]="sponsor()?.nameAr ?? ''" [backLabel]="T.sponsors" [backLink]="backLink()" data-testid="sponsor-profile">
+  @if (sponsor(); as s) {
+    <span recordStatus class="pills">
+      <ams-pill variant="info">{{ typeLabel(s.supplierType) }}</ams-pill>
+      <ams-pill [variant]="s.isActive ? 'success' : 'archived'" data-testid="sponsor-status">{{ s.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+    </span>
+  }
+  @if (sponsor(); as s) {
+    <span recordMeta class="contact">
+      <ams-contact-links [phone]="s.phone" [email]="s.email" [name]="s.nameAr" />
+      @if (s.contactPerson) {
+        <span>مسؤول التواصل: {{ s.contactPerson }}</span>
+      }
+    </span>
+  }
+  @if (shown() && canManage()) {
+    <ams-button recordMain variant="primary" (click)="newSponsorship()" data-testid="sponsor-new-sponsorship">كفالة جديدة</ams-button>
+  }
+  @if (shown() && canPay()) {
+    <ams-button recordActions variant="secondary" (click)="recordPayment()" data-testid="sponsor-pay">تسجيل دفعة</ams-button>
+  }
+  @if (shown() && canEdit()) {
+    <ams-button recordActions variant="secondary" (click)="openEdit()" data-testid="sponsor-edit">تعديل</ams-button>
+  }
+</ams-record-top>
+@if (shown() && kpis().length) {
+  <ams-kpi-row frameFigures [items]="kpis()" label="مؤشرات الكافل" data-testid="sponsor-kpis" />
+}
+@if (shown()) {
+  <ams-tabs frameTabs label="أقسام ملف الكافل" [tabs]="tabs()" [active]="active()" (activeChange)="selectTab($event)" [phoneSelect]="true" selectLabel="القسم" />
+}
 
 @if (notFound()) {
-  <div class="missing" role="status">غير موجود.</div>
+  <ams-empty message="غير موجود." />
 } @else if (loadFailed()) {
-  <div class="missing" role="alert">تعذّر تحميل الكافل.</div>
+  <ams-load-error message="تعذّر تحميل الكافل." (retried)="onSaved()" />
 } @else if (sponsor(); as s) {
-  <header class="phead" data-testid="sponsor-profile">
-    <span class="phead__avatar" aria-hidden="true">{{ initials() }}</span>
-    <div class="phead__text">
-      <div class="phead__title">
-        <h1>{{ s.nameAr }}</h1>
-        <ams-pill variant="info">{{ typeLabel(s.supplierType) }}</ams-pill>
-        <ams-pill [variant]="s.isActive ? 'success' : 'archived'" data-testid="sponsor-status">{{ s.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
-      </div>
-      <div class="phead__contact">
-        <ams-contact-links [phone]="s.phone" [email]="s.email" [name]="s.nameAr" />
-        @if (s.contactPerson) {
-          <span class="muted">مسؤول التواصل: {{ s.contactPerson }}</span>
-        }
-      </div>
-    </div>
-    <div class="phead__actions">
-      @if (canPay()) {
-        <ams-button variant="secondary" (click)="recordPayment()" data-testid="sponsor-pay">تسجيل دفعة</ams-button>
-      }
-      @if (canEdit()) {
-        <ams-button variant="secondary" (click)="openEdit()" data-testid="sponsor-edit">تعديل</ams-button>
-      }
-      @if (canManage()) {
-        <ams-button variant="primary" (click)="newSponsorship()" data-testid="sponsor-new-sponsorship">كفالة جديدة</ams-button>
-      }
-    </div>
-  </header>
-
-  @if (kpis().length) {
-    <ams-kpi-row [items]="kpis()" label="مؤشرات الكافل" data-testid="sponsor-kpis" />
-  }
+  <div class="file">
   <!-- What the sponsor paid; the card gates itself. -->
-  <app-sponsor-balance-card [supplierId]="id()" />
-
-  <ams-tabs label="أقسام ملف الكافل" [tabs]="tabs()" [active]="active()" (activeChange)="selectTab($event)" [phoneSelect]="true" selectLabel="القسم" />
-
-  <section class="ptab" [attr.data-tab]="active()">
+  <app-sponsor-balance-card class="file__money" [supplierId]="id()" />
+  <section class="ptab ams-table-list even" [attr.data-tab]="active()">
     @switch (active()) {
       @case ('sponsorships') {
         @if (sponsorships.value()?.length) {
-          <div class="table-wrap">
-            <table class="sp-table" data-testid="sponsor-sponsorships">
-              <thead><tr><th>الرقم</th><th>الكفالة</th><th>النوع</th><th>الأسر</th><th>الاحتياجات</th><th>الحالة</th></tr></thead>
-              <tbody>
-                @for (sp of sponsorships.value(); track sp.id) {
-                  <tr>
-                    <td><a routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: sp.id }" dir="ltr">{{ sp.number }}</a></td>
-                    <td>{{ sp.nameAr }}</td>
-                    <td>{{ typeOf(sp.type) }}</td>
-                    <td class="num">{{ sp.activeFamilies }}</td>
-                    <td class="num">{{ sp.activeNeeds }}</td>
-                    <td><ams-pill [variant]="statusVariant(sp.status)">{{ statusLabel(sp.status) }}</ams-pill></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+          <ams-table data-testid="sponsor-sponsorships" label="الكفالات" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="sponsorshipTable.columns" [cellText]="sponsorshipTable.cellText" [rows]="sponsorships.value() ?? []" [rowId]="byId">
+            <ng-template amsCellTemplate="name" let-row>
+              <span class="ams-row__name" [title]="row.nameAr">{{ row.nameAr }}</span>
+              <span class="ams-row__sub"><a class="link" routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: row.id }" dir="ltr">{{ row.number }}</a></span>
+            </ng-template>
+            <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="statusVariant(row.status)">{{ statusLabel(row.status) }}</ams-pill></ng-template>
+          </ams-table>
         } @else if (sponsorships.isLoading()) {
-          <p class="muted">جارٍ التحميل…</p>
+          <ams-loading />
+        } @else if (sponsorships.error()) {
+          <ams-load-error message="تعذّر تحميل الكفالات." (retried)="sponsorships.reload()" />
         } @else {
           <ams-empty message="لا كفالات لهذا الكفيل." />
         }
@@ -77,38 +63,26 @@
           <span class="muted-inline">احتياجات يستفيد منها هذا الكفيل نفسه - تُكفل من كفلاء آخرين.</span>
           <span class="spacer"></span>
           @if (canManage()) {
-            <ams-button variant="primary" size="sm" (click)="newNeed()" data-testid="sponsor-need-new">احتياج جديد</ams-button>
+            <ams-button variant="secondary" (click)="newNeed()" data-testid="sponsor-need-new">احتياج جديد</ams-button>
           }
         </div>
         @if (needsRes.value()?.length) {
-          <div class="table-wrap">
-            <table class="sp-table" data-testid="sponsor-needs">
-              <thead><tr><th>الرقم</th><th>الاحتياج</th><th>الطبيعة</th><th>الاستحقاق</th><th>التكلفة</th><th>الكفالة</th><th>الحالة</th></tr></thead>
-              <tbody>
-                @for (n of needsRes.value(); track n.id) {
-                  <tr>
-                    <td><a href="" (click)="$event.preventDefault(); needOpenId.set(n.id)" dir="ltr">{{ n.number }}</a></td>
-                    <td>{{ n.titleAr }}</td>
-                    <td>{{ needLabel('spnNature', n.nature) }}</td>
-                    <td><ams-date [value]="n.dueDate" /></td>
-                    <td class="num">{{ n.currentAmount === null ? '—' : money(n.currentAmount) }}</td>
-                    <td>
-                      @if (n.sponsorshipId) {
-                        <a routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: n.sponsorshipId }" dir="ltr">{{ n.sponsorshipNumber }}</a>
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td><ams-pill [variant]="needVariant(n.status)">{{ needLabel('spnNeedStatus', n.status) }}</ams-pill></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+          <ams-table data-testid="sponsor-needs" label="احتياجات له" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="needTable.columns" [cellText]="needTable.cellText" [rows]="needsRes.value() ?? []" [rowId]="byId">
+            <ng-template amsCellTemplate="title" let-row>
+              <span class="ams-row__name" [title]="row.titleAr">{{ row.titleAr }}</span>
+              <span class="ams-row__sub"><ams-opener [ltr]="true" (click)="needOpenId.set(row.id)">{{ row.number }}</ams-opener></span>
+            </ng-template>
+            <ng-template amsCellTemplate="sponsorship" let-row>
+              @if (row.sponsorshipId) {
+                <a class="link" routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: row.sponsorshipId }" dir="ltr">{{ row.sponsorshipNumber }}</a>
+              } @else { — }
+            </ng-template>
+            <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="needVariant(row.status)">{{ needLabel('spnNeedStatus', row.status) }}</ams-pill></ng-template>
+          </ams-table>
         } @else if (needsRes.isLoading()) {
-          <p class="muted">جارٍ التحميل…</p>
+          <ams-loading />
         } @else if (needsRes.error()) {
-          <p class="muted" role="alert">تعذّر تحميل الاحتياجات.</p>
+          <ams-load-error message="تعذّر تحميل الاحتياجات." (retried)="needsRes.reload()" />
         } @else {
           <ams-empty message="لا احتياجات لهذا الكفيل." />
         }
@@ -119,7 +93,7 @@
             <span class="muted-inline">من <ams-date [value]="r.from" /> إلى <ams-date [value]="r.to" /></span>
             <span class="spacer"></span>
             @for (f of formats; track f.id) {
-              <ams-button variant="ghost" size="sm" [disabled]="exporting()" (click)="exportReport(f.id)" [attr.data-testid]="'sponsor-export-' + f.id"><span dir="ltr">{{ f.label }}</span></ams-button>
+              <ams-button variant="ghost" [disabled]="exporting()" (click)="exportReport(f.id)" [attr.data-testid]="'sponsor-export-' + f.id"><span dir="ltr">{{ f.label }}</span></ams-button>
             }
           </div>
           <ams-kpi-row [items]="reportKpis()" label="ملخص الكفيل" data-testid="sponsor-report-kpis" />
@@ -138,11 +112,11 @@
             <ams-table data-testid="sponsor-report-families" [label]="T.households" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="familyColumns" [rows]="r.families" [rowId]="familyId" [cellText]="familyText">
               <ng-template amsCellTemplate="family" let-row>
                 @if (row.familyId) {
-                  <a class="link" [routerLink]="['/beneficiaries', row.familyId, 'general']">{{ row.label }}</a>
+                  <a class="link" [routerLink]="['/beneficiaries', row.familyId, 'general']" [title]="row.label">{{ row.label }}</a>
                 } @else {
                   {{ row.label }}
                 }
-                @if (row.familyNumber) {<span class="muted-inline gap" dir="ltr">{{ row.familyNumber }}</span>}
+                @if (row.familyNumber) {<span class="ams-row__sub"><bdi dir="ltr">{{ row.familyNumber }}</bdi></span>}
               </ng-template>
               <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span></ng-template>
             </ams-table>
@@ -161,9 +135,9 @@
             <ams-empty message="لا دفعات في هذه الفترة." />
           }
         } @else if (reportRes.error()) {
-          <ams-empty message="تعذّر تحميل كشف الكفيل." />
+          <ams-load-error message="تعذّر تحميل كشف الكفيل." (retried)="reportRes.reload()" />
         } @else {
-          <p class="muted">جارٍ التحميل…</p>
+          <ams-loading />
         }
       }
       @case ('kitchen') {
@@ -193,9 +167,9 @@
             </ams-card>
           }
         } @else if (kitchen.error()) {
-          <p class="muted" role="alert">تعذّر تحميل بيانات المطبخ.</p>
+          <ams-load-error message="تعذّر تحميل بيانات المطبخ." (retried)="kitchen.reload()" />
         } @else {
-          <p class="muted">جارٍ التحميل…</p>
+          <ams-loading />
         }
       }
       @case ('lending') {
@@ -212,7 +186,7 @@
             }
           </ams-card>
         } @else if (lending.isLoading()) {
-          <p class="muted">جارٍ التحميل…</p>
+          <ams-loading />
         } @else {
           <p class="muted">لا أجهزة قابلة للإعارة من هذا المتبرع.</p>
         }
@@ -230,10 +204,14 @@
       }
     }
   </section>
+  </div>
+} @else {
+  <ams-loading />
+}
+</ams-page-frame>
 
+@if (shown()) {
   <app-sponsor-dialog [(open)]="editOpen" [source]="dialogSource()" (saved)="onSaved()" />
   <app-spn-need-form [(open)]="needFormOpen" [needId]="needFormId()" [presetSupplierId]="id()" (saved)="afterNeedSave($event)" />
   <app-spn-need-window [open]="!!needOpenId()" (openChange)="!$event && needOpenId.set(null)" [needId]="needOpenId()" (changed)="onSaved()" (edit)="editNeed($event)" />
-} @else {
-  <p class="muted">جارٍ التحميل…</p>
 }

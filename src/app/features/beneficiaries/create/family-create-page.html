@@ -69,7 +69,7 @@
           <section class="member" [attr.data-testid]="'create-member-' + i" [attr.aria-label]="'فرد ' + (i + 1)">
             <div class="member__head">
               <h3>{{ m.fullNameAr.trim() || 'فرد ' + (i + 1) }}</h3>
-              <ams-button variant="ghost" size="sm" (click)="store.removeMember(i)">إزالة</ams-button>
+              <ams-button variant="ghost" (click)="store.removeMember(i)">إزالة</ams-button>
             </div>
             <app-member-form
               [testId]="'member-form-' + i"
@@ -127,7 +127,7 @@
               <ams-field label="عنوان الملف" [value]="f.title" (valueChange)="retitle(i, $event)" />
               <div class="file__row">
                 <bdi class="muted">{{ f.file.name }}</bdi>
-                <ams-button variant="ghost" size="sm" (click)="removeFile(i)">إزالة</ams-button>
+                <ams-button variant="ghost" (click)="removeFile(i)">إزالة</ams-button>
               </div>
             </div>
           }

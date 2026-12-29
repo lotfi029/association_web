@@ -175,7 +175,7 @@ async function walk(device, viewport) {
     const id = all.find((r) => r.kind === 'Need').id;
     await page.locator(`tr[data-id="${id}"] a`).click();
     await page.waitForURL(`**/beneficiaries/needs/${id}`);
-    await page.getByTestId('need-pagehead').waitFor({ timeout: 10000 });
+    await page.getByTestId('need-pagehead').waitFor({ state: 'attached', timeout: 10000 });
     return true;
   });
 

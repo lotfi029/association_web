@@ -13,6 +13,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsLoadError } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { totalCount } from '@util/server-paging';
 import { canExecute, documentLink, mayPress } from './need-actions';
 import { NeedEditor } from './need-editor';
@@ -57,7 +58,7 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
  *   sidebar badge `needsNow` is the first group's count). Who executes nothing has no first group.
  * - Each group shows its first 20 rows and «عرض المزيد» asks for 20 more. The groups and the counts are asked together,
  *   250 ms after the last change, a stale answer cancelled. The search (`?q=`) and one family (`?family=`) narrow them all.
- * - The page is `ams-list-frame` with its own cards, one a group; the search is its only filter, with no ready lists.
+ * - The page is `ams-list-frame` with its own cards, one a group, which scroll under the search; the search is its only filter, with no ready lists.
  * - The table is the shared `needs-table`: one state and one button a row, gated like its route. «تنفيذ … معًا» sends every
  *   ready row of the first group to the one confirmation, which keeps each refused need's server sentence under its row.
  * - «احتياج جديد» and «إكمال البيانات» open the form here; a row opens the need window (`?open=<id>`).
@@ -65,8 +66,9 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
  */
 @Component({
   selector: 'app-needs-board-page',
-  imports: [AmsButton, AmsCard, AmsListFrame, AmsLoadError, NeedEditor, NeedWindow, NeedsTable],
+  imports: [AmsButton, AmsCard, AmsListFrame, AmsLoadError, AmsPageFrame, NeedEditor, NeedWindow, NeedsTable],
   template: `
+    <ams-page-frame>
     <ams-list-frame
       heading="الاحتياجات"
       testId="needs"
@@ -90,7 +92,9 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
         <ams-button listCreate variant="primary" (click)="editor.add()" data-testid="needs-add">احتياج جديد</ams-button>
       }
       @if (familyId()) {
-        <button listChosen type="button" class="chip" (click)="setParam('family', null)" data-testid="needs-family-chip">{{ familyName() }} ×</button>
+        <div listChosen class="chosen">
+          <ams-button variant="secondary" (click)="setParam('family', null)" data-testid="needs-family-chip">{{ familyName() }} ×</ams-button>
+        </div>
       }
 
       @for (g of shown(); track g.id) {
@@ -118,7 +122,7 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
             />
             @if (g.total > g.rows.length) {
               <p class="group__more">
-                <button type="button" class="linklike" [disabled]="loading()" (click)="more(g.id)" [attr.data-testid]="'needs-more-' + g.id">عرض المزيد</button>
+                <ams-button variant="ghost" [disabled]="loading()" (click)="more(g.id)" [attr.data-testid]="'needs-more-' + g.id">عرض المزيد</ams-button>
               </p>
             }
           }
@@ -126,11 +130,10 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
       }
 
       <p listPager class="done-toggle">
-        <button type="button" class="linklike" (click)="setParam('done', done() ? null : '1')" [attr.aria-expanded]="done()" data-testid="needs-done-toggle">
-          {{ done() ? 'إخفاء ما انتهى' : 'عرض ما انتهى' }}
-        </button>
+        <ams-button variant="ghost" (click)="setParam('done', done() ? null : '1')" [expanded]="done()" data-testid="needs-done-toggle">{{ done() ? 'إخفاء ما انتهى' : 'عرض ما انتهى' }}</ams-button>
       </p>
     </ams-list-frame>
+    </ams-page-frame>
 
     <app-need-window #win [needId]="drawer.id()" (closed)="drawer.close()" (changed)="reload()" (deleted)="onDeleted()" (editRequested)="editor.edit($event)" (copyRequested)="editor.copy($event)" (expenseRequested)="openExpense(win.familyId(), $event)" />
     <app-need-editor #editor (saved)="onSaved($event?.id ?? null, win)" />
@@ -140,19 +143,8 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
       display: block;
       min-width: 0;
     }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
+    .chosen {
       margin-bottom: var(--s3);
-      padding: 0 var(--s3);
-      border: 1px solid var(--accent-bd);
-      border-radius: var(--r-pill);
-      background: var(--accent-bg);
-      color: var(--accent-fg);
-      font: inherit;
-      font-size: var(--fs-sm);
-      cursor: pointer;
     }
     .group__note {
       margin: 0;
@@ -164,17 +156,7 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
       padding: var(--s2) var(--s4) var(--s3);
     }
     .done-toggle {
-      margin: var(--s4) 0 0;
-    }
-    .linklike {
-      min-height: 44px;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--accent);
-      font: inherit;
-      text-decoration: underline;
-      cursor: pointer;
+      margin: var(--s2) 0 0;
     }
   `,
 })

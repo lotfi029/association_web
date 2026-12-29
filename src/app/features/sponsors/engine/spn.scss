@@ -3,56 +3,69 @@
 :host { display: flex; flex-direction: column; gap: var(--s4); }
 .toolbar {
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3);
-  > ams-field, > ams-entity-picker, > ams-supplier-lookup-picker, > app-spn-lookup-picker { flex: 1 1 180px; min-width: 0; max-width: 280px; }
+  > ams-field, > app-spn-lookup-picker { flex: 1 1 180px; min-width: 0; max-width: 280px; }
   > ams-date-range { flex: 1 1 300px; min-width: 0; max-width: 400px; }
-  .spacer { flex: 1 1 auto; }
-  @include bp.bp-phone { > ams-field, > ams-entity-picker, > ams-supplier-lookup-picker, > app-spn-lookup-picker, > ams-date-range { max-width: none; flex-basis: 100%; } }
+  @include bp.bp-phone { > ams-field, > app-spn-lookup-picker, > ams-date-range { max-width: none; flex-basis: 100%; } }
 }
 .muted { margin: 0; color: var(--text-3); font-size: var(--fs-sm); }
 .error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
-.table-wrap { overflow-x: auto; }
-.sp-table {
-  width: 100%; border-collapse: collapse; font-size: var(--fs-sm);
-  th { text-align: start; padding: var(--s2) var(--s3); background: var(--th-bg); color: var(--th-fg); border-bottom: 1px solid var(--th-bd); white-space: nowrap; }
-  td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); vertical-align: middle; }
-  .num { text-align: end; white-space: nowrap; }
-  .actions { white-space: nowrap; text-align: end; > * + * { margin-inline-start: var(--s1); } }
-  tr.late td { background: var(--danger-bg); }
-  tfoot td { font-weight: 700; background: var(--subsurface); }
-}
-.linkbtn {
-  border: 0; background: none; padding: 0; color: var(--accent-fg); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline;
-}
-.sec { margin: var(--s3) 0 var(--s2); font-size: var(--fs-card); color: var(--heading); display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; .spacer { flex: 1; } }
+.sec { margin: var(--s3) 0 var(--s2); font-size: var(--fs-card); color: var(--heading); display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .review {
   display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); gap: var(--s2) var(--s4); margin: 0;
   dt { color: var(--text-3); font-size: var(--fs-sm); }
   dd { margin: 0; overflow-wrap: anywhere; }
-  @include bp.bp-phone { grid-template-columns: minmax(0, 1fr); gap: 2px; dd { margin-bottom: var(--s2); } }
+  @include bp.bp-phone { grid-template-columns: minmax(0, 1fr); gap: 0; dd { margin-bottom: var(--s2); } }
 }
 .grid2 {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3);
   .full { grid-column: 1 / -1; }
   @include bp.bp-phone { grid-template-columns: minmax(0, 1fr); }
 }
+:host-context(.ams-drawer--narrow) .grid2 { grid-template-columns: minmax(0, 1fr); }
+.spacer { flex: 1 1 auto; }
 .btnrow { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); font-size: var(--fs-sm);
   li { display: flex; gap: var(--s2); flex-wrap: wrap; color: var(--text-2); }
 }
-.check { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
+.check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--ctl-h-auto); font-size: var(--fs-sm); }
 .ok { color: var(--success); }
 .warn { color: var(--danger); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
-.chip { display: inline-flex; align-items: center; gap: var(--s1); padding: var(--s1) var(--s2); border: 1px solid var(--border); border-radius: var(--r-input); font-size: var(--fs-sm); }
-
-// Design A board (the beneficiaries / sponsors lists): one card holding the toolbar, the table and the pager.
-.board {
-  > .toolbar { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--border); }
-  .rows > .error, .rows > .muted { padding: var(--s4); }
-}
-.loading { padding: var(--s8) var(--s5); text-align: center; color: var(--text-3); font-size: 14px; }
-.rows ::ng-deep { td.num, th.num { white-space: nowrap; } }
+.chip { display: inline-flex; align-items: center; gap: var(--s1); padding-inline-start: var(--s2); border: 1px solid var(--border); border-radius: var(--r-input); font-size: var(--fs-sm); }
 .late-value { color: var(--danger); font-weight: 700; }
+// The name of a settings section, on the line over its rows: the page's title is the settings'.
+.section { margin-inline-end: var(--s2); color: var(--heading); font-weight: 700; }
+.link { color: var(--accent-fg); font-weight: 700; }
+
+// The figures that move with the rows (`spn-figures.ts`), what stands over a list, and what a report is asked for.
+.figures { display: block; margin-bottom: var(--s4); }
+.rolls { display: block; padding: var(--s4); }
+.view { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); margin-bottom: var(--s4); }
+.choices, .results { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+
+// The tick of a row: the whole of a finger, inside the row's height.
+.pick { display: inline-grid; place-items: center; width: var(--ctl-h-touch); aspect-ratio: 1; margin-inline-start: calc(-1 * var(--s3)); cursor: pointer; }
+
+// The dangerous button at the foot of a window: by «إغلاق», never in the first place.
+.foot { display: contents; }
+.apart { margin-inline-start: auto; }
+
+// A card's own buttons and its line under the rows.
+.under { margin-top: var(--s2); }
+.card-foot { margin-top: var(--s4); }
+
+// Several tables on one page (a record, a report, «المطلوب الآن»): inside `.ams-table-list` their rows have one height, and here a long
+// text is cut on one line. On a card (a narrow place) it is whole.
+.even ::ng-deep .ams-tablewrap tbody td:not(:last-child) {
+  max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  :is(.ams-cell, .ams-row__name, .ams-row__sub) { display: block; text-overflow: ellipsis; white-space: nowrap; }
+}
+.even ::ng-deep .ams-table-cards :is(.ams-cell, .ams-row__name, .ams-row__sub) { display: block; overflow: visible; }
+
+// «المطلوب الآن» shows fewer rows in each card until the window holds them (`ams-page-frame` `sectionRows`).
+@for $rows from 1 through 9 {
+  .ams-frame[data-rows='#{$rows}'] ::ng-deep [frameRows] :is(tbody > tr, .ams-table-cards > *):nth-child(n + #{$rows + 1}) { display: none; }
+}
 
 // BRD: one sponsorship - in its window the blocks follow each other; on its page (`sp-body--page`) they are cards in
 // two columns (the money and the tables | the data and the history), stacked below the tablet width.
@@ -66,36 +79,15 @@
 .sp-sec--needs { order: 4; }
 .sp-sec--payments { order: 5; }
 .sp-sec--events { order: 6; }
-.sp-phead {
-  display: flex; flex-direction: column; gap: var(--s1);
-  h1 { margin: 0; font-size: var(--fs-page); font-weight: 700; color: var(--heading); overflow-wrap: anywhere; }
-}
 .sp-body--page {
-  display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: var(--s5); align-items: start;
-  > .sp-phead, > .sp-head { grid-column: 1 / -1; }
-  > .sp-col { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
-  > .sp-col--main { grid-column: 1; grid-row: 3; }
-  > .sp-col--side { grid-column: 2; grid-row: 3; }
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: var(--s4); align-items: start;
+  > .sp-col { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+  > .sp-col--main { grid-column: 1; grid-row: 1; }
+  > .sp-col--side { grid-column: 2; grid-row: 1; }
   .sp-sec { padding: var(--s5); background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--r-card); }
   @include bp.bp-narrow {
     grid-template-columns: minmax(0, 1fr);
     > .sp-col--main, > .sp-col--side { grid-column: 1; grid-row: auto; }
   }
-}
-
-// BRD «المطلوب الآن»: the work cards (what is due, what waits for a confirmation, the open orders).
-.now-card { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5); background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--r-card); min-width: 0; }
-.now-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3);
-  h2 { margin: 0; font-size: var(--fs-card); color: var(--heading); }
-}
-.now-table {
-  width: 100%; border-collapse: collapse;
-  th { text-align: start; padding: var(--s2) var(--s3); color: var(--text-3); font-size: var(--fs-sm); font-weight: 500; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  td { padding: var(--s3); border-bottom: 1px solid var(--border); vertical-align: middle; }
-  tbody tr:last-child td { border-bottom: 0; }
-  .num { white-space: nowrap; }
-  .actions { text-align: end; white-space: nowrap; }
-}
-.now-name { min-height: 44px; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--heading); cursor: pointer; text-align: start;
-  &:hover { color: var(--accent-fg); text-decoration: underline; }
+  @include bp.bp-phone { .sp-sec { padding: var(--s4); } }
 }

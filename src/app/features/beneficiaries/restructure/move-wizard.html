@@ -75,7 +75,7 @@
       <section data-testid="move-new-family">
         <h3 class="step-title">بيانات المستفيد الجديد</h3>
         @if (!infoReady()) {
-          <p class="muted">جارٍ التحميل…</p>
+          <ams-loading [compact]="true" />
         } @else {
           @if (dropped().length) {
             <p class="field-warning" data-testid="move-dropped">تم استبعاد قيم غير مفعّلة: {{ dropped().join('، ') }}</p>
@@ -88,7 +88,7 @@
           } @else {
             <p data-testid="move-new-family-summary">
               {{ infoSummary() }}
-              <ams-button variant="ghost" size="sm" (click)="infoOpen.set(true)" data-testid="move-new-family-edit">تعديل البيانات</ams-button>
+              <ams-button variant="ghost" (click)="infoOpen.set(true)" data-testid="move-new-family-edit">تعديل البيانات</ams-button>
             </p>
           }
         }

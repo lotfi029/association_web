@@ -14,14 +14,13 @@
 >
   <ng-template amsWizardStep="blockers">
     @if (blockersError(); as e) {
-      <p class="inline-error" role="alert">{{ e }}</p>
-      <ams-button variant="ghost" size="sm" (click)="loadBlockers()">إعادة المحاولة</ams-button>
+      <ams-load-error [message]="e" hint="" (retried)="loadBlockers()" />
     } @else if (blockers() === null) {
       <p class="muted">جارٍ التحقق…</p>
     } @else if (blockers()!.length) {
       <p class="field-warning">لا يمكن الدمج قبل إنهاء أو إلغاء ما يلي:</p>
       <app-blocker-list [blockers]="blockers()!" />
-      <ams-button variant="ghost" size="sm" (click)="loadBlockers()" data-testid="merge-recheck">إعادة التحقق</ams-button>
+      <ams-button variant="secondary" (click)="loadBlockers()" data-testid="merge-recheck">إعادة التحقق</ams-button>
     } @else {
       <p class="muted" data-testid="merge-no-blockers">لا شيء يمنع الدمج.</p>
       <p class="muted" data-testid="merge-lending-note">العهد المعارة المفتوحة تنتقل إلى المستفيد الباقي.</p>

@@ -57,7 +57,7 @@ interface Closing {
               }
             </div>
             <ams-fund-picker label="ينتقل المال إلى" data-testid="spn-close-to" [funds]="funds.all()" [not]="c.fundId" [hint]="after()" [disabled]="busy()" [value]="toFundId()" (valueChange)="setTo($event)" />
-            <ams-field kind="textarea" label="السبب" data-testid="spn-close-reason" [disabled]="busy()" [value]="reason()" (valueChange)="setReason($any($event) ?? '')" />
+            <ams-field kind="textarea" label="السبب" data-testid="spn-close-reason" [disabled]="busy()" [value]="reason()" (valueChange)="setReason($event ?? '')" />
           }
           <p class="close-line">تنتهي اليوم استحقاقات البرنامج وإسناداته وعضوياته، ولا يُفتح بعد إغلاقه.</p>
         }

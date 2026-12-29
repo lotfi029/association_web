@@ -22,6 +22,7 @@ import { byNeedOrder, needState } from './need-rules';
   selector: 'app-needs-table',
   imports: [AmsButton, AmsCellTemplateDirective, AmsPill, AmsTable, RouterLink],
   template: `
+    <div class="ams-table-list">
     <ams-table
       [columns]="columns()"
       [rows]="sorted()"
@@ -38,9 +39,9 @@ import { byNeedOrder, needState } from './need-rules';
       <ng-content select="[amsTableEmpty]" ngProjectAs="[amsTableEmpty]" />
       <ng-template amsCellTemplate="who" let-n>
         <span class="need-cell">
-          <span class="need-main">{{ whoText(n) }}</span>
-          <span class="need-sub">
-            <a
+          <span class="one" [title]="whoText(n)">{{ whoText(n) }}</span>
+          <span class="need-line">
+            <span class="one sub"><a
               class="need-num"
               dir="ltr"
               [routerLink]="[]"
@@ -51,7 +52,7 @@ import { byNeedOrder, needState } from './need-rules';
               [attr.data-testid]="'need-row-' + n.number"
               >{{ n.number }}</a
             >
-            · {{ n.kindAr }}
+            · {{ n.kindAr }}</span>
             @if (n.priority === 'Urgent') {
               <ams-pill variant="danger">{{ n.priorityAr }}</ams-pill>
             }
@@ -60,8 +61,8 @@ import { byNeedOrder, needState } from './need-rules';
       </ng-template>
       <ng-template amsCellTemplate="what" let-n>
         <span class="need-cell">
-          <span class="need-main">{{ n.kind === 'Finance' ? n.categoryAr : (n.itemNameAr ?? n.categoryAr) }}</span>
-          <span class="need-sub">
+          <span class="one" [title]="whatText(n)">{{ whatText(n) }}</span>
+          <span class="one sub">
             {{ requiredText(n) }}
             @if (freeText(n); as free) {
               · <span [class.is-short]="n.freeQty < n.quantity" [attr.title]="waitingText(n)" [attr.data-testid]="'need-free-' + n.number">المتاح {{ free }}</span>
@@ -72,9 +73,9 @@ import { byNeedOrder, needState } from './need-rules';
       <ng-template amsCellTemplate="status" let-n>
         <span class="need-status" [attr.data-testid]="'need-status-' + n.number">
           @let state = stateOf(n);
-          <ams-pill class="need-pill" [variant]="state.tone">{{ state.label }}</ams-pill>
+          <ams-pill [variant]="state.tone">{{ state.label }}</ams-pill>
           @if (n.tags.includes('PartlyReturned')) {
-            <ams-pill class="need-pill" variant="neutral">مرتجع جزئيًا</ams-pill>
+            <ams-pill variant="neutral">مرتجع جزئيًا</ams-pill>
           }
         </span>
         @if (refusals()[n.id]; as why) {
@@ -84,7 +85,6 @@ import { byNeedOrder, needState } from './need-rules';
       <ng-template amsCellTemplate="action" let-n>
         @let a = actionOf(n);
         <ams-button
-          class="need-action"
           [variant]="a === 'execute' || a === 'buy' ? 'primary' : 'secondary'"
           size="sm"
           [disabled]="busy() && (a === 'execute' || a === 'buy')"
@@ -96,6 +96,7 @@ import { byNeedOrder, needState } from './need-rules';
         >
       </ng-template>
     </ams-table>
+    </div>
   `,
   styles: `
     :host {
@@ -107,31 +108,46 @@ import { byNeedOrder, needState } from './need-rules';
     }
     .need-cell {
       display: grid;
-      gap: var(--s1);
+      min-width: 140px;
+    }
+    /* What is needed and for whom share the room the state and the button leave. */
+    ams-table ::ng-deep .ams-tablewrap :is(th, td):not(.ams-table-tick):nth-last-child(n + 3) {
+      width: 50%;
+      max-width: 0;
+    }
+    .one {
+      display: block;
       min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-    .need-main {
-      overflow-wrap: anywhere;
-    }
-    .need-sub {
+    .sub {
       color: var(--text-3);
       font-size: var(--fs-sm);
+    }
+    .need-line {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+      min-width: 0;
+      overflow: hidden;
+    }
+    /* The number and the kind first; «عاجل» after them. */
+    .need-line > .one {
+      flex: 0 1 auto;
+      min-width: 120px;
+    }
+    .need-line > ams-pill {
+      min-width: 0;
+      overflow: hidden;
     }
     .is-short {
       color: var(--danger);
     }
     .need-status {
       display: inline-flex;
-      flex-wrap: wrap;
-      justify-content: center;
       gap: var(--s1);
-    }
-    .need-pill {
-      min-width: 5.5rem;
-      text-align: center;
-    }
-    .need-action {
-      min-width: 7.5rem;
     }
     .need-refused {
       display: block;
@@ -188,6 +204,10 @@ export class NeedsTable {
 
   protected requiredText(n: NeedDto): string {
     return n.kind === 'Finance' ? money(n.amount) : qty(n.quantity, n.unitNameAr);
+  }
+
+  protected whatText(n: NeedDto): string {
+    return n.kind === 'Finance' ? n.categoryAr : (n.itemNameAr ?? n.categoryAr);
   }
 
   protected whoText(n: NeedDto): string {

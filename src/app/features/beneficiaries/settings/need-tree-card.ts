@@ -8,12 +8,14 @@ import type { SocialStatusSummary } from '@data/beneficiaries/models/beneficiary
 import { NEED_TARGET_LABELS, type NeedCategoryNode, type NeedCategoryRequest, type NeedTarget } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsOpener } from '@ui/opener/opener';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { checkedOf } from '@util/dom';
 import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
@@ -57,56 +59,55 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
  */
 @Component({
   selector: 'app-need-tree-card',
-  imports: [AmsButton, AmsCard, AmsCheckList, AmsQuickCreate, AmsField, AmsLoadError, AmsLoading, AmsPill],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsCheckList, AmsQuickCreate, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPill, AmsTable],
   template: `
-    <ams-card heading="شجرة الاحتياجات" [subheading]="countText()" data-testid="need-tree-card">
+    <ams-page-frame data-testid="need-tree-card">
+    <ams-list-frame
+      heading="شجرة الاحتياجات"
+      testId="need-tree"
+      [loading]="tree.isLoading()"
+      [failed]="!tree.hasValue() && !tree.isLoading()"
+      [rowCount]="rows().length"
+      errorMessage="تعذّر تحميل شجرة الاحتياجات."
+      emptyTitle="لا توجد بنود بعد."
+      (retried)="tree.reload()"
+    >
+      <span listSummary><strong class="tree-title">شجرة الاحتياجات</strong> <span data-testid="need-tree-count">{{ countText() }}</span></span>
       @if (canUpdate()) {
-        <div amsCardActions class="tree-create">
-          <ams-button variant="primary" (click)="openRoot()" data-testid="need-add-root">{{ createLabel }}</ams-button>
-        </div>
+        <ams-button listCreate variant="primary" (click)="openRoot()" data-testid="need-add-root">{{ createLabel }}</ams-button>
       }
-      <p class="card-note">ثلاثة مستويات على الأكثر. قواعد الاستحقاق (لمن، صحي، الحد الأدنى للعمر، الحالات الاجتماعية) على الجذر فقط ويرثها ما تحته. لا يُحذف بند؛ يُلغى تفعيله.</p>
-      @if (tree.hasValue()) {
-        <div class="rows">
-          @for (r of rows(); track r.node.id) {
-            <div class="row tree-row" [class.tree-row--2]="r.node.level === 2" [class.tree-row--3]="r.node.level === 3" [attr.data-testid]="'need-node-' + r.node.id">
-              <div class="tree-name">
-                @if (r.hasChildren) {
-                  <ams-button variant="ghost" size="sm" [attr.aria-expanded]="isOpen(r.node.id)" (click)="toggleOpen(r.node.id)" [attr.data-testid]="'need-expand-' + r.node.id">{{ isOpen(r.node.id) ? 'طيّ' : 'توسيع' }}</ams-button>
-                }
-                <b>{{ r.node.nameAr }}</b>
-                @if (r.node.isSensitive) {
-                  <ams-pill variant="danger">صحي</ams-pill>
-                }
-                @if (r.node.level === 1 && r.node.isSponsorable) {
-                  <ams-pill variant="accent" [attr.data-testid]="'need-sponsorable-' + r.node.id">قابل للكفالة</ams-pill>
-                }
-                @if (!r.node.isSelectable) {
-                  <span class="muted-inline">عنوان فقط</span>
-                }
-                <span class="muted-inline">{{ rulesText(r) }}</span>
-              </div>
-              <div class="end">
-                <ams-pill [variant]="r.node.isActive ? 'success' : 'archived'">{{ r.node.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
-                @if (canUpdate()) {
-                  <ams-button variant="ghost" size="sm" (click)="openEdit(r.node)">تعديل</ams-button>
-                  @if (r.node.level < maxLevel) {
-                    <ams-button variant="ghost" size="sm" (click)="openChild(r.node)" [attr.data-testid]="'need-add-child-' + r.node.id">فرع جديد</ams-button>
-                  }
-                  <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggleActive(r.node)">{{ r.node.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
-                }
-              </div>
+      <p class="card-note" listChosen>ثلاثة مستويات على الأكثر. قواعد الاستحقاق (لمن، صحي، الحد الأدنى للعمر، الحالات الاجتماعية) على الجذر فقط ويرثها ما تحته. لا يُحذف بند؛ يُلغى تفعيله.</p>
+      <ams-table label="شجرة الاحتياجات" [asList]="true" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="columns()" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
+        <ng-template amsCellTemplate="name" let-r>
+          <div class="tree-node" [class.tree-node--2]="r.node.level === 2" [class.tree-node--3]="r.node.level === 3" [attr.data-testid]="'need-node-' + r.node.id">
+            <div class="tree-name">
+              <b class="one" [title]="r.node.nameAr">{{ r.node.nameAr }}</b>
+              @if (r.hasChildren) {
+                <ams-opener [expanded]="isOpen(r.node.id)" (click)="toggleOpen(r.node.id)" [testId]="'need-expand-' + r.node.id">{{ isOpen(r.node.id) ? 'طيّ' : 'توسيع' }}</ams-opener>
+              }
+              @if (r.node.isSensitive) {
+                <ams-pill variant="danger">صحي</ams-pill>
+              }
+              @if (r.node.level === 1 && r.node.isSponsorable) {
+                <ams-pill variant="accent" [attr.data-testid]="'need-sponsorable-' + r.node.id">قابل للكفالة</ams-pill>
+              }
             </div>
-          } @empty {
-            <p class="empty-note">لا توجد بنود بعد.</p>
+            <span class="ams-row__sub one" [title]="rulesText(r)">@if (!r.node.isSelectable) {عنوان فقط · }{{ rulesText(r) }}</span>
+          </div>
+        </ng-template>
+        <ng-template amsCellTemplate="status" let-r>
+          <ams-pill [variant]="r.node.isActive ? 'success' : 'archived'">{{ r.node.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+        </ng-template>
+        <ng-template amsCellTemplate="actions" let-r>
+          <ams-button variant="ghost" size="sm" (click)="openEdit(r.node)">تعديل</ams-button>
+          <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggleActive(r.node)">{{ r.node.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
+          @if (r.node.level < maxLevel) {
+            <ams-button variant="ghost" size="sm" (click)="openChild(r.node)" [attr.data-testid]="'need-add-child-' + r.node.id">فرع جديد</ams-button>
           }
-        </div>
-      } @else if (tree.isLoading()) {
-        <ams-loading />
-      } @else {
-        <ams-load-error message="تعذّر تحميل شجرة الاحتياجات." (retried)="tree.reload()" />
-      }
-    </ams-card>
+        </ng-template>
+      </ams-table>
+    </ams-list-frame>
+    </ams-page-frame>
 
     <!-- RD2 (A6 / M1): the node form opens in the side window (fields unchanged). -->
     @if (editing(); as e) {
@@ -198,6 +199,14 @@ export class NeedTreeCard {
     walk(this.tree.value() ?? [], null);
     return out;
   });
+
+  protected readonly columns = computed<readonly TableColumn[]>(() => [
+    { key: 'name', label: 'البند', stackRole: 'main' },
+    { key: 'status', label: 'الحالة', stackRole: 'end' },
+    ...(this.canUpdate() ? [{ key: 'actions', label: 'إجراءات', stackRole: 'action' } as TableColumn] : []),
+  ]);
+  protected readonly rowId = (r: Row): string => r.node.id;
+  protected readonly cellText = (r: Row): string => r.node.nameAr;
 
   protected isOpen(id: string): boolean {
     return this.open().has(id);

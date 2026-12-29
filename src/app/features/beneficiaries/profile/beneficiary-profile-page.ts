@@ -16,12 +16,15 @@ import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.s
 import type { BeneficiarySummary, BeneficiaryUsage } from '@data/beneficiaries/models/beneficiary.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { countAr, formatDateOnly } from '@util/date';
+import { mediaSignal, NARROW_QUERY } from '@util/media';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsCard } from '@ui/card/card';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
@@ -66,6 +69,9 @@ import { safeHttpResource } from '@util/safe-resource';
     AmsConfirmDialog,
     AmsCard,
     AmsContactLinks,
+    AmsLoadError,
+    AmsLoading,
+    AmsPageFrame,
     AmsPill,
     AmsRecordTop,
     AmsSegmented,
@@ -112,6 +118,8 @@ export class BeneficiaryProfilePage {
   protected readonly backLink = computed(() => this.router.parseUrl(this.returnUrl()));
 
   protected readonly backLabel = TERMS.households;
+  /** The buttons of the phone number are icons where the top has little room. */
+  protected readonly narrow = mediaSignal(NARROW_QUERY);
 
   protected readonly detail = safeHttpResource<BeneficiarySummary>(() => {
     const id = this.id();

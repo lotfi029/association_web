@@ -375,7 +375,7 @@ try {
   await proof.sweep(lay, 'famw1-members', { table: true });
   await proof.axe(lay, 'members tab');
   await lay.page.setViewportSize({ width: 1440, height: 900 });
-  await lay.page.locator('[data-testid^="member-edit-"]').first().locator('button').first().click();
+  await clickTid(lay.page, await lay.page.locator('[data-testid^="member-edit-"]').first().getAttribute('data-testid'));
   await proof.sweep(lay, 'famw1-member-drawer', { drawer: '[data-testid="drawer-window"]' });
   await proof.axe(lay, 'member drawer');
   await lay.page.keyboard.press('Escape');

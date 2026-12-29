@@ -1,13 +1,17 @@
 @use '../../../../styles/breakpoints' as bp;
 
-:host {
+.pills {
   display: flex;
-  flex-direction: column;
-  gap: var(--s4);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .ptab {
   min-width: 0;
+  margin-top: 0;
 }
 
 // BRD «الآن»: what the family waits for beside the family in short; one column below the tablet width.
@@ -27,13 +31,13 @@
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   margin: 0;
-  font-size: var(--fs-desc);
+  font-size: var(--fs-body);
 
   dt,
   dd {
     display: flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
     margin: 0;
     border-bottom: 1px solid var(--border);
   }
@@ -51,23 +55,14 @@
 
   &__all {
     margin-top: var(--s3);
-    min-height: 44px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: var(--fs-sm);
-    text-decoration: underline;
-    cursor: pointer;
   }
 }
 
-// The parts of a tab, one under the other; an old address scrolls to its part, clear of the sticky header.
+// The parts of a tab, one under the other; an old address scrolls to its part.
 .stack {
   display: flex;
   flex-direction: column;
-  gap: var(--s5);
+  gap: var(--s4);
   min-width: 0;
 }
 
@@ -77,7 +72,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--s5);
+  gap: var(--s4);
   min-width: 0;
 
   > .part {
@@ -87,7 +82,7 @@
     flex: 2 1 min(320px, 100%);
     display: flex;
     flex-direction: column;
-    gap: var(--s5);
+    gap: var(--s4);
     min-width: 0;
   }
 }
@@ -97,7 +92,6 @@
   flex-direction: column;
   gap: var(--s3);
   min-width: 0;
-  scroll-margin-top: var(--s8);
 
   &__title {
     margin: 0;
@@ -112,8 +106,7 @@
   gap: var(--s2);
 }
 
-.profile-missing,
-.profile-loading {
+.profile-missing {
   padding: var(--s6);
   color: var(--text-3);
   text-align: center;

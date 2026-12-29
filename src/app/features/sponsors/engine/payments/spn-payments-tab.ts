@@ -9,11 +9,11 @@ import { SpnApiService } from '@data/sponsors/spn-api.service';
 import { SpnConfirmWindow } from './spn-confirm-window';
 import type { SpnPaymentItem } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsDateRange } from '@ui/field/date-range';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { formatDateOnly } from '@util/date';
@@ -31,74 +31,82 @@ import { SpnPaymentForm } from './spn-payment-form';
 /** SPN «الدفعات» (`/api/spn/payments`): money members paid in, recorded, then confirmed in one action (NOAPP). */
 @Component({
   selector: 'app-spn-payments-tab',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, AmsReasonDialog, SpnConfirmWindow, SpnLookupPicker, SpnPaymentForm],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, AmsReasonDialog, SpnConfirmWindow, SpnLookupPicker, SpnPaymentForm],
   template: `
-    <ams-card class="board" [flush]="true">
-      <div class="toolbar">
-        <app-spn-lookup-picker label="الكفيل" [search]="searches.sponsor" [value]="supplierId()" (valueChange)="supplierId.set($event)" [(selectedLabel)]="supplierLabel" />
-        <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
-        <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
-        <span class="spacer"></span>
-        @if (canRecord()) {
-          <ams-button variant="primary" (click)="formOpen.set(true)" data-testid="spn-payment-new">تسجيل دفعة</ams-button>
-        }
-      </div>
-
-      <div class="rows" amsFitRows [rowHeight]="56" [reserve]="150" (fitRows)="fitSize.set($event)">
-        @if (list.value(); as l) {
-          @if (l.items.length) {
-            <ams-paged-table
-              data-testid="spn-payments"
-              label="الدفعات"
-              [stack]="true"
-              [customizable]="false"
-              [interactiveRows]="false"
-              [columns]="columns"
-              [rows]="l.items"
-              [page]="paging.page()"
-              [pageSize]="paging.pageSize()"
-              [fitSize]="paging.fitSize()"
-              [fitting]="paging.fitting()"
-              [totalCount]="l.totalCount"
-              (pageChanged)="paging.changed($event)"
-              [rowId]="rowId"
-              [cellText]="cellText"
-            >
-              <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
-              <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span> {{ row.sponsorshipNameAr }}</ng-template>
-              <ng-template amsCellTemplate="finance" let-row>
-                @if (row.financeState) {
-                  <ams-pill [variant]="financeVariant(row.financeState)" data-testid="spn-payment-finance">{{ label('financeState', row.financeState) }}</ams-pill>
-                } @else { — }
-              </ng-template>
-              <ng-template amsCellTemplate="status" let-row>
-                <ams-pill [variant]="statusVariant(row.status)">{{ label('spnPaymentStatus', row.status) }}</ams-pill>
-                @if (row.decisionNote) { <span class="muted"> {{ row.decisionNote }}</span> }
-              </ng-template>
-              <ng-template amsCellTemplate="actions" let-row>
-                @if (row.status === 'Pending') {
-                  <span class="btnrow">
-                    @if (canRecord()) {
-                      <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="confirming.set(row)" data-testid="spn-payment-confirm">تأكيد</ams-button>
-                    }
-                    @if (canRecord()) {
-                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="cancelling.set(row)">إلغاء</ams-button>
-                    }
-                  </span>
-                }
-              </ng-template>
-            </ams-paged-table>
-          } @else {
-            <ams-empty message="لا دفعات مطابقة." />
+    <ams-page-frame>
+    <ams-list-frame
+      heading="الدفعات"
+      testId="spn-payments"
+      [hasFilters]="true"
+      [filtersChosen]="filtersChosen()"
+      [loading]="loading()"
+      [failed]="!!list.error()"
+      [rowCount]="list.value()?.items?.length ?? 0"
+      errorMessage="تعذّر تحميل الدفعات."
+      emptyTitle="لا دفعات مطابقة."
+      (filtersOpened)="filtersOpen.set(true)"
+      (retried)="list.reload()"
+      (fitRows)="paging.fitTo($event)"
+    >
+      @if (canRecord()) {
+        <ams-button listCreate variant="primary" (click)="formOpen.set(true)" data-testid="spn-payment-new">تسجيل دفعة</ams-button>
+      }
+      <ams-paged-table
+        data-testid="spn-payments"
+        label="الدفعات"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [interactiveRows]="false"
+        [columns]="columns"
+        [rows]="list.value()?.items ?? []"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [fitSize]="paging.fitSize()"
+        [fitting]="paging.fitting()"
+        [totalCount]="list.value()?.totalCount ?? 0"
+        (pageChanged)="paging.changed($event)"
+        [rowId]="rowId"
+        [cellText]="cellText"
+      >
+        <ng-template amsCellTemplate="sponsor" let-row>
+          <span class="ams-row__name" [title]="row.supplierNameAr ?? ''">{{ row.supplierNameAr ?? '—' }}</span>
+          <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
+        </ng-template>
+        <ng-template amsCellTemplate="sponsorship" let-row>
+          <span class="ams-row__name" [title]="row.sponsorshipNameAr">{{ row.sponsorshipNameAr }}</span>
+          <span class="ams-row__sub"><bdi dir="ltr">{{ row.sponsorshipNumber }}</bdi></span>
+        </ng-template>
+        <ng-template amsCellTemplate="paidOn" let-row>
+          {{ cellText(row, 'paidOn') }}
+          @if (row.reference) { <span class="ams-row__sub" [title]="row.reference">المرجع {{ row.reference }}</span> }
+        </ng-template>
+        <ng-template amsCellTemplate="finance" let-row>
+          @if (row.financeState) {
+            <ams-pill [variant]="financeVariant(row.financeState)" data-testid="spn-payment-finance">{{ label('financeState', row.financeState) }}</ams-pill>
+          } @else { — }
+        </ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="statusVariant(row.status)">{{ label('spnPaymentStatus', row.status) }}</ams-pill>
+          @if (row.decisionNote) { <span class="ams-row__sub" [title]="row.decisionNote">{{ row.decisionNote }}</span> }
+        </ng-template>
+        <ng-template amsCellTemplate="actions" let-row>
+          @if (row.status === 'Pending' && canRecord()) {
+            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="confirming.set(row)" data-testid="spn-payment-confirm">تأكيد</ams-button>
+            <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="cancelling.set(row)">إلغاء</ams-button>
           }
-        } @else if (list.error()) {
-          <p class="error" role="alert">تعذّر تحميل الدفعات. <button class="linkbtn" (click)="list.reload()">إعادة المحاولة</button></p>
-        } @else {
-          <div class="loading">جارٍ التحميل…</div>
-        }
-      </div>
-    </ams-card>
+        </ng-template>
+      </ams-paged-table>
+    </ams-list-frame>
+    </ams-page-frame>
 
+    <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="spn-payments-filters">
+      <div class="grid2">
+        <app-spn-lookup-picker class="full" label="الكفيل" [search]="searches.sponsor" [value]="supplierId()" (valueChange)="supplierId.set($event)" [(selectedLabel)]="supplierLabel" />
+        <ams-date-range class="full" fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
+        <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
+      </div>
+    </ams-dialog>
     <app-spn-payment-form [(open)]="formOpen" [presetSupplierId]="presetSupplier" (saved)="list.reload()" />
     <app-spn-confirm-window [paymentId]="confirming()?.id ?? null" [amount]="confirming()?.amount ?? null" [sponsorNameAr]="confirming()?.supplierNameAr ?? null" (closed)="confirming.set(null)" (confirmed)="onConfirmed()" />
     <ams-reason-dialog [open]="!!cancelling()" (openChange)="!$event && cancelling.set(null)" title="إلغاء الدفعة" fieldLabel="السبب" confirmLabel="إلغاء الدفعة" (confirmed)="cancel($event)" />
@@ -132,20 +140,21 @@ export class SpnPaymentsTab {
     from: this.from() || null,
     to: this.to() || null,
   }));
-  protected readonly fitSize = signal<number | null>(null);
-  protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: () => this.fitSize() });
+  protected readonly filtersOpen = signal(false);
+  protected readonly filtersChosen = computed(() => [this.supplierId(), this.status(), this.from() || this.to()].filter(Boolean).length);
+  protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: true });
   protected readonly list = safeRxResource({
     params: () => (this.paging.sizeReady() ? { ...this.filters(), ...this.paging.params() } : undefined),
     stream: ({ params }) => this.api.payments(params),
   });
 
+  protected readonly loading = computed(() => this.list.isLoading() || !this.paging.sizeReady());
+
   protected readonly columns: readonly TableColumn[] = [
-    { key: 'number', label: 'الرقم', stackRole: 'end' },
     { key: 'sponsor', label: 'الكفيل', stackRole: 'main' },
     { key: 'sponsorship', label: 'الكفالة', hideAt: 'drawer' },
     { key: 'amount', label: 'المبلغ', numeric: true },
     { key: 'paidOn', label: 'تاريخ الدفع' },
-    { key: 'reference', label: 'المرجع', hideAt: 'tablet' },
     { key: 'status', label: 'الحالة' },
     { key: 'finance', label: 'المالية', hideAt: 'tablet' },
     { key: 'actions', label: 'إجراءات', stackRole: 'action' },
@@ -153,8 +162,6 @@ export class SpnPaymentsTab {
   protected readonly rowId = (r: SpnPaymentItem): string => r.id;
   protected readonly cellText = (r: SpnPaymentItem, key: string): string => {
     switch (key) {
-      case 'number':
-        return r.number;
       case 'sponsor':
         return r.supplierNameAr ?? '—';
       case 'sponsorship':
@@ -163,8 +170,6 @@ export class SpnPaymentsTab {
         return money(r.amount);
       case 'paidOn':
         return formatDateOnly(r.paidOn);
-      case 'reference':
-        return r.reference ?? '—';
       case 'status':
         return spnLabel('spnPaymentStatus', r.status);
       default:

@@ -174,7 +174,7 @@ try {
   await download.saveAs(savedPath);
   proof.check('«تنزيل» saves the exact Arabic name (filename*) and the same bytes', download.suggestedFilename() === `شهادة ميلاد ${tag}.pdf` && Buffer.compare(readFileSync(savedPath), pdfBytes) === 0, `«${download.suggestedFilename()}», ${readFileSync(savedPath).length} bytes`);
 
-  const thumbButton = tab.locator('.att__thumb').first();
+  const thumbButton = tab.locator('.att__thumb button').first();
   await thumbButton.click();
   const lightbox = im.page.getByTestId('att-lightbox');
   await lightbox.waitFor();
@@ -288,7 +288,7 @@ try {
   const onScreen = await lazy.page.evaluate(() =>
     [...document.querySelectorAll('.att__thumb')]
       .filter((el) => {
-        const r = el.getBoundingClientRect();
+        const r = el.querySelector('button').getBoundingClientRect();
         return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
       })
       .map((el) => el.getAttribute('data-att-id')),
@@ -339,7 +339,7 @@ try {
   const tileText = plainText(await tile.innerText()).trim();
   await fail.page.waitForTimeout(2500);
   const hitsAfterFail = targetHits;
-  proof.check('C-2: the failed thumbnail reads «تعذّر التحميل», stays a button, and is not asked again', tileText.includes('تعذّر التحميل') && (await tile.evaluate((el) => el.tagName)) === 'BUTTON' && hitsAfterFail === 1,
+  proof.check('C-2: the failed thumbnail reads «تعذّر التحميل», stays a button, and is not asked again', tileText.includes('تعذّر التحميل') && (await tile.locator('button').count()) === 1 && hitsAfterFail === 1,
     `«${tileText}», requests ${hitsAfterFail} (API ${missing.status} «${missingDetail}»)`);
   await tile.click();
   const lb = fail.page.getByTestId('att-lightbox');

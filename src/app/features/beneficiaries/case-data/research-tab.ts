@@ -11,6 +11,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsFormWizard, AmsWizardStep, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { todayCairo } from '@util/date';
 import { checkedOf } from '@util/dom';
 import { ToastBus } from '@util/toast-bus';
@@ -24,7 +25,7 @@ const EMPTY: ResearchRequest = {
 /** FC W2 (plan §5 «رأي الباحث والمراجع»): information only — saving it changes no status. */
 @Component({
   selector: 'app-family-research-tab',
-  imports: [AmsButton, AmsCard, AmsDate, AmsField, AmsFormWizard, AmsWizardStep],
+  imports: [AmsButton, AmsCard, AmsDate, AmsField, AmsFormWizard, AmsLoadError, AmsLoading, AmsWizardStep],
   template: `
     <ams-card heading="رأي الباحث والمراجع" data-testid="research-card">
       @if (research.value(); as r) {
@@ -47,11 +48,13 @@ const EMPTY: ResearchRequest = {
           <dd>{{ r.reviewerNotes || '—' }}</dd>
         </dl>
       } @else if (research.isLoading()) {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading />
+      } @else if (research.error()) {
+        <ams-load-error message="تعذّر تحميل بيانات الأسرة." (retried)="research.reload()" />
       }
       @if (canEdit()) {
         <div class="form-actions">
-          <ams-button variant="secondary" size="sm" (click)="startEdit()" data-testid="research-edit">تعديل</ams-button>
+          <ams-button variant="secondary" (click)="startEdit()" data-testid="research-edit">تعديل</ams-button>
         </div>
       }
     </ams-card>

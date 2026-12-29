@@ -21,8 +21,11 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsIcon } from '@ui/icon/icon';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsOpener } from '@ui/opener/opener';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
+import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -31,6 +34,7 @@ import { SponsorDialog, type SponsorDraftSource } from '../form/sponsor-dialog';
 import { SpnNeedForm } from '../engine/needs/spn-need-form';
 import { SpnNeedWindow } from '../engine/needs/spn-need-window';
 import { needStatusVariant } from '../engine/spn-shared';
+import { spnTable } from '../engine/spn-table';
 import { safeRxResource } from '@util/safe-resource';
 
 const TABS = [
@@ -64,9 +68,13 @@ const OLD_TABS: Readonly<Record<string, TabId>> = { dues: 'statement', payments:
     AmsContactLinks,
     AmsDate,
     AmsEmpty,
-    AmsIcon,
     AmsKpiRow,
+    AmsLoadError,
+    AmsLoading,
+    AmsOpener,
+    AmsPageFrame,
     AmsPill,
+    AmsRecordTop,
     AmsTable,
     AmsTabs,
     SponsorDialog,
@@ -89,14 +97,11 @@ export class SponsorProfilePage {
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id') ?? '')), { initialValue: this.route.snapshot.paramMap.get('id') ?? '' });
   private readonly tabParam = toSignal(this.route.paramMap.pipe(map((p) => p.get('tab'))), { initialValue: this.route.snapshot.paramMap.get('tab') });
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
-  protected readonly returnUrl = computed(() => {
+  /** The list it was opened from, with its filters. */
+  protected readonly backLink = computed(() => {
     const r = this.query().get('returnUrl');
-    return r && r.startsWith('/sponsors') ? r : '/sponsorships?tab=people';
+    return this.router.parseUrl(r && r.startsWith('/sponsors') ? r : '/sponsorships?tab=people');
   });
-  protected goBack(event: Event): void {
-    event.preventDefault();
-    void this.router.navigateByUrl(this.returnUrl());
-  }
 
   protected readonly canMoney = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.View));
   protected readonly canManage = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.Manage));
@@ -115,6 +120,8 @@ export class SponsorProfilePage {
     if (e) return e instanceof HttpErrorResponse && (e.status === 404 || e.status === 400);
     return !!this.sponsor() && this.sponsor()!.supplierType === 'Vendor';
   });
+  /** There is a sponsor to act on. */
+  protected readonly shown = computed(() => !!this.sponsor() && !this.notFound());
   protected readonly loadFailed = computed(() => !!this.sponsorRes.error() && !this.notFound());
 
   protected readonly sponsorships = safeRxResource({
@@ -191,6 +198,22 @@ export class SponsorProfilePage {
       { key: 'advance', label: 'مدفوع مقدمًا', value: money(r.advance), tone: r.advance > 0 ? 'accent' : null },
     ];
   });
+  protected readonly byId = (r: { readonly id: string }): string => r.id;
+  protected readonly sponsorshipTable = spnTable<SpnSponsorshipSummary>([
+    { key: 'name', label: 'الكفالة', stackRole: 'main', text: (s) => s.nameAr },
+    { key: 'type', label: 'النوع', text: (s) => this.typeOf(s.type) },
+    { key: 'families', label: 'الأسر', numeric: true, text: (s) => String(s.activeFamilies) },
+    { key: 'needs', label: 'الاحتياجات', numeric: true, text: (s) => String(s.activeNeeds) },
+    { key: 'status', label: 'الحالة', stackRole: 'end', text: (s) => this.statusLabel(s.status) },
+  ]);
+  protected readonly needTable = spnTable<SpnNeedSummary>([
+    { key: 'title', label: 'الاحتياج', stackRole: 'main', text: (n) => n.titleAr },
+    { key: 'nature', label: 'الطبيعة', text: (n) => this.needLabel('spnNature', n.nature) },
+    { key: 'due', label: 'الاستحقاق', text: (n) => formatDateOnly(n.dueDate) },
+    { key: 'amount', label: 'التكلفة', numeric: true, text: (n) => (n.currentAmount === null ? '—' : money(n.currentAmount)) },
+    { key: 'sponsorship', label: 'الكفالة', text: (n) => n.sponsorshipNumber ?? '—' },
+    { key: 'status', label: 'الحالة', stackRole: 'end', text: (n) => this.needLabel('spnNeedStatus', n.status) },
+  ]);
   protected readonly monthColumns: readonly TableColumn[] = [
     { key: 'month', label: 'الشهر', stackRole: 'main' },
     { key: 'required', label: 'المطلوب', numeric: true },
@@ -255,7 +278,6 @@ export class SponsorProfilePage {
 
   // ─── header ──────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly typeLabel = (t: string) => enumLabel('supplierType', t);
-  protected readonly initials = computed(() => (this.sponsor()?.nameAr ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0)).join(' '));
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const r = this.sponsor();
     if (!r || r.requiredThisMonth === null) return [];

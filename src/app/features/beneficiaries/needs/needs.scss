@@ -58,6 +58,12 @@
   flex-wrap: wrap;
   gap: var(--s2);
   width: 100%;
+
+  // The dangerous button stands by «إغلاق», never in the first place.
+  .need-danger,
+  .need-close:not(.need-danger + *) {
+    margin-inline-start: auto;
+  }
 }
 
 .num {
@@ -94,12 +100,6 @@
   }
 }
 
-.drawer-loading {
-  padding: var(--s5);
-  text-align: center;
-  color: var(--text-3);
-}
-
 .note {
   margin: 0;
   padding: var(--s2) var(--s3);
@@ -126,6 +126,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s1);
+  min-width: 0;
+  overflow: hidden;
 
   &__num {
     display: inline-flex;
@@ -147,6 +149,11 @@
   color: var(--text-3);
   font-size: var(--fs-sm);
 
+  // Over the button where that is fixed above the bottom bar.
+  @include bp.bp-narrow {
+    order: -1;
+  }
+
   &--danger {
     color: var(--danger);
   }
@@ -159,7 +166,7 @@
 }
 
 .need-win--page {
-  gap: var(--s5);
+  gap: var(--s4);
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   align-items: start;
 

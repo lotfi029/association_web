@@ -209,7 +209,7 @@ const ROW_TEXT: Readonly<Record<string, string>> = {
                   }
                 </span>
                 <bdi class="conv-num">{{ asksOf(v.draft) }}</bdi>
-                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggle(v.row.line.id)" [attr.data-testid]="'convert-edit-' + i">{{ expanded().has(v.row.line.id) ? 'إخفاء' : 'تغيير' }}</ams-button>
+                <ams-button variant="ghost" [disabled]="busy()" (click)="toggle(v.row.line.id)" [attr.data-testid]="'convert-edit-' + i">{{ expanded().has(v.row.line.id) ? 'إخفاء' : 'تغيير' }}</ams-button>
               </header>
               @if (!expanded().has(v.row.line.id)) {
                 <small class="muted" [attr.data-testid]="'convert-category-' + i">{{ categoryPath(v.draft.categoryId) ?? 'بلا تصنيف' }}</small>

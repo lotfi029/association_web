@@ -17,14 +17,15 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { safeHttpResource } from '@util/safe-resource';
 
 const HISTORY_COLUMNS: readonly TableColumn[] = [
-  { key: 'lending', label: 'رقم الإعارة' },
+  { key: 'lending', label: 'رقم الإعارة', stackRole: 'end' },
   { key: 'unit', label: 'الجهاز' },
-  { key: 'product', label: 'الصنف' },
+  { key: 'product', label: 'الصنف', stackRole: 'main' },
   { key: 'member', label: 'الفرد', hideAt: 'tablet' },
   { key: 'from', label: 'من' },
   { key: 'to', label: 'إلى' },
@@ -55,16 +56,16 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
  */
 @Component({
   selector: 'app-family-lendings-tab',
-  imports: [AmsButton, AmsDateRange, AmsField, AmsKpiRow, AmsLoadError, AmsLoading, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
+  imports: [AmsButton, AmsDateRange, AmsField, AmsKpiRow, AmsLoadError, AmsLoading, AmsOpener, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
   template: `
     <div class="tab-lnd" data-testid="family-lendings">
       <div class="lnd-actions">
         @if (canLend()) {
-          <ams-button variant="primary" size="sm" (click)="newLending()" data-testid="family-lending-new">إعارة جديدة</ams-button>
+          <ams-button variant="secondary" (click)="newLending()" data-testid="family-lending-new">إعارة جديدة</ams-button>
         }
-        <ams-button variant="secondary" size="sm" [disabled]="printing()" (click)="printStatement()" data-testid="family-lending-statement">طباعة كشف العهد</ams-button>
+        <ams-button variant="secondary" [disabled]="printing()" (click)="printStatement()" data-testid="family-lending-statement">طباعة كشف العهد</ams-button>
         @if (canExport()) {
-          <ams-button variant="ghost" size="sm" (click)="exportCsv()" data-testid="family-lending-csv">تصدير السجل</ams-button>
+          <ams-button variant="ghost" (click)="exportCsv()" data-testid="family-lending-csv">تصدير السجل</ams-button>
         }
       </div>
 
@@ -101,7 +102,7 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
               <div class="lnd-card__meta">الغرض: {{ i.purpose }} · الحالة عند التسليم: {{ i.conditionOutAr }}</div>
               @if (pledgeOf(i.lendingId); as p) {
                 <div class="lnd-card__actions">
-                  <button type="button" class="linklike" (click)="download(p)" data-testid="family-lending-card-pledge">طباعة الإقرار</button>
+                  <ams-opener (click)="download(p)" testId="family-lending-card-pledge">طباعة الإقرار</ams-opener>
                 </div>
               }
               @if (canOpenLending()) {
@@ -135,7 +136,9 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
         <p class="empty-note">لا بنود بهذه التصفية.</p>
       } @else {
         <ams-paged-table
+          class="ams-table-list even"
           label="سجل العهد"
+          [stack]="true"
           [columns]="columns"
           [rows]="historyRows()"
           [rowId]="rowId"
@@ -182,7 +185,7 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
         <ul class="lnd-events">
           @for (p of pledges.value() ?? []; track p.attachmentId) {
             <li>
-              <button type="button" class="linklike" dir="ltr" (click)="download(p)">{{ p.originalName }}</button>
+              <ams-opener [ltr]="true" (click)="download(p)">{{ p.originalName }}</ams-opener>
               <span class="empty-note"> · <span dir="ltr">{{ p.lendingNumber }}</span> · {{ instant(p.uploadedAtUtc) }}</span>
             </li>
           } @empty {

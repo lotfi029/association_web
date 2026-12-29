@@ -4,10 +4,10 @@ import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
@@ -23,55 +23,62 @@ import { SpnSponsorshipWindow } from './spn-sponsorship-window';
 /** SPN «الكفالات» (`/api/spn/sponsorships`): the list, the create / edit form and the sponsorship window. */
 @Component({
   selector: 'app-spn-sponsorships-tab',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, SpnSponsorshipForm, SpnSponsorshipWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, SpnSponsorshipForm, SpnSponsorshipWindow],
   template: `
-    <ams-card class="board" [flush]="true">
-      <div class="toolbar">
-        <ams-field label="بحث" placeholder="الرقم، الاسم، الكفيل" [value]="search()" (valueChange)="setSearch($event)" />
+    <ams-page-frame>
+    <ams-list-frame
+      heading="الكفالات"
+      testId="spn-sponsorships"
+      searchLabel="بحث"
+      searchPlaceholder="الرقم، الاسم، الكفيل"
+      [search]="search() ?? ''"
+      (searchTyped)="setSearch($event)"
+      [hasFilters]="true"
+      [filtersChosen]="filtersChosen()"
+      [loading]="loading()"
+      [failed]="!!list.error()"
+      [rowCount]="list.value()?.items?.length ?? 0"
+      errorMessage="تعذّر تحميل الكفالات."
+      emptyTitle="لا كفالات مطابقة."
+      (filtersOpened)="filtersOpen.set(true)"
+      (retried)="list.reload()"
+      (fitRows)="paging.fitTo($event)"
+    >
+      @if (canManage()) {
+        <ams-button listCreate variant="primary" (click)="openCreate()" data-testid="spn-sponsorship-new">كفالة جديدة</ams-button>
+      }
+      <ams-paged-table
+        data-testid="spn-sponsorships"
+        label="الكفالات"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [columns]="columns"
+        [rows]="list.value()?.items ?? []"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [fitSize]="paging.fitSize()"
+        [fitting]="paging.fitting()"
+        [totalCount]="list.value()?.totalCount ?? 0"
+        (pageChanged)="paging.changed($event)"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        (rowClicked)="open.show($event.id)"
+      >
+        <ng-template amsCellTemplate="number" let-row><bdi dir="ltr">{{ row.number }}</bdi></ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="statusVariant(row.status)">{{ label('spnSponsorshipStatus', row.status) }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+    </ams-list-frame>
+    </ams-page-frame>
+
+    <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="spn-sponsorships-filters">
+      <div class="grid2">
         <ams-field kind="select" label="النوع" [options]="typeOptions" [value]="type()" (valueChange)="type.set($event)" />
         <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
-        <span class="spacer"></span>
-        @if (canManage()) {
-          <ams-button variant="primary" (click)="openCreate()" data-testid="spn-sponsorship-new">كفالة جديدة</ams-button>
-        }
       </div>
-
-      <div class="rows" amsFitRows [rowHeight]="56" [reserve]="150" (fitRows)="fitSize.set($event)">
-        @if (list.value(); as l) {
-          @if (l.items.length) {
-            <ams-paged-table
-              data-testid="spn-sponsorships"
-              label="الكفالات"
-              [stack]="true"
-              [customizable]="false"
-              [columns]="columns"
-              [rows]="l.items"
-              [page]="paging.page()"
-              [pageSize]="paging.pageSize()"
-              [fitSize]="paging.fitSize()"
-              [fitting]="paging.fitting()"
-              [totalCount]="l.totalCount"
-              (pageChanged)="paging.changed($event)"
-              [rowId]="rowId"
-              [cellText]="cellText"
-              (rowClicked)="open.show($event.id)"
-            >
-              <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
-              <ng-template amsCellTemplate="status" let-row>
-                <ams-pill [variant]="statusVariant(row.status)">{{ label('spnSponsorshipStatus', row.status) }}</ams-pill>
-              </ng-template>
-            </ams-paged-table>
-          } @else {
-            <ams-empty message="لا كفالات مطابقة." />
-          }
-        } @else if (list.error()) {
-          <p class="error" role="alert">تعذّر تحميل الكفالات. <button class="linkbtn" (click)="list.reload()">إعادة المحاولة</button></p>
-        } @else {
-          <div class="loading">جارٍ التحميل…</div>
-        }
-      </div>
-    </ams-card>
-
+    </ams-dialog>
     <app-spn-sponsorship-form [(open)]="formOpen" [sponsorshipId]="formId()" [presetSupplierId]="presetSupplier" (saved)="afterSave($event)" />
     <app-spn-sponsorship-window [open]="!!open.id()" (openChange)="!$event && open.close()" [sponsorshipId]="open.id()" (changed)="list.reload()" (edit)="edit($event)" />
   `,
@@ -104,12 +111,15 @@ export class SpnSponsorshipsTab {
     supplierId: this.presetSupplier,
     familyId: this.presetFamily,
   }));
-  protected readonly fitSize = signal<number | null>(null);
-  protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: () => this.fitSize() });
+  protected readonly filtersOpen = signal(false);
+  protected readonly filtersChosen = computed(() => [this.type(), this.status()].filter(Boolean).length);
+  protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: true });
   protected readonly list = safeRxResource({
     params: () => (this.paging.sizeReady() ? { ...this.filters(), ...this.paging.params() } : undefined),
     stream: ({ params }) => this.api.sponsorships(params),
   });
+
+  protected readonly loading = computed(() => this.list.isLoading() || !this.paging.sizeReady());
 
   protected readonly columns: readonly TableColumn[] = [
     { key: 'number', label: 'الرقم', stackRole: 'end' },

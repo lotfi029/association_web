@@ -1,6 +1,3 @@
-@use '../../../../styles/breakpoints' as bp;
-@use '../../../../styles/main-action';
-
 :host {
   display: block;
 }
@@ -18,31 +15,16 @@
 .lookup__refused {
   padding: var(--s3) var(--s5) var(--s4);
 }
-// The rows run the card's full width; the search above them keeps the heading's edges.
-.lookup__toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s3);
-  padding: 0 var(--s5) var(--s4);
-  > * {
-    flex: 1 1 220px;
-    max-width: 320px;
-  }
-  @include bp.bp-phone {
-    > * {
-      max-width: none;
-    }
-  }
+.lookup__title {
+  margin-inline-end: var(--s2);
+  color: var(--heading);
+  font-weight: 700;
 }
-// The last row's corners follow the card's (its border is 1px).
-.lookup__rows {
-  overflow: clip;
-
-  &:last-child {
-    border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
-  }
+.lookup__parent {
+  display: block;
+  max-width: 320px;
+  margin-bottom: var(--s4);
 }
-.lookup__actions,
 .lookup__prio {
   display: inline-flex;
   align-items: center;
@@ -55,4 +37,22 @@
   gap: var(--s3);
 }
 
-@include main-action.fixed-on-phone('.lookup__create');
+// The name takes what the other columns leave, on one line: a longer one ends with «…», and the row's window shows it whole.
+ams-table ::ng-deep .ams-tablewrap :is(th, td):first-child {
+  width: 100%;
+  max-width: 0;
+}
+ams-table ::ng-deep .ams-tablewrap td:not(:first-child) {
+  white-space: nowrap;
+}
+.one {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+ams-table ::ng-deep .ams-tablewrap .one {
+  white-space: nowrap;
+}
+.lookup__extra {
+  max-width: 280px;
+}

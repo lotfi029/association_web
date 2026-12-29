@@ -31,6 +31,8 @@ describe('FamilyAidAllTab: a row is a link only when the caller may open its pag
     denied = [];
     answer = null;
     scopeLoads = 0;
+    // ams-table asks for the screen's width; jsdom has no matchMedia.
+    window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),

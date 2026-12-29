@@ -1,10 +1,6 @@
 <section data-testid="family-history">
   @if (hasLending()) {
-    <div class="history-filter" role="group" aria-label="نوع الأحداث">
-      <button type="button" [class.is-on]="category() === 'all'" [attr.aria-pressed]="category() === 'all'" (click)="category.set('all')">الكل</button>
-      <button type="button" [class.is-on]="category() === 'structure'" [attr.aria-pressed]="category() === 'structure'" (click)="category.set('structure')">التكوين</button>
-      <button type="button" [class.is-on]="category() === 'lending'" [attr.aria-pressed]="category() === 'lending'" (click)="category.set('lending')" data-testid="history-lending">الإعارة</button>
-    </div>
+    <ams-segmented class="history-filter" label="نوع الأحداث" [options]="categories" [value]="category()" (valueChange)="category.set($event)" data-testid="history-categories" />
   }
   @if (events.isLoading() && !events.hasValue()) {
     <ams-loading />

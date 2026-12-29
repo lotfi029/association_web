@@ -127,6 +127,16 @@
     overflow-wrap: anywhere;
   }
 
+  /* A row is a card here, so a long name takes the lines it needs; on wider windows it is cut on one line (`_list.scss`). */
+  :root:root :is(.ams-table-card, .ams-row-cards > li, table.ams-cards-phone, table.ams-cards) :is(.ams-row__name, .ams-row__sub, .ams-row__now, .ams-cell, .one-line, .one) {
+    display: block;
+    width: auto;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   /* A long pill in a card wraps too. */
   :root .ams-table-card .ams-pill.ams-pill,
   :root table.ams-cards-phone .ams-pill.ams-pill {
@@ -239,15 +249,25 @@
   overflow: visible;
 }
 
-// As a table its rows have one height: a text that does not fit on one line makes it cards.
+// As a table its rows have one height: a text that does not fit on one line makes it cards. (`ams-cards-phone` is cards on a phone already.)
+@mixin one-line-cells {
+  th,
+  td,
+  td *,
+  th * {
+    white-space: nowrap;
+  }
+}
+
 @media screen {
-  :root table.ams-fits:not(.ams-cards) {
-    th,
-    td,
-    td *,
-    th * {
-      white-space: nowrap;
-    }
+  :root table.ams-fits:not(.ams-cards, .ams-cards-phone) {
+    @include one-line-cells;
+  }
+}
+
+@media screen and (min-width: 561px) {
+  :root table.ams-fits.ams-cards-phone:not(.ams-cards) {
+    @include one-line-cells;
   }
 }
 

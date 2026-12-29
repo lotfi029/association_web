@@ -52,12 +52,14 @@
   }
 }
 
+// Placed on the screen by `useFixedPopup`: the part around it that scrolls would cut it off.
 .ams-menu-button__pop {
-  position: absolute;
-  inset-inline-end: 0;
-  top: calc(100% + 6px);
-  z-index: var(--z-bar);
-  min-width: 280px;
+  position: fixed;
+  top: 0;
+  z-index: var(--z-over);
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--s4));
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: var(--s1);
@@ -68,11 +70,6 @@
 
   &[hidden] {
     display: none;
-  }
-
-  &--up {
-    top: auto;
-    bottom: calc(100% + 6px);
   }
 }
 
@@ -85,12 +82,19 @@
   text-align: start;
   cursor: pointer;
   display: flex;
+  flex: none;
   flex-direction: column;
+  justify-content: center;
   gap: var(--s1);
+  min-height: var(--ctl-h-menu);
   padding: var(--s2) var(--s3);
   border-radius: var(--r-btn);
   color: var(--text);
   text-decoration: none;
+
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
 
   b {
     font-size: var(--fs-body);

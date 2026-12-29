@@ -45,6 +45,12 @@
     font: inherit;
     font-size: var(--fs-search);
     color: var(--text);
+
+    // As high as the box, over its border: this is what takes the finger.
+    @include bp.bp-narrow {
+      align-self: center;
+      height: var(--ctl-h-touch);
+    }
   }
 }
 

@@ -6,7 +6,7 @@
 //   node e2e/cloud/kset.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
-import { hubTabs, latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+import { hubTabs, latinWords, launch, log, login, openSideList, Proof, tokenClaims, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -56,12 +56,14 @@ async function defaults(s, name) {
   if (other < 0) return proof.check(`${name}: another warehouse to choose`, false, 'the kitchen has one active warehouse only');
   await radios.nth(other).check();
   const question = page.getByRole('dialog', { name: 'تغييرات لم تُحفظ' });
+  await openSideList(page);
   await page.locator('[data-section="log"]').click();
   await question.waitFor();
   proof.check(`${name}: another section asks first`, at(page) === DEFAULTS, at(page));
   if (shots) await page.screenshot({ path: `${shots}/kset-${name}-leave.png` });
   await question.getByRole('button', { name: 'متابعة التعديل', exact: true }).click();
   proof.check(`${name}: staying keeps the choice`, (await chosen()) === other);
+  await openSideList(page);
   await page.locator('[data-section="log"]').click();
   await question.getByRole('button', { name: 'تجاهل التغييرات', exact: true }).click();
   await page.waitForURL((u) => u.searchParams.get('tab') === 'log');

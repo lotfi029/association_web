@@ -7,7 +7,7 @@
 // Read-only.  node e2e/cloud/phone.mjs [--widths 390,360] [--only <path-prefix>] [--shots <dir>] [--json <file>] [--min 44]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pageForPath } from '../../src/app/core/nav/ia.ts';
-import { collectNav, launch, log, login, visit } from './login.mjs';
+import { collectNav, hubTabs, launch, log, login, visit } from './login.mjs';
 
 const arg = (name) => {
   const i = process.argv.indexOf(name);
@@ -81,9 +81,7 @@ try {
     const v = await login(browser, 'Admin', { viewport: { width: w, height: 844 }, touch: true });
     for (const path of paths) {
       await visit(v.page, path);
-      const tabs = await v.page.$$eval('.hub [role="tab"][data-tab-id], .hub [data-side-tab][data-tab-id]', (els) =>
-        els.map((e) => e.getAttribute('data-tab-id')),
-      );
+      const tabs = await hubTabs(v.page);
       const withTab = (t) => {
         const u = new URL(path, 'http://x');
         const page = pageForPath(u.pathname);

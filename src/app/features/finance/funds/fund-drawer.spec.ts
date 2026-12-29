@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { FundAccessItem, FundChange, FundDocument, FundSummary } from '@data/finance/models/fund.model';
@@ -163,6 +163,17 @@ describe('FundDrawer', () => {
     await new Promise((r) => setTimeout(r, 320));
     await settle();
     expect(asked('/documents').at(-1)!.params.toString()).toBe(new URLSearchParams({ page: '0', size: '20' }).toString() + `&search=${encodeURIComponent('كهرباء')}`);
+  });
+
+  it('on a phone it opens three quarters high: its foot and its tabs left no room for the third figure in a half', async () => {
+    localStorage.removeItem('ams.win.fund');
+    vi.stubGlobal('innerWidth', 390);
+    try {
+      const { el } = await open(WindowHost);
+      expect(el.querySelector<HTMLElement>('[role="dialog"]')!.style.getPropertyValue('--win-h')).toBe('75dvh');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('without Finance.Transactions.View there is no documents tab and no call for them', async () => {

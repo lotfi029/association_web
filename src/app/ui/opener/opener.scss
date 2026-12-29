@@ -9,19 +9,25 @@
   text-align: start;
   cursor: pointer;
 
-  // A finger's height, taken back by the margins: the row keeps its own.
+  // A finger's height, whatever the size of its letters, taken back by the margins: the row keeps its own.
   @include bp.bp-narrow {
-    padding-block: var(--s3);
-    margin-block: calc(-1 * var(--s3));
+    --finger: calc((var(--ctl-h-touch) - 1.55em) / 2);
+    padding-block: var(--finger);
+    margin-block: calc(-1 * var(--finger));
     line-height: 1.55;
   }
 
-  // A name is cut on one line, and what is cut would show in that padding: its one line is as high as the finger instead.
+  // On a tablet a name is cut on one line, and what is cut would show in that padding: its one line is as high as the finger instead. On a
+  // phone it wraps (`styles/_phone.scss`).
   &.ams-row__name {
     @include bp.bp-narrow {
       padding-block: 0;
-      margin-block: calc((1.55em - var(--ctl-h-touch)) / 2);
       line-height: var(--ctl-h-touch);
+    }
+
+    @include bp.bp-phone {
+      padding-block: var(--finger);
+      line-height: 1.55;
     }
   }
 

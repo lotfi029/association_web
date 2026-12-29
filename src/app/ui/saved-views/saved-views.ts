@@ -64,7 +64,7 @@ export function viewFilters(query: string): Record<string, string> {
             }
           </button>
           @if (v.own) {
-            <button type="button" class="ams-views__more" [attr.aria-label]="'خيارات العرض ' + v.label" [attr.aria-expanded]="menuFor() === v.id" (click)="toggleMenu(v.id)">
+            <button type="button" class="ams-views__more" aria-haspopup="true" [attr.aria-label]="'خيارات العرض ' + v.label" [attr.aria-expanded]="menuFor() === v.id" (click)="toggleMenu(v.id)">
               <ams-icon name="chevronD" [size]="14" />
             </button>
             @if (menuFor() === v.id) {
@@ -178,7 +178,7 @@ export function viewFilters(query: string): Record<string, string> {
       background: none;
       font: inherit;
       text-align: start;
-      height: var(--ctl-h-auto);
+      height: max(var(--ctl-h-menu), var(--ctl-h-auto));
       padding: 0 var(--s3);
       border-radius: var(--r-sm);
       cursor: pointer;

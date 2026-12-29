@@ -526,11 +526,27 @@ export async function axeCheck(page, { exclude = [] } = {}) {
  */
 /** D2: a hub's tabs — the tab strip, or a side-list hub's items (Reports / Settings), deduped, once the list is in. */
 export const tabSel = (id) => `.hub [role="tab"][data-tab-id="${id}"], .hub [data-side-tab][data-tab-id="${id}"]`;
+/** association_docs#232: where a side list has no room for all of its sections (a phone) it is behind one button, and not there while closed. This opens it, and
+ * does nothing where it stands beside the content. True when it opened one: `closeSideList` puts the page back. */
+export async function openSideList(page) {
+  const fold = page.locator('[data-testid="side-fold"]');
+  if (!(await fold.count()) || (await fold.getAttribute('aria-expanded')) === 'true') return false;
+  await fold.click();
+  await page.locator('app-hub-side nav').waitFor({ timeout: 5000 });
+  return true;
+}
+export async function closeSideList(page) {
+  await page.locator('[data-testid="side-fold"][aria-expanded="true"]').click();
+  await page.locator('app-hub-side nav').waitFor({ state: 'detached', timeout: 5000 });
+}
+
 export async function hubTabs(page) {
   if (await page.locator('.hub--side').count()) await page.locator('.hub--side[data-side-ready]').waitFor({ timeout: 10000 });
   // UIA-R: the Reports catalog (its module buttons are the tabs).
   if (await page.locator('.hub--catalog').count()) await page.locator('.hub--catalog[data-catalog-ready]').waitFor({ timeout: 10000 });
+  const opened = await openSideList(page);
   const ids = await page.$$eval('.hub [role="tab"][data-tab-id], .hub [data-side-tab][data-tab-id]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
+  if (opened) await closeSideList(page);
   return [...new Set(ids)];
 }
 

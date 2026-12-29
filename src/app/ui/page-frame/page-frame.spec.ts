@@ -70,6 +70,7 @@ describe('AmsPageFrame', () => {
             <div amsDrawerPage>
               <ams-record-top heading="دفعة" backLabel="الدفعات" backLink="/"><button recordMain type="button" id="main">صرف</button></ams-record-top>
               <ams-drawer sizeKey="x" [open]="true" [tabs]="[{ id: 'a', label: 'أ' }, { id: 'b', label: 'ب' }]" activeTabId="a">
+                <p amsDrawerLead id="lead">المطلوب الآن</p>
                 <p id="content">المحتوى</p>
                 <button amsDrawerFoot type="button" id="foot">تعديل</button>
               </ams-drawer>
@@ -88,9 +89,39 @@ describe('AmsPageFrame', () => {
     const inTop = () => ['h1', '#main', '[role="tablist"]', '#foot', '#content'].map((q) => !!el.querySelector(`.ams-frame__top ${q}`));
     expect(inTop()).toEqual([true, true, true, true, false]);
     expect(el.querySelectorAll('h1, #main, [role="tablist"], #foot').length).toBe(4);
+    // What the record asks for now is above its tabs, as in its window.
+    expect([...el.querySelectorAll('.ams-frame__top :is(#lead, [role="tablist"])')].map((e) => e.id || 'tabs')).toEqual(['lead', 'tabs']);
     fixture.componentInstance.shown.set(false);
     fixture.detectChanges();
-    expect(el.querySelector('h1, #main, [role="tablist"], #foot')).toBeNull();
+    expect(el.querySelector('h1, #main, #lead, [role="tablist"], #foot')).toBeNull();
+  });
+
+  it('its content can be reached with the keyboard when it scrolls and holds nothing to press (a person who only reads)', async () => {
+    @Component({ imports: [AmsPageFrame], template: `<ams-page-frame><p>سطر</p></ams-page-frame>` })
+    class Reading {}
+    let longer = 600;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ top: 0, bottom: 300, left: 0, right: 300, width: 300, height: 300, x: 0, y: 0, toJSON: () => ({}) }));
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(() => [{}] as unknown as DOMRectList);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => 300);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('ams-frame__body') ? longer : 300;
+    });
+    const fixture = TestBed.createComponent(Reading);
+    const body = () => (fixture.nativeElement as HTMLElement).querySelector('.ams-frame__body')!;
+    const settle = async () => {
+      for (let i = 0; i < 3; i++) {
+        fixture.detectChanges();
+        await new Promise((done) => requestAnimationFrame(() => done(null)));
+      }
+      fixture.detectChanges();
+    };
+    await settle();
+    expect(body().getAttribute('tabindex')).toBe('0');
+    // With room for all of it nothing scrolls, and Tab does not stop on it.
+    longer = 300;
+    (fixture.debugElement.children[0].componentInstance as AmsPageFrame).again();
+    await settle();
+    expect(body().getAttribute('tabindex')).toBeNull();
   });
 
   it('a list inside counts its rows by its own box, not by the window', () => {

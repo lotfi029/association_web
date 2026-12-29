@@ -233,6 +233,24 @@ describe('ams-table: the list of its page', () => {
       expect([button({ interactiveRows: false }), button({ interactiveRows: true }), button({ interactiveRows: false }, 1200)]).toEqual([true, false, false]);
     });
 
+    it('a column that `asks` gives way only while the text of another one is cut, and again when there is room', () => {
+      const widest = 1000; // from this room on nothing is cut
+      const t = setup(900, { columns: [{ key: 'name', label: 'الاسم', stackRole: 'main' }, { key: 'village', label: 'القرية' }, { key: 'roles', label: 'الأدوار', drops: 1, asks: 144 }], cellText: (_: unknown, key: string) => (key === 'roles' ? 'roles '.repeat(9) : key) });
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(20);
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+        return t.at.room < widest || this.textContent!.startsWith('roles') ? 40 : 20;
+      });
+      const gives = () => {
+        t.set({ rows: [{ id: String(Math.random()) }] });
+        return !!t.el.querySelector('.ams-table-shell--yields');
+      };
+      expect(gives()).toBe(true);
+      expect(t.titles()).toEqual(['الاسم', 'القرية', 'الأدوار']);
+      t.at.room = widest;
+      // Its own long text is no reason.
+      expect(gives()).toBe(false);
+    });
+
     it('is cards at once where the place has no room for a table', () => {
       expect(setup(700).titles()).toBe('cards');
     });

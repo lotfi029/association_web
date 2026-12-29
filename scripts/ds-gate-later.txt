@@ -14,9 +14,3 @@ nothing src/app/features/inventory/stock
 nothing src/app/features/inventory/warehouses
 nothing src/app/features/suppliers
 first-rules src/styles/_j.scss
-
-# Employees, departments, roles and permissions
-nothing src/app/features/departments
-nothing src/app/features/employees
-nothing src/app/features/permissions
-nothing src/app/features/roles

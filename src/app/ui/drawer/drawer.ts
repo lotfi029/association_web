@@ -58,13 +58,16 @@ export interface DrawerChip {
     <ng-template #sub><ng-content select="[amsDrawerSub]" /></ng-template>
     <!-- What the record asks for now, above its tabs. -->
     <ng-template #lead><ng-content select="[amsDrawerLead]" /></ng-template>
-    <!-- On a page frame these two stay in the frame's top, and only the content scrolls. -->
+    <!-- On a page frame these three stay in the frame's top, and only the content scrolls. -->
+    <ng-template #frameLead><div class="ams-drawer__lead ams-drawer__lead--frame"><ng-container [ngTemplateOutlet]="lead" /></div></ng-template>
     <ng-template #tabStrip><ams-tabs label="أقسام الملف" [tabs]="pageTabs()" [active]="activeTabId()" (activeChange)="activeTabId.set($event)" /></ng-template>
     <ng-template #ends><div class="ams-drawer__foot ams-drawer__foot--frame ams-main"><ng-container [ngTemplateOutlet]="foot" /></div></ng-template>
     @if (page) {
       @if (open()) {
         <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
-          <div class="ams-drawer__lead"><ng-container [ngTemplateOutlet]="lead" /></div>
+          @if (!frame) {
+            <div class="ams-drawer__lead"><ng-container [ngTemplateOutlet]="lead" /></div>
+          }
           @if (pageTabs().length > 1 && !frame) {
             <ng-container [ngTemplateOutlet]="tabStrip" />
           }
@@ -273,6 +276,7 @@ export class AmsDrawer {
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly tabStrip = viewChild<TemplateRef<unknown>>('tabStrip');
   private readonly ends = viewChild<TemplateRef<unknown>>('ends');
+  private readonly frameLead = viewChild<TemplateRef<unknown>>('frameLead');
   private destroyed = false;
   /** The pointer drag: the panel's fixed outer edge, captured at pointerdown, and whether the pointer moved (a tap on a
    * phone's grip toggles the height). */
@@ -296,6 +300,7 @@ export class AmsDrawer {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     givesFrame(this.frame?.tabs, () => this.tabStrip(), () => this.open() && this.pageTabs().length > 1);
     givesFrame(this.frame?.ends, () => this.ends(), () => this.open());
+    givesFrame(this.frame?.lead, () => this.frameLead(), () => this.open());
   }
 
   /**

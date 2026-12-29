@@ -43,6 +43,8 @@ export interface PageFrameHost {
   /** What stands at the end of the title's row; its main button's place has the class `ams-main`. */
   readonly ends: WritableSignal<TemplateRef<unknown> | null>;
   readonly tabs: WritableSignal<TemplateRef<unknown> | null>;
+  /** What a record asks for now, above its tabs. It moves with the content where the figures do. */
+  readonly lead: WritableSignal<TemplateRef<unknown> | null>;
   /** What the page around shows at the end of the title's row, for a list that shows the title itself. */
   readonly aside: Signal<TemplateRef<unknown> | undefined>;
   /** A list that shows the title itself puts `aside` in its row. */
@@ -87,7 +89,8 @@ export function frameLayout(room: number, figures: number, phone: boolean, was: 
  * shell also takes the window's height as soon as the page on screen has a frame; a page without one scrolls as a whole.
  *
  * Slots: `[frameTitle]` the title, `[frameActions]` other buttons and `[frameMain]` the main one at the end of its row,
- * `[frameFigures]`, `[frameTabs]`, `[frameFind]` the search and filters, the default slot the content, `[framePager]`. A part
+ * `[frameFigures]`, `[frameTabs]`, `[frameFind]` the search and filters, the default slot the content, `[framePager]` the pager, or what else
+ * stays under the content. A part
  * that has its own title row (`ams-record-top`) goes in `[frameTitle]`; `ams-list-frame`, which has all of these, is the content.
  * A list under the title of the page around it, a record's top, an inline drawer and a report give the frame what must stay by
  * themselves (`PageFrameHost`), so a page that is made of one of them only puts the frame around it.
@@ -104,7 +107,7 @@ export function frameLayout(room: number, figures: number, phone: boolean, was: 
   selector: 'ams-page-frame',
   imports: [NgTemplateOutlet],
   template: `
-    <ng-template #figures><div class="ams-frame__figures"><ng-content select="[frameFigures]" /></div></ng-template>
+    <ng-template #figures><div class="ams-frame__figures"><ng-content select="[frameFigures]" />@if (lead(); as part) {<ng-container [ngTemplateOutlet]="part" />}</div></ng-template>
 
     <div class="ams-frame__top">
       <div class="ams-frame__title">
@@ -142,7 +145,7 @@ export function frameLayout(room: number, figures: number, phone: boolean, was: 
     @if (around?.side(); as side) {
       <div class="ams-frame__side"><ng-container [ngTemplateOutlet]="side" [ngTemplateOutletContext]="{ $implicit: folded() }" /></div>
     }
-    <div #body class="ams-frame__body" [attr.role]="around?.panelId() ? 'tabpanel' : null" [attr.id]="around?.panelId() ?? null">
+    <div #body class="ams-frame__body" [attr.tabindex]="bodyMoves() ? 0 : null" [attr.role]="around?.panelId() ? 'tabpanel' : null" [attr.id]="around?.panelId() ?? null">
       <div #content class="ams-frame__content">
         @if (figuresMove()) {
           <ng-container [ngTemplateOutlet]="figures" />
@@ -172,11 +175,18 @@ export class AmsPageFrame implements PageFrameHost {
   readonly top = signal<TemplateRef<unknown> | null>(null);
   readonly ends = signal<TemplateRef<unknown> | null>(null);
   readonly tabs = signal<TemplateRef<unknown> | null>(null);
+  readonly lead = signal<TemplateRef<unknown> | null>(null);
   readonly aside = computed(() => this.around?.aside());
   readonly asideTaken = signal(false);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');
+  /** The content itself scrolls: it takes the keyboard's focus then, so a page with nothing to press can still be read to its end. */
+  protected readonly bodyMoves = signal(false);
+  /** Measure again now (a test, or a host that changed what the frame cannot see). */
+  again(): void {
+    this.measure(null);
+  }
   private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
   private readonly narrow = mediaSignal(NARROW_QUERY);
   private readonly phone = mediaSignal(PHONE_QUERY);
@@ -259,6 +269,8 @@ export class AmsPageFrame implements PageFrameHost {
     }
 
     this.fitSections(scrolls);
+    const own = this.body().nativeElement;
+    this.bodyMoves.set(scrolls === own && own.scrollHeight > own.clientHeight + 1);
     if (opened) afterNextRender({ write: () => this.showField() }, { injector: this.injector });
   }
 

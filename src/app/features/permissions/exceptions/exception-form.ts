@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, Injector, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
@@ -19,35 +19,14 @@ const REASON_MAX = 500;
 /**
  * The fields of «استثناء جديد» (association_docs#180); the window around it owns the buttons and calls `submit()`. Giving
  * offers what the person lacks and denying what they have, so every choice changes something. One reason and one last day
- * for all that is chosen, saved all or none.
+ * for all that is chosen, saved all or none. The permissions come last: they are many, and the window is the one thing that scrolls, so
+ * nothing to fill in stands behind them. What was chosen stays in sight under them.
  */
 @Component({
   selector: 'app-exception-form',
   imports: [AmsCheckList, AmsField, AmsSegmented],
   template: `
     <ams-segmented label="نوع الاستثناء" [options]="modes" [value]="mode()" (valueChange)="setMode($event)" [disabled]="busy()" />
-    <div class="exc-form__pair">
-      <ams-field label="ابحث عن الصلاحية" placeholder="مثال: عكس" [value]="search()" (valueChange)="search.set($event)" data-testid="exception-search" />
-      <ams-field label="الوحدة" kind="select" [options]="modules()" [value]="module()" (valueChange)="module.set($event)" data-testid="exception-module" />
-    </div>
-    <div>
-      <ams-check-list
-        label="الصلاحيات"
-        [options]="options()"
-        [searchAt]="NO_SEARCH"
-        [emptyText]="emptyText()"
-        [summary]="summary()"
-        [disabled]="busy()"
-        [value]="chosen()"
-        (valueChange)="picked.set($event)"
-      />
-      @if (tried() && !chosen().length) {
-        <p class="exc-form__error" role="alert">اختر صلاحية واحدة على الأقل.</p>
-      }
-      @if (limited()) {
-        <p class="exc-form__note">تظهر الصلاحيات التي تستطيع أنت منحها. بقية الصلاحيات يمنحها مدير النظام.</p>
-      }
-    </div>
     <ams-field
       label="السبب"
       kind="textarea"
@@ -76,15 +55,34 @@ const REASON_MAX = 500;
       }
     </div>
     <p class="exc-form__note" data-testid="exception-when">إن كان الموظف داخل النظام الآن، يصله التغيير خلال ربع ساعة على الأكثر.</p>
-    @if (refusal(); as msg) {
-      <p class="exc-form__error" role="alert">{{ msg }}</p>
+    <div class="exc-form__pair">
+      <ams-field label="ابحث عن الصلاحية" placeholder="مثال: عكس" [value]="search()" (valueChange)="search.set($event)" data-testid="exception-search" />
+      <ams-field label="الوحدة" kind="select" [options]="modules()" [value]="module()" (valueChange)="module.set($event)" data-testid="exception-module" />
+    </div>
+    @if (limited()) {
+      <p class="exc-form__note">تظهر الصلاحيات التي تستطيع أنت منحها. بقية الصلاحيات يمنحها مدير النظام.</p>
     }
+    <ams-check-list
+      label="الصلاحيات"
+      [options]="options()"
+      [searchAt]="NO_SEARCH"
+      [emptyText]="emptyText()"
+      [summary]="summary()"
+      [whole]="true"
+      [error]="listError()"
+      [disabled]="busy()"
+      [value]="chosen()"
+      (valueChange)="picked.set($event)"
+    />
   `,
   styleUrl: './exception-form.scss',
 })
 export class ExceptionForm {
   private readonly api = inject(PermissionApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly employeeId = input.required<string>();
   readonly rules = input.required<ExceptionRules>();
@@ -115,6 +113,8 @@ export class ExceptionForm {
   protected readonly reasonError = signal<string | null>(null);
   protected readonly lastDayError = signal<string | null>(null);
   protected readonly refusal = signal<string | null>(null);
+  /** Under the permissions, which are also the end of the form. */
+  protected readonly listError = computed(() => this.refusal() ?? (this.tried() && !this.chosen().length ? 'اختر صلاحية واحدة على الأقل.' : null));
   readonly busy = signal(false);
   readonly dirty = computed(() => this.chosen().length > 0 || !!this.reason().trim() || !!this.lastDay());
 
@@ -182,7 +182,10 @@ export class ExceptionForm {
     const dated = this.end() === 'date';
     this.reasonError.set(reason ? null : 'اكتب السبب.');
     this.lastDayError.set(dated && !this.lastDay() ? 'اكتب آخر يوم: اليوم أو بعده.' : null);
-    if (!this.chosen().length || this.reasonError() || this.lastDayError()) return;
+    if (!this.chosen().length || this.reasonError() || this.lastDayError()) {
+      this.showRefusal();
+      return;
+    }
 
     const expiresAt = dated ? cairoEndOfDayInstant(this.lastDay()) : null;
     const state = this.mode() === 'give' ? 'Granted' : 'Denied';
@@ -192,8 +195,21 @@ export class ExceptionForm {
       this.saved.emit();
     } catch (e: unknown) {
       this.refusal.set(e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.');
+      this.showRefusal();
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Save is pressed from anywhere in the list: the first thing that is wrong comes into sight, whole with its field. */
+  private showRefusal(): void {
+    if (this.destroyRef.destroyed) return; // the window went with its person while the save ran
+    afterNextRender(
+      () => {
+        const wrong = this.host.querySelector('[role="alert"], [data-field-error]');
+        (wrong?.closest('ams-field') ?? wrong)?.scrollIntoView?.({ block: 'nearest' });
+      },
+      { injector: this.injector },
+    );
   }
 }

@@ -29,7 +29,7 @@ const HOW_OWN: Cards = [
   template: `
     <div class="step-field">
       <strong>كلمة المرور المؤقتة</strong>
-      <ams-choice-cards label="كلمة المرور المؤقتة" [options]="cards()" [value]="how()" (valueChange)="how.set($any($event))" [disabled]="busy()" />
+      <ams-choice-cards label="كلمة المرور المؤقتة" [options]="cards()" [value]="how()" (valueChange)="choose($event)" [disabled]="busy()" />
     </div>
     @if (how() === 'typed') {
       <ams-field label="كلمة المرور" kind="password" autocomplete="new-password" [hint]="rulesText()" [disabled]="busy()" [(value)]="typed" data-testid="emp-password-typed" />
@@ -45,6 +45,9 @@ export class TemporaryPassword {
   private readonly rulesApi = inject(PasswordRulesApiService);
   protected readonly cards = computed(() => (this.own() ? HOW_OWN : HOW));
   readonly how = signal<How>('system');
+  protected choose(how: string): void {
+    this.how.set(how === 'typed' ? 'typed' : 'system');
+  }
   protected readonly typed = signal('');
 
   private readonly savedRules = safeRxResource({

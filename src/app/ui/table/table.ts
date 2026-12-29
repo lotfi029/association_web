@@ -48,6 +48,10 @@ export interface TableColumn {
   readonly drops?: number;
   /** This column's width in px, so that several tables under each other line up; the columns without one share the rest. */
   readonly width?: number;
+  /** `asList`: while the text of another column is cut, a long text of this one asks for this many px and no more (a third of them under a desktop's
+   * width), so the others take the room first: a person's name beside their roles. A desktop that lacks even this leaves the column out by its
+   * `drops`. */
+  readonly asks?: number;
 }
 
 /** The column the rows are in order of. */
@@ -115,6 +119,11 @@ const LIST_CARD = 180;
 const LIST_TOOLS = 47;
 /** `asList`: a text of up to this many letters is never cut; a longer one gives way with «…» when the table is short of room. */
 const KEPT_WHOLE = 24;
+
+/** A text of the rows is cut, in a column that does not say how much it asks for. */
+function otherTextIsCut(table: HTMLElement): boolean {
+  return [...table.querySelectorAll('tbody :is(.ams-row__name, .ams-cell:not(.ams-cell--asks))')].some((e) => e.scrollHeight > e.clientHeight + 1);
+}
 
 @Component({
   selector: 'ams-table',
@@ -191,6 +200,9 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
   protected readonly choosable = computed(() => this.customizable() || (!this.interactiveRows() && this.dropsColumns() && (this.visibleKeys() !== null || (!this.onPaper() && this.dropped().size > 0))));
   /** Its columns stand closer, before it is cards. */
   protected readonly close = signal(false);
+  /** The columns that say how much they ask for take no more, and the room there was. */
+  protected readonly yields = signal(false);
+  private yieldedIn = 0;
   protected readonly popoverOpen = signal(false);
 
   protected readonly effectiveColumns = computed(() => {
@@ -258,10 +270,17 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
       this.dropped.set(new Set());
       this.close.set(false);
     });
+    // Other rows may have shorter texts.
+    effect(() => {
+      this.rows();
+      this.effectiveColumns();
+      this.yields.set(false);
+    });
     afterRenderEffect(() => {
       this.rows();
       this.effectiveColumns();
       this.close();
+      this.yields();
       this.cardMode();
       untracked(() => this.fitWidth(host));
     });
@@ -286,8 +305,18 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
       this.close.set(false);
       return;
     }
+    if (this.yields() && room > this.yieldedIn + 1) {
+      this.yields.set(false);
+      return;
+    }
     const table = host.querySelector<HTMLElement>('.ams-tablewrap > table');
-    if (!table || table.offsetWidth <= room + 1) return;
+    if (!table) return;
+    if (table.offsetWidth <= room + 1) {
+      if (this.yields() || !this.effectiveColumns().some((c) => c.asks) || !otherTextIsCut(table)) return;
+      this.yieldedIn = room;
+      this.yields.set(true);
+      return;
+    }
     if (window.innerWidth >= DESKTOP && room >= TABLE_ROOM) {
       // Of a few columns each says much: they stand closer first.
       const may = this.dropsColumns() && this.visibleKeys() === null && (this.close() || this.columns().length > FEW);

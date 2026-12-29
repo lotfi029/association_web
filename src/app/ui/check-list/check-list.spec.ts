@@ -12,12 +12,13 @@ const OPTIONS: CheckListOption[] = [
 
 @Component({
   imports: [AmsCheckList],
-  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [showErrors]="tried()" [(value)]="value" />`,
+  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [showErrors]="tried()" [error]="error()" [(value)]="value" />`,
 })
 class Host {
   readonly options = signal<readonly CheckListOption[]>(OPTIONS);
   readonly max = signal(2);
   readonly tried = signal(false);
+  readonly error = signal<string | null>(null);
   readonly value = signal<readonly string[]>([]);
 }
 
@@ -95,6 +96,18 @@ describe('ams-check-list (BS-W2)', () => {
     host.tried.set(true);
     fixture.detectChanges();
     expect(el.querySelector('[role="alert"]')?.textContent).toBe('الحد الأقصى 2.');
+  });
+
+  it('an error of the page stands once under the list, and is read with it', () => {
+    const { el, host, fixture } = setup();
+    host.tried.set(true);
+    host.error.set('رفض الخادم.');
+    fixture.detectChanges();
+    const said = [...el.querySelectorAll('[role="alert"]')];
+    expect(said.map((e) => e.textContent)).toEqual(['رفض الخادم.']);
+    const after = el.querySelector('.ams-checks__list')!.compareDocumentPosition(said[0]);
+    expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(el.querySelector('fieldset')!.getAttribute('aria-describedby')!.split(' ')).toContain(said[0].id);
   });
 
   it('offers a search above 8 options and keeps checked ones visible', () => {

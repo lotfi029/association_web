@@ -1,4 +1,5 @@
-import { Component, computed, input, model, signal } from '@angular/core';
+import { Component, computed, input, linkedSignal, model, signal } from '@angular/core';
+import { AmsButton } from '@ui/button/button';
 import { AmsPill } from '@ui/pill/pill';
 
 export interface CheckListOption {
@@ -8,6 +9,8 @@ export interface CheckListOption {
   readonly disabled?: boolean;
   /** A second line under the label. With one, the options are full rows under each other, not chips. */
   readonly note?: string;
+  /** Numbers in Latin letters at the start of that line, each read left to right and never broken in two. */
+  readonly codes?: readonly string[];
   /** A word of warning at the end of the option. */
   readonly mark?: string;
 }
@@ -22,9 +25,9 @@ let checkListIds = 0;
  */
 @Component({
   selector: 'ams-check-list',
-  imports: [AmsPill],
+  imports: [AmsButton, AmsPill],
   template: `
-    <fieldset class="ams-checks" [class.ams-checks--rows]="rows()" [attr.aria-describedby]="hintId" [disabled]="disabled()">
+    <fieldset class="ams-checks" [class.ams-checks--rows]="rows()" [class.ams-checks--whole]="first() !== null" [attr.aria-describedby]="hintId" [disabled]="disabled()">
       <legend>{{ label() }}</legend>
       @if (options().length > searchAt()) {
         <input
@@ -49,7 +52,7 @@ let checkListIds = 0;
               (blur)="touched.set(true)"
             />
             @if (o.note) {
-              <span class="ams-checks__text"><strong>{{ o.label }}</strong><span>{{ o.note }}</span></span>
+              <span class="ams-checks__text"><strong>{{ o.label }}</strong><span>@for (code of o.codes; track $index) {<bdi class="ams-checks__code" dir="ltr">{{ code }}</bdi> · }{{ o.note }}</span></span>
             } @else {
               <span>{{ o.label }}</span>
             }
@@ -61,6 +64,9 @@ let checkListIds = 0;
           <span class="ams-checks__empty">{{ emptyText() }}</span>
         }
       </div>
+      @if (hidden() > 0) {
+        <ams-button (click)="shown.update(showMore)">عرض المزيد ({{ hidden() }})</ams-button>
+      }
       <span class="ams-checks__hint" [id]="hintId" [attr.role]="summary() ? 'status' : null">{{ summary() ?? hint() }}</span>
       @if (errorText(); as msg) {
         <span class="ams-fgroup__error" role="alert">{{ msg }}</span>
@@ -82,6 +88,8 @@ export class AmsCheckList {
   readonly emptyText = input('لا خيارات.');
   /** What is chosen, in place of the count: for a caller that narrows `options` itself, so a choice out of sight is named. */
   readonly summary = input<string | null>(null);
+  /** In a window that scrolls: this many options, the rest with «عرض المزيد», and no scrolling area of the list's own. */
+  readonly first = input<number | null>(null);
   readonly value = model<readonly string[]>([]);
   protected readonly rows = computed(() => this.options().some((o) => o.note));
 
@@ -89,10 +97,18 @@ export class AmsCheckList {
   protected readonly query = signal('');
   protected readonly touched = signal(false);
 
-  protected readonly visible = computed(() => {
+  private readonly matching = computed(() => {
     const q = this.query().trim();
     return q ? this.options().filter((o) => o.label.includes(q) || this.isChecked(o.value)) : this.options();
   });
+  /** How many are on screen; other options start again. */
+  protected readonly shown = linkedSignal<number>(() => {
+    this.options();
+    return this.first() ?? Number.POSITIVE_INFINITY;
+  });
+  protected readonly showMore = (n: number): number => n + 20;
+  protected readonly visible = computed(() => this.matching().slice(0, this.shown()));
+  protected readonly hidden = computed(() => this.matching().length - this.visible().length);
 
   protected readonly hint = computed(() => {
     const n = this.value().length;

@@ -3,7 +3,8 @@ import type { ValidationError } from '@angular/forms/signals';
 import { AmsIcon, IconName } from '../icon/icon';
 import { AmsDateInput } from './date-input';
 
-export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'month' | 'time' | 'textarea' | 'select';
+/** `tel`: a phone number, typed with the keys of a phone and read left to right. */
+export type FieldKind = 'text' | 'email' | 'tel' | 'password' | 'number' | 'date' | 'month' | 'time' | 'textarea' | 'select';
 
 export interface FieldOption {
   /** `''` is the one reserved sentinel — selecting it emits `null` to the model, not the empty
@@ -102,7 +103,7 @@ export interface FieldOption {
             [attr.autocomplete]="autocomplete()"
             [attr.aria-invalid]="shownError() || invalidBy() ? 'true' : null"
             [attr.aria-describedby]="describedBy()"
-            [attr.dir]="kind() === 'time' || ltr() ? 'ltr' : null"
+            [attr.dir]="kind() === 'time' || kind() === 'tel' || ltr() ? 'ltr' : null"
             [id]="inputId"
             [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
             [type]="kind() === 'password' && shown() ? 'text' : kind()"

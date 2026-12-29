@@ -235,7 +235,7 @@ interface PagedTableDemoRow {
             (saved)="saveName()"
           >
             <ams-field label="اسم الجمعية" [value]="settingName()" (valueChange)="settingName.set('' + ($event ?? ''))" />
-            <ams-field label="الهاتف" [optional]="true" />
+            <ams-field label="الهاتف" kind="tel" [optional]="true" />
             <ams-field label="الاسم بالإنجليزية" [optional]="true" [ltr]="true" />
           </ams-settings-card>
         </section>

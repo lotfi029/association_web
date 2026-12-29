@@ -8,10 +8,7 @@
 nothing src/app/features/inventory/dashboard
 nothing src/app/features/inventory/documents
 nothing src/app/features/inventory/items
-nothing src/app/features/inventory/lending/lending-wizard.html
-nothing src/app/features/inventory/lending/lending-wizard.ts
 nothing src/app/features/inventory/lending/lending.scss
-nothing src/app/features/inventory/lending/opening-loan-dialog.ts
 nothing src/app/features/inventory/lending/retirement-tab.html
 nothing src/app/features/inventory/lending/retirement-tab.ts
 nothing src/app/features/inventory/lending/units-tab.html

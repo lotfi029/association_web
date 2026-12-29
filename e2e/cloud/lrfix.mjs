@@ -115,28 +115,30 @@ try {
 
   // 3. «قرض قائم»
   await w.lendable(ids.bed);
-  await visit(page, '/inventory/lending?tab=lendings');
-  await page.getByTestId('lnd-opening-new').click();
-  const od = page.getByTestId('lnd-opening');
-  await od.getByLabel('ابحث عن المستفيد').fill(`أسرة ج ${w.tag}`);
-  await od.getByTestId('lnd-opening-families').locator('label').first().waitFor({ timeout: 15000 });
-  await page.waitForTimeout(800);
-  await od.getByTestId('lnd-opening-families').locator('label').first().click();
-  check('5.3 the opening loan offers a donor', (await od.getByLabel('المتبرع (اختياري)').count()) === 1);
-  await od.getByRole('button', { name: 'تغيير' }).click();
+  // association_docs#244: a choice inside «إعارة جديدة».
+  await visit(page, '/inventory/lending?tab=lendings&new=1');
+  const od = page.getByTestId('lnd-create');
+  await od.getByRole('radio', { name: 'قرض قائم' }).click();
+  await od.getByTestId('quick-more').locator('button').click();
+  check('5.3 the opening loan offers a donor', (await od.getByRole('combobox', { name: 'المتبرع (اختياري)' }).count()) === 1);
+  const familyBox = od.getByRole('combobox', { name: 'الأسرة', exact: true });
+  const pickFamily = async () => {
+    await familyBox.fill(`أسرة ج ${w.tag}`);
+    await od.getByRole('option', { name: w.tag }).first().click({ timeout: 15000 });
+  };
+  await pickFamily();
+  await od.getByLabel('الفرد (اختياري)').waitFor({ timeout: 15000 });
+  await od.getByRole('button', { name: 'إزالة الاختيار' }).first().click();
   await page.waitForTimeout(500);
-  const personFields = await od.getByLabel('الفرد المستفيد (اختياري)').count();
-  const searchBox = od.getByLabel('ابحث عن المستفيد');
-  check('5.4 «تغيير» clears the person and the search', personFields === 0 && (await searchBox.count()) === 1 && (await searchBox.inputValue()) === '',
-    `person fields ${personFields}, search boxes ${await searchBox.count()}`);
-  await od.getByLabel('ابحث عن المستفيد').fill(`أسرة ج ${w.tag}`);
-  await od.getByTestId('lnd-opening-families').locator('label').first().waitFor({ timeout: 15000 });
-  await page.waitForTimeout(800);
-  await od.getByTestId('lnd-opening-families').locator('label').first().click();
-  await od.getByLabel('المخزن (يعود إليه عند الإرجاع)').selectOption({ label: `KPROOF-LR مخزن 1 ${w.tag}` });
-  await od.getByLabel('الصنف').selectOption({ label: `KPROOF-LR سرير طبي ${w.tag}` });
-  await od.getByLabel('الغرض').fill('KPROOF-LR سرير منذ ما قبل النظام');
-  await page.getByRole('button', { name: 'حفظ وتسليم' }).click();
+  const personFields = await od.getByLabel('الفرد (اختياري)').count();
+  check('5.4 taking the family away clears the person and the search', personFields === 0 && (await familyBox.count()) === 1 && (await familyBox.inputValue()) === '',
+    `person fields ${personFields}, search boxes ${await familyBox.count()}`);
+  await pickFamily();
+  await od.getByLabel('المخزن الذي تعود إليه').selectOption({ label: `KPROOF-LR مخزن 1 ${w.tag}` });
+  await od.getByRole('combobox', { name: 'الصنف' }).fill(`سرير طبي ${w.tag}`);
+  await od.getByRole('option', { name: w.tag }).first().click({ timeout: 15000 });
+  await od.getByLabel('سبب الإعارة').fill('KPROOF-LR سرير منذ ما قبل النظام');
+  await od.getByTestId('dialog-save').locator('button').click();
   await page.getByTestId('lnd-lending-page').waitFor({ timeout: 20000 });
   const lp = await text(page.getByTestId('lnd-lending-page'));
   check('3.1 the opening loan is handed over and labelled «قرض قائم عند بدء النظام»', lp.includes('قرض قائم عند بدء النظام') && lp.includes('لدى الأسرة'), lp.slice(0, 120));

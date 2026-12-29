@@ -36,8 +36,8 @@ export const detail = (lending: LendingSummary, over: Partial<LendingDetail> = {
 /** What the wire answers: a body, a status that refuses (`refuse`), or nothing yet (`undefined`). */
 export type Answer = (req: HttpRequest<unknown>) => unknown;
 export class Refusal {
-  /** `said`: the server's sentence, or the whole body of the answer (a refused file). */
-  constructor(readonly status: number, readonly said: string | Blob) {}
+  /** `said`: the server's sentence, or the whole body of the answer (a refused file); `code`: its error code. */
+  constructor(readonly status: number, readonly said: string | Blob, readonly code = 'x') {}
 }
 /** A page of a longer list. */
 export class Rows {
@@ -53,11 +53,11 @@ export async function openScreen(screen: Type<unknown>, options: { readonly held
     calls.push(req);
     if (req.url === '/api/inventory/warehouses/mine') {
       const warehouse = { id: 'w1', code: null, nameAr: 'المخزن الرئيسي', isActive: true, canOperate: true, isKitchenStore: false };
-      return of(new HttpResponse({ body: { hasAll: false, canOperateAll: false, warehouses: [warehouse] } }));
+      return of(new HttpResponse({ body: { hasAll: false, canOperateAll: false, warehouses: [warehouse, { ...warehouse, id: 'w2', nameAr: 'مخزن الفرع' }] } }));
     }
     const said = options.answer(req);
     if (said === undefined) return NEVER;
-    if (said instanceof Refusal) return throwError(() => new HttpErrorResponse({ status: said.status, error: typeof said.said === 'string' ? { status: said.status, title: 'x', detail: said.said } : said.said }));
+    if (said instanceof Refusal) return throwError(() => new HttpErrorResponse({ status: said.status, error: typeof said.said === 'string' ? { status: said.status, title: said.code, detail: said.said } : said.said }));
     const body = said instanceof Rows ? said.rows : said;
     const total = said instanceof Rows ? said.total : Array.isArray(said) ? said.length : 0;
     return of(new HttpResponse({ body, headers: new HttpHeaders({ 'X-Total-Count': String(total) }) }));
@@ -83,14 +83,39 @@ export async function openScreen(screen: Type<unknown>, options: { readonly held
   await settle();
   const words = (e: Element | null | undefined): string => plainText(e?.textContent).replace(/\s+/g, ' ').trim();
   const dialog = (): HTMLElement | null => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1) ?? null;
+  type Control = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+  /** The control a person reads as `label`, in the open window or in one part of it. */
+  const field = (label: string, within: Element | null = dialog()): Control => {
+    const all = [...(within?.querySelectorAll('label') ?? [])];
+    const named = all.find((l) => words(l) === label) ?? all.find((l) => words(l).startsWith(label));
+    const control = named && (named.htmlFor ? document.getElementById(named.htmlFor) : named.querySelector('input'));
+    if (!control) throw new Error(`no field «${label}» in ${all.map(words).join(' | ')}`);
+    return control as Control;
+  };
   return {
-    el, calls, settle, words, dialog,
+    el, calls, settle, words, dialog, field,
+    /** Types or chooses `value` in it. */
+    fill: async (label: string, value: string, within?: Element | null): Promise<void> => {
+      const control = field(label, within);
+      control.value = value;
+      control.dispatchEvent(new Event(control instanceof HTMLSelectElement ? 'change' : 'input'));
+      await settle();
+    },
+    /** Chooses a file, as from the phone or the computer. */
+    attach: async (name: string): Promise<void> => {
+      const input = dialog()!.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, 'files', { value: [new File(['%PDF'], name, { type: 'application/pdf' })] });
+      input.dispatchEvent(new Event('change'));
+      await settle();
+    },
     rows: (): string[] => [...el.querySelectorAll('tbody tr')].map(words),
     sent: (method: string): HttpRequest<unknown>[] => calls.filter((c) => c.method === method),
     /** Presses the button a person reads as `name`, in `within`. */
     press: async (name: string, within: Element | null = el): Promise<void> => {
       const all = [...(within?.querySelectorAll<HTMLElement>('button, a') ?? [])];
-      const found = all.find((b) => (b.getAttribute('aria-label') ?? words(b)) === name) ?? all.find((b) => words(b).startsWith(name));
+      const named = all.filter((b) => (b.getAttribute('aria-label') ?? words(b)) === name);
+      // A choice may have the name of the button that does it («تمديد»): the button is meant.
+      const found = named.find((b) => b.getAttribute('role') !== 'radio') ?? named[0] ?? all.find((b) => words(b).startsWith(name));
       if (!found) throw new Error(`no button «${name}» in ${all.map(words).join(' | ')}`);
       found.click();
       await settle();

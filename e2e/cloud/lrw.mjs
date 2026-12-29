@@ -2,9 +2,9 @@
 // against the API branch of LR_BASELINE. Data comes from the API repo's LR proof helper (`tools/proofs/lending/lrlib.mjs`,
 // a fresh KPROOF-LR tag per run); the browser then drives the real screens:
 //   1. «الأجهزة»: the received units listed by number, no GUID, Arabic only;
-//   2. «إعارة جديدة» (M6): household → unit → period (default from the setting) → signed pledge → «حفظ وتسليم»;
+//   2. «إعارة جديدة», one window (association_docs#244): household, unit, period (default from the setting), signed pledge, «تسليم»;
 //      the lending page shows «لدى الأسرة», psql shows the unit OnLoan and the stock down by one;
-//   3. «استلام مرتجع» (M1): the lending is «مُعاد», the unit Available, the stock back;
+//   3. «إرجاع»: the lending is «مُعاد», the unit Available, the stock back;
 //   4. «طلبات التكهين»: request as Admin («طلبته أنت — يعتمده شخص آخر»), approve as InventoryManager;
 //   5. the product drawer's «جعله قابلًا للإعارة»;
 //   6. responsive sweep 390 / 768 / 1100 / 1440 of the three lists (no horizontal scroll).
@@ -52,34 +52,28 @@ try {
   await page.getByTestId('lnd-unit-history').waitFor({ timeout: 15000 });
   check('1.4 unit page + history «سجل الجهاز»', (await page.getByTestId('lnd-unit-history').locator('li').count()) >= 1);
 
-  // 2. the wizard
+  // 2. «إعارة جديدة», one window (association_docs#244)
   await visit(page, '/inventory/lending?tab=lendings&new=1');
-  const wiz = page.getByTestId('lnd-wizard');
-  await wiz.waitFor({ timeout: 15000 });
-  await wiz.getByLabel('ابحث عن المستفيد').fill(`أسرة أ ${w.tag}`);
-  await wiz.getByTestId('lnd-family-results').locator('label').first().waitFor({ timeout: 15000 });
-  await page.waitForTimeout(800);
-  const firstHit = plainText(await wiz.getByTestId('lnd-family-results').locator('label').first().innerText());
+  const win = page.getByTestId('lnd-create');
+  await win.waitFor({ timeout: 15000 });
+  await win.getByRole('combobox', { name: 'الأسرة', exact: true }).fill(`أسرة أ ${w.tag}`);
+  await win.getByRole('option', { name: w.tag }).first().waitFor({ timeout: 15000 });
+  const firstHit = plainText(await win.getByRole('option').first().innerText());
   check('2.0 household search by text finds that household (searchText, LR-FIX-1)', firstHit.includes(w.tag) && firstHit.includes('أسرة أ'), firstHit);
-  await wiz.getByTestId('lnd-family-results').locator('label').first().click();
-  await wiz.getByTestId('lnd-commitment-strip').waitFor({ timeout: 15000 });
-  check('2.1 «سجل الالتزام» strip shown for the household', true);
-  await page.getByTestId('wizard-next').click();
-  await wiz.getByLabel('المخزن').selectOption({ label: `KPROOF-LR مخزن 1 ${w.tag}` });
-  await wiz.getByTestId('lnd-unit-results').getByText(unit.unitNumber).click();
+  await win.getByRole('option').first().click();
+  await win.locator('[data-figure="on-time"]').waitFor({ timeout: 15000 });
+  check('2.1 how the household kept its loans is shown', true);
+  await win.getByLabel('من مخزن').selectOption({ label: `KPROOF-LR مخزن 1 ${w.tag}` });
+  await win.getByText(unit.unitNumber).first().click();
   await page.waitForTimeout(600);
-  await page.getByTestId('wizard-next').click();
-  await wiz.getByLabel('الغرض').fill('KPROOF-LR تنقل بعد عملية');
-  const expected = await wiz.locator('ams-field', { hasText: 'تاريخ الإرجاع المتوقع' }).locator('input').first().inputValue();
+  await win.getByLabel('سبب الإعارة').fill('KPROOF-LR تنقل بعد عملية');
+  const expected = await win.getByLabel('موعد الإرجاع').inputValue();
   check('2.2 expected return date defaulted from the period setting', /\d{2}\/\d{2}\/\d{4}/.test(expected), expected);
-  await page.getByTestId('wizard-next').click();
-  await wiz.locator('input[type=file]').setInputFiles({ name: 'pledge.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% KPROOF pledge\n%%EOF\n') });
-  await page.waitForTimeout(300);
-  await page.getByTestId('wizard-next').click();
-  await page.getByTestId('wizard-save').click();
+  await win.locator('input[type=file]').setInputFiles({ name: 'pledge.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% KPROOF pledge\n%%EOF\n') });
+  await win.getByTestId('quick-second').locator('button').click();
   await page.getByTestId('lnd-lending-page').waitFor({ timeout: 20000 });
   const pageText = plainText(await page.getByTestId('lnd-lending-page').innerText());
-  check('2.3 lending page shows «لدى الأسرة» after «حفظ وتسليم»', pageText.includes('لدى الأسرة'));
+  check('2.3 lending page shows «لدى الأسرة» after «تسليم»', pageText.includes('لدى الأسرة'));
   const lendingId = new URL(page.url()).searchParams.get('open');
   check('2.4 psql: unit OnLoan, lending Active, stock −1',
     lr.sql1(`select "Status" from inv."LendableUnits" where "Id"='${unit.id}'`) === '2'
@@ -90,7 +84,7 @@ try {
   // 3. return
   await page.getByTestId('lnd-return').click();
   await page.getByTestId('lnd-return-rows').waitFor();
-  await page.getByRole('button', { name: 'حفظ' }).last().click();
+  await page.getByTestId('lnd-form').getByTestId('dialog-save').locator('button').click();
   await page.waitForTimeout(1500);
   check('3.1 return: lending «مُعاد», unit Available, stock back',
     lr.sql1(`select "Status" from inv."Lendings" where "Id"='${lendingId}'`) === '4'

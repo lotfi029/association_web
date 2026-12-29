@@ -17,7 +17,7 @@
       @if (centerId()) {
         <p class="hint" data-testid="summary-filtered">الأرقام للمركز والقرية المختارين في القائمة.</p>
       }
-      <ams-table data-testid="dash-groups" label="ملخص القروض" [customizable]="false" [interactiveRows]="false" [columns]="columns" [rows]="groups()" [rowId]="rowId" [cellText]="cellText" [footer]="groups().length ? totals() : null">
+      <ams-table data-testid="dash-groups" label="ملخص القروض" [customizable]="false" [dropsColumns]="false" [interactiveRows]="false" [columns]="columns" [rows]="groups()" [rowId]="rowId" [cellText]="cellText" [footer]="groups().length ? totals() : null">
         <ng-template amsCellTemplate="rate" let-g><span dir="ltr">{{ percent(g.collectionRate) }}</span></ng-template>
         <ng-template amsCellTemplate="late" let-g><span [class.bad]="g.late > 0">{{ g.late }}</span></ng-template>
         <p amsTableEmpty class="hint">لا بيانات.</p>

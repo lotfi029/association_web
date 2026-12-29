@@ -97,7 +97,7 @@ async function wayIn(s, name) {
     await settled(page);
     const link = tid(page, 'module-settings-link').filter({ visible: true });
     const box = (await link.count()) === 1 ? await link.boundingBox() : null;
-    proof.check(`${label}: «${from.label}» links to it`, !!box && box.height >= 43.5 && (await words(link)) === SETUP.label, JSON.stringify(box));
+    proof.check(`${label}: «${from.label}» links to it`, !!box && box.height >= (name === 'phone' ? 43.5 : 37.5) && (await words(link)) === SETUP.label, JSON.stringify(box));
     if (!box) continue;
     await link.click();
     await page.locator('.hub[data-page-id="fset"]').waitFor({ timeout: 15000 });

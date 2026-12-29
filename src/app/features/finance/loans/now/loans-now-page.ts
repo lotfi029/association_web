@@ -51,12 +51,12 @@ type Row = NowRow<LoanListItem>;
 const OPEN_CONTACT = '.contact--open';
 const COLUMNS: readonly TableColumn[] = [
   { key: 'borrower', label: 'المستفيد', stackRole: 'main' },
-  { key: 'place', label: 'المركز — القرية' },
-  { key: 'product', label: 'نوع التمويل' },
+  { key: 'place', label: 'المركز — القرية', drops: 3 },
+  { key: 'product', label: 'نوع التمويل', drops: 1 },
   { key: 'required', label: 'المطلوب', numeric: true },
   { key: 'due', label: 'الموعد' },
-  { key: 'paidMonth', label: 'مدفوع الشهر', numeric: true },
-  { key: 'remaining', label: 'الباقي على القرض', numeric: true },
+  { key: 'paidMonth', label: 'مدفوع الشهر', numeric: true, drops: 2 },
+  { key: 'remaining', label: 'الباقي على القرض', numeric: true, drops: 4 },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
   { key: 'contact', label: 'تواصل' },
   { key: 'next', label: 'الخطوة التالية', stackRole: 'action' },

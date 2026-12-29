@@ -1,8 +1,8 @@
 import { DestroyRef, ElementRef, afterRenderEffect, inject } from '@angular/core';
 
 /**
- * KN: a popup (a calendar) that is `position: fixed`, placed under its anchor - or above it when there is more room
- * there - with its right edge on the anchor's right edge (RTL), and kept inside the screen. It is placed after every
+ * KN: a popup (a calendar, a menu) that is `position: fixed`, placed under its anchor - or above it when there is more room
+ * there - with its right edge on the anchor's right edge (RTL), or its left on the left where that has no room, and kept inside the screen. It is placed after every
  * render while open and on every scroll (any scroller, capture) and resize, so a dialog body, a drawer or a table
  * never cuts it off. Call it in the component's constructor; the popup's own styles set `position: fixed`.
  */
@@ -23,6 +23,7 @@ export function useFixedPopup(isOpen: () => boolean, anchorSelector: string, pop
     let top = below >= height || below >= above ? r.bottom + gap : r.top - gap - height;
     top = Math.max(edge, Math.min(top, window.innerHeight - edge - height));
     let left = r.right - width;
+    if (left < edge && r.left + width <= window.innerWidth - edge) left = r.left;
     left = Math.max(edge, Math.min(left, window.innerWidth - edge - width));
     pop.style.top = `${top}px`;
     pop.style.left = `${left}px`;

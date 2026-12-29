@@ -65,6 +65,7 @@ export const OTHER_PAGES = [
   ].map(([id, at, ...press]) => ({ id: `family-${id}`, path: `/beneficiaries/${guid('family', 0)}${at}`, record: true, states: ['nothing'], press })),
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
+  { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },
   { id: 'report-kitchen', path: '/reports?m=kitchen&r=materials' },
   { id: 'report-finance', path: '/reports?m=finance&r=balances' },
 ];

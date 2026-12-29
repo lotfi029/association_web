@@ -4,7 +4,7 @@
 // The numbers stand here and, for the letters, in `ink.mjs`.
 import { look } from './look.mjs';
 import { cells, figures, rows, titles } from './rows.mjs';
-import { press } from './windows.mjs';
+import { menus, press } from './windows.mjs';
 
 /** 38 for a button and a field; 32 too inside a row or a pager; 44 up to 900px. A tab 44, a menu item 40. An icon alone: square. */
 export function heights(l, w) {
@@ -47,9 +47,15 @@ export function row(l) {
   return out;
 }
 
-/** No word is cut on a button, a tab, a menu item, a title or the name of a field. */
-export function cut(l) {
+/** No word is cut on a button, a tab, a menu item, a title or the name of a field; and on a phone, where a row is a card, no text of a card. */
+export function cut(l, w) {
   const out = [];
+  for (const card of w.width <= 560 ? l.root.querySelectorAll('.ams-table-card, .ams-row-cards > li, table:is(.ams-cards, .ams-cards-phone) tbody tr') : []) {
+    // «…» at the end of one line, or after the last line that a text may take.
+    const ends = (node) => { for (let up = node.parentElement; up && up !== card; up = up.parentElement) if (/hidden|clip/.test(l.css(up).overflow) && (l.css(up).textOverflow === 'ellipsis' || l.css(up).webkitLineClamp !== 'none')) return up; return null; };
+    const short = l.words(card).map(({ node }) => ends(node)).find((e) => e && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 4));
+    if (short) out.push(l.fault('cut', short, 'cut in the card of a phone'));
+  }
   const pressed = l.controls.filter((c) => ['button', 'tab', 'menu', 'segment'].includes(c.kind)).map((c) => c.el);
   const named = [...l.root.querySelectorAll('h1, h2, h3, h4, [role="heading"], label, legend, thead th')].filter(l.visible);
   for (const el of new Set([...pressed, ...named])) {
@@ -94,13 +100,15 @@ export function cards(l) {
 }
 
 /** Up to 900px whatever can be pressed is at least 44 high, and 44 wide when it has no word. (The height of a button, a field
- * and a tab is in `heights`.) */
+ * and a tab is in `heights`: for a field that is the frame around it, so here is the part of it that takes the finger.) */
 export function touch(l, w) {
   if (!w.touch) return [];
   return l.controls.flatMap((c) => {
     if (c.kind === 'link') return [];
     const [wide, high] = [c.r.width, c.r.height];
     const low = !['button', 'field', 'tab'].includes(c.kind) && high < 43.5;
+    const inner = c.kind === 'field' && l.box(c.el);
+    if (inner && inner.height < 43.5) return [l.fault('touch', c.el, `${Math.round(inner.height)}px of the field take a finger, not 44: its frame is ${Math.round(high)}px`)];
     return low || (!c.text && wide < 43.5) ? [l.fault('touch', c.frame, `${Math.round(wide)} by ${Math.round(high)}px small for a finger, not 44 by 44`)] : [];
   });
 }
@@ -128,8 +136,9 @@ export function field(l) {
 }
 
 /** A window: its title and the buttons at its bottom stay where they are while its content moves, and nothing in it is wider than
- * the window, however narrow a person made it. */
-export function window_(l) {
+ * the window, however narrow a person made it. On a phone it opens with the whole of the figures it starts with: a
+ * first one in sight and a last one that is not. */
+export function window_(l, w) {
   if (!l.root.matches('[role="dialog"]')) return [];
   const out = [];
   const say = (el, says) => out.push(l.fault('window', el, says));
@@ -143,6 +152,10 @@ export function window_(l) {
   const all = [l.root, ...l.root.querySelectorAll('*')];
   const areas = all.filter((e) => /auto|scroll/.test(l.css(e).overflowY) && e.scrollHeight > e.clientHeight + 1 && !e.matches('textarea, select'));
   const were = areas.map((e) => [e, e.scrollTop]);
+  const first = w.width <= 560 ? l.figures()[0] : null;
+  const figure = first?.at(-1);
+  const around = figure && areas.find((e) => e.contains(figure.el) && e.scrollTop === 0);
+  if (around && first[0].r.bottom <= l.box(around).bottom && figure.r.bottom > l.box(around).bottom + 1) say(figure.el, `a figure is cut as the window opens: it ends at ${Math.round(figure.r.bottom)}px, its room at ${Math.round(l.box(around).bottom)}px`);
   for (const e of areas) e.scrollTo({ top: e.scrollHeight, behavior: 'instant' });
   for (const { name, el, at } of fixed) if (Math.abs(l.box(el).top - at) > 0.5) say(el, `${name} moves with the content of the window`);
   for (const [e, top] of were) e.scrollTo({ top, behavior: 'instant' });
@@ -239,8 +252,8 @@ export function letters(l, w) {
 
 /** Every rule that is measured, in the order of the report. A new one is added here and broken once in `self-test.mjs`. */
 export const RULES = { heights, row, rows, cells, titles, field, cut, cards, figures, touch, main, window: window_ };
-/** `letters` needs a picture too, and `scrolling` has a file of its own (`scrolling.mjs`). */
-export const RULE_NAMES = ['letters', ...Object.keys(RULES), 'scrolling'];
+/** `letters` needs a picture too, `menus` presses first (`windows.mjs`), and `scrolling` has a file of its own (`scrolling.mjs`). */
+export const RULE_NAMES = ['letters', ...Object.keys(RULES), 'menus', 'scrolling'];
 
 /** The code that puts the rules into a page, as `window.__measure(window)`. */
 export const inPage = (more = {}) => {
@@ -251,6 +264,7 @@ export const inPage = (more = {}) => {
     const rules = {${rules}};
     const seen = () => look([...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter((d) => d.getBoundingClientRect().height > 0).at(-1) ?? document.body);
     window.__press = (what) => (${press})({ look, what });
+    window.__menus = (w) => (${menus})({ look, w });
     window.__letters = (w) => letters(seen(), w);
     window.__measure = (w) => {
       const l = seen();

@@ -21,6 +21,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
+import { useFixedPopup } from '@ui/overlay/fixed-popup';
 import { FocusReturn } from '@ui/overlay/focus-return';
 import { Paper } from '@util/paper';
 import { AMS_LIST_ROWS, type ListTable } from './list-rows';
@@ -224,6 +225,7 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
       this.focusReturn.claim(host);
     });
 
+    useFixedPopup(() => this.popoverOpen(), '.ams-popwrap', '.ams-pop', 240);
     this.list?.table.set(this);
     inject(DestroyRef).onDestroy(() => this.list?.table.update((t) => (t === this ? null : t)));
     // Other columns need another width.

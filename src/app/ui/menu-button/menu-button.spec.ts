@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AmsMenuButton, MenuItem } from './menu-button';
 
 @Component({
@@ -17,6 +17,8 @@ class Host {
 
 /** D4: several items → a toggle button over a labelled group of links; one item → a plain link; Escape closes. */
 describe('AmsMenuButton (D4)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('toggles its links and closes on Escape', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(Host);
@@ -73,6 +75,31 @@ describe('AmsMenuButton (D4)', () => {
     fixture.componentRef.setInput('items', [{ id: 'blank', label: 'فارغة', path: null, query: null }]);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).querySelector('a')).toBeNull();
+  });
+
+  /** association_docs#232: «المزيد» opened over the top of the window on a loan's page, and past the side of a phone. */
+  it.each([
+    ['under a button at the top of the page', { left: 40, top: 56 }, { left: 40, top: 100 }],
+    ['over a button at the foot of a window', { left: 40, top: 700 }, { left: 40, top: 594 }],
+    ['from the right edge of a button that has the room for it', { left: 600, top: 56 }, { left: 420, top: 100 }],
+    ['inside a phone, whose button has room at neither side', { left: 150, top: 56, screen: 390 }, { left: 8, top: 100 }],
+  ])('opens inside the window: %s', async (_, at: { left: number; top: number; screen?: number }, wanted) => {
+    vi.stubGlobal('innerWidth', at.screen ?? 1366);
+    vi.stubGlobal('innerHeight', 768);
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const button = el.querySelector<HTMLElement>('.ams-menu-button__btn')!;
+    const pop = el.querySelector<HTMLElement>('.ams-menu-button__pop')!;
+    button.getBoundingClientRect = () => new DOMRect(at.left, at.top, 100, 38);
+    Object.defineProperty(pop, 'offsetHeight', { value: 100 });
+    // As the browser puts what is `fixed`: where its styles say.
+    pop.getBoundingClientRect = () => new DOMRect(parseFloat(pop.style.left), parseFloat(pop.style.top), 280, 100);
+    button.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect({ left: parseFloat(pop.style.left), top: parseFloat(pop.style.top) }).toEqual(wanted);
   });
 
   it('a command that cannot be given now stays in the menu, disabled', () => {

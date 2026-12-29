@@ -50,6 +50,11 @@
   font: inherit;
   font-size: var(--fs-body);
 
+  // As high as the box around it: this is what takes the finger.
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
+
   &::placeholder {
     color: var(--text-3);
   }

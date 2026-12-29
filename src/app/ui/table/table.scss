@@ -36,32 +36,33 @@
   }
 }
 
-.ams-popwrap {
-  position: relative;
-}
-
+// Placed on the screen by `useFixedPopup`: a list with few rows would cut it off.
 .ams-pop {
-  position: absolute;
-  z-index: var(--z-pop);
-  inset-inline-end: 0;
-  top: calc(100% + 4px);
+  position: fixed;
+  z-index: var(--z-over);
+  top: 0;
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--s4));
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-card);
   box-shadow: var(--shadow-pop);
   padding: var(--s2);
-  min-width: 200px;
-  // R3, six-more #4: clamp near the screen edge rather than overflow.
-  max-width: min(280px, calc(100vw - var(--s5) * 2));
 
   &__item {
     display: flex;
     align-items: center;
     gap: var(--s3);
+    min-height: var(--ctl-h-menu);
     padding: var(--s2) var(--s3);
     border-radius: 6px;
     font-size: var(--fs-sm);
     cursor: pointer;
+
+    @include bp.bp-narrow {
+      min-height: var(--ctl-h-touch);
+    }
 
     &:hover {
       background: var(--hover);

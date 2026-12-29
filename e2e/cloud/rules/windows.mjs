@@ -22,6 +22,65 @@ export function press({ look, what }) {
   return true;
 }
 
+/** Runs in the page: opens every menu a person sees, one after the other, and closes it again. What it shows is inside the window, no part of the page cuts
+ * it, and each of its lines is 40 high, 44 for a finger; one of two lines is higher. In a list the first row and the last one in sight are enough. */
+export async function menus({ look, w }) {
+  const dialogs = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter((d) => d.getBoundingClientRect().height > 0);
+  const root = dialogs.at(-1) ?? document.body;
+  const px = Math.round;
+  const box = (e) => e.getBoundingClientRect();
+  const shown = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && box(e).height > 1;
+  const things = () => [...document.body.querySelectorAll('button, a[href], input, [role="menuitem"], [role="option"], [role="checkbox"]')].filter(shown);
+  // After the app has drawn what the press did.
+  const frame = window.__rules?.frame ?? requestAnimationFrame.bind(window);
+  const drawn = () => new Promise((done) => frame(() => frame(done)));
+  const inSight = (e) => { const r = box(e); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!top && e.contains(top); };
+  const moves = (e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1;
+
+  /** What is wrong with one line of an open menu; when the menu scrolls itself its other lines wait in it, and its own box is looked at. */
+  const wrong = (e, opener) => {
+    const r = box(e);
+    let cuts = null;
+    for (let up = e.parentElement; up && up !== document.body; up = up.parentElement) {
+      if (!up.contains(opener) && moves(up)) return wrong(up, opener);
+      const s = getComputedStyle(up);
+      const b = box(up);
+      if (up.contains(opener) && /auto|scroll|hidden|clip/.test(s.overflowY + s.overflowX) && (r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1)) cuts ??= up;
+      if (s.position === 'fixed') break;
+    }
+    if (r.top < -0.5 || r.bottom > innerHeight + 0.5) return `opens outside the window: ${px(r.top)} to ${px(r.bottom)} in ${innerHeight}px`;
+    if (r.left < -0.5 || r.right > innerWidth + 0.5) return `opens past the side of the window: ${px(r.left)} to ${px(r.right)} in ${innerWidth}px`;
+    if (cuts) return `opens where ${cuts.localName}.${cuts.classList[0] ?? ''} cuts it: ${px(r.top)} to ${px(r.bottom)} in ${px(box(cuts).top)} to ${px(box(cuts).bottom)}`;
+    if (e.closest('ams-button, ams-pin-button')) return null; // a button in it, not one of its lines
+    if (!inSight(e)) return `is covered where it opens: ${px(r.top)} to ${px(r.bottom)}`;
+    const least = w.touch ? 44 : e.localName === 'input' ? 38 : 40;
+    return r.height < least - 0.5 ? `a line of a menu ${Math.round(r.height * 10) / 10}px high, not ${least}` : null;
+  };
+
+  const lists = new Map();
+  for (const e of root.querySelectorAll('[aria-haspopup="true"], [aria-haspopup="menu"]')) {
+    if (!shown(e) || e.disabled) continue;
+    const list = e.closest('tr, .ams-table-card, li')?.parentElement ?? e;
+    lists.set(list, [...(lists.get(list) ?? []), e]);
+  }
+  const out = [];
+  for (const all of lists.values()) {
+    const seen = all.filter(inSight);
+    if (!seen.length) { all[0].scrollIntoView({ block: 'nearest' }); seen.push(all[0]); }
+    for (const opener of new Set([seen[0], seen.at(-1)])) {
+      const before = new Set(things());
+      const at = location.href;
+      opener.click();
+      await drawn();
+      const items = things().filter((e) => !before.has(e));
+      const bad = items.map((e) => ({ e, says: wrong(e, opener) })).find((x) => x.says);
+      if (bad) out.push(look(root).fault('menus', bad.e, bad.says));
+      if (items.length && location.href === at) { opener.click(); await drawn(); }
+    }
+  }
+  return out;
+}
+
 /** `see(name, size, narrow)` measures what is on the screen. `sizes`: the first one is where the presses are made. Gives back the names of what
  * was opened. */
 export async function openWindows(page, p, base, sizes, see) {

@@ -28,11 +28,12 @@ const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><st
   .foot { flex: none; padding: 12px 16px; display: flex; gap: 8px } .form { flex: 1; min-height: 0; overflow: hidden auto } .long { height: 1500px } .red { color: var(--danger) }
   .figure { flex: 1 1 0; min-width: 0; height: 90px; border: 1px solid #ccc; border-radius: 16px } .figure b { display: block; font-size: 28px; line-height: 40px }
   table { border-collapse: separate; border-spacing: 0; width: 100% } tbody td { height: 1600px; padding: 0 } thead th { position: sticky; top: 0; height: 42px; background: #eee }
-  @media (max-width: 900px) { button, input, td button, .pager button { height: 44px } .icon { width: 44px } app-sidebar { display: none } .bar { display: block; position: fixed; inset: auto 0 0 0; height: 56px }
+  .drop { position: relative } .list { position: absolute; top: 100%; left: 0; width: 160px; z-index: 5; background: #fff } .list[hidden] { display: none } .list button { display: block; width: 100%; height: 40px; border: 0 }
+  @media (max-width: 900px) { .list button { height: 44px } button, input, td button, .pager button { height: 44px } .icon { width: 44px } app-sidebar { display: none } .bar { display: block; position: fixed; inset: auto 0 0 0; height: 56px }
     main { padding-bottom: 124px } header .main { position: fixed; inset: auto 16px 64px 16px } }
   @media (max-width: 560px) { .line, .cards:not(.figures) { flex-direction: column } .figures { gap: 8px } main { padding: 16px 16px 124px } .cards > section { flex: none } .window { width: 310px } }
 </style><body><app-root hidden><i></i></app-root><app-sidebar><nav class="sb__scroll"><a class="item" href="#">الأصناف</a><a href="#">المخازن</a></nav></app-sidebar>
-<main><header><h1>الأصناف</h1><div class="line"><button class="other">تصدير</button><button class="main">صنف جديد</button></div></header>
+<main><header><h1>الأصناف</h1><div class="line"><button class="other">تصدير</button><span class="drop"><button aria-haspopup="true" onclick="this.nextElementSibling.hidden = !this.nextElementSibling.hidden">المزيد</button><span class="list" hidden><button>نسخ</button><button>أرشفة</button></span></span><button class="main">صنف جديد</button></div></header>
   <div class="cards figures"><div class="figure"><b>27</b>صنفًا</div><div class="figure other-figure"><b>—</b>مخزنًا</div><div class="figure"><b>3</b>تحت الحد</div></div>
   <input type="search" class="search" aria-label="ابحث"><div role="tablist"><button role="tab" class="tab">الآن</button><button role="tab">السجل</button></div>
   <div class="content"><label class="name" for="q">اسم الصنف</label><div class="line"><span><input id="q" aria-describedby="q-hint"><span class="hint" id="q-hint">كما في الفاتورة</span></span><button class="beside">بحث</button><button class="icon" aria-label="طباعة"><svg width="18" height="18"></svg></button></div>
@@ -85,6 +86,17 @@ const BROKEN = [
   ['cards', 'a card that starts lower', { css: '.second { margin-top: 3px }' }],
   ['touch', 'a check of 20px on a phone', { css: '.check { min-height: 0; height: 20px }' }, PHONE],
   ['touch', 'an icon 30px wide on a phone', { css: '.icon { width: 30px }' }, PHONE],
+  ['touch', 'a word to press of 43px on a phone', { html: ['>آخر صف<', '><ams-opener><button class="word">أرز</button></ams-opener><'], css: '.word { width: 60px; height: 43px }' }, PHONE, /60 by 43px/],
+  ['touch', 'a field of 42px in a frame of 44px on a phone', { html: ['<input type="search"', '<span class="around"><input type="search"'], css: '.around { display: flex; align-items: center; height: 44px; border: 1px solid #ccc } .around > :first-child { height: 42px; border: 0 } .around > :not(:first-child) { display: none }' }, PHONE, /42px of the field/],
+  ['cut', 'a name cut in the card of a phone', { html: ['>آخر صف<', '><ul class="ams-row-cards"><li><b class="long-name">كرتونة مواد غذائية متكاملة</b></li></ul><'], css: '.long-name { display: block; width: 60px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }' }, PHONE, /card of a phone/],
+  ['window', 'a figure cut as the window opens on a phone', { window: true, html: ['<p class="wide">', '<div class="cards figures"><div class="figure"><b>27</b>صنفًا</div><div class="figure"><b>3</b>مخزنًا</div></div><p class="wide">'], css: '.window { top: auto; bottom: 0; height: 230px } .form .figures { display: grid }' }, PHONE, /a figure is cut/],
+  ['menus', 'a menu over the top of the window', { css: '.list { top: auto; bottom: 100% }' }, DESKTOP, /outside the window/],
+  ['menus', 'a menu that scrolls itself, over the top of the window', { css: '.list { top: auto; bottom: 100%; height: 50px; overflow: hidden auto }' }, DESKTOP, /outside the window/],
+  ['menus', 'a menu past the side of a phone', { css: '.list { left: 300px }' }, PHONE, /past the side/],
+  ['menus', 'a menu that the part around it cuts', { move: ['.drop', '.content'], css: '.list { top: auto; bottom: 100% }' }, DESKTOP, /cuts it/],
+  ['menus', 'a menu under what stands beside it', { css: '.list { z-index: -1 } main { background: #fff } .content { background: #fff }' }, DESKTOP, /is covered/],
+  ['menus', 'a line of a menu of 32px', { css: '.list button { height: 32px }' }, DESKTOP, /32px high, not 40/],
+  ['menus', 'a line of a menu of 40px on a phone', { css: '.list button { height: 40px }' }, PHONE, /40px high, not 44/],
   ['main', 'the main button under the title', { css: 'header { display: block } header .line { margin-top: 24px; justify-content: end }' }],
   ['main', 'the main button away from the edge', { css: 'header .line { margin-left: 60px }' }],
   ['main', 'the last button of a title with no main one away from the edge', { css: 'header .line { margin-left: 60px }', html: ['class="main">صنف', 'class="plain">صنف'] }],
@@ -124,6 +136,9 @@ const KEPT = [
   ['the figures of a phone, which move with the content', { move: ['.figures', '.content'] }, PHONE],
   ['a title further down in the part that moves', { css: 'body, main { overflow: clip } .low { margin-top: 700px }', html: ['<div class="rest">', '<div class="rest"><h2 class="low">السجل</h2>'] }, DESKTOP],
   ['a card of 120px with one short text at its side that opens something', { html: ['<section class="box">', '<section class="box"><a href="#" class="tile">الأصناف</a>'], css: '.tile { display: block; height: 100px; border: 1px solid #ccc }' }, DESKTOP],
+  ['a name cut in the card of a tablet', { html: ['>آخر صف<', '><ul class="ams-row-cards"><li><b class="long-name">كرتونة مواد غذائية متكاملة</b></li></ul><'], css: '.long-name { display: block; width: 60px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }' }, TABLET],
+  ['a text of a card that may take one line and hides nothing', { html: ['>آخر صف<', '><ul class="ams-row-cards"><li><span class="whole">كرتونة مواد غذائية متكاملة للأسر</span></li></ul><'], css: '.whole { display: block; width: 90px; height: 22px; -webkit-line-clamp: 1; text-overflow: ellipsis } .last { height: 80px }' }, PHONE],
+  ['figures further down in a window of a phone', { window: true, html: ['<p class="wide">', '<p style="height: 700px"></p><div class="cards figures"><div class="figure"><b>27</b>صنفًا</div><div class="figure"><b>3</b>مخزنًا</div></div><p class="wide">'] }, PHONE],
   ['the search of a section, inside its card', { html: ['<h2>الرصيد</h2>', '<h2>الرصيد</h2><input type="search">'], css: '.search { display: none }' }, DESKTOP],
   ['a window drawn inside the part that moves', { window: true, move: ['.window', '.content'] }, DESKTOP],
   ['a pager that stays with the rows of a window', { window: true, css: '.form ams-pager { position: sticky; bottom: 0; display: block; background: #fff }', html: ['<p class="long"></p>', '<div><ul class="long"><li>أرز</li></ul><ams-pager><nav class="pager"><button>التالي</button></nav></ams-pager></div>'] }, DESKTOP],
@@ -147,7 +162,7 @@ export async function selfTest(browser, { root, shapes }) {
     await page.setContent(text);
     if (move) await page.evaluate(([part, to]) => document.querySelector(to).prepend(document.querySelector(part)), move);
     await page.evaluate(script);
-    return page.evaluate((w) => window.__measure(w).faults, windowOf(of, size));
+    return page.evaluate(async (w) => [...window.__measure(w).faults, ...(await window.__menus(w))], windowOf(of, size));
   };
   const line = (f) => `${f.rule}: ${f.part} «${f.text}»: ${f.says}`;
   for (const size of SIZES) {

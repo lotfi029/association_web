@@ -24,6 +24,9 @@ const LONG_NOTE = 'تمت المراجعة مع مسؤول المخزن ومند
 /** The words a field typed only as `string` can hold; an unknown one is shown as «—». */
 const STATES = ['Draft', 'Submitted', 'Active', 'Approved', 'Completed', 'Cancelled'];
 
+/** What a line of the stock's movements comes from: a receipt and an issue open their document, a count has none. */
+const VOUCHERS = ['PurchaseReceipt', 'StockIssue', 'StockCount'];
+
 /** Two names of one kind of record, so that a row's `familyId` is found in the families' list. */
 const SAME = { beneficiary: 'family', product: 'item', uom: 'unit', donor: 'supplier', sponsor: 'supplier', vendor: 'supplier', manager: 'employee' };
 const NOT_A_RECORD = new Set(['api', 'lookup', 'lookups', 'mine', 'inventory', 'finance', 'kitchen', 'spn', 'reports']);
@@ -77,6 +80,7 @@ export function answerer({ reads, defs, dates }, amount) {
     if (/email/i.test(name)) return 'name@example.org';
     if (/(url|href|path)$/i.test(name)) return '';
     if (/(code|number|no|sku|reference|serial|barcode)$/i.test(name)) return `REC-${String(i + 1).padStart(amount === 'much' ? 9 : 4, '0')}`;
+    if (name === 'voucherType') return at(VOUCHERS);
     if (/(status|state|kind|type|mode|source|direction|method|role|module|entity|category)$/i.test(name)) return at(STATES);
     if (/key$/i.test(name)) return `key-${i + 1}`;
     if (isDate.has(name)) return day(i).slice(0, 10);

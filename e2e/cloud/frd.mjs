@@ -576,11 +576,11 @@ async function loans() {
   await tid(page, 'loans-search').fill(`KPROOF-FRD مستفيد 1 ${TAG}`);
   await page.waitForTimeout(700);
   await settle(page);
-  proof.check('the Active loan offers «تحصيل قسط»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="collect"]').count()) === 1, '');
+  proof.check('the Active loan offers «تحصيل قسط»', (await tid(page, 'loans-table').locator('[data-row-id]').first().locator('[data-next="collect"]').count()) === 1, '');
   await tid(page, 'loans-search').fill(`KPROOF-FRD مستفيد 2 ${TAG}`);
   await page.waitForTimeout(700);
   await settle(page);
-  proof.check('the Draft loan offers «صرف القرض»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="payout"]').innerText().catch(() => '')).includes('صرف القرض'), '');
+  proof.check('the Draft loan offers «صرف القرض»', (await tid(page, 'loans-table').locator('[data-row-id]').first().locator('[data-next="payout"]').innerText().catch(() => '')).includes('صرف القرض'), '');
 
   // the window: the band and the paid run as one row.
   mark = s.net.length;
@@ -611,10 +611,10 @@ async function loans() {
     if (id === 'drafts') {
       proof.check('«مسودات تحصيل» tile = the drafts count', num(await page.locator('[data-kpi="drafts"] .ams-kpi__value').innerText()) === total, '');
       // NOAPP: a collection posts at once, so a Draft is only a pre-NOAPP leftover; a posted row has no next step.
-      if (total > 0) proof.check('a draft collection offers «ترحيل»', (await tid(page, 'collections-table').locator('tbody tr').first().locator('[data-next="post"]').count()) === 1, '');
+      if (total > 0) proof.check('a draft collection offers «ترحيل»', (await tid(page, 'collections-table').locator('[data-row-id]').first().locator('[data-next="post"]').count()) === 1, '');
     }
     if (id === 'all') {
-      proof.check('posted collections have no next step', (await tid(page, 'collections-table').locator('tbody tr', { hasText: `KPROOF-FRD مستفيد 1 ${TAG}` }).locator('[data-next]').count()) === 0, '');
+      proof.check('posted collections have no next step', (await tid(page, 'collections-table').locator('[data-row-id]', { hasText: `KPROOF-FRD مستفيد 1 ${TAG}` }).locator('[data-next]').count()) === 0, '');
     }
   }
   await tid(page, 'collections-collect').click();

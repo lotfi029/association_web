@@ -273,7 +273,7 @@
           <ams-button variant="primary" [disabled]="busy()" data-testid="loan-main" [attr.data-main]="m.action" (click)="pressMain()">{{ m.label }}</ams-button>
         }
         <span class="tx-foot__far">
-          <ams-menu-button label="المزيد" icon="menu" variant="secondary" testId="loan-more" [up]="true" [disabled]="busy()" [items]="menu()" (selected)="choose($event)" />
+          <ams-menu-button label="المزيد" icon="menu" variant="secondary" testId="loan-more" [disabled]="busy()" [items]="menu()" (selected)="choose($event)" />
         </span>
       }
     </div>

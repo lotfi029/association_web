@@ -21,7 +21,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { IA_GROUPS, IA_PAGES } from '../../src/app/core/nav/ia.ts';
 import { client, must, tokenFor } from './api.mjs';
-import { failedCalls, hubTabs, latinWords, launch, log, login, Proof, readUntil, settled, visit } from './login.mjs';
+import { closeSideList, failedCalls, hubTabs, latinWords, launch, log, login, openSideList, Proof, readUntil, settled, visit } from './login.mjs';
 import { field, loanWorld, newTag, registerLoan } from './r2lib.mjs';
 
 const proof = new Proof('finset');
@@ -118,7 +118,7 @@ async function sections(s, name) {
   /** What each section must show: a selector, and how many of it at least (the other width adds rows meanwhile). */
   const holds = {
     categories: ['main [data-row-id]', categories.length],
-    'loan-types': ['main tr[data-product]', products.length],
+    'loan-types': ['main [data-row-id]:has([data-product])', products.length],
     projects: ['main [data-row-id]', projects.length],
     centers: ['main [data-center]', centers.length],
     settings: ['main [data-setting]', settings.filter((x) => !x.key.startsWith('Finance.Loans.')).length],
@@ -129,7 +129,9 @@ async function sections(s, name) {
     const [selector, least] = holds[t.id];
     const shown = await readUntil(() => page.locator(selector).filter({ visible: true }).count(), (n) => n >= least);
     proof.check(`${label}: the API's rows`, shown >= least && least > 0, `${shown} of ${least}`);
+    const opened = await openSideList(page);
     const current = await words(page.locator('[data-testid="section-list"] [aria-current="page"]'));
+    if (opened) await closeSideList(page);
     proof.check(`${label}: is the current section`, current === t.label, current);
     if (t.id === 'loan-types') {
       const typed = await tid(page, 'loan-days').locator('input').evaluateAll((els) => els.map((e) => Number(e.value)));
@@ -257,11 +259,13 @@ async function leaving(s, name) {
   const saved = await grace.inputValue();
   const typed = String(Number(saved) + 1);
   await grace.fill(typed);
+  await openSideList(page);
   await page.locator('[data-section="projects"]').click();
   proof.check(`${label}: another section asks first`, (await asked()) && at(page) === section('loan-types'), at(page));
   await proof.axe(s, `${label}: the question`);
   await stay();
   proof.check(`${label}: staying keeps what was typed`, (await grace.inputValue()) === typed && at(page) === section('loan-types'));
+  await openSideList(page);
   await page.locator('[data-section="projects"]').click();
   await asked();
   await leave();

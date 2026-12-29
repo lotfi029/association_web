@@ -13,7 +13,6 @@ import { AMS_PAGE_AROUND, type PageAround } from '@ui/page-frame/page-frame';
 import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
-import { mediaSignal, NARROW_QUERY } from '@util/media';
 import { HubSide, HubSideGroup, HubSideItem } from './hub-side';
 import type { CatalogCard, CatalogSection } from './report-catalog';
 
@@ -165,7 +164,7 @@ export interface HubRouteData {
           </ng-template>
           <!-- On a frame it is the main button, or a quiet one beside the main button of the screen itself. -->
           <ng-template #hubMenu let-main>
-            <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" [variant]="main ? 'primary' : 'secondary'" [up]="framed() && main && narrow()" />
+            <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" [variant]="main ? 'primary' : 'secondary'" />
           </ng-template>
           <ng-template #hubTabs>
             <ams-tabs label="تبويبات الصفحة" [tabs]="tabItems()" [active]="stripId()" [panels]="true" (activeChange)="select($event)" />
@@ -243,7 +242,6 @@ export class HubPage implements AsksBeforeLeaving, PageAround {
   readonly aside = computed(() => (this.multi() || !this.moduleSettings() ? undefined : this.settingsLink()));
   /** Only the strip of tabs opens a panel: a side list and the catalog have none. */
   readonly panelId = computed(() => (this.multi() && !this.page()?.layout ? `tabpanel-${this.stripId()}` : null));
-  protected readonly narrow = mediaSignal(NARROW_QUERY);
 
   private readonly has = (p: string) => this.permissions.has(p);
 

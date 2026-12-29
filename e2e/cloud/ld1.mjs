@@ -251,7 +251,7 @@ try {
     // «التحصيلات»
     await visit(a.page, '/finance/loans?tab=collections');
     await settle(a.page);
-    const colRow = a.page.locator('[data-testid="collections-table"] tr', { hasText: payment.number });
+    const colRow = a.page.locator('[data-testid="collections-table"] [data-row-id]', { hasText: payment.number });
     proof.check('«التحصيلات»: the 900 collection is listed', (await colRow.count()) >= 1 && (await colRow.first().innerText()).includes('900'), payment.number);
     // «ملخص القروض» + the fund summary
     await visit(a.page, '/finance/loans?tab=loans&summary=center');

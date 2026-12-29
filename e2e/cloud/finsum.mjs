@@ -256,7 +256,7 @@ async function paper(s, name, answer) {
       printed: window.__printed,
       tables: seen(`${view} table`).length,
       titles: [...document.querySelectorAll(`${view} th`)].map((th) => seen('.ams-sort').some((b) => th.contains(b)) || !th.querySelector('button')).every(Boolean),
-      names: seen(`${view} tbody td:first-child .ams-name > :first-child`).length,
+      names: seen(`${view} tbody td:first-child .ams-name`).length,
       notes: seen(`${view} [data-testid="report-summary"]`).length,
       heading: seen('.ams-print__title').length,
       buttons: pressed.map((b) => b.textContent.trim()).slice(0, 5),

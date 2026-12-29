@@ -32,7 +32,8 @@ export const windowOf = (page, size) => ({
 /** Everything the rules say about the page as it stands. */
 export async function measure(page, w, readLetters) {
   const found = await page.evaluate((x) => window.__measure(x), w);
-  return [...(await readLetters(page, found.letters, w)), ...found.faults];
+  const letters = await readLetters(page, found.letters, w);
+  return [...letters, ...found.faults, ...(w.menus ? await page.evaluate((x) => window.__menus(x), w) : [])];
 }
 
 /** `moved(id)`: a page that has moved is also opened as a reader, and its windows are opened. `{ faults, broken, unknown, opened, windows }`. `broken`: what the made-up answers did to a page, a fault of this check and not of the
@@ -95,13 +96,13 @@ export async function run({ browser, root, shapes, pages, out, picture = () => f
         rested = (await settle(page, { calm: 3 })) && rested;
       }
       if (p.narrow && size.width > 560) rested = (await narrow(page)) && rested;
-      await note(page, p, state, size, await measure(page, windowOf(p, size), readLetters));
+      await note(page, p, state, size, await measure(page, { ...windowOf(p, size), menus: !['loading', 'failed', READER].includes(state) }, readLetters));
     }
     const opens = state === 'much' && moved(p.id) && p.signedIn !== false && !p.press && !p.mayScroll && !p.becomes && !p.section;
     if (opens) {
       const names = await openWindows(page, p, servers[state].url, WINDOW_SIZES, async (name, size) => {
         const on = { ...p, id: `${p.id}.${name}` };
-        await note(page, on, state, size, await measure(page, windowOf(on, size), readLetters));
+        await note(page, on, state, size, await measure(page, { ...windowOf(on, size), menus: true }, readLetters));
       });
       windows.push(...names.map((name) => `${p.id}.${name}`));
     }

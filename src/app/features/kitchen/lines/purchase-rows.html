@@ -81,7 +81,7 @@
     <ams-field kind="select" label="أمر الشراء" [options]="draftOptions()" [disabled]="disabled()" [value]="draft()?.id ?? ''" (valueChange)="chooseDraft($event)" />
   }
   @if (draft()) {
-    <p class="muted">تُضاف الأصناف إلى الأمر ولا يبدأ تنفيذه، وتبقى ملاحظاته كما هي.</p>
+    <p class="muted">تُضاف الأصناف إلى الأمر ولا يُؤكَّد بإضافتها، وتبقى ملاحظاته كما هي.</p>
   }
   <ams-field kind="date" label="تاريخ التسليم المطلوب (اختياري)" [disabled]="disabled()" [value]="deliveryDate() ?? ''" (valueChange)="deliveryDate.set($event)" />
   @if (!draft()) {

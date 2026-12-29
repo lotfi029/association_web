@@ -192,6 +192,10 @@ export class AmsPageFrame implements PageFrameHost {
   protected readonly folded = signal(false);
   /** The height the whole side list needs, from the last time it was not folded. */
   private sideHeight = 0;
+  /** Measures again at the next frame, once the frame is on screen. */
+  private again: (() => void) | null = null;
+  /** Which of the main button's places have one now. */
+  private mains = '';
 
   constructor() {
     this.around?.frames.update((n) => n + 1);
@@ -200,6 +204,16 @@ export class AmsPageFrame implements PageFrameHost {
     if (this.around) {
       afterEveryRender({ read: () => this.ownMain.set([...this.host.querySelectorAll(`${MAIN}:not(.ams-frame__menu)`)].some((e) => e.childElementCount > 0)) });
     }
+    // A main button that comes late (what it is for was still being read) is fixed at once: it takes no room, so nothing that is watched
+    // changes its size, and the end of the content would stay under it.
+    afterEveryRender({
+      read: () => {
+        const now = [...this.host.querySelectorAll(MAIN)].map((e) => e.childElementCount > 0).join();
+        if (now === this.mains) return;
+        this.mains = now;
+        this.again?.();
+      },
+    });
     effect(() => {
       this.sectionRows();
       afterNextRender({ read: () => this.fitSections(this.area()) }, { injector: this.injector });
@@ -210,11 +224,13 @@ export class AmsPageFrame implements PageFrameHost {
         cancelAnimationFrame(next);
         next = requestAnimationFrame(() => this.measure(observer));
       };
+      this.again = again;
       const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(again);
       for (const e of [this.host, ...this.host.children, this.content().nativeElement]) observer?.observe(e);
       window.visualViewport?.addEventListener('resize', again);
       window.visualViewport?.addEventListener('scroll', again);
       destroyed.onDestroy(() => {
+        this.again = null;
         cancelAnimationFrame(next);
         observer?.disconnect();
         window.visualViewport?.removeEventListener('resize', again);

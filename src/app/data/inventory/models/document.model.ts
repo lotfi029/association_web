@@ -123,6 +123,10 @@ export interface DocumentSummary {
   readonly submittedAtUtc: string | null;
   /** INV3-W AF-5: an SA's or an internal SI's reason (the list's «الطرف / السبب»). */
   readonly reason: string | null;
+  /** association_docs#237, on the lists only: why a draft cannot be finished, in the words of its preview; null when it can. */
+  readonly blockedReason?: string | null;
+  /** On the lists only: the one step the caller may take now («edit» for a draft that cannot be finished yet), or null. */
+  readonly nextAction?: DocAction | null;
 }
 
 export interface DocumentDetail {
@@ -174,6 +178,8 @@ export interface DocumentCreated {
 
 export interface DocumentListQuery {
   readonly status?: DocStatus;
+  /** association_docs#237: what waits for an action - drafts and transfers on their way. */
+  readonly waiting?: boolean;
   readonly warehouseId?: string;
   readonly from?: string;
   readonly to?: string;

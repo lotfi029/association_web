@@ -1,82 +1,76 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
-import { money, number as formatNumber } from '@core/format/format';
-import { PagingQuery } from '@core/paging/paging-query';
-import { openOnNewParam } from '@core/router/new-param';
+import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
-import type { DocType, DocumentSummary } from '@data/inventory/models/document.model';
+import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
+import type { DocAction, DocStatus, DocType, DocumentSummary } from '@data/inventory/models/document.model';
 import { DOCUMENT_ROUTES } from '@data/inventory/models/document.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsIcon } from '@ui/icon/icon';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
+import type { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsDateRange } from '@ui/field/date-range';
-import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
+import { enumLabel, enumOptions } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
-import { DocumentsApiService } from '@data/inventory/documents-api.service';
-import { firstValueFrom } from 'rxjs';
-import { DocumentRecordWindow } from './document-record-window';
 import { totalCount } from '@util/server-paging';
-import {
-  DOC_META,
-  DOC_TYPES,
-  canCreateDoc,
-  docStatusPill,
-  docTypeOfTab,
-  docTypeText,
-  primaryWarehouse,
-} from '../shared/document-rules';
-import { DocumentQuickCreate } from './document-quick-create';
-import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
+import { DocumentQuickCreate } from '../form/document-quick-create';
+import { DOC_META, DOC_TYPES, canCreateDoc, docStatusPill, docTypeOfTab, docTypeText, docWait, primaryWarehouse } from '../shared/document-rules';
+import { FamilyPicker } from '../shared/pickers';
+import { DocumentWindow } from '../window/document-window';
+import { addressOf, type DocumentFilters, type DocumentList, NO_FILTERS, onList, readFilters, wireOf } from './document-filters';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'الرقم', stackRole: 'main' },
-  { key: 'type', label: 'النوع' },
-  { key: 'postingDate', label: 'التاريخ' },
-  { key: 'warehouse', label: 'المخزن', hideAt: 'phone' },
-  { key: 'party', label: 'الطرف / السبب', stackRole: 'wide' },
-  { key: 'lineCount', label: 'البنود', numeric: true, hideAt: 'tablet' },
-  { key: 'totalValue', label: 'القيمة', numeric: true },
+  { key: 'document', label: 'المستند', stackRole: 'main' },
+  { key: 'warehouse', label: 'المخزن', stackRole: 'wide' },
+  { key: 'items', label: 'الأصناف', drops: 1 },
+  { key: 'date', label: 'التاريخ', drops: 2 },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
+  { key: 'wait', label: 'يحتاج إلى', stackRole: 'action' },
 ];
 
-const STATUS_OPTIONS: readonly FieldOption[] = [
-  { value: 'Draft', label: 'مسودة' },
-  { value: 'Submitted', label: 'معتمد' },
-  { value: 'InTransit', label: 'في الطريق' },
-  { value: 'Cancelled', label: 'ملغى' },
-];
+/** One filter in use, as its chip says it. */
+interface Chosen {
+  readonly key: Exclude<keyof DocumentFilters, 'list' | 'q'>;
+  readonly label: string;
+  readonly text: string;
+}
+
+function itemsText(n: number): string {
+  if (n === 0) return 'بلا أصناف';
+  if (n === 1) return 'صنف واحد';
+  if (n === 2) return 'صنفان';
+  return n % 100 >= 3 && n % 100 <= 10 ? `${n} أصناف` : `${n} صنفًا`;
+}
 
 /**
- * INV3-W2 — «المستندات» (`/inventory/documents`, prototype `docsPage`): one list per tab - «الكل» (`/documents`, every type
- * the caller may view) or one of the five types (its own route). Status, a date range and a number search narrow it; the
- * header warehouse narrows it too (the server scope narrows further). A row opens the document page; «+ جديد» opens the
- * create window (FW pattern B), which opens the page with its choices.
+ * «المستندات» (association_docs#237): one list per tab, «الكل» (`/documents`, every type the reader may view) or one of the five
+ * types (its own route), on the shared list layout. Each tab opens on «تنتظر إجراء» (`waiting=true`: drafts and transfers on their
+ * way) beside «الكل»; the status, the dates, the warehouse, the supplier and the family are in «تصفية», and everything chosen is in
+ * the address (`document-filters.ts`). The warehouse in the header, when one is picked, narrows both lists.
+ *
+ * The last column says what a document waits for, with the reader's own step (`docWait`; the server sends the reason and the
+ * step). A row and its button open the document's window (`?open=<id>`), where its effect on the balance shows before it is
+ * finished; «استلام» of a transfer opens its receipt there, and «إكمال البيانات» the draft's form.
+ * `?new=1&type=` (the page's «مستند جديد», Home) opens the window that starts a document.
  */
 @Component({
   selector: 'app-documents-list-page',
-  imports: [AmsPhoneFilters, 
-    DocumentQuickCreate,
-    DocumentRecordWindow,
-    AmsButton,
-    AmsCard,
-    AmsIcon,
-    AmsEmpty,
-    AmsField,
-    AmsDateRange,
-    AmsMenuButton,
-    AmsPagedTable,
-    AmsPill,
-    AmsCellTemplateDirective,
+  imports: [
+    AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsFacetChips, AmsField, AmsListFrame, AmsPagedTable, AmsPageFrame, AmsPill,
+    AmsSupplierLookupPicker, DocumentQuickCreate, DocumentWindow, FamilyPicker,
   ],
   templateUrl: './documents-list.html',
   styleUrl: './documents-list.scss',
@@ -88,235 +82,243 @@ export class DocumentsListPage {
   protected readonly reference = inject(ReferenceStore);
   protected readonly scopeStore = inject(ScopeStore);
   protected readonly columns = COLUMNS;
-  protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly statusPill = docStatusPill;
-  private readonly has = (p: string) => this.permissions.has(p);
+  protected readonly docWait = docWait;
+  protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('stockDocStatus')];
+  private readonly has = (p: string): boolean => this.permissions.has(p);
 
-  /** The tab picks the type (`?tab=pr`); `all` (or none) lists every type the caller may view. */
-  protected readonly type = toSignal(
-    this.route.queryParamMap.pipe(map((q) => docTypeOfTab(q.get('tab')))),
-    {
-      initialValue: docTypeOfTab(this.route.snapshot.queryParamMap.get('tab')),
-    },
-  );
-
-  private readonly initial = this.route.snapshot.queryParamMap;
-  protected readonly status = signal<string>(
-    STATUS_OPTIONS.some((o) => o.value === this.initial.get('status'))
-      ? this.initial.get('status')!
-      : '',
-  );
-  protected readonly search = signal<string>((this.initial.get('q') ?? '').trim());
-  private readonly searchApplied = signal<string>(this.search());
-  protected readonly from = signal<string>('');
-  protected readonly to = signal<string>('');
-  /** INV3-W5: a supplier's or a family's documents, opened from their pages (`?supplierId=` / `?familyId=`), shown as a
-   * removable chip. */
-  protected readonly supplierId = signal<string>(this.initial.get('supplierId') ?? '');
-  protected readonly familyId = signal<string>(this.initial.get('familyId') ?? '');
-  protected readonly partyChip = computed(() => {
-    const s = this.supplierId();
-    if (s) return `المورد أو المتبرع: ${this.reference.suppliers().get(s)?.nameAr ?? '—'}`;
-    const f = this.familyId();
-    if (f) return `الأسرة: ${this.reference.beneficiaries().get(f)?.fullNameAr ?? '—'}`;
-    return null;
+  // ─── the tab and the filters, from the address ───────────────────────────────────────────────────────────────────────
+  private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  /** The tab picks the type (`?tab=pr`); `all` (or none) is every type the reader may view. */
+  protected readonly type = computed(() => docTypeOfTab(this.query().get('tab')));
+  protected readonly filters = computed(() => readFilters(this.query()), { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  protected readonly filtersOpen = signal(false);
+  protected readonly heading = computed(() => {
+    const type = this.type();
+    return type ? DOC_META[type].title : 'المستندات';
   });
-  private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private readonly filters = computed(() => ({
-    type: this.type(),
-    status: this.status(),
-    q: this.searchApplied(),
-    from: this.from(),
-    to: this.to(),
-    warehouseId: this.scopeStore.selectedWarehouseId(),
-    supplierId: this.supplierId(),
-    familyId: this.familyId(),
-  }));
+  /** What was asked for last: two changes in one press (the two days of a calendar shortcut) are one, for the address
+   * follows only later and the second would be built on filters that lack the first. */
+  private readonly wanted = linkedSignal(() => this.filters());
+  /** Everything is written at once, back on page 1: a second navigation would cancel the one before it. */
+  protected change(changes: Partial<DocumentFilters>): void {
+    this.go({ ...this.wanted(), ...changes });
+  }
+  private go(filters: DocumentFilters): void {
+    this.wanted.set(filters);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { ...addressOf(filters), [PAGE_PARAM]: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  protected setStatus(value: string | null): void {
+    this.change({ status: (value ?? '') as DocStatus | '' });
+  }
+  protected pick(list: DocumentList): void {
+    this.go(onList(this.filters(), list));
+  }
+  protected showAll(): void {
+    this.go({ ...NO_FILTERS, list: 'all' });
+  }
+
+  /** What is in the search box; the address has what is searched for once the typing stops. */
+  protected readonly searchText = linkedSignal(() => this.filters().q);
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  protected onSearch(value: string): void {
+    this.searchText.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.change({ q: value.trim() }), 300);
+  }
+
+  // ─── the two lists ───────────────────────────────────────────────────────────────────────────────────────────────────
+  private readonly url = computed(() => {
+    const type = this.type();
+    return type ? `/api/inventory/${DOCUMENT_ROUTES[type]}` : '/api/inventory/documents';
+  });
+  private readonly headerId = computed(() => this.scopeStore.selectedWarehouseId());
+  protected readonly headerWarehouse = computed(() => {
+    const id = this.headerId();
+    return id ? this.warehouseName(id) : null;
+  });
+  private wire(filters: DocumentFilters): Record<string, string> {
+    const header = this.headerId();
+    return { ...wireOf(filters), ...(header ? { warehouseId: header } : {}) };
+  }
 
   /** API pages are 0-based (`OptionalPaging`); the total is `X-Total-Count`. */
-  protected readonly paging = new PagingQuery(() => this.filters(), {
+  protected readonly paging = new PagingQuery(() => [this.type(), this.filters(), this.headerId()], {
     firstPage: 0,
     ready: () => this.scopeStore.warehouseScopeLoaded(),
     total: (): number => this.total(),
+    fit: true,
   });
-
   protected readonly documents = safeHttpResource<readonly DocumentSummary[]>(() => {
+    if (!this.scopeStore.warehouseScopeLoaded() || !this.paging.sizeReady()) return undefined;
+    return { url: this.url(), params: { ...this.wire(this.filters()), ...this.paging.params() } };
+  });
+  protected readonly items = computed(() => (this.documents.hasValue() ? this.documents.value() : []));
+  protected readonly total = computed(() => totalCount(this.documents.headers(), this.items().length));
+
+  /** The other list is only counted. */
+  private readonly otherList = computed<DocumentList>(() => (this.filters().list === 'waiting' ? 'all' : 'waiting'));
+  private readonly other = safeHttpResource<readonly DocumentSummary[]>(() => {
     if (!this.scopeStore.warehouseScopeLoaded()) return undefined;
-    const f = this.filters();
-    const params: Record<string, string> = { ...this.paging.params() };
-    if (f.status) params['status'] = f.status;
-    if (f.q) params['search'] = f.q;
-    if (f.from) params['from'] = f.from;
-    if (f.to) params['to'] = f.to;
-    if (f.warehouseId) params['warehouseId'] = f.warehouseId;
-    if (f.supplierId) params['supplierId'] = f.supplierId;
-    if (f.familyId) params['familyId'] = f.familyId;
-    return {
-      url: f.type ? `/api/inventory/${DOCUMENT_ROUTES[f.type]}` : '/api/inventory/documents',
-      params,
+    return { url: this.url(), params: { ...this.wire(onList(this.filters(), this.otherList())), page: '0', pageSize: '1' } };
+  });
+  protected readonly lists = computed<readonly ReadyList<DocumentList>[]>(() => {
+    const shown = this.filters().list;
+    const count = (list: DocumentList): number | null => {
+      const read = list === shown ? this.documents : this.other;
+      return read.hasValue() ? totalCount(read.headers(), read.value().length) : null;
     };
+    return ([['waiting', 'تنتظر إجراء'], ['all', 'الكل']] as const).map(([key, label]) => ({ key, label, count: count(key), on: key === shown }));
   });
-  protected readonly items = computed(() => this.documents.value() ?? []);
-  protected readonly total = computed(() =>
-    totalCount(this.documents.headers(), this.items().length),
-  );
-
-  private readonly resolveParty = effect(() => {
-    const s = this.supplierId();
-    const f = this.familyId();
-    untracked(() => {
-      if (s) this.reference.resolveSuppliers([s]);
-      if (f) this.reference.resolveBeneficiaries([f]);
-    });
-  });
-
-  protected clearParty(): void {
-    this.supplierId.set('');
-    this.familyId.set('');
-    void this.router.navigate([], {
-      queryParams: { supplierId: null, familyId: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+  protected reload(): void {
+    this.documents.reload();
+    this.other.reload();
   }
 
-  protected readonly heading = computed(() => {
-    const t = this.type();
-    return t ? DOC_META[t].title : 'المستندات';
-  });
-  protected readonly hint = computed(() => {
-    const t = this.type();
-    return t
-      ? DOC_META[t].hint
-      : 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← معتمد ← ملغى.';
+  protected readonly narrowed = computed(() => this.chosen().length > 0 || this.filters().q !== '');
+  protected readonly empty = computed(() => {
+    if (this.narrowed()) return 'لا مستند بهذا البحث أو التصفية.';
+    return this.filters().list === 'waiting' ? 'لا شيء ينتظر إجراء. المستندات المنفَّذة في «الكل».' : 'لا مستندات بعد.';
   });
 
-  // ─── «+ جديد» ───
-  protected readonly newItems = computed<readonly MenuItem[]>(() => {
-    const only = this.type();
-    return DOC_TYPES.filter((t) => (!only || t === only) && canCreateDoc(t, this.has)).map((t) => ({
-      id: t,
-      label: `${DOC_META[t].code} · ${DOC_META[t].title}`,
-      detail: DOC_META[t].hint,
-      path: null,
-      query: null,
-    }));
+  // ─── «تصفية» ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'كل المخازن' },
+    ...this.scopeStore.warehouseScope().warehouses.map((w) => ({ value: w.id, label: w.nameAr })),
+  ]);
+  /** A supplier or a family is offered where such a document can be, and where a link brought one. */
+  protected readonly hasSupplier = computed(() => {
+    const type = this.type();
+    return !!this.filters().supplierId || (this.reference.canLookupSuppliers() && (!type || type === 'PurchaseReceipt'));
   });
+  protected readonly hasFamily = computed(() => {
+    const type = this.type();
+    return !!this.filters().familyId || (this.reference.canNameBeneficiaries() && (!type || type === 'StockIssue'));
+  });
+
+  protected readonly chosen = computed<readonly Chosen[]>(() => {
+    const f = this.filters();
+    const out: Chosen[] = [];
+    const add = (key: Chosen['key'], label: string, text: () => string): void => {
+      if (f[key]) out.push({ key, label, text: text() });
+    };
+    add('status', 'الحالة', () => enumLabel('stockDocStatus', f.status));
+    if (!this.headerId()) add('warehouseId', 'المخزن', () => this.warehouseName(f.warehouseId));
+    add('from', 'من تاريخ', () => formatDateOnly(f.from));
+    add('to', 'إلى تاريخ', () => formatDateOnly(f.to));
+    add('supplierId', 'المورد أو المتبرع', () => this.supplierName(f.supplierId));
+    add('familyId', 'الأسرة', () => this.familyName(f.familyId));
+    add('itemId', 'الصنف', () => this.reference.items().get(f.itemId)?.nameAr ?? '—');
+    return out;
+  });
+  protected readonly chosenGroups = computed<readonly FacetGroup[]>(() => this.chosen().map((c) => ({ key: c.key, label: c.label, options: [{ value: c.key, label: c.text }] })));
+  protected readonly chosenSelection = computed<FacetSelection>(() => Object.fromEntries(this.chosen().map((c) => [c.key, [c.key]])));
+  /** Only the filters `kept` names stay; the list on screen stays too. */
+  protected keepChosen(kept: FacetSelection): void {
+    const gone = this.chosen().filter((c) => !kept[c.key]?.length).map((c) => [c.key, '']);
+    this.change(Object.fromEntries(gone) as Partial<DocumentFilters>);
+  }
+
+  // ─── «مستند جديد» ────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly startOpen = signal(false);
   protected readonly startType = signal<DocType | null>(null);
 
   constructor() {
-    void this.openFromQuery();
     this.scopeStore.ensureWarehouseScopeLoaded();
-    // A header action or Home (`?new=1&type=…`) opens the create window for that type, once the caller's warehouses are in:
-    // the window picks its warehouse as it opens.
+    // The page's menu or Home (`?new=1&type=…`) opens the window of that type, once the reader's warehouses are in: it picks its
+    // warehouse as it opens.
     const wanted = this.route.snapshot.queryParamMap.get('type');
     const type = DOC_TYPES.find((t) => t === wanted) ?? this.type();
     openOnNewParam(
       () => !!type && canCreateDoc(type, this.has) && this.scopeStore.warehouseScopeSettled(),
       () => this.scopeStore.warehouseScopeSettled(),
-      () => this.openStart(type!),
+      () => {
+        this.startType.set(type);
+        this.startOpen.set(true);
+      },
       ['type'],
     );
-  }
-  protected openStart(id: string): void {
-    this.startType.set(id as DocType);
-    this.startOpen.set(true);
-  }
-
-  // ─── rows ───
-  protected readonly rowId = (row: DocumentSummary) => row.id;
-  protected readonly typeText = docTypeText;
-  protected typeCode(row: DocumentSummary): string {
-    return DOC_META[row.docType].code;
-  }
-
-  protected warehouseText(row: DocumentSummary): string {
-    const name = (id: string | null) =>
-      id ? (this.reference.warehouses().get(id)?.nameAr ?? '—') : '—';
-    if (row.docType === 'StockTransfer')
-      return `${name(row.sourceWarehouseId)} ← ${name(row.targetWarehouseId)}`;
-    return name(primaryWarehouse(row));
+    effect(() => {
+      const { supplierId, familyId, itemId } = this.filters();
+      const rows = this.items();
+      const ids = (more: string, of: (d: DocumentSummary) => string | null): string[] => [...new Set([more, ...rows.map(of)].filter((id): id is string => !!id))];
+      untracked(() => {
+        const suppliers = ids(supplierId, (d) => d.supplierId);
+        const families = ids(familyId, (d) => d.familyId);
+        if (suppliers.length) this.reference.resolveSuppliers(suppliers);
+        if (families.length) this.reference.resolveBeneficiaries(families);
+        if (itemId) this.reference.resolveItems([itemId]);
+      });
+    });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
   }
 
-  protected partyText(row: DocumentSummary): string {
-    switch (row.docType) {
-      case 'PurchaseReceipt':
-        this.reference.resolveSuppliers(row.supplierId ? [row.supplierId] : []);
-        return row.supplierId
-          ? (this.reference.suppliers().get(row.supplierId)?.nameAr ?? '—')
-          : '—';
-      case 'StockIssue':
-        if (row.issueTo === 'Sponsor') {
-          this.reference.resolveSuppliers(row.supplierId ? [row.supplierId] : []);
-          return `كفيل: ${(row.supplierId && this.reference.suppliers().get(row.supplierId)?.nameAr) || '—'}`;
-        }
-        if (row.issueTo === 'Internal')
-          return row.reason ? `استخدام داخلي — ${row.reason}` : 'استخدام داخلي';
-        return row.familyId
-          ? (this.reference.beneficiaries().get(row.familyId)?.fullNameAr ?? '—')
-          : '—';
-      case 'StockTransfer':
-        return row.targetWarehouseId
-          ? `إلى ${this.reference.warehouses().get(row.targetWarehouseId)?.nameAr ?? '—'}`
-          : '—';
-      case 'StockAdjustment':
-        return row.reason ?? '—';
-      default:
-        return 'رصيد افتتاحي';
-    }
+  // ─── the rows ────────────────────────────────────────────────────────────────────────────────────────────────────────
+  private warehouseName(id: string | null): string {
+    return (id && this.reference.warehouses().get(id)?.nameAr) || '—';
+  }
+  protected supplierName(id: string): string {
+    return this.reference.suppliers().get(id)?.nameAr ?? '—';
+  }
+  private familyName(id: string): string {
+    return this.reference.beneficiaries().get(id)?.fullNameAr ?? '—';
+  }
+  /** Who or what it is with: the supplier, the family, the other warehouse, the reason. */
+  private party(d: DocumentSummary): string | null {
+    if (d.docType === 'StockTransfer') return this.warehouseName(d.targetWarehouseId);
+    if (d.supplierId) return this.supplierName(d.supplierId);
+    if (d.familyId) return this.familyName(d.familyId);
+    if (d.issueTo === 'Internal') return d.reason || 'استخدام داخلي';
+    return d.reason;
+  }
+  protected title(d: DocumentSummary): string {
+    const party = this.party(d);
+    return party ? `${docTypeText(d)}: ${party}` : docTypeText(d);
   }
 
-  protected readonly cellText = (row: DocumentSummary, key: string): string => {
+  protected readonly rowId = (d: DocumentSummary): string => d.id;
+  protected readonly cellText = (d: DocumentSummary, key: string): string => {
     switch (key) {
-      case 'number':
-        return row.number;
-      case 'type':
-        return `${DOC_META[row.docType].code} ${docTypeText(row)}`;
-      case 'postingDate':
-        return formatDateOnly(row.postingDate);
+      case 'document':
+        return `${this.title(d)} · ${d.number}`;
       case 'warehouse':
-        return this.warehouseText(row);
-      case 'party':
-        return this.partyText(row);
-      case 'lineCount':
-        return formatNumber(row.lineCount);
-      case 'totalValue':
-        return row.totalValue === null ? '—' : money(row.totalValue);
+        return d.docType === 'StockTransfer' ? `${this.warehouseName(d.sourceWarehouseId)} إلى ${this.warehouseName(d.targetWarehouseId)}` : this.warehouseName(primaryWarehouse(d));
+      case 'items':
+        return itemsText(d.lineCount);
+      case 'date':
+        return formatDateOnly(d.postingDate);
       case 'status':
-        return docStatusPill(row.status).label;
+        return docStatusPill(d.status).label;
       default:
         return '';
     }
   };
 
-  // ─── J (D-2): a row opens the floating record window; «فتح الصفحة كاملة» goes to the page ───
-  private readonly docsApi = inject(DocumentsApiService);
-  protected readonly recordOpen = signal(false);
-  protected readonly recordRow = signal<DocumentSummary | null>(null);
+  // ─── the document's window ───────────────────────────────────────────────────────────────────────────────────────────
+  private readonly drawer = drawerParam();
+  /** `?open=<id>`, or `?open=<type>:<id>` of an old link. */
+  protected readonly openId = toSignal(this.route.queryParamMap.pipe(map((q) => q.get('open')?.split(':').at(-1) || null)), {
+    initialValue: this.route.snapshot.queryParamMap.get('open')?.split(':').at(-1) || null,
+  });
+  /** The transfer whose receipt the list asked for. */
+  protected readonly receiving = signal<string | null>(null);
 
-  protected open(row: DocumentSummary): void {
-    this.recordRow.set(row);
-    this.recordOpen.set(true);
+  protected open(id: string): void {
+    this.receiving.set(null);
+    this.drawer.open(id);
   }
-
-  /** R11: `?open=<id>` or `?open=<type>:<id>` opens the record window on load (bookmarks, inbox links, old drawer URLs). */
-  private async openFromQuery(): Promise<void> {
-    const raw = this.route.snapshot.queryParamMap.get('open');
-    if (!raw) return;
-    const id = raw.includes(':') ? raw.slice(raw.indexOf(':') + 1) : raw;
-    try {
-      const d = await firstValueFrom(this.docsApi.getById(id));
-      this.open(d.header);
-    } catch {
-      // Out of scope or gone: the list stays as it is (the window would only say «غير موجود»).
+  protected start(d: DocumentSummary, action: DocAction): void {
+    if (action === 'edit') {
+      void this.router.navigate(['/inventory/documents', d.id], { queryParams: { edit: '1' } });
+      return;
     }
+    this.open(d.id);
+    if (action === 'receive') this.receiving.set(d.id);
   }
-
-  protected onSearch(value: string): void {
-    this.search.set(value);
-    if (this.searchTimer) clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.searchApplied.set(value.trim()), 300);
+  protected close(): void {
+    this.receiving.set(null);
+    this.drawer.close();
   }
 }

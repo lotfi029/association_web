@@ -217,7 +217,7 @@ export class MaterialsTab {
   protected supplyKind(kind: string): string {
     return SUPPLY[kind] ?? 'توريد';
   }
-  /** A transfer into the kitchen store is «مُستلم» once Submitted (not the inventory list's «مُرسل للمخزن»); a return is a
+  /** A transfer into the kitchen store is «منفَّذ» once Submitted, as every stock document (not the shared «مُرسل للمخزن»); a return is a
    * kitchen document; a purchase order keeps the shared PO words. */
   protected supplyStatus(kind: string, status: string | null): string {
     if (!status) return '—';

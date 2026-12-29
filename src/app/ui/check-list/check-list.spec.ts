@@ -12,11 +12,12 @@ const OPTIONS: CheckListOption[] = [
 
 @Component({
   imports: [AmsCheckList],
-  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [showErrors]="tried()" [atOnce]="atOnce()" [(value)]="value" />`,
+  template: `<ams-check-list label="نوع الحالة" [options]="options()" [min]="1" [max]="max()" [showErrors]="tried()" [first]="first()" [atOnce]="atOnce()" [(value)]="value" />`,
 })
 class Host {
   readonly options = signal<readonly CheckListOption[]>(OPTIONS);
   readonly max = signal(2);
+  readonly first = signal<number | null>(null);
   readonly tried = signal(false);
   readonly atOnce = signal<number | null>(null);
   readonly value = signal<readonly string[]>([]);
@@ -151,5 +152,38 @@ describe('ams-check-list (BS-W2)', () => {
     fixture.detectChanges();
     expect(labels()).toEqual(['نوع 9']);
     expect(el.textContent).not.toContain('ابحث لترى الباقي');
+  });
+
+  it('the search finds an option by one of its numbers', () => {
+    const { el, host, fixture } = setup();
+    host.options.set(Array.from({ length: 10 }, (_, i) => ({ value: `o${i}`, label: 'كرسي متحرك', codes: [`AST_00${i}`, `SN-${i}`], note: 'جيد' })));
+    fixture.detectChanges();
+    const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = 'SN-7';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.ams-checks__row')].map((r) => r.querySelector('bdi')!.textContent)).toEqual(['AST_007']);
+  });
+
+  it('the numbers of an option come first in its second line, each read left to right and in one piece', () => {
+    const { el, host, fixture } = setup();
+    host.options.set([{ value: 'a', label: 'كرسي متحرك', codes: ['AST_000001', 'SN-7'], note: 'جيد' }]);
+    fixture.detectChanges();
+    const row = el.querySelector('.ams-checks__row')!;
+    expect([...row.querySelectorAll('bdi[dir="ltr"]')].map((b) => b.textContent)).toEqual(['AST_000001', 'SN-7']);
+    expect(row.textContent!.replace(/\s+/g, ' ').trim()).toBe('كرسي متحركAST_000001 · SN-7 · جيد');
+  });
+
+  it('in a window that scrolls it shows the first options, and the rest when they are asked for', () => {
+    const { el, host, fixture, boxes } = setup();
+    host.first.set(2);
+    fixture.detectChanges();
+    expect(boxes()).toHaveLength(2);
+    const more = el.querySelector<HTMLButtonElement>('button')!;
+    expect(more.textContent).toContain('عرض المزيد');
+    more.click();
+    fixture.detectChanges();
+    expect(boxes()).toHaveLength(4);
+    expect(el.querySelector('button')).toBeNull();
   });
 });

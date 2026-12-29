@@ -1,5 +1,6 @@
 import type { PillVariant } from '@ui/pill/pill';
-import type { DocAction, DocStatus, DocType, DocumentSummary } from '@data/inventory/models/document.model';
+import { enumLabel } from '@util/enum-labels';
+import type { DocAction, DocStatus, DocType, DocumentLine, DocumentSummary } from '@data/inventory/models/document.model';
 
 /**
  * INV3-W2. The rules of the five V3 stock documents in one place - the list, the create window and the document page all
@@ -93,24 +94,16 @@ export function warehouseFields(type: DocType): { readonly source: boolean; read
   }
 }
 
-/** The one warehouse a document is "in" (the list column, the scope a keeper needs). */
+/** The one warehouse a document is "in": the one its goods leave, else the one they enter (API `StockDocument.PrimaryWarehouseId`). */
 export function primaryWarehouse(doc: Pick<DocumentSummary, 'docType' | 'sourceWarehouseId' | 'targetWarehouseId'>): string | null {
-  return doc.docType === 'StockIssue' || doc.docType === 'StockTransfer' ? doc.sourceWarehouseId : doc.targetWarehouseId;
+  return doc.sourceWarehouseId ?? doc.targetWarehouseId;
 }
 
-/** The prototype's `STATUS`: draft neutral, submitted ok, in transit accent, cancelled danger. */
+/** The status in words (`stockDocStatus`) and its colour. */
 export function docStatusPill(status: DocStatus): { readonly variant: PillVariant; readonly label: string } {
-  switch (status) {
-    case 'Submitted':
-      return { variant: 'success', label: 'معتمد' };
-    case 'InTransit':
-      return { variant: 'warning', label: 'في الطريق' };
-    case 'Cancelled':
-      return { variant: 'danger', label: 'ملغى' };
-    default:
-      return { variant: 'archived', label: 'مسودة' };
-  }
+  return { variant: STATUS_VARIANT[status] ?? 'archived', label: enumLabel('stockDocStatus', status) };
 }
+const STATUS_VARIANT: Readonly<Record<DocStatus, PillVariant>> = { Draft: 'archived', Submitted: 'success', InTransit: 'warning', Cancelled: 'danger' };
 
 /** A row's type text: the title, «مرتجع» for a return, the receipt kind for a PR. */
 export function docTypeText(doc: Pick<DocumentSummary, 'docType' | 'isReturn' | 'receiptKind'>): string {
@@ -125,17 +118,59 @@ export function docTypeText(doc: Pick<DocumentSummary, 'docType' | 'isReturn' | 
 /** The SA reasons the prototype offers (`SA_REASONS`); the API takes the chosen text (free text, required). */
 export const ADJUSTMENT_REASONS: readonly string[] = ['جرد دوري', 'تالف', 'مفقود', 'خطأ إدخال', 'أخرى'];
 
-/** The buttons each `allowedActions` word draws, in display order. */
-export const ACTION_LABELS: Readonly<Record<DocAction, string>> = {
+const ACTION_LABELS: Readonly<Record<Exclude<DocAction, 'submit'>, string>> = {
   edit: 'تعديل',
   delete: 'حذف المسودة',
-  submit: 'إرسال', // J (D-3): documents are submitted, never «اعتماد»
-  dispatch: 'إرسال',
+  dispatch: 'إرسال', // the first step of a two-step transfer, and nothing else
   receive: 'استلام',
   cancel: 'إلغاء المستند',
   amend: 'تعديل في نسخة جديدة',
   return: 'إنشاء مرتجع',
 };
+
+/** The button of an `allowedActions` word on this document. */
+export function actionLabel(action: DocAction, doc: Pick<DocumentSummary, 'docType' | 'isReturn'>): string {
+  return action === 'submit' ? docVerb(doc) : ACTION_LABELS[action];
+}
+
+/** What a document that is not finished waits for: a sentence, the reader's own step, or both. */
+export interface DocWait {
+  readonly text: string | null;
+  readonly step: { readonly action: DocAction; readonly label: string } | null;
+}
+
+const VERBS: Readonly<Record<DocType, string>> = {
+  OpeningBalance: 'تسجيل الرصيد',
+  PurchaseReceipt: 'استلام',
+  StockIssue: 'صرف',
+  StockTransfer: 'تحويل',
+  StockAdjustment: 'تسوية',
+};
+
+/** The button that finishes a document names what happens. */
+export function docVerb(doc: Pick<DocumentSummary, 'docType' | 'isReturn'>): string {
+  return doc.isReturn ? 'تنفيذ المرتجع' : VERBS[doc.docType];
+}
+
+/** The last column of the list. The server says why a draft cannot be finished and which step this reader may take. */
+export function docWait(doc: Pick<DocumentSummary, 'docType' | 'isReturn' | 'status' | 'blockedReason' | 'nextAction'>): DocWait | null {
+  if (doc.status !== 'Draft' && doc.status !== 'InTransit') return null;
+  const action = doc.nextAction ?? null;
+  const step = action && { action, label: action === 'edit' ? 'إكمال البيانات' : actionLabel(action, doc) };
+  const waits = doc.status === 'InTransit' ? 'ينتظر الاستلام' : 'ينتظر التنفيذ';
+  return { text: doc.blockedReason ?? (step ? null : waits), step };
+}
+
+/** What a line is worth at its own price; null when the price is not typed yet or is hidden from the reader. */
+export function lineAmount(line: Pick<DocumentLine, 'qty' | 'rate'>): number | null {
+  return line.rate === null ? null : Math.round(line.qty * line.rate * 100) / 100;
+}
+
+/** Known only when every price is: a price that is missing or hidden makes no total. */
+export function linesTotal(lines: readonly Pick<DocumentLine, 'qty' | 'rate'>[]): number | null {
+  const amounts = lines.map(lineAmount);
+  return amounts.some((a) => a === null) ? null : amounts.reduce<number>((sum, a) => sum + (a ?? 0), 0);
+}
 
 /** The flow steps of a document (prototype `flowHtml`): two-step transfers pass «في الطريق». */
 export function flowSteps(twoStep: boolean): readonly { readonly status: DocStatus; readonly label: string }[] {
@@ -143,11 +178,11 @@ export function flowSteps(twoStep: boolean): readonly { readonly status: DocStat
     ? [
         { status: 'Draft', label: 'مسودة' },
         { status: 'InTransit', label: 'في الطريق' },
-        { status: 'Submitted', label: 'مستلم' },
+        { status: 'Submitted', label: 'منفَّذ' },
       ]
     : [
         { status: 'Draft', label: 'مسودة' },
-        { status: 'Submitted', label: 'معتمد' },
+        { status: 'Submitted', label: 'منفَّذ' },
       ];
 }
 

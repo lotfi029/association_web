@@ -28,6 +28,11 @@ import { dueText, rowSteps } from './lending-now';
 import { lendingStatusVariant } from './lending-shared';
 import { type LendingForm, LendingSteps } from './lending-steps';
 
+interface FormButton {
+  readonly form: LendingForm;
+  readonly label: string;
+}
+
 const TABS: readonly { readonly id: LendingTab; readonly label: string }[] = [
   { id: 'now', label: 'الإعارة' },
   { id: 'log', label: 'السجل' },
@@ -51,8 +56,8 @@ const TABS: readonly { readonly id: LendingTab; readonly label: string }[] = [
       }
     </ng-template>
     <ng-template #otherActions let-l>
-      @if (steps().period) {
-        <ams-button (click)="forms.start('period', l.id)" data-testid="lnd-period">تعديل المدة</ams-button>
+      @if (steps().period; as period) {
+        <ams-button (click)="forms.start(period.form, l.id)" data-testid="lnd-period">{{ period.label }}</ams-button>
       }
       @if (l.status !== 'Cancelled') {
         <ams-button (click)="print('/api/inventory/lendings/' + l.id + '/pledge.pdf', 'إقرار-' + l.number + '.pdf')" data-testid="lnd-print-pledge">طباعة الإقرار</ams-button>
@@ -60,7 +65,7 @@ const TABS: readonly { readonly id: LendingTab; readonly label: string }[] = [
       @if (steps().cancel) {
         <ams-button variant="danger" (click)="forms.start('cancel', l.id)" data-testid="lnd-cancel">إلغاء المسودة</ams-button>
       }
-      @if (error(); as said) {
+      @if (error() ?? refusal(); as said) {
         <p class="refusal" role="alert">{{ said }}</p>
       }
     </ng-template>
@@ -262,6 +267,8 @@ export class LendingWindow {
   readonly inPage = input(false);
   /** «الإعارة» or «السجل»; who opens the window keeps it in the address. */
   readonly tab = input<LendingTab>('now');
+  /** Why the step that led here was not finished (a new loan that was kept as a draft). */
+  readonly refusal = input<string | null>(null);
   readonly tabChange = output<string>();
   readonly closed = output<void>();
   /** Something was done here: the list reads itself again. */
@@ -290,12 +297,12 @@ export class LendingWindow {
   });
   private readonly canManage = computed(() => this.permissions.has(InventoryPermissions.Lending.Manage));
   /** The forms this loan takes now, for who may change it. */
-  protected readonly steps = computed((): { readonly main: { readonly form: LendingForm; readonly label: string } | null; readonly period: boolean; readonly cancel: boolean } => {
+  protected readonly steps = computed((): { readonly main: FormButton | null; readonly period: FormButton | null; readonly cancel: boolean } => {
     const l = this.loan();
-    const can = this.canManage();
-    const draft = can && l?.status === 'Draft';
-    const out = can && !!l && rowSteps(l, true).length > 0;
-    return { main: draft ? { form: 'handover', label: 'التسليم' } : out ? { form: 'return', label: 'استلام مرتجع' } : null, period: out, cancel: draft };
+    const draft = this.canManage() && l?.status === 'Draft';
+    // The same buttons, with the same words, as the loan's row.
+    const [back, period] = l ? rowSteps(l, this.canManage()).map(({ step, label }) => ({ form: step, label })) : [];
+    return { main: draft ? { form: 'handover', label: 'تسليم' } : (back ?? null), period: period ?? null, cancel: draft };
   });
   protected onDone(): void {
     this.detail.reload();

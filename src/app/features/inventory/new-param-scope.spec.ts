@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
-import { DocumentQuickCreate } from './documents/list/document-quick-create';
+import { DocumentQuickCreate } from './documents/form/document-quick-create';
 import { DocumentsListPage } from './documents/list/documents-list';
 import { LendingLendingsTab } from './lending/lendings-tab';
 

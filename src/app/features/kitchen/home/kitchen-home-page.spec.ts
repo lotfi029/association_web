@@ -40,7 +40,7 @@ interface Sent {
 /** One decision of each kind, as `GetKitchenDecisions` writes it. */
 const MEALS: Sent = { kind: 'MealsExpiring', severity: 'Danger', titleAr: 'وجبات تنتهي قريبًا', detailAr: '20 حصة عدس من KMB_1 خلال 5 ساعات', key: 'MealsExpiring:b1:20', entityId: 'b1', entityNumber: 'KMB_1', actions: ['distribute', 'waste'] };
 const MISSING: Sent = { kind: 'LineMissingMaterials', severity: 'Warning', titleAr: 'بند ينقصه مواد', detailAr: 'غداء السبت', key: 'LineMissingMaterials:l1:20261226', entityId: 'l1', entityNumber: 'KPO_1', actions: ['buy', 'openLine'] };
-const DRAFT: Sent = { kind: 'PoAwaitingSend', severity: 'Info', titleAr: 'أمر شراء لم يبدأ', detailAr: 'PO_1 منذ يوم', key: 'PoAwaitingSend:p1:Draft', entityId: 'p1', entityNumber: 'PO_1', actions: ['openPurchaseOrder'] };
+const DRAFT: Sent = { kind: 'PoAwaitingSend', severity: 'Info', titleAr: 'أمر شراء بانتظار التأكيد', detailAr: 'PO_1 منذ يوم', key: 'PoAwaitingSend:p1:Draft', entityId: 'p1', entityNumber: 'PO_1', actions: ['openPurchaseOrder'] };
 const DRAFT_BY_HAND: Sent = { ...DRAFT, detailAr: 'PO_2 منذ يوم', key: 'PoAwaitingSend:p2:Draft', entityId: 'p2', entityNumber: 'PO_2' };
 const RECEIVE: Sent = { kind: 'PoReadyToReceive', severity: 'Info', titleAr: 'أمر شراء جاهز للاستلام', detailAr: 'PO_3', key: 'PoReadyToReceive:p3:InProgress', entityId: 'p3', entityNumber: 'PO_3', actions: ['receive', 'openPurchaseOrder'] };
 const FINISH: Sent = { kind: 'LineToFinish', severity: 'Info', titleAr: 'هل انتهى الطبخ؟', detailAr: 'غداء الجمعة', key: 'LineToFinish:l1', entityId: 'l1', entityNumber: 'KPO_1', actions: ['finish', 'openLine'] };
@@ -175,7 +175,7 @@ describe('KitchenHomePage', () => {
     answers[DECISIONS] = decisions(...all);
     await open(COOK);
     expect(rows().map((r) => r.getAttribute('data-attention-id'))).toEqual(all.map((d) => d.key));
-    expect(all.map((d) => buttons(d)[0])).toEqual(['صرف', 'شراء المواد', 'بدء التنفيذ', 'فتح أمر الشراء', 'استلام', 'إنهاء الإنتاج', 'إرجاع للمخزن', 'تأجيل للغد']);
+    expect(all.map((d) => buttons(d)[0])).toEqual(['صرف', 'شراء المواد', 'تأكيد الأمر', 'فتح أمر الشراء', 'استلام', 'إنهاء الإنتاج', 'إرجاع للمخزن', 'تأجيل للغد']);
     expect(all.map((d) => buttons(d).length)).toEqual([2, 2, 2, 2, 2, 2, 2, 1]);
     expect(count()).toBe('8');
     expect(words(row(MEALS))).toContain('عاجل');
@@ -238,11 +238,11 @@ describe('KitchenHomePage', () => {
   });
 
   // ─── starting an order ───
-  it('«بدء التنفيذ» starts the order from its row, once for a double press, and the row goes', async () => {
+  it('«تأكيد الأمر» starts the order from its row, once for a double press, and the row goes', async () => {
     answers[DECISIONS] = decisions(DRAFT, RECEIVE);
     await open();
     hold = new Subject();
-    const button = [...row(DRAFT).querySelectorAll('button')].find((b) => words(b) === 'بدء التنفيذ')!;
+    const button = [...row(DRAFT).querySelectorAll('button')].find((b) => words(b) === 'تأكيد الأمر')!;
     button.click();
     button.click();
     await settle();
@@ -262,13 +262,13 @@ describe('KitchenHomePage', () => {
     answers[DECISIONS] = decisions(DRAFT, RECEIVE);
     await open();
     w.refuse[`PUT ${ORDERS}/p1/send`] = 'لا يوجد مورد لهذا الأمر.';
-    await press(DRAFT, 'بدء التنفيذ');
+    await press(DRAFT, 'تأكيد الأمر');
     expect(words(row(DRAFT).querySelector('[role="alert"]'))).toBe('لا يوجد مورد لهذا الأمر.');
     expect(row(RECEIVE).querySelector('[role="alert"]')).toBeNull();
     expect([...row(DRAFT).querySelectorAll('button')].map((b) => b.disabled)).toEqual([false, false]);
     w.refuse = {};
     answers[DECISIONS] = decisions(RECEIVE);
-    await press(DRAFT, 'بدء التنفيذ');
+    await press(DRAFT, 'تأكيد الأمر');
     expect(started()).toHaveLength(2);
     expect(rows()).toHaveLength(1);
   });
@@ -276,7 +276,7 @@ describe('KitchenHomePage', () => {
   it('who manages the kitchen\'s purchases starts an order written by hand too', async () => {
     answers[DECISIONS] = decisions(DRAFT, DRAFT_BY_HAND);
     await open(MANAGER);
-    expect([DRAFT, DRAFT_BY_HAND].map((d) => buttons(d)[0])).toEqual(['بدء التنفيذ', 'بدء التنفيذ']);
+    expect([DRAFT, DRAFT_BY_HAND].map((d) => buttons(d)[0])).toEqual(['تأكيد الأمر', 'تأكيد الأمر']);
     expect(reads.filter((r) => r.startsWith(ORDERS))).toEqual([`${ORDERS}?status=Draft&kitchen=true`]);
   });
 

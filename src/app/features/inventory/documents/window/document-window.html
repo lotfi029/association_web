@@ -1,0 +1,199 @@
+<ng-template #status let-d>
+  <span data-testid="doc-status"><ams-pill [variant]="pill(d).variant">{{ pill(d).label }}</ams-pill></span>
+</ng-template>
+<ng-template #meta let-d>
+  <bdi dir="ltr">{{ d.header.number }}</bdi> · {{ formatDateOnly(d.header.postingDate) }}
+  <ams-need-chips [needs]="d.needs ?? []" />
+</ng-template>
+<ng-template #mainAction let-d>
+  @if (main(); as step) {
+    <ams-button variant="primary" [attr.data-testid]="'doc-' + step.action" [disabled]="busy() || step.wait" (click)="act(d, step.action)">{{ step.label }}</ams-button>
+  }
+  @if (isFinished()) {
+    <ams-button variant="primary" data-testid="doc-print" [disabled]="busy()" (click)="print(d)">طباعة</ams-button>
+  }
+  <!-- With the main button, so on a phone the reason is beside the button that was pressed. -->
+  @if (error(); as e) {
+    <p class="refusal" role="alert" data-testid="doc-error">{{ e }}</p>
+  }
+</ng-template>
+<ng-template #otherActions let-d>
+  @for (a of others(); track a) {
+    <ams-button variant="secondary" [attr.data-testid]="'doc-' + a" [disabled]="busy()" (click)="act(d, a)">{{ label(d, a) }}</ams-button>
+  }
+  @for (a of dangers(); track a; let first = $first) {
+    <span [class.last]="first"><ams-button variant="danger" [attr.data-testid]="'doc-' + a" [disabled]="busy()" (click)="act(d, a)">{{ label(d, a) }}</ams-button></span>
+  }
+</ng-template>
+
+@if (inPage()) {
+  <ams-record-top [heading]="d() ? title() : ''" backLabel="المستندات" backLink="/inventory/documents" [backQuery]="backQuery()">
+    @if (d(); as d) {
+      <ng-container recordStatus [ngTemplateOutlet]="status" [ngTemplateOutletContext]="{ $implicit: d }" />
+    }
+    @if (d(); as d) {
+      <span recordMeta><ng-container [ngTemplateOutlet]="meta" [ngTemplateOutletContext]="{ $implicit: d }" /></span>
+    }
+    @if (d(); as d) {
+      <ng-container recordMain [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: d }" />
+    }
+    @if (d(); as d) {
+      <ng-container recordActions [ngTemplateOutlet]="otherActions" [ngTemplateOutletContext]="{ $implicit: d }" />
+    }
+  </ams-record-top>
+}
+
+<ams-drawer sizeKey="stock-document" [open]="!!documentId()" [title]="title()" [band]="true" [tallOnPhone]="true" [pageLink]="pageLink()" (closed)="closed.emit()">
+  @if (d(); as d) {
+    <div amsDrawerSub class="head">
+      <ng-container [ngTemplateOutlet]="status" [ngTemplateOutletContext]="{ $implicit: d }" />
+      <span><ng-container [ngTemplateOutlet]="meta" [ngTemplateOutletContext]="{ $implicit: d }" /></span>
+    </div>
+  }
+  <div class="record" data-testid="document-window">
+    @if (d(); as d) {
+      @if (notes().length) {
+        <div class="notes">
+          @for (n of notes(); track n.text) {
+            <p class="note" [class.note--danger]="n.danger" [attr.data-testid]="n.id">{{ n.text }}</p>
+          }
+        </div>
+      }
+
+      <dl class="facts" data-testid="doc-facts">
+        @for (f of facts(); track f.label) {
+          <div>
+            <dt>{{ f.label }}</dt>
+            <dd>
+              @if (f.link) {
+                <a [routerLink]="f.link">{{ f.text }}</a>
+              } @else {
+                {{ f.text }}
+              }
+            </dd>
+          </div>
+        }
+      </dl>
+
+      <section class="block" aria-label="الأصناف">
+        <h2 class="section-h">الأصناف</h2>
+        @if (d.lines.length) {
+          <table amsCards class="lines ams-cards-phone" data-testid="doc-lines">
+            <thead>
+              <tr>
+                <th scope="col">الصنف</th>
+                @if (isCount()) {
+                  <th scope="col" class="num">الرصيد</th>
+                  <th scope="col" class="num">المعدود</th>
+                  <th scope="col" class="num">الفرق</th>
+                } @else {
+                  <th scope="col" class="num">{{ wasReceived() ? 'أُرسل' : 'الكمية' }}</th>
+                  @if (wasReceived()) {
+                    <th scope="col" class="num">استُلم</th>
+                  }
+                  @if (hasPrices()) {
+                    <th scope="col" class="num">سعر الوحدة</th>
+                    <th scope="col" class="num">القيمة</th>
+                  }
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of d.lines; track l.id) {
+                <tr>
+                  <th scope="row">
+                    <strong>{{ l.itemNameAr }}</strong>&ngsp;<span class="was"><bdi dir="ltr">{{ l.itemCode }}</bdi></span>
+                  </th>
+                  @if (isCount()) {
+                    <td class="num" data-label="الرصيد">{{ inStock(l, l.systemQty) }}</td>
+                    <td class="num" data-label="المعدود">{{ l.countedQty === null ? 'لم يُعدّ' : inStock(l, l.countedQty) }}</td>
+                    <td class="num" data-label="الفرق">{{ inStock(l, l.difference) }}</td>
+                  } @else {
+                    <td class="num" [attr.data-label]="wasReceived() ? 'أُرسل' : 'الكمية'">
+                      {{ qty(l.qty, unit(l.uomId)) }}
+                      @if (l.uomId !== l.stockUomId) {
+                        &ngsp;<span class="was">{{ inStock(l, l.stockQty) }}</span>
+                      }
+                    </td>
+                    @if (wasReceived()) {
+                      <td class="num" data-label="استُلم">{{ qty(l.receivedQty, unit(l.uomId)) }}</td>
+                    }
+                    @if (hasPrices()) {
+                      <td class="num" data-label="سعر الوحدة">{{ money(l.rate) }}</td>
+                      <td class="num" data-label="القيمة">{{ money(amount(l)) }}</td>
+                    }
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (hasPrices()) {
+            <p class="total" data-testid="doc-total"><span>الإجمالي</span>&ngsp;<strong>{{ money(total()) }}</strong></p>
+          }
+          @if (details().length) {
+            <!-- Under the table, so its rows keep one height however many numbers a line has. -->
+            <dl class="details" data-testid="doc-details">
+              @for (x of details(); track x.id) {
+                <div>
+                  <dt>{{ x.item }}</dt>
+                  @if (x.text) {
+                    <dd>{{ x.text }}</dd>
+                  }
+                  @if (x.serials.length) {
+                    <dd class="codes">
+                      @for (s of x.serials; track $index) {
+                        <bdi dir="ltr">{{ s }}</bdi>
+                      }
+                    </dd>
+                  }
+                </div>
+              }
+            </dl>
+          }
+        } @else {
+          <p class="muted">لا أصناف في هذا المستند بعد.</p>
+        }
+      </section>
+
+      @if (d.header.status !== 'Cancelled') {
+        <app-document-effect [preview]="preview()" [failed]="!!effectRead.error()" [lines]="d.lines" [status]="d.header.status" (retried)="effectRead.reload()" />
+      }
+      <app-document-attachments [doc]="d" (changed)="onAttached()" />
+    } @else if (notFound()) {
+      <p class="note" data-testid="document-missing">المستند غير موجود أو خارج صلاحياتك.</p>
+    } @else if (detail.error()) {
+      <ams-load-error message="تعذّر تحميل المستند." (retried)="detail.reload()" />
+    } @else {
+      <ams-loading />
+    }
+  </div>
+  @if (!inPage() && d(); as d) {
+    <div amsDrawerFoot class="foot">
+      <ng-container [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: d }" />
+      <ng-container [ngTemplateOutlet]="otherActions" [ngTemplateOutletContext]="{ $implicit: d }" />
+    </div>
+  }
+</ams-drawer>
+
+@if (isFinished() && d(); as d) {
+  <app-document-sheet [doc]="d" />
+}
+@if (d(); as d) {
+  <app-transfer-receive [(open)]="receiveOpen" [lines]="d.lines" [busy]="busy()" [refusal]="receiveRefused()" (confirmed)="confirmReceive(d, $event)" />
+  <ams-reason-dialog
+    [(open)]="cancelOpen"
+    title="إلغاء المستند"
+    description="يعود الرصيد كما كان قبل المستند، ويبقى المستند ملغى مع سببه."
+    fieldLabel="سبب الإلغاء"
+    confirmLabel="إلغاء المستند"
+    (confirmed)="cancel(d, $event)"
+  />
+  <ams-confirm-dialog
+    [(open)]="deleteOpen"
+    title="حذف المسودة"
+    description="تُحذف المسودة نهائيًا. لم تغيّر الرصيد، فلا يتأثر شيء."
+    confirmLabel="حذف المسودة"
+    [busy]="busy()"
+    (confirmed)="remove(d)"
+  />
+}

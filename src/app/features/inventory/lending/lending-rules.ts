@@ -1,3 +1,10 @@
+import { addDays } from '@util/date';
+
+/** The date «تمديد» starts at (association_docs#244): 30 days after the date it replaces, or after today when that has passed. */
+export function extendsTo(due: string, today: string): string {
+  return addDays(due < today ? today : due, 30);
+}
+
 /**
  * INV3-W4: the register dialog's own checks, run before any request (the API checks again:
  * `RegisterLendableUnitsValidator`). Returns the first problem, or null.

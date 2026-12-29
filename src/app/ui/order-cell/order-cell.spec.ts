@@ -1,4 +1,19 @@
-import { swapOrders } from './order-cell';
+import { TestBed } from '@angular/core/testing';
+import { AmsOrderCell, swapOrders } from './order-cell';
+
+describe('ams-order-cell', () => {
+  it('without its number, in a list with an order column, it still moves the row', () => {
+    const fixture = TestBed.createComponent(AmsOrderCell);
+    for (const [name, value] of Object.entries({ order: 4, index: 1, count: 3, canEdit: true, showOrder: false })) fixture.componentRef.setInput(name, value);
+    const moves: number[] = [];
+    fixture.componentInstance.moved.subscribe((by) => moves.push(by));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('4');
+    el.querySelectorAll('button').forEach((b) => b.click());
+    expect(moves).toEqual([-1, 1]);
+  });
+});
 
 describe('swapOrders', () => {
   const rows = [

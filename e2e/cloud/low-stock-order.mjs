@@ -162,7 +162,7 @@ async function admin(browser, d) {
   await orderWindow(page).getByRole('button', { name: `أمر شراء ${d.second.nameAr}` }).click();
   const opened = await poWindow(page, number).waitFor({ timeout: 20000 }).then(() => true, () => false);
   await settled(page);
-  proof.check('Admin: a link opens its order in the purchase-order window, where the draft can be completed', opened && (await poWindow(page, number).getByRole('button', { name: 'تعديل المورد والملاحظات' }).count()) === 1, number);
+  proof.check('Admin: a link opens its order in the purchase-order window, where the draft can be completed', opened && (await poWindow(page, number).getByRole('button', { name: 'تعديل البيانات' }).count()) === 1, number);
   await proof.step(s, 'an order opened from the list');
   await page.keyboard.press('Escape');
   await poWindow(page, number).waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);

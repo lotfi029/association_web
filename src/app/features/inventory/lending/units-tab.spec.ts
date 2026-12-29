@@ -138,6 +138,24 @@ describe('LendingUnitsTab', () => {
       expect(dialog()!.querySelector('[role="alert"]')!.textContent).toContain('المخزن موقوف.');
     });
 
+    it('a link from an item with variants shows their devices and says so until it is dropped; the form asks which of them', async () => {
+      const template = { ...chair, id: 'p9', code: 'CH', nameAr: 'كراسي متحركة', kind: 'Template' };
+      const { el, calls, press, dialog, words, settle } = await openScreen(LendingUnitsTab, {
+        held, query: '?tab=units&productId=p9',
+        answer: (req) => (req.url === '/api/inventory/items' ? [chair, bed, template] : req.url === '/api/inventory/uoms' ? [] : answer(req)),
+      });
+      const asked = () => calls.filter((c) => c.url === DEVICES).at(-1)!.params.get('productId');
+      expect(asked()).toBe('p9');
+      expect(words(el)).toContain('أجهزة كراسي متحركة فقط');
+      await press('تسجيل أجهزة');
+      expect(dialog()!.querySelector('select')!.value).toBe('');
+      await press('إلغاء', dialog());
+      await press('عرض كل الأصناف');
+      await settle();
+      expect(asked()).toBeNull();
+      expect(words(el)).not.toContain('كراسي متحركة فقط');
+    });
+
     it('is only for who may change devices', async () => {
       const { el } = await openScreen(LendingUnitsTab, { held: [View], answer });
       expect(el.textContent).not.toContain('تسجيل أجهزة');

@@ -48,6 +48,16 @@ import { AMS_PRINT_LETTERHEAD } from './print-letterhead';
           }
         </footer>
       }
+      @if (signers().length > 0) {
+        <footer class="print-only ams-print__signers">
+          @for (who of signers(); track who) {
+            <div class="ams-print__signer">
+              <strong>{{ who }}</strong
+              >&ngsp;<span>الاسم: ______________________</span>&ngsp;<span>التوقيع: ______________________</span>
+            </div>
+          }
+        </footer>
+      }
     </div>
   `,
   styles: `
@@ -130,10 +140,24 @@ import { AMS_PRINT_LETTERHEAD } from './print-letterhead';
       justify-content: space-between;
       gap: 16px;
     }
+    .ams-print__signers {
+      margin-top: 28px;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 24px;
+      break-inside: avoid;
+    }
+    .ams-print__signer {
+      display: grid;
+      gap: 14px;
+    }
     /* Only on paper: a display set outside this wins over .print-only and shows the lines on screen. */
     @media print {
       .ams-print .ams-print__signs {
         display: flex;
+      }
+      .ams-print .ams-print__signers {
+        display: grid;
       }
     }
   `,
@@ -144,4 +168,6 @@ export class AmsPrintPage {
   readonly subtitle = input<string>('');
   /** Signature lines under the content (e.g. `['توقيع المسؤول', 'توقيع المورد']`). */
   readonly signatures = input<readonly string[]>([]);
+  /** Who signs with the name written too: a place for «الاسم» and one for «التوقيع» under each (e.g. `['سلَّم', 'استلم']`). */
+  readonly signers = input<readonly string[]>([]);
 }

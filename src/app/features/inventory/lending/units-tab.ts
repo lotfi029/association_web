@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
@@ -9,6 +10,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
@@ -46,7 +48,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-lending-units',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsTable, DeviceRegister, DeviceWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, DeviceRegister, DeviceWindow],
   template: `
     <ams-page-frame>
       <ams-list-frame
@@ -74,6 +76,9 @@ const COLUMNS: readonly TableColumn[] = [
       >
         @if (canManage()) {
           <ams-button listCreate variant="primary" (click)="registerOpen.set(true)" data-testid="lnd-register">تسجيل أجهزة</ams-button>
+        }
+        @if (linked() && item() === linked()) {
+          <p listChosen class="one-family" data-testid="lnd-units-item-only">أجهزة {{ itemName() }} فقط <ams-opener (click)="item.set('')">عرض كل الأصناف</ams-opener></p>
         }
         <ams-table label="الأجهزة" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="open.show($event.id)">
           <ng-template amsCellTemplate="device" let-row>
@@ -140,11 +145,14 @@ export class LendingUnitsTab {
   protected readonly filtersOpen = signal(false);
   protected readonly conditionOptions = CONDITION_OPTIONS;
   protected readonly statusOptions = UNIT_STATUS_OPTIONS;
-  /** The items that are lent, the stopped ones too: they may still have devices. */
+  /** `?productId=`: the devices of one item, opened from it (association_docs#235); those of its variants too. */
+  protected readonly linked = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('productId') ?? '').asReadonly();
+  protected readonly item = signal(this.linked());
+  protected readonly itemName = computed(() => this.reference.items().get(this.item())?.nameAr ?? '—');
+  /** The items that are lent, the stopped ones and those with variants too, and the one a link named. */
   protected readonly items = computed<readonly FieldOption[]>(() =>
-    [...this.reference.items().values()].filter((i) => i.isLendable && i.kind !== 'Template').map((i) => ({ value: i.id, label: i.nameAr })),
+    [...this.reference.items().values()].filter((i) => i.isLendable || i.id === this.linked()).map((i) => ({ value: i.id, label: i.nameAr })),
   );
-  protected readonly item = signal('');
   protected readonly condition = signal('');
   protected readonly status = signal('');
   protected readonly chosen = computed(() => [this.item(), this.condition(), this.status()].filter(Boolean).length);

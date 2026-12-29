@@ -41,7 +41,8 @@ const money = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maxim
 
 async function startNew(s, tab, fill) {
   await visit(s.page, `/inventory/documents?tab=${tab}`);
-  await s.page.locator('[data-testid="document-new"]').click();
+  await s.page.locator('.ams-menu-button__btn').first().click();
+  await s.page.locator(`[data-action-id="${tab}"]`).first().click();
   const win = s.page.locator('[data-testid="document-quick-create"]');
   await win.waitFor({ timeout: 10000 });
   await fill(win);
@@ -207,7 +208,7 @@ try {
   // amend the cancelled SI → «<number>-1», and a return of the step-2 PR
   await visit(im.page, `/inventory/documents/${siId}`);
   await settle(im.page);
-  const siNumber = (await im.page.locator('.head__number').innerText()).trim();
+  const siNumber = (await im.page.locator('.ams-top__meta bdi').first().innerText()).trim();
   await act(im, 'amend');
   await im.page.waitForURL((u) => !u.pathname.endsWith(siId), { timeout: 15000 });
   await settle(im.page);

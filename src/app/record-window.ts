@@ -91,16 +91,16 @@ export function recordWindow(): RecordWindow {
         await router.navigate(['/inventory/items', id]);
         return;
       case 'document': {
-        const [{ DocumentRecordWindow }, { header }] = await Promise.all([
-          import('@features/inventory/documents/list/document-record-window'),
+        // Read first: one that is not there says so in the server's words, and no window opens.
+        const [{ DocumentWindow }] = await Promise.all([
+          import('@features/inventory/documents/window/document-window'),
           firstValueFrom(environmentInjector.get(DocumentsApiService).getById(id)),
         ]);
         if (left()) return;
-        const { instance } = show(DocumentRecordWindow, { row: header, open: true });
-        instance.open.subscribe((stays) => {
-          if (!stays) close();
-        });
+        const { instance } = show(DocumentWindow, { documentId: id });
+        instance.closed.subscribe(close);
         instance.changed.subscribe(changed);
+        instance.deleted.subscribe(close);
         return;
       }
       // Neither has a read of one record: the window takes its row from the list, and again after a save.

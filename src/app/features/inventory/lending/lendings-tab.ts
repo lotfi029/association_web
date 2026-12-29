@@ -21,11 +21,10 @@ import { enumLabel, enumOptions } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { lendingAddress } from './lending-address';
+import { LendingCreate, type LendingPreset, type LendingSaved } from './lending-create';
 import { devicesText, dueText } from './lending-now';
 import { LENDING_STATUS_OPTIONS, lendingStatusVariant } from './lending-shared';
 import { LendingWindow } from './lending-window';
-import { LendingWizard } from './lending-wizard';
-import { OpeningLoanDialog } from './opening-loan-dialog';
 
 const URL = '/api/inventory/lendings';
 
@@ -53,13 +52,12 @@ const COLUMNS: readonly TableColumn[] = [
 /**
  * «الإعارات» (association_docs#243): every loan, opening on those still with the families. `GET /api/inventory/lendings` (`Inventory.Lending.View`)
  * filters, counts and pages. A row opens the loan's window (`?open=<id>`, its tab `?at=`), which is also its page. `?new=1` opens «إعارة جديدة» once
- * (the page's own menu asks for it so), and «قرض قائم» is beside it.
+ * (the page's own menu asks for it so), with `?familyId=&memberId=` for a family.
  */
 @Component({
   selector: 'app-lending-lendings',
   imports: [
-    AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, LendingWindow, LendingWizard,
-    OpeningLoanDialog,
+    AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, LendingCreate, LendingWindow,
   ],
   template: `
     <ams-page-frame>
@@ -86,9 +84,6 @@ const COLUMNS: readonly TableColumn[] = [
         (retried)="reload()"
         (fitRows)="paging.fitTo($event)"
       >
-        @if (canManage()) {
-          <ams-button listActions (click)="openingOpen.set(true)" data-testid="lnd-opening-new">قرض قائم</ams-button>
-        }
         @if (familyId()) {
           <p listChosen class="one-family" data-testid="lnd-family-only">إعارات {{ rows()[0]?.familyNameAr ?? 'أسرة واحدة' }} فقط <ams-opener (click)="familyId.set('')">عرض كل الأسر</ams-opener></p>
         }
@@ -126,9 +121,8 @@ const COLUMNS: readonly TableColumn[] = [
         }
       </div>
     </ams-dialog>
-    <app-lending-window [lendingId]="open.id()" [tab]="open.tab()" (tabChange)="open.moveTo($event)" (closed)="open.close()" (changed)="reload()" />
-    <app-lending-wizard [(open)]="wizardOpen" (created)="onCreated($event)" />
-    <app-opening-loan-dialog [(open)]="openingOpen" (created)="onCreated($event)" />
+    <app-lending-window [lendingId]="open.id()" [tab]="open.tab()" [refusal]="refusal()" (tabChange)="open.moveTo($event)" (closed)="open.close()" (changed)="saved.set(null); reload()" />
+    <app-lending-create [(open)]="wizardOpen" [preset]="preset" (created)="onCreated($event)" />
   `,
   styleUrl: './lending-list.scss',
 })
@@ -224,22 +218,29 @@ export class LendingLendingsTab {
     return key === 'lentOn' && row.status !== 'Draft' ? formatDateOnly(row.lentOn) : '—';
   };
 
-  // ─── «إعارة جديدة» and «قرض قائم» ────────────────────────────────────────────────────────────
+  // ─── «إعارة جديدة» ────────────────────────────────────────────────────────────
   protected readonly wizardOpen = signal(false);
-  protected readonly openingOpen = signal(false);
-  protected onCreated(id: string): void {
-    this.wizardOpen.set(false);
+  /** The family a link opens it for (`?new=1&familyId=&memberId=`); read before the address drops them. */
+  protected readonly preset: LendingPreset;
+  /** The loan made last; why it was not handed over is said in its own window. */
+  protected readonly saved = signal<LendingSaved | null>(null);
+  protected readonly refusal = computed(() => (this.saved()?.id === this.open.id() ? (this.saved()?.refusal ?? null) : null));
+  protected onCreated(saved: LendingSaved): void {
+    this.saved.set(saved);
     this.reload();
-    this.open.show(id);
+    this.open.show(saved.id);
   }
 
   constructor() {
+    const asked = inject(ActivatedRoute).snapshot.queryParamMap;
+    this.preset = { familyId: asked.get('familyId'), memberId: asked.get('memberId') };
     // It opens once the person's warehouses are in: the form picks its warehouse as it opens.
     this.scope.ensureWarehouseScopeLoaded();
     openOnNewParam(
       () => this.canManage() && this.scope.warehouseScopeSettled(),
       () => this.scope.warehouseScopeSettled(),
       () => this.wizardOpen.set(true),
+      ['familyId', 'memberId'],
     );
   }
 }

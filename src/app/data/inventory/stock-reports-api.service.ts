@@ -39,6 +39,8 @@ export class StockReportsApiService {
 
   lowStock(query: {
     readonly warehouseId?: string;
+    /** Only these items (≤ 200; a template's id takes in its variants). */
+    readonly itemIds?: readonly string[];
     readonly page?: number;
     readonly pageSize?: number;
   }) {

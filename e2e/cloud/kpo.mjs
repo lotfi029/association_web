@@ -1,10 +1,11 @@
 // Linux cloud container only. association_docs#97 live proof: «أوامر الشراء» in the kitchen, one window per order.
-// - KitchenManager, desktop: the three ready lists; a new order by hand with two items, «إنشاء وبدء التنفيذ»; its window
+// - KitchenManager, desktop: the three ready lists; a new order by hand with two items, «تأكيد الأمر»; its window
 //   opens on the rows to receive; more than ordered is refused in words with no call; a partial receipt leaves the rest
 //   open; «إغلاق بما استُلم» asks for a reason in a second side window. A draft is started from its row, then cancelled
 //   with a reason.
 // - Cook, phone: no «أمر شراء جديد», no start on a draft typed by hand; «استلام» on the row, then in the rows.
-// - Admin, the inventory's page: its eight columns, and «بدء التنفيذ» still asks in a centred window.
+// - InventoryManager, the inventory's page (association_docs#241): the three ready lists; the search; an order past its date in red;
+//   «تأكيد الأمر» from the row; «استلام» opens the receipt of what is left; cancelled with a reason in a side window.
 //   Every step: no failed call, no GUID, no foreign date, no Latin UI text; axe 0 serious on the list, the form and the
 //   window; the 390/768/1100/1440 sweep of the list and the window.
 // Data: KPROOF-KPO items (new each run), four purchase orders of the first kitchen warehouse, left as they end (BR-007).
@@ -104,7 +105,7 @@ async function manager(browser, d) {
   await top(page).getByLabel('ملاحظات').fill(NOTES);
   await proof.axe(s, 'the new order');
   await shot(page, 'new-order');
-  await sends(page, 'POST', ORDERS, () => button(top(page), 'إنشاء وبدء التنفيذ').click());
+  await sends(page, 'POST', ORDERS, () => button(top(page), 'تأكيد الأمر').click());
   await receiving(page, d.rice).waitFor({ timeout: 15000 });
   await settle(page);
   const id = new URL(page.url()).searchParams.get('open');
@@ -150,7 +151,7 @@ async function manager(browser, d) {
   await settle(page);
 
   // A draft started from its row, then cancelled.
-  await sends(page, 'PUT', `${ORDERS}/${draft.id}/send`, () => button(rowOf(page, draft), 'بدء التنفيذ').click());
+  await sends(page, 'PUT', `${ORDERS}/${draft.id}/send`, () => button(rowOf(page, draft), 'تأكيد الأمر').click());
   proof.check('manager: started from the row, whose next button is now «استلام»', (await windows(page).count()) === 0 && (await button(rowOf(page, draft), 'استلام').count()) === 1);
   await rowOf(page, draft).click();
   await button(windows(page).first(), 'إلغاء الأمر').click();
@@ -169,7 +170,7 @@ async function cook(browser, d) {
   const from = s.net.length;
   await visit(page, KITCHEN);
   proof.check('cook: no «أمر شراء جديد»', (await button(page, 'أمر شراء جديد').count()) === 0);
-  proof.check('cook: a draft typed by hand has no button', (await rowOf(page, draft).count()) === 1 && (await rowOf(page, draft).getByRole('button', { name: 'بدء التنفيذ' }).count()) === 0);
+  proof.check('cook: a draft typed by hand has no button', (await rowOf(page, draft).count()) === 1 && (await rowOf(page, draft).getByRole('button', { name: 'تأكيد الأمر' }).count()) === 0);
   await shot(page, 'cook-list');
   await button(rowOf(page, started), 'استلام').click();
   const row = receiving(page, d.rice);
@@ -187,21 +188,48 @@ async function cook(browser, d) {
 }
 
 // ─── the inventory's own page ───────────────────────────────────────────────────────────────────────────────────────
-async function inventory(browser) {
-  const s = await login(browser, 'Admin');
+async function inventory(browser, d) {
+  const kitchen = (await must('Admin', 'GET', '/api/kitchen/warehouses')).map((w) => w.warehouseId);
+  const store = list(await must('Admin', 'GET', '/api/inventory/warehouses')).find((w) => w.isActive && !kitchen.includes(w.id));
+  const vendor = list(await must('Admin', 'GET', '/api/suppliers/lookup?type=Vendor'))[0];
+  if (!store || !vendor) return log('inventory: no main warehouse outside the kitchen, or no vendor, so its page is not walked');
+  const { id } = await must('Admin', 'POST', ORDERS, { warehouseId: store.id, supplierId: vendor.id, notes: NOTES, requestedDeliveryDate: '2026-01-05' });
+  await must('Admin', 'POST', `${ORDERS}/${id}/lines`, { productId: d.rice.id, quantity: 4, notes: null, uomId: null });
+  const draft = await read(id);
+  const s = await login(browser, 'InventoryManager');
   const { page } = s;
   const from = s.net.length;
   await visit(page, '/inventory/purchase-orders');
-  const heads = (await page.locator('thead th').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
-  proof.check('inventory: its eight columns', heads.join('|') === 'الرقم|المخزن|للمطبخ|المورد|المصدر|المستلم / المطلوب|التاريخ|الحالة', heads.join('|'));
-  const draft = list(await must('Admin', 'GET', `${ORDERS}?kind=All&status=Draft`)).find((o) => !o.toKitchen && o.lineCount > 0);
-  if (draft) {
-    await visit(page, `/inventory/purchase-orders?open=${draft.id}`);
-    await page.getByTestId('po-finance-approve').locator('button').first().click();
-    await settle(page);
-    proof.check('inventory: «بدء التنفيذ» still asks in a centred window', (await page.locator('.ams-dialog').count()) === 1);
-    await page.keyboard.press('Escape');
-  } else log('inventory: no draft with items outside the kitchen, so the start is not opened (purchase-order-drawer.inventory.spec.ts covers it)');
+  const lists = await page.locator('.ams-list__pick').allInnerTexts();
+  proof.check('inventory: opens on «تنتظر الاستلام», with «مسودات» and «الكل»', lists.map((t) => t.replace(/[\d\s—]+$/, '')).join('|') === 'تنتظر الاستلام|مسودات|الكل', lists.join('|'));
+  await page.getByTestId('orders-search').fill(draft.number);
+  await settle(page, 800);
+  proof.check('inventory: a draft does not wait for receipt', (await rowOf(page, draft).count()) === 0);
+  await page.getByTestId('ready-drafts').click();
+  await settle(page);
+  proof.check('inventory: the search finds it among the drafts, and a draft is not late', (await page.locator('[data-row-id]').count()) === 1 && (await rowOf(page, draft).locator('.is-late').count()) === 0);
+  await sends(page, 'PUT', `${ORDERS}/${id}/send`, () => button(rowOf(page, draft), 'تأكيد الأمر').click());
+  proof.check('inventory: confirmed from the row, with no window', (await read(id)).status === 'InProgress' && (await windows(page).count()) === 0);
+  await page.getByTestId('ready-waiting').click();
+  await settle(page);
+  proof.check('inventory: it waits for receipt, and its date is red', (await rowOf(page, draft).locator('.is-late').count()) === 1);
+  await proof.axe(s, 'the inventory list');
+  await proof.sweep(s, 'kpo-inventory-list', { table: true });
+  await shot(page, 'inventory-list');
+  await button(rowOf(page, draft), 'استلام').click();
+  await page.waitForURL((u) => u.pathname === '/inventory/documents/new' && u.searchParams.get('purchaseOrderId') === id, { timeout: 15000 });
+  await settle(page);
+  proof.check('inventory: «استلام» opens the receipt of the order', page.url().includes('type=PurchaseReceipt'), page.url());
+
+  await visit(page, `/inventory/purchase-orders?open=${id}`);
+  proof.check('inventory: its window says the day has passed', (await windows(page).first().getByTestId('po-late').count()) === 1);
+  await proof.axe(s, 'the inventory order window');
+  await button(windows(page).first(), 'إلغاء الأمر').click();
+  await top(page).locator('textarea').waitFor();
+  proof.check('inventory: the reason is asked at the side', (await windows(page).count()) === 2 && (await page.locator('.ams-reason-dialog').count()) === 0);
+  await top(page).locator('textarea').fill(`${NOTES} تجربة`);
+  await sends(page, 'PUT', `${ORDERS}/${id}/cancel`, () => button(top(page), 'إلغاء الأمر').click());
+  proof.check('inventory: cancelled with a reason', (await read(id)).status === 'Cancelled');
   await clean(s, 'inventory: its page', from);
   await s.context.close();
 }
@@ -211,7 +239,7 @@ try {
   const d = await seed();
   await manager(browser, d);
   await cook(browser, d);
-  await inventory(browser);
+  await inventory(browser, d);
 } catch (error) {
   proof.fail(`stopped: ${error.stack ?? error}`);
 } finally {

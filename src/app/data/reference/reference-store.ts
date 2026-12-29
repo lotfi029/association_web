@@ -270,6 +270,8 @@ export interface NameIds {
   readonly suppliers: readonly string[];
   readonly beneficiaries: readonly string[];
   readonly employees: readonly string[];
+  /** Units of measure, for a caller that prints quantities. */
+  readonly units?: readonly string[];
 }
 
 /** The permissions `GET /api/suppliers/lookup` accepts (`SupplierEndpoints.cs`, `RequireAnyPermission`). */
@@ -624,7 +626,7 @@ export class ReferenceStore {
    * showed). Rejects when a lookup fails; an id the server does not know, or this user has no source for, is no failure. */
   async loadNames(ids: NameIds): Promise<void> {
     const has = (permission: string) => this.permissions.has(permission);
-    const load: { readonly [K in keyof NameIds]: (wanted: readonly string[]) => Promise<void> | undefined } = {
+    const load: { readonly [K in keyof NameIds]-?: (wanted: readonly string[]) => Promise<void> | undefined } = {
       items: (wanted) => (has(InventoryPermissions.Products.View) ? this.loadItems(wanted) : this.kitchenProductsBatch.arrive(wanted)),
       warehouses: (wanted) =>
         has(InventoryPermissions.Warehouses.View) ? this.warehousesWholeCache.arrive() : this.kitchenWarehousesBatch.arrive(wanted),
@@ -638,11 +640,12 @@ export class ReferenceStore {
         if (has(InventoryPermissions.Warehouses.View)) return this.inventoryEmployeeNamesBatch.arrive(wanted);
         return has(KitchenPermissions.Production.View) ? this.kitchenEmployeeNamesBatch.arrive(wanted) : undefined;
       },
+      units: () => this.unitsCache.arrive(),
     };
     const kinds = Object.keys(load) as (keyof NameIds)[];
     await Promise.all(
       kinds.map((kind) => {
-        const wanted = ids[kind].filter(Boolean);
+        const wanted = (ids[kind] ?? []).filter(Boolean);
         return wanted.length > 0 ? load[kind](wanted) : undefined;
       }),
     );

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, effect, input, inject, model, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import type { UnitOfMeasureSummary } from '@data/inventory/models/item.model';
@@ -7,6 +7,7 @@ import { UomsApiService } from '@data/inventory/uoms-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField } from '@ui/field/field';
+import { checkedOf } from '@util/dom';
 import { ToastBus } from '@util/toast-bus';
 
 /** INV3-W3: the one unit form (`/api/inventory/uoms`). «وحدة جديدة» on the units tab and «+ وحدة جديدة» in the item
@@ -21,50 +22,25 @@ import { ToastBus } from '@util/toast-bus';
       [title]="unit() ? 'تعديل الوحدة' : 'وحدة قياس جديدة'"
       [startDetailed]="!!unit()"
       [busy]="saving()"
-      [dirty]="dirty()"
+      [dirty]="typed()"
       testId="unit-create-dialog"
       (saved)="save()"
     >
-      <div class="unit-form">
-        <ams-field label="الاسم بالعربية" [value]="nameAr()" (valueChange)="nameAr.set($any($event) ?? '')" />
-        <label class="unit-form__check">
-          <input type="checkbox" [checked]="allowsFractions()" (change)="allowsFractions.set($any($event.target).checked)" />
+      <div class="form">
+        <ams-field label="الاسم بالعربية" [value]="nameAr()" (valueChange)="nameAr.set($event ?? '')" />
+        <label class="check">
+          <input type="checkbox" [checked]="allowsFractions()" (change)="allowsFractions.set(checkedOf($event))" />
           تسمح بالكسور
         </label>
-        <p class="unit-form__hint">تحدد الوحدة هل تُقبل الكسور في كميات الصنف.</p>
-        @if (error(); as msg) {
-          <p class="unit-form__error" role="alert">{{ msg }}</p>
-        }
+        <p class="note">تحدد الوحدة هل تُقبل الكسور في كميات الصنف.</p>
       </div>
-      <div qcDetails>
-        <ams-field label="الرمز (اختياري)" [value]="symbol()" (valueChange)="symbol.set($any($event) ?? '')" />
-      </div>
+      @if (error(); as msg) {
+        <p class="refusal" role="alert">{{ msg }}</p>
+      }
+      <ams-field qcDetails label="الرمز" [optional]="true" [value]="symbol()" (valueChange)="symbol.set($event ?? '')" />
     </ams-quick-create>
   `,
-  styles: `
-    .unit-form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--s3);
-    }
-    .unit-form__check {
-      display: flex;
-      align-items: center;
-      gap: var(--s2);
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .unit-form__hint {
-      margin: 0;
-      font-size: 12px;
-      color: var(--text-3);
-    }
-    .unit-form__error {
-      margin: 0;
-      font-size: 13px;
-      color: var(--danger);
-    }
-  `,
+  styleUrl: '../../settings/_section.scss',
 })
 export class UomCreateDialog {
   private readonly api = inject(UomsApiService);
@@ -80,9 +56,14 @@ export class UomCreateDialog {
   protected readonly nameAr = signal('');
   protected readonly symbol = signal('');
   protected readonly allowsFractions = signal(false);
-  protected readonly saving = signal(false);
+  readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly dirty = (): boolean => !!this.nameAr().trim() || !!this.symbol().trim() || this.allowsFractions();
+  protected readonly checkedOf = checkedOf;
+  /** Something differs from the unit as it is saved, or from an empty form. */
+  readonly typed = computed(() => {
+    const u = this.unit();
+    return this.nameAr() !== (u?.nameAr ?? '') || this.symbol() !== (u?.symbol ?? '') || this.allowsFractions() !== (u?.allowsFractions ?? false);
+  });
 
   constructor() {
     // A fresh form on every opening.

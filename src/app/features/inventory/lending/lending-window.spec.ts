@@ -99,14 +99,14 @@ describe('a loan', () => {
   const steps = async (status: 'Draft' | 'Active' | 'PartiallyReturned' | 'Returned' | 'Cancelled', held: readonly string[]): Promise<string[]> => {
     TestBed.resetTestingModule();
     const { el, words } = await openScreen(LendingPage, { path: PAGE, held, answer: answering(detail(loan(1, { status }))) });
-    const all = ['التسليم', 'استلام مرتجع', 'تعديل المدة', 'طباعة الإقرار', 'إلغاء المسودة'];
+    const all = ['تسليم', 'إرجاع', 'تمديد', 'طباعة الإقرار', 'إلغاء المسودة'];
     return [...el.querySelectorAll('button')].map(words).filter((name) => all.includes(name));
   };
 
   it('offers what its state allows, to who may do it', async () => {
-    expect(await steps('Draft', [View, Manage])).toEqual(['التسليم', 'طباعة الإقرار', 'إلغاء المسودة']);
-    expect(await steps('Active', [View, Manage])).toEqual(['استلام مرتجع', 'تعديل المدة', 'طباعة الإقرار']);
-    expect(await steps('PartiallyReturned', [View, Manage])).toEqual(['استلام مرتجع', 'تعديل المدة', 'طباعة الإقرار']);
+    expect(await steps('Draft', [View, Manage])).toEqual(['تسليم', 'طباعة الإقرار', 'إلغاء المسودة']);
+    expect(await steps('Active', [View, Manage])).toEqual(['إرجاع', 'تمديد', 'طباعة الإقرار']);
+    expect(await steps('PartiallyReturned', [View, Manage])).toEqual(['إرجاع', 'تمديد', 'طباعة الإقرار']);
     expect(await steps('Returned', [View, Manage])).toEqual(['طباعة الإقرار']);
     expect(await steps('Cancelled', [View, Manage])).toEqual([]);
     expect(await steps('Active', [View])).toEqual(['طباعة الإقرار']);
@@ -116,12 +116,9 @@ describe('a loan', () => {
     const DRAFT = loan(1, { status: 'Draft', isOverdue: false });
     const withPledge = async (handOver: unknown) => {
       const screen = await openScreen(LendingPage, { path: PAGE, answer: (req) => (req.method === 'POST' ? { id: 'a1' } : req.method === 'PUT' ? handOver : answering(detail(DRAFT))(req)) });
-      await screen.press('التسليم');
-      const input = screen.dialog()!.querySelector<HTMLInputElement>('input[type="file"]')!;
-      Object.defineProperty(input, 'files', { value: [new File(['%PDF'], 'pledge.pdf', { type: 'application/pdf' })] });
-      input.dispatchEvent(new Event('change'));
-      await screen.settle();
-      await screen.press('حفظ', screen.dialog());
+      await screen.press('تسليم');
+      await screen.attach('pledge.pdf');
+      await screen.press('تسليم', screen.dialog());
       return screen;
     };
 

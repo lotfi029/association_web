@@ -34,7 +34,7 @@ export function orderProviders(held: readonly string[]) {
     {
       provide: ReferenceStore,
       useValue: {
-        warehouses: names(), suppliers: names([['s1', { nameAr: 'مورد الحبوب' }]]), items: names(), activeItems: names(),
+        warehouses: names(), suppliers: names([['s1', { nameAr: 'مورد الحبوب' }]]), items: names([['i1', { nameAr: 'زيت' }]]), activeItems: names(),
         units: names([['kg', { nameAr: 'كجم', allowsFractions: true }]]),
         searchSuppliers: () => Promise.resolve([{ id: 's1', nameAr: 'مورد الحبوب', supplierType: 'Vendor', isActive: true }]),
         resolveSuppliers: () => undefined, resolveItems: () => undefined,
@@ -50,11 +50,11 @@ export interface OrderWindow {
   settle(): Promise<void>;
 }
 
-/** The order's window on one side, its order read. `order: null` opens it for a new order. */
+/** The order's window on one side, its order read. */
 export async function openOrderWindow(options: {
   readonly side: 'kitchen' | 'inventory';
   readonly held: readonly string[];
-  readonly order: ReturnType<typeof order> | null;
+  readonly order: ReturnType<typeof order>;
   readonly stores?: readonly { readonly id: string; readonly nameAr: string }[];
 }): Promise<OrderWindow> {
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
@@ -64,7 +64,7 @@ export async function openOrderWindow(options: {
   const fixture = TestBed.createComponent(PurchaseOrderDrawer);
   fixture.componentRef.setInput('side', options.side);
   fixture.componentRef.setInput('storeOptions', options.stores ?? []);
-  fixture.componentRef.setInput('poId', options.order ? ORDER_ID : null);
+  fixture.componentRef.setInput('poId', ORDER_ID);
   fixture.componentRef.setInput('open', true);
   const http = TestBed.inject(HttpTestingController);
   const settle = async (): Promise<void> => {
@@ -73,7 +73,7 @@ export async function openOrderWindow(options: {
     fixture.detectChanges();
   };
   fixture.detectChanges();
-  if (options.order) http.expectOne(ORDER_URL).flush(options.order);
+  http.expectOne(ORDER_URL).flush(options.order);
   await settle();
   return { fixture, http, settle };
 }

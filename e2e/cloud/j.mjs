@@ -97,7 +97,7 @@ for (const role of ROLES) {
   const row = page.locator('ams-paged-table tbody tr').first();
   if (await row.count()) {
     await row.click();
-    const win = page.locator('[data-testid="doc-record-window"]');
+    const win = page.locator('[data-testid="document-window"]');
     await win.waitFor({ timeout: 5000 }).catch(() => fail('documents: no record window'));
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);

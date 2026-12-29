@@ -212,8 +212,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'docs',
         label: 'المستندات',
         title: 'المستندات',
-        // FIX-V1: a V3 document is submitted («إرسال», J), never «اعتماد» - the status words are Draft → Submitted → Cancelled.
-        subtitle: 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← مُرسل ← ملغى.',
+        subtitle: 'استلام وصرف وتحويل وتسوية ورصيد أول المدة. ابدأ بما ينتظر إجراء.',
         icon: 'list',
         path: '/inventory/documents',
         tabParam: 'tab',
@@ -361,9 +360,11 @@ export const IA_GROUPS: readonly IaGroup[] = [
         title: 'إعدادات المخزون',
         icon: 'settings',
         path: '/inventory/setup',
+        ownsPaths: ['/inventory/warehouses'],
         tabParam: 'tab',
+        layout: 'side',
         tabs: [
-          tab('warehouses', 'المخازن وأمناؤها', ['Inventory.Warehouses.View'], null),
+          tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null),
           tab('categories', 'الفئات', ['Inventory.Warehouses.View'], null),
           tab('groups', 'الأقسام', ['Inventory.Categories.View'], null),
           tab('attributes', 'السمات', ['Inventory.ItemAttributes.View', 'Inventory.Products.View'], null),

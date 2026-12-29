@@ -483,7 +483,8 @@ try {
       await row.locator('select').waitFor({ timeout: 15000 });
       await settle(set.page);
       await row.locator('select').selectOption(id);
-      await row.getByRole('button', { name: 'حفظ' }).click();
+      // association_docs#247: the inventory's settings are saved a card at a time, the finance ones a row at a time.
+      await (key === WH_KEY ? set.page.getByRole('button', { name: 'حفظ إعدادات المخزون' }) : row.getByRole('button', { name: 'حفظ' })).click();
       await settle(set.page);
       await visit(set.page, path);
       await row.locator('select').waitFor({ timeout: 15000 });
@@ -882,7 +883,7 @@ try {
       await must('Admin', 'PUT', PROOF_KEY, { value: wasProof });
     }
     const dr = await login(browser, 'Admin');
-    await visit(dr.page, `/inventory/documents/${draftId}`);
+    await visit(dr.page, `/inventory/documents/${draftId}?edit=1`);
     await dr.page.getByTestId('doc-need-locked').waitFor({ timeout: 15000 });
     await settle(dr.page);
     proof.check('Draft issue from a need: no add, remove, item or unit choice',

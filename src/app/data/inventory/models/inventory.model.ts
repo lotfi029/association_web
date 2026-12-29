@@ -41,8 +41,7 @@ export interface WarehouseCategoryInput {
 }
 
 /** `InventorySettingItem` — `value` is always a plain string on the wire regardless of the
- * setting's logical type (bool/number/enum/warehouse-id); `category` is always `"Inventory"` for
- * every one of the 7 rows. */
+ * setting's logical type (bool/number/warehouse-id); `category` is `Inventory`, `Lending` or `Kitchen`. */
 export interface InventorySettingItem {
   readonly key: string;
   readonly value: string;
@@ -50,18 +49,18 @@ export interface InventorySettingItem {
   readonly description: string | null;
 }
 
-/** The keys verbatim from `Inventory.Domain/SettingKeys.cs` (BS-W1: `NeedPeriodAnchor` removed with BS-A1; RVF-LOW (A7):
- * `DefaultWarehouseId` and `TransactionRetentionYears` are read by nothing - the API no longer lists them; INV3-W3:
- * `ExpiryWarningDays` - V3 has no expiry, `SettingKeys.Unused`). */
+/** The keys the API lists and changes, verbatim from `Inventory.Domain/SettingKeys.cs`. Its `Unused` ones (the approval threshold of
+ * an adjustment among them) answer 404. */
 export const INVENTORY_SETTING_KEYS = {
   /** The warehouse every need starts with (a warehouse id or `(none)`). */
   DefaultWarehouseId: 'Inventory.DefaultWarehouseId',
   RequireDistributionProof: 'Inventory.RequireDistributionProof',
-  AdjustmentApprovalThreshold: 'Inventory.AdjustmentApprovalThreshold',
   LowStockCheckIntervalMinutes: 'Inventory.LowStockCheckIntervalMinutes',
-  /** KXW-4 (FR-017, C11): an extra needs approval above this value (EGP, ≥ 0) … */
-  KitchenExtraApprovalLimit: 'Kitchen.ExtraApprovalLimit',
-  /** … or above this percent (0–100) of the order's planned material cost. */
-  KitchenExtraApprovalPercent: 'Kitchen.ExtraApprovalPercent',
+  LendingDefaultPeriodDays: 'Lending.DefaultPeriodDays',
+  LendingDueSoonDays: 'Lending.DueSoonDays',
+  LendingOpenFollowUpDays: 'Lending.OpenFollowUpDays',
+  LendingPledgeRequired: 'Lending.PledgeRequired',
+  /** What a meal should cost (EGP), or `(none)`: the kitchen's home and its summary compare with it. */
+  KitchenMealCostTarget: 'Kitchen.MealCostTarget',
 } as const;
 

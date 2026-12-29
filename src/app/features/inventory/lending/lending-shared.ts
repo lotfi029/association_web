@@ -54,6 +54,14 @@ export function dueBadge(
     : { label: 'في الموعد', variant: 'success' };
 }
 
+/** The warehouses this person may lend from and take back into: active, not the kitchen's, and one they work in. */
+export function lendingWarehouses(scope: ScopeStore): readonly FieldOption[] {
+  return scope
+    .warehouseScope()
+    .warehouses.filter((w) => w.isActive && !w.isKitchenStore && scope.canOperateWarehouse(w.id))
+    .map((w) => ({ value: w.id, label: w.nameAr }));
+}
+
 export const CONDITION_OPTIONS: readonly FieldOption[] = enumOptions('unitCondition');
 export const UNIT_STATUS_OPTIONS: readonly FieldOption[] = enumOptions('unitStatus').filter(
   (o) => o.value !== 'Voided',
@@ -71,16 +79,11 @@ export function warehouseNames(): (id: string) => string {
   return (id) => scope.warehouseScope().warehouses.find((w) => w.id === id)?.nameAr ?? reference.warehouses().get(id)?.nameAr ?? '—';
 }
 
-/** The warehouses a person works in, to choose from: active, and of the main stock. Call it in an injection context. */
+/** `lendingWarehouses`, read when they are in. Call it in an injection context. */
 export function ownWarehouses(): Signal<readonly FieldOption[]> {
   const scope = inject(ScopeStore);
   scope.ensureWarehouseScopeLoaded();
-  return computed(() =>
-    scope
-      .warehouseScope()
-      .warehouses.filter((w) => w.isActive && !w.isKitchenStore && scope.canOperateWarehouse(w.id))
-      .map((w) => ({ value: w.id, label: w.nameAr })),
-  );
+  return computed(() => lendingWarehouses(scope));
 }
 
 /** The warehouse a form starts on: the one the page shows when it is one of `options`, else the first. */

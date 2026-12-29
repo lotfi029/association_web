@@ -1,0 +1,148 @@
+// The parts of an item's window and page (association_docs#235). Tokens only.
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s5);
+  min-width: 0;
+}
+
+section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+}
+
+.section-h {
+  margin: 0;
+  color: var(--heading);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-btn);
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+}
+
+.note--warning {
+  border-color: var(--warning-bd);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.low {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s5);
+  margin: 0;
+}
+
+.refusal {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+// ─── the forms of «البيانات» ─────────────────────────────────────────────────────────────────────────────────────────────
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--s3);
+  align-items: start;
+
+  // A button beside the fields stands on the line of their boxes.
+  > .actions {
+    align-self: end;
+  }
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.values {
+  display: grid;
+  // A long name of an attribute goes on to a second line: it never pushes its value out.
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+  margin: 0;
+
+  dt {
+    color: var(--text-3);
+    overflow-wrap: anywhere;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    min-height: var(--ctl-h-touch);
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+// ─── the counts that open their lists ────────────────────────────────────────────────────────────────────────────────────
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ctl-h-touch);
+    color: var(--accent-fg);
+  }
+}

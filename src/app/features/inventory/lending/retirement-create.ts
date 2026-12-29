@@ -16,7 +16,6 @@ import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { isolate } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import { pageThrough } from '@util/page-through';
 import { safeRxResource } from '@util/safe-resource';
@@ -138,8 +137,8 @@ export class RetirementCreate {
     (this.devices.value() ?? []).map((u) => ({
       value: u.id,
       label: u.productNameAr,
-      // The number first: at the start of the line it is never broken in two.
-      note: `${isolate(u.unitNumber)} · ${enumLabel('unitCondition', u.condition)}`,
+      codes: u.serialNumber ? [u.unitNumber, u.serialNumber] : [u.unitNumber],
+      note: enumLabel('unitCondition', u.condition),
       mark: u.status === 'UnderMaintenance' ? enumLabel('unitStatus', u.status) : undefined,
     })),
   );

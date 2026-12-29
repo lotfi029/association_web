@@ -66,6 +66,13 @@ export const OTHER_PAGES = [
     ['status', '', '[data-testid="family-status-open"] button'],
     ['member-new', '/members', '[data-testid="member-add"] button'],
   ].map(([id, at, ...press]) => ({ id: `family-${id}`, path: `/beneficiaries/${guid('family', 0)}${at}`, record: true, states: ['nothing'], press })),
+  // The steps of a loan (association_docs#244), from the row of a loan that is out, and the other half of «إعارة جديدة».
+  ...['return', 'period'].map((step) => ({ id: `lending-${step}`, path: '/inventory/lending?tab=dash', states: ['normal', 'much'], press: `[data-testid="lnd-now-${step}"] button` })),
+  { id: 'lending-new-more', path: '/inventory/lending?tab=lendings&new=1', becomes: '/inventory/lending?tab=lendings', states: ['normal', 'much'], press: '[data-testid="quick-more"] button' },
+  {
+    id: 'lending-old', path: '/inventory/lending?tab=lendings&new=1', becomes: '/inventory/lending?tab=lendings', states: ['normal', 'much'],
+    press: ['[data-segment="old"]', '[data-testid="quick-more"] button', '[data-testid="dialog-save"] button'],
+  },
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

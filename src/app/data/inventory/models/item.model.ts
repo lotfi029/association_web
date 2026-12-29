@@ -7,8 +7,9 @@
 export type { ItemGroupSummary, ItemSummary, UnitOfMeasureSummary } from '@data/reference/models/master-data.model';
 import type { ItemSummary } from '@data/reference/models/master-data.model';
 
-/** `kind` filter of `GET /items`: one kind, or `Stock` = every item a document line can hold (ITEM-ATTR: all kinds). */
-export type ItemKindFilter = 'Plain' | 'Template' | 'Variant' | 'Stock';
+/** `kind` filter of `GET /items`: one kind, `Stock` = every item a document line can hold (ITEM-ATTR: all kinds), or `Main` =
+ * one row per item, a template standing for its variants (association_docs#235). */
+export type ItemKindFilter = 'Plain' | 'Template' | 'Variant' | 'Stock' | 'Main';
 
 export interface ItemListQuery {
   readonly search?: string;
@@ -18,6 +19,10 @@ export interface ItemListQuery {
   readonly lendable?: boolean;
   readonly includeInactive?: boolean;
   readonly includeSubgroups?: boolean;
+  /** Only the active, or only the stopped ones, whatever `includeInactive` says. */
+  readonly active?: boolean;
+  /** Under «حد الطلب» in at least one warehouse, itself or a variant (`Stock.View` or `Reports.View`, else 403). */
+  readonly belowMinimum?: boolean;
   /** 0-based on the wire (`OptionalPaging`); none = the whole list. */
   readonly page?: number;
   readonly pageSize?: number;

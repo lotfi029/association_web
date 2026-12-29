@@ -55,7 +55,7 @@ export class DeviceRegister {
   private readonly scope = inject(ScopeStore);
 
   readonly open = model(false);
-  /** The item the list is narrowed to: the form starts on it. */
+  /** The item the list is narrowed to: the form starts on it, unless it is one that takes no devices of its own (it has variants, or is stopped). */
   readonly item = input('');
   readonly registered = output<void>();
 
@@ -76,7 +76,7 @@ export class DeviceRegister {
     effect(() => {
       if (!this.open()) return;
       untracked(() => {
-        this.typed.set({ ...EMPTY, productId: this.item(), warehouseId: firstWarehouse(this.warehouses(), this.scope.selectedWarehouseId()) });
+        this.typed.set({ ...EMPTY, productId: this.items().some((i) => i.value === this.item()) ? this.item() : '', warehouseId: firstWarehouse(this.warehouses(), this.scope.selectedWarehouseId()) });
         this.error.set(null);
       });
     });

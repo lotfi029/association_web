@@ -1,5 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { PermissionService } from '@core/permissions/permission.service';
+import { InventoryPermissions } from '@core/permissions/permissions';
 import { money, number as formatNumber } from '@core/format/format';
 import { PagingQuery } from '@core/paging/paging-query';
 import { LendingApiService } from '@data/inventory/lending-api.service';
@@ -11,12 +13,11 @@ import type {
   ProductLendingHistoryRow,
 } from '@data/inventory/models/lending.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
-import { TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { formatDateOnly, formatInstantCairo } from '@util/date';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
@@ -67,16 +68,16 @@ const COLUMNS: Record<Sub, readonly TableColumn[]> = {
 };
 
 /**
- * INV3-W4: «العُهدة» on the item page (`/items/{id}/lending/*`, Lending.View) - the lending item page of API P4 step 7:
+ * INV3-W4: «العهدة» of an item (`/items/{id}/lending/*`, Lending.View) - the lending item page of API P4 step 7:
  * KPIs, donors and retirements (overview), then the units, the loans, the loan history and the unit events, each paged
  * 0-based with `X-Total-Count`. A row opens the unit or the loan on «الإعارة والتكهين». Names come from the reference
  * store, never ids (R1).
  */
 @Component({
   selector: 'app-item-lending',
-  imports: [RouterLink, AmsCard, AmsEmpty, AmsKpiRow, AmsPagedTable, AmsSegmented],
+  imports: [RouterLink, AmsCellTemplateDirective, AmsKpiRow, AmsLoadError, AmsLoading, AmsPagedTable, AmsSegmented, AmsTable],
   templateUrl: './item-lending.html',
-  styleUrl: './item-page.scss',
+  styleUrl: '../window/item-parts.scss',
 })
 export class ItemLending {
   readonly itemId = input.required<string>();
@@ -85,8 +86,32 @@ export class ItemLending {
   private readonly router = inject(Router);
   protected readonly ref = inject(ReferenceStore);
   protected readonly money = money;
-  protected readonly formatNumber = formatNumber;
-  protected readonly formatInstant = formatInstantCairo;
+  /** «طلبات التكهين» has a guard of its own; without it the number is only text. */
+  private readonly permissions = inject(PermissionService);
+  protected readonly canOpenRetirement = computed(() => this.permissions.has(InventoryPermissions.Retirement.Request));
+
+  protected readonly donorColumns: readonly TableColumn[] = [
+    { key: 'donor', label: 'المتبرع', stackRole: 'main', rowHeader: true },
+    { key: 'units', label: 'الأجهزة' },
+    { key: 'states', label: 'الحالات' },
+  ];
+  protected readonly donorId = (d: LendingItemOverview['donors'][number]): string => d.supplierId ?? 'none';
+  protected readonly donorText = (d: LendingItemOverview['donors'][number], key: string): string =>
+    key === 'donor' ? this.donor(d.supplierId, d.supplierNameAr) : key === 'units' ? String(d.units) : this.statusText(d.byStatus);
+  protected readonly retirementColumns: readonly TableColumn[] = [
+    { key: 'number', label: 'الطلب', stackRole: 'main', rowHeader: true },
+    { key: 'reason', label: 'السبب' },
+    { key: 'units', label: 'الأجهزة' },
+    { key: 'status', label: 'الحالة' },
+    { key: 'date', label: 'التاريخ', drops: 1 },
+  ];
+  protected readonly retirementId = (r: LendingItemOverview['retirements'][number]): string => r.id;
+  protected readonly retirementText = (r: LendingItemOverview['retirements'][number], key: string): string => {
+    const cells: Record<string, string> = {
+      number: r.number, reason: r.reasonAr, units: String(r.units), status: r.statusAr, date: formatInstantCairo(r.requestedAtUtc),
+    };
+    return cells[key] ?? '';
+  };
 
   private readonly overviewRes = safeRxResource({
     params: () => ({ id: this.itemId() }),
@@ -179,6 +204,11 @@ export class ItemLending {
         this.ref.resolveSuppliers(donors.flatMap((d) => (d.supplierId ? [d.supplierId] : []))),
       );
     });
+  }
+
+  protected reload(): void {
+    this.overviewRes.reload();
+    this.list.reload();
   }
 
   protected setSub(v: string): void {

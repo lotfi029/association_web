@@ -99,12 +99,12 @@ try {
 
   // ─── 2. «مستند جديد» (INV3-W: on /inventory/documents; was «حركة جديدة» on the stock entries) ───────────────────────
   await visit(s.page, '/inventory/documents');
-  await s.page.locator('[data-testid="document-new"]').click();
-  // INV3-W: the list's own menu (the hub header carries the page's IA actions too - a second «مستند جديد», ids ob…sa).
-  const listMenu = s.page.locator('ams-menu-button:has([data-testid="document-new"])');
-  const menuItems = await listMenu.locator('.ams-menu-button__pop [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
+  // association_docs#237: the page has one «مستند جديد», its own menu (ids ob…sa).
+  const listMenu = s.page.locator('ams-menu-button').first();
+  await listMenu.locator('.ams-menu-button__btn').click();
+  const menuItems = await listMenu.locator('.ams-menu-button__pop [data-action-id]').evaluateAll((els) => els.map((e) => new URL(e.href).searchParams.get('type')));
   proof.check('Storekeeper «مستند جديد» = the kinds it may create', JSON.stringify(menuItems) === JSON.stringify(wantCreates), menuItems.join(','));
-  await listMenu.locator('.ams-menu-button__pop [data-action-id="StockTransfer"]').click();
+  await listMenu.locator('.ams-menu-button__pop [data-action-id="st"]').click();
   // FW: the item opens the floating window; pick both warehouses if none is preset, then «متابعة».
   {
     const qs = s.page.locator('[data-testid="document-quick-create"]');
@@ -139,8 +139,8 @@ try {
   await head.waitFor({ timeout: 15000 });
   await head.getByText(rcv.number).waitFor({ timeout: 10000 });
   const headText = (await head.innerText()).replace(/\s+/g, ' ');
-  const target = await s.page.locator('[data-testid="doc-target"] select').inputValue();
-  proof.check('document page: «استلام», the number, «معتمد», the warehouse', headText.includes('استلام') && headText.includes(rcv.number) && headText.includes('معتمد') && target === f.ids.main, `${headText} | warehouse ${target === f.ids.main ? whName : target}`);
+  const mainName = (await lib.api('GET', '/api/inventory/warehouses?kind=All', sk)).find((w) => w.id === f.ids.main)?.nameAr;
+  proof.check('document page: «استلام», the number, «منفَّذ», the warehouse', headText.includes('استلام') && headText.includes(rcv.number) && headText.includes('منفَّذ') && !!mainName && headText.includes(mainName), `${headText} | warehouse ${target === f.ids.main ? whName : target}`);
   proof.check('document page: inline (no scrim)', (await s.page.locator('.ams-scrim').count()) === 0);
   await proof.step(s, `document receipt ${rcv.number}`);
   await latin(s, 'the document page');

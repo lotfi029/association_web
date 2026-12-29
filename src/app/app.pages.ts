@@ -31,6 +31,11 @@ const BEN_SETTINGS_SEARCH: HubRouteData['sideSearch'] = {
   placeholder: 'ابحث في الإعدادات',
   keywords: () => import('@features/beneficiaries/settings/settings-keywords').then((m) => m.settingsKeywords),
 };
+/** The same search over the inventory's setup (association_docs#247). */
+const INV_SETUP_SEARCH: HubRouteData['sideSearch'] = {
+  placeholder: 'ابحث في الإعدادات',
+  keywords: () => import('@features/inventory/settings/setup-keywords').then((m) => m.setupKeywords),
+};
 
 /** INV3-W2: the five documents' tabs share one list (it reads the tab). */
 const DOCUMENTS_LIST: Loader = () =>
@@ -321,7 +326,7 @@ const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`).
  * «الموظفون» asks when one's own new password is on screen. */
-const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings', 'ksetup', 'fset', 'emps']);
+const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings', 'ksetup', 'fset', 'emps', 'invsetup']);
 
 export function hubRoutes(): Route[] {
   const routes: Route[] = [];
@@ -348,9 +353,11 @@ function hubRouteAt(page: IaPage, path: string): Route {
       ? { sideEntries: REPORT_ENTRIES, sideParam: 'r', sideLinks: REPORT_LINKS }
       : page.id === 'bset'
         ? { sideSearch: BEN_SETTINGS_SEARCH }
-        : page.id === 'emps'
-          ? { overrides: EMPLOYEE_OVERRIDES, everything: EMPLOYEE_EVERYTHING, reach: EMPLOYEE_REACH, expiring: EXPIRING_EXCEPTIONS }
-          : {};
+        : page.id === 'invsetup'
+          ? { sideSearch: INV_SETUP_SEARCH }
+          : page.id === 'emps'
+            ? { overrides: EMPLOYEE_OVERRIDES, everything: EMPLOYEE_EVERYTHING, reach: EMPLOYEE_REACH, expiring: EXPIRING_EXCEPTIONS }
+            : {};
   const data: HubRouteData & { context?: string } = {
     pageId: page.id,
     loaders,
@@ -418,6 +425,8 @@ const FUND_MISSING = 'غير موجود أو خارج صناديقك.';
 const ITEM_PAGE = () => import('@features/inventory/items/page/item-page').then((m) => m.ItemPage);
 const DOCUMENT_PAGE = () =>
   import('@features/inventory/documents/page/document-page').then((m) => m.DocumentPage);
+const DOCUMENT_FORM = () =>
+  import('@features/inventory/documents/form/document-form-page').then((m) => m.DocumentFormPage);
 
 /** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions — or by
  * `data.anyOf` when the page needs a narrower guard than its list (SFW: the kitchen PO page). */
@@ -567,6 +576,7 @@ export function detailRoutes(): Route[] {
     {
       ...record('poInventory', {
         title: 'أمر شراء',
+        frame: true,
         read: (id) => `/api/inventory/purchase-orders/${id}`,
         numberKey: 'number',
         idInput: 'poId',
@@ -608,6 +618,7 @@ export function detailRoutes(): Route[] {
     {
       ...record('warehouse', {
         title: 'مخزن',
+        frame: true,
         // Without `kind` the API leaves out the kitchen stores and the warehouses outside the main stock.
         read: () => '/api/inventory/warehouses?includeInactive=true&kind=All',
         pick: { rowInput: 'warehouse' },
@@ -615,6 +626,7 @@ export function detailRoutes(): Route[] {
         idInput: 'warehouseId',
         drawer: () => import('@features/inventory/warehouses/drawer/warehouse-drawer').then((m) => m.WarehouseDrawer),
       }),
+      canDeactivate: [leaveGuard],
       providers: SIDE_WINDOWS,
     },
     {
@@ -681,7 +693,7 @@ export function detailRoutes(): Route[] {
       path: 'inventory/documents/new',
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard([...DOCUMENT_WRITE])],
-      loadComponent: DOCUMENT_PAGE,
+      loadComponent: DOCUMENT_FORM,
     },
     {
       matcher: idMatcher('inventory/documents'),

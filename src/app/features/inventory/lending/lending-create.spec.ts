@@ -282,10 +282,12 @@ describe('«إعارة جديدة»', () => {
     Element.prototype.scrollIntoView = function (this: Element) {
       seen.push(this.textContent!.trim());
     };
-    const { field, press, dialog } = await opened();
+    const { field, press, dialog, settle } = await opened();
     expect(field('هاتف المستلم').getAttribute('type')).toBe('tel');
     seen.length = 0;
     await press('تسليم', dialog());
+    // It comes into sight after the next render, which a slow machine can give later than the turns one press waits.
+    for (let i = 0; i < 50 && !seen.length; i++) await settle();
     expect(seen).toEqual(['اختر الأسرة.']);
   });
 

@@ -1,14 +1,16 @@
 # association_web: working rules
 
-This file lists only the rules that are still in force. The full history (every plan's notes, about 74 KB) is in the
+This file lists only the rules that are still in force. The full history (every plan's notes) is in the
 `lotfi029/association_docs` repo, `engineering-history/web.md`.
 - Read a section there only when you touch that area.
 - Where the history disagrees with this file, **this file wins**.
 - **All documentation lives in `lotfi029/association_docs`**: `architecture/web.md`, `modules/<module>/web.md` (pages,
   tabs, components, API clients), `operations/`. Party accounts are in `modules/finance/party-accounts/`. Never add a
-  Markdown document to this repo; write it there.
+  Markdown document to this repo except CODING_STANDARDS.md, the review standards; write it there.
+- **Review standards:** `CODING_STANDARDS.md` holds what a reviewer judges by reading. Read it before you review a change, or
+  write a call whose answer may be lost.
 
-This is the Angular 22 client for `association_api`. It is Arabic only and RTL, light theme only. Release it together
+This is the Angular client for `association_api`. It is Arabic only and RTL, light theme only. Release it together
 with the matching API change.
 
 Base every pull request on `master`. When the work depends on an open pull request, wait until that one is merged.
@@ -33,7 +35,7 @@ Make a worktree with `npm run worktree:make <branch>` and remove it with `npm ru
 
 - **Names, never ids (R1).** Every id on screen resolves through `ReferenceStore`, the `resolve*` lookups (chunked
   ≤ 150) or the endpoint's own `*NameAr`. While a name is loading, show «—». A visible GUID fails the proofs.
-- **One permission catalog (R2).** `core/permissions/permissions.ts` mirrors the API catalog, currently **166**. Add a
+- **One permission catalog (R2).** `core/permissions/permissions.ts` mirrors the API's catalog. Add a
   new permission there before any screen gates on it. Every call is gated like its button, so no screen ever gets a 403.
 - **Arabic labels have twins in the API.**
   - Web side: `util/enum-labels.ts` and `ui/status-flow/status-flow.ts` (`STATUS_MAP`).
@@ -55,27 +57,13 @@ Make a worktree with `npm run worktree:make <branch>` and remove it with `npm ru
   registers Escape through `useOverlay`.
 - **Owner UI preference:** records open in the floating side window (`ams-drawer`, SFW): it floats with a gap, sits left
   of the sidebar, resizes and becomes the bottom sheet on a phone. Confirm and reason dialogs (`ams-dialog`) are centred
-  only in the modules that have not moved to the side window yet (next point). Every design must be responsive at every width. Dashboards have no charts.
-  - BRD (Beneficiaries redesign, owner 2026-12-23): in «الأسر والكفالات» nothing is centred. Its routes provide
-    `AMS_WINDOW_PLACEMENT` = `'side'` (`app.pages.ts`), so every dialog, quick form, step form, confirmation and reason
-    there opens in the side window with no change at its use. The kitchen, the finance, the inventory and the supplier pages, their records'
-    pages, «الموظفون» and «الأدوار والصلاحيات» use the same switch (`SIDE_WINDOW_PAGES`); «الأقسام» stays centred. Proofs: `e2e/cloud/brd.mjs`,
-    `kmenu.mjs`, `fin-menu.mjs`.
-  - BRD: the family file (`/beneficiaries/<id>/<tab>`) has five tabs: `now`, `members`, `living`, `aid`, `records`
-    (`profile/profile-text.ts`). The eleven old tabs are sections of these five and each old address (`/money`,
-    `/lendings`, `/history`, …) still opens its section, so link to a section by its id. A new section joins one of the
-    five; never add a sixth tab. «احتياج جديد» asks with `?new=need`, a restructure window with `?restructure=`.
-  - BRD menu: four pages - «الأسر», «الاحتياجات», «الكفالات» (the sponsors are its tab `people`), «الإعدادات». The waiting list is a ready list
-    of «الأسر» (`?f.onWaitingList=yes`). What a family waits for is said in one place: `familyWaits` (`family/family-now.ts`).
-  - BRD: the needs page (`/beneficiaries/needs`) is three groups by whose turn a need is («جاهزة للتنفيذ», «ينقصها شيء
-    منك», «عند غيرك»), 20 rows each with «عرض المزيد», and «عرض ما انتهى» (`?done=1`). It has a search and no other
-    filter, no tabs and no checkboxes: «تنفيذ … معًا» sends every ready row to the one confirmation. A confirmation of
-    many needs has its own page, `/beneficiaries/needs/execute?ids=`, opened by its window's «فتح كصفحة»
-    (`ams-dialog` `pageLink`). Proof: `e2e/cloud/nwf.mjs`.
-  - NWF windows are the SFW side window too: the need window, from the board and the family tab, keeps `?open=<id>`,
-    resizes only by its edge or the arrow keys, and has a full page at `/beneficiaries/needs/<id>`.
-  - A window that shows a document made for needs shows the need chip (`ui/need-chips`); a hidden need reads
-    «احتياج محجوب» and is never a link.
+  only on the pages that have not moved to the side window yet. A page has moved when its route provides
+  `AMS_WINDOW_PLACEMENT` = `'side'` (`app.pages.ts`): every dialog, quick form, step form, confirmation and reason there
+  opens in the side window with no change at its use. «الأسر والكفالات», the kitchen, the finance, the inventory and the
+  supplier pages, their records' pages, «الموظفون» and «الأدوار والصلاحيات» have moved (`SIDE_WINDOW_PAGES`); «الأقسام»
+  stays centred. Proofs: `e2e/cloud/brd.mjs`, `kmenu.mjs`, `fin-menu.mjs`. Every design must be responsive at every width.
+  Dashboards have no charts.
+  - **Beneficiaries redesign (BRD, NWF):** before you change a page or a window of «الأسر والكفالات», or a window in any module that shows a document made for needs, read "Working rules" in `association_docs/modules/beneficiaries/redesign.md`.
 - **Every create opens a window** (`ui/quick-create`). It shows the required fields first, and «المزيد من التفاصيل»
   shows the rest. It opens where its route says (`AMS_WINDOW_PLACEMENT`: at the side in the modules above, else centred);
   some finance creates (FRD) also name `placement="side"` with a `formKey`.
@@ -93,23 +81,7 @@ Make a worktree with `npm run worktree:make <branch>` and remove it with `npm ru
 - **Auth.** The refresh token is an HttpOnly cookie and the access token is held in memory. Never write a token to
   storage. Only `RefreshCoordinator` calls `/api/auth/refresh`.
 - **No approval screens (NOAPP).** Never call an approve, reject or pending route; the API answers 410.
-
-## Sponsors and families in finance
-
-- **Screens.** The party accounts, the simple entries and the open amounts are gone; their old addresses open «الحركات»
-  (`core/router/legacy-map.ts`). «الحركات» filters by a sponsor, a family or a supplier (`features/finance/shared/party-picker.ts`), and
-  a document that pays several families lists them. The funds are on `/finance/funds` (`ffund`), the categories, the loan setup
-  and the finance settings on `/finance/settings` (`fset`); the old `/settings?s=…` links redirect there, and an old
-  `/finance/settings` link to a fund goes to `/finance/funds`.
-- **«—», never 0.** A reader who may not see the money gets every amount null from the API, and the screen shows «—».
-- **One fund's own report or tab** is asked for only when the person has that fund (`FundScopeStore.lacks`).
-- **SPN finance state.** The SPN payments and orders lists and the order window show the `financeState` pill
-  (`financeStateVariant`, labels in `enum-labels.ts` `financeState`, twin of `FinanceEnumLabels.cs`). After a
-  confirm / execute the screen re-reads the row and says whether it was posted or waits for posting.
-- **Supplier types.** A rule refused with `SupplierType.RuleInUse` shows the server's sentence under the rule and
-  «عرض الكل» (every number from the `numbers` extension) when there are more than 20.
-- **Proof.** `e2e/cloud/fin-walk.mjs`: every finance page, its first record and every finance report, as five roles on desktop
-  and phone.
+- **Sponsors and families in finance:** before you change a finance page or its old addresses, an amount a reader may not see, the SPN `financeState` pill, or the supplier type rules, read "Working rules: sponsors and families" in `association_docs/modules/finance/README.md`.
 
 ## Test data and proofs
 

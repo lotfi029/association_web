@@ -2,7 +2,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, afterRenderEffect, computed, inject, input, model, output, signal, untracked } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
-import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
@@ -17,7 +17,7 @@ let dialogIds = 0;
  *
  * Header: title + subtitle (the record) + ✕. Body: projected, scrolls inside the dialog. Footer: the primary button
  * first («حفظ», or «حذف نهائي» with `danger`), then «إلغاء»; with `showSave` off it is an information dialog with one
- * «إغلاق». Extra footer content: `[amsDialogFooter]`.
+ * «إغلاق». Extra footer content: `[amsDialogFooter]`; another main button, before the save one: `[amsDialogMain]` with `quietSave`.
  *
  * Keyboard: Escape closes only when it is the top overlay (`useOverlay`); focus starts on the first field - on «إلغاء» for
  * a `danger` dialog (owner revision) - and returns to the opener (`useFocusReturn`). `dirty` makes every close (✕, «إلغاء»,
@@ -29,7 +29,7 @@ let dialogIds = 0;
   selector: 'ams-dialog',
   imports: [CdkTrapFocus, NgTemplateOutlet, AmsButton, AmsDrawer, AmsIcon],
   // Inside a detail page a dialog's side window is still an overlay, never the page's inline drawer.
-  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
+  providers: NOT_THE_PAGE,
   templateUrl: './dialog.html',
   styleUrl: './dialog.scss',
   host: { style: 'display: contents' },
@@ -46,6 +46,8 @@ export class AmsDialog {
   /** The one button of a window with nothing to save (`showSave` off). */
   readonly closeLabel = input('إغلاق');
   readonly showSave = input(true);
+  /** The caller brings the main button itself (`[amsDialogMain]`, the first one): the save button beside it is a normal one. */
+  readonly quietSave = input(false);
   readonly busy = input(false);
   readonly dirty = input(false);
   readonly testId = input<string | null>(null);

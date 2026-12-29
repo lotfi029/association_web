@@ -30,6 +30,8 @@ import { AmsPrintPage } from '@ui/print-page/print-page';
 import { CARD_BREAKPOINT_PX } from '@ui/table/table';
 import { AmsTableGroup } from '@ui/table/table-group';
 import { formatInstantCairo } from '@util/date';
+import { mediaSignal, PHONE_QUERY } from '@util/media';
+import { Paper } from '@util/paper';
 import { ToastBus } from '@util/toast-bus';
 import {
   ReadAllRows,
@@ -139,6 +141,9 @@ export class AmsReportShell {
   /** The page is on a page frame (association_docs#254): the filters, the column titles and the pager stay, and the rows scroll. */
   protected readonly frame = inject(AMS_PAGE_FRAME, { optional: true });
   protected readonly underTitle = computed(() => !!this.frame?.named());
+  private readonly phone = mediaSignal(PHONE_QUERY);
+  private readonly onPaper = inject(Paper).on;
+  protected readonly figuresStay = computed(() => !!this.frame && this.status() === 'ready' && !this.phone() && !this.onPaper());
   private readonly ends = viewChild<TemplateRef<unknown>>('ends');
 
   /** Required first (plan §R.3), each group in registry order. */
@@ -215,7 +220,7 @@ export class AmsReportShell {
     // Inventory and Kitchen pages draw their tables closer (`styles/_j.scss`).
     return this.host.closest('[data-density="compact"]') ? DENSE_ROW_HEIGHT : ROW_HEIGHT;
   });
-  protected readonly reserve = computed(() => (this.frame ? AROUND_ROWS_IN_FRAME : AROUND_ROWS) + (this.vm().hasMetrics ? METRICS_HEIGHT : 0));
+  protected readonly reserve = computed(() => (this.frame ? AROUND_ROWS_IN_FRAME : AROUND_ROWS) + (this.vm().hasMetrics && !(this.frame && !this.phone()) ? METRICS_HEIGHT : 0));
   /** As many bars stand where the rows will be. */
   protected readonly fitted = signal(5);
   protected readonly overRows = this.frame ? OVER_ROWS_IN_FRAME : OVER_ROWS;
@@ -389,7 +394,8 @@ export class AmsReportShell {
       () => {
         if (!still()) return;
         window.addEventListener('afterprint', () => this.printRun.set(null), { once: true });
-        window.print();
+        // After this redraw, not inside it: the tables are drawn once more for the paper (`Paper`).
+        queueMicrotask(() => window.print());
       },
       { injector: this.injector },
     );

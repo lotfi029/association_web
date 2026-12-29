@@ -13,14 +13,16 @@ export const SIDE = 1;
 export const ROOM = 0.01;
 
 /** In the page: where the ink of each box is, from the picture: its distance from the box's middle, in CSS pixels. `from` and
- * `to` keep the search to the label of a button that has an icon too. */
-export async function ink({ png, boxes, scale }) {
+ * `to` keep the search to the label of a button that has an icon too. `mark`: the colour the picture has in its corner; null when it
+ * has another one there, so the picture is an older one (`letters.mjs`). */
+export async function ink({ png, boxes, scale, mark }) {
   const img = new Image();
   img.src = `data:image/png;base64,${png}`;
   await img.decode();
   const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
   const x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(img, 0, 0);
+  if (mark && mark.some((v, i) => Math.abs(v - x.getImageData(1, 1, 1, 1).data[i]) > 2)) return null;
   return boxes.map((b) => {
     const [bx, by, bw, bh] = [b.x, b.y, b.w, b.h].map((v) => Math.round(v * scale));
     const { data } = x.getImageData(bx, by, bw, bh);

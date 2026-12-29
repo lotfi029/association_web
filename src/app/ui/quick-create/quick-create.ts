@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, model, output, signal, untracked } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
 import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-placement';
 
 /**
@@ -28,7 +28,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
   selector: 'ams-quick-create',
   imports: [AmsDialog, AmsButton, AmsDrawer, NgTemplateOutlet],
   // Inside a detail page its side window is still an overlay, never the page's inline drawer.
-  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
+  providers: NOT_THE_PAGE,
   template: `
     <ng-template #fields>
       <div class="qc" [attr.data-view]="detailed() ? 'detailed' : 'quick'">
@@ -88,12 +88,13 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
       [danger]="danger()"
       [testId]="testId()"
       [saveLabel]="saveLabel()"
+      [quietSave]="!!secondLabel()"
       (saved)="onSave()"
       (closed)="closed.emit()"
     >
       <ng-container [ngTemplateOutlet]="fields" />
       @if (secondLabel()) {
-        <span amsDialogFooter>
+        <span amsDialogMain>
           <ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button>
         </span>
       }

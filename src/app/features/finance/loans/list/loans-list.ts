@@ -203,7 +203,7 @@ export class LoansListPage {
     return [
       item('columns', `الأعمدة (${this.shown().length})`),
       ...(this.readiness.state() === 'ok' ? [item('summary', 'ملخص القروض')] : []),
-      ...(this.canExport() && !this.exporting() ? [item('csv', 'تصدير CSV')] : []),
+      ...(this.canExport() ? [{ ...item('csv', 'تصدير CSV'), disabled: this.exporting() }] : []),
     ];
   });
   protected chooseMore(id: string): void {

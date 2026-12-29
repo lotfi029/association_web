@@ -9,6 +9,8 @@ export interface MenuItem {
   readonly detail?: string;
   /** A link (navigation). FC W4: null = a command — the item is a button and the menu emits `selected(id)`. */
   readonly path: string | null;
+  /** A command that cannot be given now: it stays in the menu and does nothing. */
+  readonly disabled?: boolean;
   readonly query: Record<string, string> | null;
 }
 
@@ -39,7 +41,7 @@ export interface MenuItem {
               }
             </a>
           } @else {
-            <button type="button" class="ams-menu-button__item" [attr.data-action-id]="item.id" (click)="choose(item.id)">
+            <button type="button" class="ams-menu-button__item" [disabled]="!!item.disabled" [attr.data-action-id]="item.id" (click)="choose(item.id)">
               <b>{{ item.label }}</b>
               @if (item.detail) {
                 <span>{{ item.detail }}</span>

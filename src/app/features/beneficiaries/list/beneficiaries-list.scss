@@ -52,6 +52,7 @@
 }
 
 .check {
+  min-height: var(--ctl-h-auto);
   display: flex;
   align-items: center;
   gap: var(--s2);

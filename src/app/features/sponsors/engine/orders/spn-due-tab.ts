@@ -27,7 +27,6 @@ import { checkedOf } from '@util/dom';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
-import { figuresRoll } from '../spn-figures';
 import { CARD_ROWS } from '../spn-now';
 import { fundingVariant, httpError, options, recipientText, spnLabel } from '../spn-shared';
 
@@ -132,11 +131,7 @@ function totalDueKpi(d: SpnDueList): KpiItem {
         @if (canPrepare()) {
           <ams-button listCreate variant="primary" [disabled]="!selected().size" (click)="openOrder()" data-testid="spn-due-order">إعداد أمر صرف</ams-button>
         }
-        @if (!rolls()) {
-          <ams-kpi-row listFigures class="figures" [items]="kpis()" label="ملخص المستحق" />
-        } @else {
-          <ams-kpi-row class="rolls" [items]="kpis()" label="ملخص المستحق" />
-        }
+        <ams-kpi-row listFigures class="figures" [items]="kpis()" label="ملخص المستحق" />
         <ams-paged-table
           data-testid="spn-due"
           label="المستحق"
@@ -246,7 +241,6 @@ export class SpnDueTab {
   protected readonly pickedSponsorship = computed(() => this.first()?.sponsorshipNumber ?? '');
 
   protected readonly checkedOf = checkedOf;
-  protected readonly rolls = figuresRoll();
   protected readonly filtersOpen = signal(false);
   /** Up to today is how it opens, so that is no filter. */
   protected readonly filtersChosen = computed(() => [this.sponsorshipId(), this.kind(), this.from() || this.to() !== this.today].filter(Boolean).length);

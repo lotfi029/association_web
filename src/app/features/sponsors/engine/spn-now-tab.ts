@@ -59,7 +59,7 @@ const OPEN_ORDER_STATUSES: readonly SpnOrderStatus[] = ['Prepared', 'Approved', 
                 </ams-table>
               </div>
               @if (l.totalCount > shown()) {
-                <p class="muted under">يظهر أول {{ least(l.items.length, shown()) }} من {{ l.totalCount }}.</p>
+                <p class="muted under">يظهر أول {{ least(l.items.length, shown()) }} من {{ l.totalCount }}. <a class="now-all" routerLink="/sponsorships" [queryParams]="{ tab: 'payments' }">عرض الكل</a></p>
               }
             } @else {
               <p class="muted">لا مبالغ تنتظر التأكيد.</p>
@@ -85,7 +85,7 @@ const OPEN_ORDER_STATUSES: readonly SpnOrderStatus[] = ['Prepared', 'Approved', 
                 </ams-table>
               </div>
               @if (l.totalCount > shown()) {
-                <p class="muted under">يظهر أول {{ least(l.items.length, shown()) }} من {{ l.totalCount }}.</p>
+                <p class="muted under">يظهر أول {{ least(l.items.length, shown()) }} من {{ l.totalCount }}. <a class="now-all" routerLink="/sponsorships" [queryParams]="{ tab: 'orders' }">عرض الكل</a></p>
               }
             } @else {
               <p class="muted">لا أوامر صرف مفتوحة.</p>
@@ -125,14 +125,14 @@ export class SpnNowTab {
 
   protected readonly rowId = (r: { readonly id: string }): string => r.id;
   protected readonly paymentTable = spnTable<SpnPaymentItem>([
-    { key: 'sponsor', label: 'الكفيل', stackRole: 'main', text: (r) => r.supplierNameAr ?? '—' },
+    { key: 'sponsor', label: 'الكفيل', stackRole: 'main', rowHeader: true, text: (r) => r.supplierNameAr ?? '—' },
     { key: 'sponsorship', label: 'الكفالة', text: (r) => r.sponsorshipNameAr },
     { key: 'amount', label: 'المبلغ', numeric: true, stackRole: 'end', text: (r) => money(r.amount) },
     { key: 'paidOn', label: 'دُفع في', text: (r) => formatDateOnly(r.paidOn) },
     { key: 'actions', label: 'الإجراء', stackRole: 'action', text: () => '' },
   ]);
   protected readonly orderTable = spnTable<SpnOrderSummary>([
-    { key: 'number', label: 'الأمر', stackRole: 'end', text: (r) => r.number },
+    { key: 'number', label: 'الأمر', stackRole: 'end', rowHeader: true, text: (r) => r.number },
     { key: 'sponsorship', label: 'الكفالة', stackRole: 'main', text: (r) => r.sponsorshipNameAr },
     { key: 'total', label: 'المبلغ', numeric: true, text: (r) => money(r.total) },
     { key: 'status', label: 'الحالة', text: (r) => spnLabel('spnOrderStatus', r.status) },

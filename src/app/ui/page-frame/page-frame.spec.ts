@@ -1,11 +1,12 @@
-import { Component, signal } from '@angular/core';
+import { Component, forwardRef, signal, type TemplateRef, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer, AmsDrawerPage } from '@ui/drawer/drawer';
 import { AmsFitRows } from '@ui/fit-rows/fit-rows';
 import { AmsRecordTop } from '@ui/record-top/record-top';
-import { AmsPageFrame, frameLayout } from './page-frame';
+import { AMS_PAGE_AROUND, AmsPageFrame, frameLayout, givesFrame, type PageAround } from './page-frame';
 
 const AT_REST = { figuresMove: false, tight: false };
 
@@ -19,14 +20,14 @@ describe('frameLayout: what stays, and what moves', () => {
     expect(frameLayout(100, 200, false, AT_REST)).toEqual({ figuresMove: true, tight: true });
   });
 
-  it('up to 900px the figures always move', () => {
+  it('on a phone the figures always move', () => {
     expect(frameLayout(2000, 200, true, AT_REST)).toEqual({ figuresMove: true, tight: false });
   });
 
   it('a window right at the limit does not go to and fro', () => {
-    expect(frameLayout(159, 0, false, AT_REST).tight).toBe(true);
-    expect(frameLayout(165, 0, false, { figuresMove: true, tight: true }).tight).toBe(true);
-    expect(frameLayout(184, 0, false, { figuresMove: true, tight: true }).tight).toBe(false);
+    expect(frameLayout(119, 0, false, AT_REST).tight).toBe(true);
+    expect(frameLayout(125, 0, false, { figuresMove: true, tight: true }).tight).toBe(true);
+    expect(frameLayout(144, 0, false, { figuresMove: true, tight: true }).tight).toBe(false);
   });
 });
 
@@ -38,13 +39,14 @@ describe('frameLayout: what stays, and what moves', () => {
       <button frameMain type="button" id="new">صنف جديد</button>
       <p frameFigures id="figures">الأرقام</p>
       <p frameTabs id="own-tabs">التبويبات</p>
-      <div id="card"><div id="rows" amsFitRows [rowHeight]="76" [reserve]="101" (fitRows)="fits.push($event)"></div></div>
+      <div id="card"><div id="rows" amsFitRows [rowHeight]="row()" [reserve]="101" (fitRows)="fits.push($event)"></div></div>
       <p framePager id="pager">الصفحات</p>
     </ams-page-frame>
   `,
 })
 class Screen {
   readonly fits: number[] = [];
+  readonly row = signal(76);
 }
 
 describe('AmsPageFrame', () => {
@@ -97,5 +99,107 @@ describe('AmsPageFrame', () => {
     const fixture = TestBed.createComponent(Screen);
     fixture.detectChanges();
     expect(fixture.componentInstance.fits).toEqual([7]);
+  });
+
+  it('a list counts again when its rows become another height: a table that turned into cards', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => 101 + 76 * 14);
+    const fixture = TestBed.createComponent(Screen);
+    fixture.detectChanges();
+    fixture.componentInstance.row.set(152);
+    fixture.detectChanges();
+    await new Promise((done) => requestAnimationFrame(done));
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(fixture.componentInstance.fits).toEqual([14, 7]);
+  });
+});
+
+describe('givesFrame: two parts for one place of the frame', () => {
+  it('the second one gets the place when the first one leaves it', () => {
+    @Component({ template: `<ng-template #part />` })
+    class Giver {
+      readonly part = viewChild.required<TemplateRef<unknown>>('part');
+      readonly on = signal(true);
+      constructor() {
+        givesFrame(slot, () => this.part(), () => this.on());
+      }
+    }
+    const slot = signal<TemplateRef<unknown> | null>(null);
+    const [first, second] = [TestBed.createComponent(Giver), TestBed.createComponent(Giver)];
+    first.detectChanges();
+    second.detectChanges();
+    expect(slot()).toBe(first.componentInstance.part());
+    first.componentInstance.on.set(false);
+    first.detectChanges();
+    expect(slot()).toBe(second.componentInstance.part());
+    first.componentInstance.on.set(true);
+    first.detectChanges();
+    expect(slot()).toBe(second.componentInstance.part());
+    second.destroy();
+    expect(slot()).toBe(first.componentInstance.part());
+    first.destroy();
+    expect(slot()).toBeNull();
+  });
+});
+
+describe('a page around the frame', () => {
+  @Component({ imports: [AmsPageFrame], template: `<ams-page-frame><p>النافذة</p></ams-page-frame>`, selector: 'app-inner' })
+  class Inner {}
+
+  @Component({
+    imports: [AmsPageFrame, AmsDrawer, AmsDialog, Inner],
+    providers: [{ provide: AMS_PAGE_AROUND, useExisting: forwardRef(() => Around) }],
+    template: `
+      <ng-template #title><h1>العنوان</h1></ng-template>
+      <ng-template #tabs />
+      @if (a()) { <ams-page-frame id="a" /> }
+      @if (b()) { <ams-page-frame id="b" /> }
+      <ams-drawer sizeKey="x" [open]="window()"><app-inner /></ams-drawer>
+      <ams-dialog title="نافذة" [open]="dialog()"><app-inner /></ams-dialog>
+    `,
+  })
+  class Around implements PageAround {
+    readonly a = signal(true);
+    readonly b = signal(false);
+    readonly window = signal(false);
+    readonly dialog = signal(false);
+    readonly title = viewChild<TemplateRef<unknown>>('title');
+    readonly tabs = viewChild<TemplateRef<unknown>>('tabs');
+    readonly aside = signal(undefined);
+    readonly menu = signal(undefined);
+    readonly side = signal(undefined);
+    readonly panelId = signal(null);
+    readonly frames = signal(0);
+  }
+
+  function setup() {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Around);
+    fixture.detectChanges();
+    return { fixture, page: fixture.componentInstance };
+  }
+
+  it('knows a frame is there until the last one goes', () => {
+    const { fixture, page } = setup();
+    expect(page.frames()).toBe(1);
+    page.b.set(true);
+    page.a.set(false);
+    fixture.detectChanges();
+    expect(page.frames()).toBe(1);
+    page.b.set(false);
+    fixture.detectChanges();
+    expect(page.frames()).toBe(0);
+  });
+
+  it('a frame in a window is not the page\'s: it shows no title of it, and the page keeps its own', () => {
+    const { fixture, page } = setup();
+    page.window.set(true);
+    page.dialog.set(true);
+    fixture.detectChanges();
+    expect(document.querySelectorAll('app-inner').length).toBe(2);
+    expect([document.querySelectorAll('app-inner h1').length, page.frames()]).toEqual([0, 1]);
+    page.window.set(false);
+    page.dialog.set(false);
+    fixture.detectChanges();
+    expect(page.frames()).toBe(1);
   });
 });

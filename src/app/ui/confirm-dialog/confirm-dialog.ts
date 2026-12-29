@@ -2,7 +2,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input, model, output } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
-import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
@@ -20,7 +20,7 @@ let confirmDialogIds = 0;
   selector: 'ams-confirm-dialog',
   imports: [CdkTrapFocus, NgTemplateOutlet, AmsButton, AmsDrawer],
   // Inside a detail page its side window is still an overlay, never the page's inline drawer.
-  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
+  providers: NOT_THE_PAGE,
   template: `
     <ng-template #content><ng-content /></ng-template>
     <!-- «إلغاء» is last and takes the first focus. What cannot be undone leaves the first place empty and stands beside it. -->

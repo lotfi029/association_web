@@ -42,3 +42,24 @@ p {
   padding: var(--s3) 0;
   border-bottom: 1px solid var(--border);
 }
+
+// A hand-made table in a record, with room and without.
+.ds-demo__hand {
+  margin-block-start: var(--s4);
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: var(--s2);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+  }
+
+  &--narrow {
+    max-width: 240px;
+  }
+}

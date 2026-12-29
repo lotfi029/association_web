@@ -12,7 +12,7 @@ import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { formatDateOnly } from '@util/date';
-import { mediaSignal } from '@util/media';
+import { mediaSignal, PHONE_QUERY } from '@util/media';
 import { safeRxResource } from '@util/safe-resource';
 import { AID_KIND_LABEL, aidState, aidTitle } from '../family/family-aid';
 import { documentLink } from '../needs/need-actions';
@@ -35,7 +35,7 @@ interface AidRow {
  * BRD (association_docs#57): «المساعدات» → «الكل», everything given to the family in one table, newest first
  * (`GET /api/families/{id}/aid`, `Inventory.Beneficiaries.View`; the API leaves out the kinds the caller may not read,
  * and the health needs with everything made for them). A row opens its need, sponsorship, document or lending
- * when the caller may open that page. On the file's page frame its rows scroll under their titles, over the pager, where there is room for it.
+ * when the caller may open that page. On the file's page frame its rows scroll under their titles, over the pager, but on a phone.
  */
 @Component({
   selector: 'app-family-aid-all-tab',
@@ -52,7 +52,7 @@ interface AidRow {
         <ams-paged-table
           class="ams-table-list"
           label="كل ما قُدّم للأسرة"
-          [asList]="!rolls()"
+          [asList]="!phone()"
           [stack]="true"
           [customizable]="false"
           [interactiveRows]="false"
@@ -87,8 +87,8 @@ export class FamilyAidAllTab {
   private readonly scope = inject(ScopeStore);
 
   readonly familyId = input.required<string>();
-  /** Too small for the file's top and a list of its own: the whole tab scrolls then, and the top stays. */
-  protected readonly rolls = mediaSignal('(max-width: 1180px), (max-height: 700px)');
+  /** Under the file's top a phone has no room for a list of its own: the whole tab moves, and the pager stays with the rows. */
+  protected readonly phone = mediaSignal(PHONE_QUERY);
 
   protected readonly paging: PagingQuery = new PagingQuery(() => this.familyId(), { total: () => this.total() });
   protected readonly list = safeRxResource({
@@ -108,7 +108,7 @@ export class FamilyAidAllTab {
   );
 
   protected readonly columns: readonly TableColumn[] = [
-    { key: 'title', label: 'المساعدة', stackRole: 'main' },
+    { key: 'title', label: 'المساعدة', stackRole: 'main', rowHeader: true },
     { key: 'kind', label: 'النوع' },
     { key: 'on', label: 'التاريخ' },
     { key: 'state', label: 'الحالة', stackRole: 'end' },

@@ -7,7 +7,7 @@ export type PillVariant = 'success' | 'accent' | 'warning' | 'danger' | 'info' |
   selector: 'ams-pill',
   template: `
     <span class="ams-pill" [class]="'ams-pill--' + variant()">
-      <ng-content />
+      <span class="ams-pill__text"><ng-content /></span>
     </span>
   `,
   styleUrl: './pill.scss',

@@ -30,7 +30,8 @@ export interface ReadyList<TKey extends string = string> {
  * lists, then one card with the rows and the pager. The frame also shows the one look for loading, failure (always with
  * «إعادة المحاولة») and an empty list. Every part is optional except the title; the page keeps its data, rows and windows.
  *
- * Slots: `[listSummary]` one line under the title, `[listFigures]` the page's figures above the search, `[listCreate]` the one create button (fixed at the bottom on a phone),
+ * Slots: `[listSummary]` one line under the title, `[listFigures]` the page's figures above the search (on a phone they
+ * move with the rows), `[listCreate]` the one create button (fixed at the bottom on a phone),
  * `[listActions]` other buttons, `[listChosen]` the chosen filters, the default slot the rows (`styles/_list.scss`),
  * `[listPager]` the pager, or what else stays under the rows.
  * A page whose rows are in groups sets `ownCards`: it brings a card for each group, and the frame only spaces them. While it has
@@ -59,7 +60,10 @@ export interface ReadyList<TKey extends string = string> {
       }
     </header>
 
-    <ng-content select="[listFigures]" />
+    <ng-template #figures><ng-content select="[listFigures]" /></ng-template>
+    @if (!figuresMove()) {
+      <ng-container [ngTemplateOutlet]="figures" />
+    }
 
     @if (searchLabel() || hasFilters()) {
       <div class="ams-list__find">
@@ -105,10 +109,18 @@ export interface ReadyList<TKey extends string = string> {
     <ng-template #pager><ng-content select="[listPager]" /></ng-template>
 
     @if (ownCards() && state() === 'rows') {
-      <div class="ams-list__cards ams-frame-scroll ams-frame-scroll--open" [attr.aria-busy]="loading()"><ng-container [ngTemplateOutlet]="rows" /></div>
+      <div class="ams-list__cards ams-frame-scroll ams-frame-scroll--open" [attr.aria-busy]="loading()">
+        @if (figuresMove()) {
+          <ng-container [ngTemplateOutlet]="figures" />
+        }
+        <ng-container [ngTemplateOutlet]="rows" />
+      </div>
     } @else {
       <ams-card class="ams-list__card" [flush]="true">
         <div class="ams-list__rows ams-frame-scroll" amsFitRows [rowHeight]="oneRow()" [reserve]="notRows()" (fitRows)="onFit($event)" [attr.aria-busy]="loading()">
+          @if (figuresMove()) {
+            <div class="ams-list__rolls"><ng-container [ngTemplateOutlet]="figures" /></div>
+          }
           @switch (state()) {
             @case ('loading') {
               <ams-loading [rows]="fitted()" [rowHeight]="oneRow()" [head]="titles()" />
@@ -199,6 +211,7 @@ export class AmsListFrame<TKey extends string = string> implements ListRows {
   private readonly listTable = computed(() => (this.table()?.asList() ? this.table() : null));
   private readonly narrow = mediaSignal(NARROW_QUERY);
   private readonly phone = mediaSignal(PHONE_QUERY);
+  protected readonly figuresMove = computed(() => !!this.frame && this.phone());
   protected readonly oneRow = computed(() => this.rowHeight() ?? this.listTable()?.rowHeight() ?? (this.frame && this.narrow() ? ROW_CARD : ROW));
   protected readonly titles = computed(() => this.listTable()?.head() ?? (this.frame && this.narrow() ? 0 : TITLES));
   protected readonly notRows = computed(() => {

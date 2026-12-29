@@ -208,12 +208,6 @@
 .figures {
   display: block;
   margin-bottom: var(--s3);
-
-  // In the list's card, over the rows.
-  &--rows {
-    margin: 0;
-    padding: var(--s3) var(--s5);
-  }
 }
 
 .under-rows {

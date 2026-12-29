@@ -212,6 +212,11 @@
   }
 }
 
+.ams-cards .one-line {
+  width: auto;
+  min-width: 0;
+}
+
 // The open tab of a record's page scrolls inside its card (`ams-frame-scroll`), and the pager of its list stays under it.
 .record-tab {
   &.ams-frame-scroll {

@@ -42,6 +42,9 @@ import { NowTab } from './now-tab';
   styles: `
     :host { min-width: 0; }
     .tabpane { min-width: 0; }
+    /* In the window the tabs stay at its top, and the column titles stop under them. */
+    :host-context(.ams-drawer__body) ams-tabs { position: sticky; top: var(--stick, 0px); z-index: 3; background: var(--surface); }
+    :host-context(.ams-drawer__body) ams-print-page { --stick: calc(var(--ctl-h-touch) - var(--page-end, 0px)); }
   `,
 })
 export class LineBody {

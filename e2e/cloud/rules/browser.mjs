@@ -84,11 +84,13 @@ function watch(hold) {
   });
 }
 
-/** In the page: after a frame is drawn (a new size is told to the page's parts then), resolves when nothing was read or changed for `calm` looks in a row (a busy computer gives few looks, so it
- * cannot pass for a calm page), or after `most` ms. */
-function settled({ calm, most }) {
+/** In the page: after a frame is drawn (a new size is told to the page's parts then), resolves when nothing was read or changed for `calm` looks in a row, or
+ * after `most` looks. Looks and not time: a busy computer gives few of them, so it can neither pass for a calm page nor use up the time of one that is
+ * still being built. `last`: the time after which nobody waits any more. */
+function settled({ calm, most, last }) {
   const w = window.__rules;
   const began = performance.now();
+  let looks = 0;
   return new Promise((done) => {
     let [seen, turns] = [w.last, 0];
     const look = () => {
@@ -96,7 +98,7 @@ function settled({ calm, most }) {
       turns = still ? turns + 1 : 0;
       seen = w.last;
       if (turns >= calm) done(true);
-      else if (performance.now() - began > most) done(false);
+      else if (++looks > most || performance.now() - began > last) done(false);
       else w.wait(look, 8);
     };
     // A page that draws no frames must not hold the check: then the time alone decides.
@@ -157,13 +159,13 @@ export async function go(page, path) {
   return settle(page);
 }
 
-/** Waits until the page has everything and rests. False when it never did. */
-export async function settle(page, { calm = 5, most = 8000 } = {}) {
-  const end = Date.now() + most;
+/** Waits until the page has everything and rests. False when it never did: after 800 looks (about 8 seconds of a quiet computer), or a minute. */
+export async function settle(page, { calm = 5, most = 800 } = {}) {
+  const end = Date.now() + 60_000;
   const way = files.get(page);
   while (Date.now() < end) {
     const before = way.came;
-    if (!(await page.evaluate(settled, { calm, most: Math.max(1, end - Date.now()) }))) return false;
+    if (!(await page.evaluate(settled, { calm, most, last: Math.max(1, end - Date.now()) }))) return false;
     if (!way.open.size && way.came === before) return true;
   }
   return false;

@@ -22,7 +22,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
 import { FocusReturn } from '@ui/overlay/focus-return';
-import { mediaSignal } from '@util/media';
+import { Paper } from '@util/paper';
 import { AMS_LIST_ROWS, type ListTable } from './list-rows';
 
 export interface TableColumn {
@@ -39,6 +39,8 @@ export interface TableColumn {
   readonly hideAt?: 'tablet' | 'drawer' | 'phone';
   /** The title is a button that asks to sort by this column (`sortChanged`); the host orders the rows and says so in `sort`. */
   readonly sortable?: boolean;
+  /** The column names its row (who, which order): a screen reader says it with each of the row's cells. */
+  readonly rowHeader?: boolean;
   /** This column's width in px, so that several tables under each other line up; the columns without one share the rest. */
   readonly width?: number;
 }
@@ -95,10 +97,12 @@ export class AmsCellTemplateDirective<T> {
 /** See the class doc comment above (S3) for how this number was derived. */
 export const CARD_BREAKPOINT_PX = 1080;
 
-/** `asList`: a row of the table, its column titles, and about one card. */
+/** `asList`: a row of the table, its column titles (less one pixel: a row that lacks a part of a pixel still fits), about one card, and the line of
+ * its «تخصيص الأعمدة» button. */
 const LIST_ROW = 56;
-const LIST_HEAD = 42;
+const LIST_HEAD = 43;
 const LIST_CARD = 180;
+const LIST_TOOLS = 47;
 /** `asList`: a text of up to this many letters is never cut; a longer one gives way with «…» when the table is short of room. */
 const KEPT_WHOLE = 24;
 
@@ -184,14 +188,14 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
   /** association_docs#254: a table never scrolls to the side. This is the width it needs, while it has less: it is cards then, whatever the
    * width of the window (a side window, two tables beside each other). On paper it is a table again. */
   private readonly needs = signal<number | null>(null);
-  private readonly onPaper = mediaSignal('print');
-  protected readonly cardMode = computed(() => (this.stack() ? this.isPhone() : this.isNarrow()) || (this.needs() !== null && !this.onPaper()));
+  private readonly onPaper = inject(Paper).on;
+  protected readonly cardMode = computed(() => !this.onPaper() && ((this.stack() ? this.isPhone() : this.isNarrow()) || this.needs() !== null));
 
   private readonly list = inject(AMS_LIST_ROWS, { optional: true });
   /** On a page frame the rows scroll here; in a list (`ams-list-frame`) that one scrolls them. */
   protected readonly scrolls = computed(() => this.asList() && !this.list);
   readonly rowHeight = computed(() => (this.cardMode() ? LIST_CARD : LIST_ROW));
-  readonly head = computed(() => (this.cardMode() ? 0 : LIST_HEAD));
+  readonly head = computed(() => (this.cardMode() ? 0 : LIST_HEAD) + (this.customizable() ? LIST_TOOLS : 0));
   /** The stacked card's fields, in their role groups. */
   protected readonly stackMain = computed(() => this.effectiveColumns().filter((c) => c.stackRole === 'main'));
   protected readonly stackEnd = computed(() => this.effectiveColumns().filter((c) => c.stackRole === 'end'));

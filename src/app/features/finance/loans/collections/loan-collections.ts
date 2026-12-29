@@ -25,7 +25,6 @@ import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { statusPill } from '../../transactions/transaction-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { monthStartCairo, todayCairo } from '@util/date';
-import { NARROW_QUERY, mediaSignal } from '@util/media';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
 import type { LoanDashboard } from '@data/finance/models/loan.model';
@@ -203,9 +202,6 @@ export class LoanCollectionsPage {
     this.centerId.set(v('centerId'));
     this.villageId.set(v('villageId'));
   }
-
-  /** A narrow or a low window has no room for the tiles over the list: they scroll with its rows. */
-  protected readonly short = mediaSignal(`${NARROW_QUERY}, (max-height: 740px)`);
 
   // ─── FRD tiles ───────────────────────────────────────────────────────────────────────────
   private readonly today = safeHttpResource<LoanCollectionPage>(() => ({

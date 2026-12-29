@@ -113,6 +113,18 @@ th {
   white-space: nowrap;
 }
 
+// The cell that names its row looks like the others.
+tbody th {
+  position: static;
+  height: 56px;
+  background: none;
+  border-bottom-color: var(--border);
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  white-space: normal;
+}
+
 // A sortable title: the whole title is the button. The mark of a title not in use is still text to read (--text-2 is
 // 5.35:1 on the head); --text-4 is not.
 .ams-sort {
@@ -253,7 +265,7 @@ tfoot td {
   }
 }
 
-tbody tr:last-child td {
+tbody tr:last-child > * {
   border-bottom: 0;
 }
 
@@ -349,8 +361,12 @@ tbody tr:last-child td {
   color: var(--heading);
 }
 
+// Beside the name, and never past the card: a long word goes on to another line.
 .ams-stack-end {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 60%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .ams-stack-body {

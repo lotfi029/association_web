@@ -141,7 +141,6 @@
                     ) {
                       <ams-button
                         variant="ghost"
-                        size="sm"
                         [disabled]="settingPreferredId() === item.id"
                         (click)="setPreferred(item)"
                       >
@@ -151,7 +150,6 @@
                     @if (permissions.has(SuppliersPermissions.SupplierProducts.Unlink)) {
                       <ams-button
                         variant="ghost"
-                        size="sm"
                         [disabled]="unlinkingId() === item.id"
                         (click)="unlink(item)"
                         >فك الربط</ams-button

@@ -1,5 +1,6 @@
 <ng-template #content><ng-content /></ng-template>
 <ng-template #extra><ng-content select="[amsDialogFooter]" /></ng-template>
+<ng-template #first><ng-content select="[amsDialogMain]" /></ng-template>
 <ng-template #discard>
   @if (confirmingDiscard()) {
     <div class="ams-dialog__discard" role="alert" data-testid="dialog-discard">
@@ -13,13 +14,14 @@
 <ng-template #save>
   @if (showSave()) {
     <span class="ams-dialog__primary" [class.ams-dialog__primary--danger]="danger()">
-      <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onSave()" data-testid="dialog-save">
+      <ams-button [variant]="danger() ? 'danger' : quietSave() ? 'secondary' : 'primary'" [disabled]="busy()" (click)="onSave()" data-testid="dialog-save">
         {{ primaryLabel() }}
       </ams-button>
     </span>
   }
 </ng-template>
 <ng-template #buttons>
+  <ng-container [ngTemplateOutlet]="first" />
   @if (!danger()) {
     <ng-container [ngTemplateOutlet]="save" />
   }

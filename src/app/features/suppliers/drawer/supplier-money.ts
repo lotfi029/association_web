@@ -9,6 +9,7 @@ import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { AmsLoadError } from '@ui/load-state/load-state';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -21,14 +22,14 @@ const VARIANT: Readonly<Record<string, PillVariant>> = { Approved: 'success', Pe
  */
 @Component({
   selector: 'app-supplier-money',
-  imports: [AmsLoadError, AmsPager, AmsPill],
+  imports: [AmsTableCards, AmsLoadError, AmsPager, AmsPill],
   template: `
     @if (documents.error()) {
       <ams-load-error [compact]="true" [message]="message()" (retried)="documents.reload()" />
     } @else if (documents.hasValue()) {
       @if (rows().length) {
         <div class="sm-wrap">
-          <table class="sm-table ams-cards-phone" data-testid="supplier-money">
+          <table amsCards class="sm-table ams-cards-phone" data-testid="supplier-money">
             <thead>
               <tr>
                 <th scope="col">المستند</th>
@@ -71,7 +72,7 @@ const VARIANT: Readonly<Record<string, PillVariant>> = { Approved: 'success', Pe
     .sm-table th, .sm-table td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); text-align: start; }
     .sm-table th { color: var(--text-2); font-weight: 600; }
     .sm-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .sm-open { padding: 0; border: 0; background: none; color: var(--accent-fg); font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
+    .sm-open { min-height: var(--ctl-h-auto); padding: 0; border: 0; background: none; color: var(--accent-fg); font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
     .sm-sub { display: block; color: var(--text-2); }
     .sm-empty { text-align: center; color: var(--text-2); padding: var(--s4) 0; }
   `,

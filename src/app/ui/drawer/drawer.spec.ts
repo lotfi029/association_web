@@ -63,6 +63,27 @@ describe('AmsDrawer page mode (D3)', () => {
   });
 });
 
+describe('AmsDrawer window: its strip of tabs', () => {
+  it('moves between the tabs with the arrow keys, Home and End, and only the chosen one is in the tab order', () => {
+    const fixture = TestBed.createComponent(OverlayHost);
+    document.body.append(fixture.nativeElement);
+    fixture.detectChanges();
+    const tabs = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]')];
+    const look = () => tabs().map((t) => [t.getAttribute('aria-selected'), t.tabIndex]);
+    const press = (key: string) => {
+      (tabs().find((t) => t === document.activeElement) ?? tabs()[0]).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    expect(look()).toEqual([['true', 0], ['false', -1]]);
+    press('ArrowLeft'); // the next one, right to left
+    expect(look()).toEqual([['false', -1], ['true', 0]]);
+    expect(document.activeElement).toBe(tabs()[1]);
+    press('Home');
+    expect(look()).toEqual([['true', 0], ['false', -1]]);
+    fixture.nativeElement.remove();
+  });
+});
+
 @Component({
   imports: [AmsDrawer],
   template: `

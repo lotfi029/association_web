@@ -42,6 +42,12 @@ export function look(root) {
     const w = [...words(el).map((x) => x.r), ...[...el.querySelectorAll('svg')].map(box).filter((r) => r.height > 1)];
     return w.some((a) => w.some((b) => b.top >= a.bottom - 2));
   };
+  /** Its one text stands in the middle of a box with a ground or a border: a button, however high somebody made it. The text of a tile or of a card
+   * that opens something starts at its side, or stands over another one. */
+  const pressable = (el) => {
+    const [w, r] = [words(el), box(el)];
+    return painted(el) && w.length === 1 && r.width < 400 && Math.abs(w[0].r.left + w[0].r.right - r.left - r.right) < 48 && Math.abs(w[0].r.top + w[0].r.bottom - r.top - r.bottom) < 8 && w[0].r.height < 40;
+  };
   /** The head of a part that folds, as wide as the part, or the title of a column that sorts. */
   const heads = (el) => el.localName === 'summary' || !!el.closest('thead, [role="columnheader"]') || (el.hasAttribute('aria-expanded') && !el.hasAttribute('aria-haspopup') && box(el).width > 300);
 
@@ -58,11 +64,12 @@ export function look(root) {
     const s = css(el);
     const bare = !painted(el) && parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) < 8;
     if (el.localName === 'a' && !painted(el)) return 'link';
-    if (el.closest('ams-opener')) return 'opener';
+    // A message that goes away when it is pressed is no button either.
+    if (el.closest('ams-opener, ams-toast')) return 'opener';
     // The empty sheet behind a window, pressed to close it.
     if (!text(el) && box(el).width > 100 && box(el).height > 100) return null;
-    // From 60px up nobody takes it for a button: it is a tile or a card (`cards` compares those).
-    if (box(el).height >= 60 || stacked(el) || heads(el) || (bare && text(el) && inRow(el))) return 'opener';
+    // From 60px up it is a tile or a card (`cards` compares those), but not with one short text in its middle.
+    if ((box(el).height >= 60 && !pressable(el)) || stacked(el) || heads(el) || (bare && text(el) && inRow(el))) return 'opener';
     return 'button';
   };
   /** A list row; on a narrow window the shared table draws its rows as cards. A permission is a row of its matrix. */
@@ -100,6 +107,17 @@ export function look(root) {
     while (up.parentElement && up.parentElement !== root && !/grid|flex/.test(css(up.parentElement).display)) up = up.parentElement;
     if (up.parentElement) strips.set(up.parentElement, [...(strips.get(up.parentElement) ?? []), { el, slot: up, r: box(el) }]);
   }
+
+  // A small card whose largest text is a number, or the «—» of one that is not known.
+  const isFigure = ({ el, r }) => {
+    const all = r.height <= 200 ? words(el) : [];
+    if (!all.length || all.length > 8) return false;
+    const size = (x) => parseFloat(css(x.node.parentElement).fontSize);
+    const big = all.reduce((a, b) => (size(b) > size(a) ? b : a));
+    return size(big) >= 18 && /^[\s\u2066-\u2069+−-]*(\d|—\s*$)/.test(big.node.data);
+  };
+  /** The strips of figures, each with its two or more boxes, in the order of the page. */
+  const figures = () => [...strips.values()].map((strip) => strip.filter(isFigure)).filter((all) => all.length > 1);
 
   // The accent colour as the browser writes it: the main button is painted with it.
   const swatch = document.createElement('i');
@@ -151,5 +169,5 @@ export function look(root) {
     rule, part: part(el), text: named(el), says,
     box: { x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height },
   });
-  return { root, vw, css, box, visible, painted, bordered, words, text, controls, strips, mains, foot, dangerous, floor, fault };
+  return { root, vw, css, box, visible, painted, bordered, words, text, controls, strips, figures, mains, foot, dangerous, floor, fault };
 }

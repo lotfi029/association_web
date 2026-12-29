@@ -14,7 +14,7 @@ export interface SpnTable<T> {
 export function spnTable<T>(columns: readonly SpnColumn<T>[]): SpnTable<T> {
   const byKey = new Map(columns.map((c) => [c.key, c.text]));
   return {
-    columns: columns.map((c) => ({ key: c.key, label: c.label, numeric: c.numeric, visible: c.visible, stackRole: c.stackRole, hideAt: c.hideAt })),
+    columns: columns.map((c) => ({ key: c.key, label: c.label, numeric: c.numeric, visible: c.visible, stackRole: c.stackRole, hideAt: c.hideAt, rowHeader: c.rowHeader })),
     cellText: (row, key) => byKey.get(key)?.(row) ?? '',
   };
 }

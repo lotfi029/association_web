@@ -5,6 +5,10 @@
   display: inline-block;
 }
 
+:host:empty {
+  display: none;
+}
+
 .ams-menu-button__btn {
   display: inline-flex;
   align-items: center;
@@ -97,8 +101,14 @@
     color: var(--text-2);
   }
 
-  &:hover,
+  &:hover:enabled,
+  &:any-link:hover,
   &:focus-visible {
     background: var(--accent-bg);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 }

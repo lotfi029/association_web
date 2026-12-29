@@ -37,6 +37,7 @@ function gate(files = {}, { later = '', before = later } = {}) {
 }
 
 test('the good files pass', () => assert.deepEqual(gate(), { status: 0, rules: [] }));
+test('a mark and the box of a checkbox may be small', () => assert.deepEqual(gate({ [PART]: '.part {\n  cursor: pointer;\n  i {\n    height: 18px;\n  }\n  input[type="checkbox"] {\n    height: 18px;\n  }\n}' }).rules, []));
 
 for (const [rule, what, files] of [
   ['colour', 'a colour that is not a token', { [PART]: '.part { color: #0b3f52 }' }],
@@ -49,6 +50,8 @@ for (const [rule, what, files] of [
   ['spacing-scale', 'a name of a space outside the scale', { 'src/styles/_tokens.scss': ':root { --s4: 14px }' }],
   ['control-height', 'a height of 36px', { [PART]: '.part { height: 36px }' }],
   ['control-height', 'a least height of 44px', { [PART]: '.part { min-height: 44px }' }],
+  ['control-height', 'a button of 22px', { [PART]: '.part button {\n  height: 22px;\n}' }],
+  ['control-height', 'something of 18px that is pressed', { [PART]: '.part {\n  &__x {\n    min-height: 18px;\n    cursor: pointer;\n  }\n}' }],
   ['weight', 'a weight of 600', { [PART]: '.part { font-weight: 600 }' }],
   ['physical-side', 'a left margin', { [PART]: '.part { margin-left: 8px }' }],
   ['plain-button', 'a plain button in a page', { [MOVED]: '<button type="button">حفظ</button>' }],

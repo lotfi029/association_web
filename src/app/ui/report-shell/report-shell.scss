@@ -52,6 +52,11 @@
   gap: var(--s3);
 }
 
+// A button of the report itself (`[reportPeriod]`) is as wide as its text.
+.rshell__head ::ng-deep > ams-button > .ams-btn {
+  align-self: flex-start;
+}
+
 .rshell__title {
   display: flex;
   align-items: flex-start;
@@ -173,6 +178,11 @@
 
 :host-context(.ams-frame) {
   gap: var(--s3);
+
+  // Over the part that moves: the space under them is the page's own.
+  > .rshell__metrics {
+    margin-bottom: 0;
+  }
 
   .rshell__head {
     gap: var(--s2);

@@ -6,7 +6,7 @@ export interface ListTable {
   readonly asList: Signal<boolean>;
   /** One row's height; a card's, about, while the rows are cards. */
   readonly rowHeight: Signal<number>;
-  /** The height of the column titles; 0 while the rows are cards. */
+  /** The height over the rows: the column titles, which cards have not, and the line of the table's own button. */
   readonly head: Signal<number>;
 }
 

@@ -1,4 +1,4 @@
-import { afterNextRender, DestroyRef, Directive, ElementRef, inject, input, output } from '@angular/core';
+import { afterNextRender, DestroyRef, Directive, effect, ElementRef, inject, input, output } from '@angular/core';
 
 /** The part that owns the window's height (`ui/page-frame`), and its look when it scrolls as one. */
 const FRAME = '.ams-frame';
@@ -34,11 +34,19 @@ export class AmsFitRows {
 
   constructor() {
     const destroy = inject(DestroyRef);
+    const schedule = () => {
+      cancelAnimationFrame(this.next);
+      this.next = requestAnimationFrame(() => this.measure());
+    };
+    // Rows of another height (a table that became cards, once its rows came) in a box that did not change.
+    let first = true;
+    effect(() => {
+      this.rowHeight();
+      this.reserve();
+      if (!first) schedule();
+      first = false;
+    });
     afterNextRender(() => {
-      const schedule = () => {
-        cancelAnimationFrame(this.next);
-        this.next = requestAnimationFrame(() => this.measure());
-      };
       this.frame = this.el.nativeElement.closest(FRAME);
       this.measure();
       window.addEventListener('resize', schedule);

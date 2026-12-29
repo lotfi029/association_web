@@ -8,6 +8,7 @@
   font-size: var(--fs-label);
   font-weight: 500;
   border: 1px solid transparent;
+  max-width: 100%; // a long stored word is cut, and does not push what is around it
   white-space: nowrap;
   line-height: 22px;
 
@@ -18,6 +19,12 @@
     border-radius: var(--r-pill);
     background: currentColor;
     flex: none;
+  }
+
+  &__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   &--success {

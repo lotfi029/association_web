@@ -10,6 +10,12 @@
   gap: var(--s2);
 }
 
+// A place with nothing in it takes no gap of its row: what stands before it ends at the page's edge.
+.ams-list__create:empty,
+.ams-list__actions:not(:has(> :not(:empty))) {
+  display: none;
+}
+
 .ams-list__head {
   flex-wrap: wrap;
   justify-content: space-between;
@@ -144,6 +150,11 @@
   &:last-child {
     border-radius: calc(var(--r-card) - 1px);
   }
+}
+
+// The figures of a phone, over the rows in their card.
+.ams-list__rolls:not(:empty) {
+  padding: var(--s4) var(--s4) 0;
 }
 
 .ams-list__none {

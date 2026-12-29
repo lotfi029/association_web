@@ -11,7 +11,7 @@
   listsLabel="الحالة"
   [loading]="loading()"
   [failed]="failed()"
-  [rowCount]="items().length || (rolls() && !loading() ? 1 : 0)"
+  [rowCount]="items().length"
   errorMessage="تعذّر تحميل الكفلاء."
   [emptyTitle]="emptyText()"
   (searchTyped)="typed($event)"
@@ -24,19 +24,13 @@
   @if (canCreate()) {
     <ams-button listCreate variant="primary" (click)="dialogOpen.set(true)" data-testid="sponsor-create-open">إضافة كافل</ams-button>
   }
-  @if (!rolls()) {
-    <ams-kpi-row listFigures class="figures" [items]="kpis()" label="مؤشرات الكفلاء" data-testid="sponsors-kpis" />
-  }
+  <ams-kpi-row listFigures class="figures" [items]="kpis()" label="مؤشرات الكفلاء" data-testid="sponsors-kpis" />
   @if (otherChosen() > 0) {
     <div class="chosen" listChosen>
       <ams-facet-chips [groups]="chipGroups()" [selected]="selection()" (selectedChange)="setSelection($event)" />
     </div>
   }
 
-  @if (rolls()) {
-    <ams-kpi-row class="rolls" [items]="kpis()" label="مؤشرات الكفلاء" data-testid="sponsors-kpis" />
-  }
-  @if (items().length) {
     <ams-paged-table
       data-testid="sponsors-table"
       label="الكفلاء والمتبرعون"
@@ -78,9 +72,6 @@
         <b [class.neg]="(row.lateEarlierMonths ?? 0) > 0">{{ cellText(row, 'totalDue') }}</b>
       </ng-template>
     </ams-paged-table>
-  } @else {
-    <ams-empty [message]="emptyText()" />
-  }
 </ams-list-frame>
 </ams-page-frame>
 

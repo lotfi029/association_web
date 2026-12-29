@@ -33,11 +33,11 @@ const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><st
   @media (max-width: 560px) { .line, .cards:not(.figures) { flex-direction: column } .figures { gap: 8px } main { padding: 16px 16px 124px } .cards > section { flex: none } .window { width: 310px } }
 </style><body><app-root hidden><i></i></app-root><app-sidebar><nav class="sb__scroll"><a class="item" href="#">الأصناف</a><a href="#">المخازن</a></nav></app-sidebar>
 <main><header><h1>الأصناف</h1><div class="line"><button class="other">تصدير</button><button class="main">صنف جديد</button></div></header>
-  <div role="tablist"><button role="tab" class="tab">الآن</button><button role="tab">السجل</button></div>
+  <div class="cards figures"><div class="figure"><b>27</b>صنفًا</div><div class="figure other-figure"><b>—</b>مخزنًا</div><div class="figure"><b>3</b>تحت الحد</div></div>
+  <input type="search" class="search" aria-label="ابحث"><div role="tablist"><button role="tab" class="tab">الآن</button><button role="tab">السجل</button></div>
   <div class="content"><label class="name" for="q">اسم الصنف</label><div class="line"><span><input id="q" aria-describedby="q-hint"><span class="hint" id="q-hint">كما في الفاتورة</span></span><button class="beside">بحث</button><button class="icon" aria-label="طباعة"><svg width="18" height="18"></svg></button></div>
   <label class="check"><input type="checkbox" style="height:18px;width:18px"> النشط فقط</label>
   <div class="cards"><section class="box"><h2>الرصيد</h2></section><section class="box second"><h2>الحركة</h2></section></div>
-  <div class="cards figures"><div class="figure"><b>27</b>صنفًا</div><div class="figure other-figure"><b>—</b>مخزنًا</div><div class="figure"><b>3</b>تحت الحد</div></div>
   <div class="inner"><div class="rest"></div></div>
   <table><thead><tr><th>الصنف</th><th>الإجراء</th></tr></thead><tbody><tr><td>أرز مصري</td><td><button class="row">صرف</button> <button>تعديل</button></td></tr>
   <tr class="second-row"><td class="before">زيت</td><td><button class="second-button">تعديل</button></td></tr></tbody></table><p class="last">آخر صف</p></div>
@@ -52,6 +52,7 @@ const BROKEN = [
   ['heights', 'a button of 40px', { css: '.beside { height: 40px }' }],
   ['heights', 'a button of 32px outside a row', { css: '.beside { height: 32px }' }],
   ['heights', 'a button of 36px in a row', { css: '.row { height: 36px }' }],
+  ['heights', 'a button of 70px with one word in its middle', { css: '.beside { height: 70px }' }],
   ['heights', 'a field of 50px', { css: '#q { height: 50px }' }],
   ['heights', 'an icon alone that is not square', { css: '.icon { width: 44px }' }],
   ['heights', 'a tab of 38px', { css: '.tab { height: 38px }' }],
@@ -65,6 +66,10 @@ const BROKEN = [
   ['rows', 'a button of a row over its middle', { css: '.second-row td { vertical-align: top }' }, DESKTOP, /the middle of its row/],
   ['rows', 'buttons of rows that start at two lines', { css: '.second-row td { text-align: end }' }, DESKTOP, /from the line/],
   ['rows', 'a button of a row in another column', { move: ['.second-button', '.before'] }, DESKTOP, /not in its last column/],
+  ['cells', 'two texts of a cell over each other', { html: ['>أرز مصري<', '><span>أرز مصري</span> <b class="on">120.00</b><'], css: '.on { margin-right: -30px }' }, DESKTOP, /lies over/],
+  ['cells', 'a number that runs out of its cell', { html: ['>أرز مصري<', '><b class="on">120.00</b><'], css: '.on { position: relative; right: -30px }' }, DESKTOP, /out of its cell/],
+  ['cells', 'a number broken into lines', { html: ['>أرز مصري<', '><b class="on">9,876,543.21</b><'], css: '.on { display: block; width: 40px; overflow-wrap: anywhere }' }, DESKTOP, /broken into lines/],
+  ['cells', 'a cut number', { html: ['>أرز مصري<', '><b class="on">9,876,543.21</b><'], css: '.on { display: block; width: 40px; overflow: hidden; white-space: nowrap }' }, DESKTOP, /is cut/],
   ['titles', 'column titles that scroll away', { css: 'thead th { position: static }' }],
   ['titles', 'column titles that scroll away on a phone', { css: 'thead th { position: static }' }, PHONE],
   ['figures', 'a figure higher than the one beside it', { css: '.figures { align-items: flex-start } .other-figure { height: 110px }' }],
@@ -82,6 +87,7 @@ const BROKEN = [
   ['touch', 'an icon 30px wide on a phone', { css: '.icon { width: 30px }' }, PHONE],
   ['main', 'the main button under the title', { css: 'header { display: block } header .line { margin-top: 24px; justify-content: end }' }],
   ['main', 'the main button away from the edge', { css: 'header .line { margin-left: 60px }' }],
+  ['main', 'the last button of a title with no main one away from the edge', { css: 'header .line { margin-left: 60px }', html: ['class="main">صنف', 'class="plain">صنف'] }],
   ['main', 'two main buttons', { html: ['class="beside"', 'class="beside main"'] }],
   ['main', 'the main button not fixed on a phone', { css: 'header .main { position: static }' }, PHONE],
   ['main', 'the main button not fixed on a tablet', { css: 'header .main { position: static }' }, TABLET],
@@ -100,12 +106,29 @@ const BROKEN = [
   ['scrolling', 'a page shorter than the window', { css: 'body { height: 500px }' }, DESKTOP, /^is 500px tall/],
   ['scrolling', 'a title that scrolls away', { move: ['header', '.content'] }, DESKTOP, /the title is outside/],
   ['scrolling', 'a main button that scrolls away', { move: ['.main', '.content'] }, DESKTOP, /the main button is outside/],
+  ['scrolling', 'figures that scroll away on a small laptop', { move: ['.figures', '.content'] }, SIZES[2], /the figures is outside/],
+  ['scrolling', 'tabs that scroll away', { move: ['[role=tablist]', '.content'] }, DESKTOP, /the tabs is outside/],
+  ['scrolling', 'a search that scrolls away', { move: ['.search', '.content'] }, DESKTOP, /the search is outside/],
+  ['scrolling', 'one big number that scrolls away', { css: '.figures { display: none } .rest b { font-size: 28px }', html: ['<div class="rest">', '<div class="rest"><b>27</b>'] }, DESKTOP, /the figures is outside/],
+  ['scrolling', 'a pager that leaves the rows of a window', { window: true, html: ['<p class="long"></p>', '<div><ul class="long"><li>أرز</li></ul><ams-pager><nav class="pager"><button>التالي</button></nav></ams-pager></div>'] }, DESKTOP, /the pager is out of sight/],
   ['scrolling', 'a pager under the window', { css: 'ams-pager { position: relative; top: 60px }' }, DESKTOP, /the pager is outside/],
   ['scrolling', 'one scrolling area inside another', { css: '.inner { height: 800px; overflow: auto }' }, DESKTOP, /^scrolls inside/],
   ['scrolling', 'a last row under the main button of a phone', { css: 'main { padding-bottom: 60px } ams-pager { display: none }' }, PHONE, /^is covered by the main button/],
   ['scrolling', 'a last row under the main button of a tablet', { css: 'main { padding-bottom: 60px } ams-pager { display: none }' }, TABLET, /^is covered by the main button/],
   ['scrolling', 'rows that nothing scrolls to', { css: 'body { overflow: clip } main { overflow: clip } .content { flex: none; overflow: visible } ams-pager { display: none }' }, DESKTOP, /^cannot be reached/],
   ['scrolling', 'a button past the side of the window', { css: 'main { overflow: clip } header .line { transform: translateX(-60px) }' }, DESKTOP, /^is cut at the side/],
+];
+
+/** `[what is kept, how, the size, the page]`: looks like a fault, and is none. */
+const KEPT = [
+  ['the figures of a phone, which move with the content', { move: ['.figures', '.content'] }, PHONE],
+  ['a title further down in the part that moves', { css: 'body, main { overflow: clip } .low { margin-top: 700px }', html: ['<div class="rest">', '<div class="rest"><h2 class="low">السجل</h2>'] }, DESKTOP],
+  ['a card of 120px with one short text at its side that opens something', { html: ['<section class="box">', '<section class="box"><a href="#" class="tile">الأصناف</a>'], css: '.tile { display: block; height: 100px; border: 1px solid #ccc }' }, DESKTOP],
+  ['the search of a section, inside its card', { html: ['<h2>الرصيد</h2>', '<h2>الرصيد</h2><input type="search">'], css: '.search { display: none }' }, DESKTOP],
+  ['a window drawn inside the part that moves', { window: true, move: ['.window', '.content'] }, DESKTOP],
+  ['a pager that stays with the rows of a window', { window: true, css: '.form ams-pager { position: sticky; bottom: 0; display: block; background: #fff }', html: ['<p class="long"></p>', '<div><ul class="long"><li>أرز</li></ul><ams-pager><nav class="pager"><button>التالي</button></nav></ams-pager></div>'] }, DESKTOP],
+  ['the hidden lines of a cut name', { css: '.last { position: absolute; bottom: 0; margin: 0; width: 60px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden }', html: ['>آخر صف<', '><a href="#">كرتونة مواد غذائية متكاملة للأسر</a><'] }, DESKTOP],
+  ['the figures in a record, which are a part of its content', { move: ['.figures', '.content'] }, DESKTOP, { ...PAGE, record: true }],
 ];
 
 /** Broken on the built app itself, whose font and shared button the rule is about. */
@@ -116,7 +139,7 @@ export async function selfTest(browser, { root, shapes }) {
   const script = inPage(frame.READY ? { scrolling: frame.scrolling } : {});
   const c = await browser.newContext({ locale: 'ar-EG' });
   const page = await c.newPage();
-  const see = async (size, { css = '', html, move, window: dialog } = {}) => {
+  const see = async (size, { css = '', html, move, window: dialog } = {}, of = PAGE) => {
     let text = GOOD.replace('</style>', `${css}</style>`);
     if (dialog) text = text.replace('</body>', `${WINDOW}</body>`);
     if (html) text = text.replace(...html);
@@ -124,7 +147,7 @@ export async function selfTest(browser, { root, shapes }) {
     await page.setContent(text);
     if (move) await page.evaluate(([part, to]) => document.querySelector(to).prepend(document.querySelector(part)), move);
     await page.evaluate(script);
-    return page.evaluate((w) => window.__measure(w).faults, windowOf(PAGE, size));
+    return page.evaluate((w) => window.__measure(w).faults, windowOf(of, size));
   };
   const line = (f) => `${f.rule}: ${f.part} «${f.text}»: ${f.says}`;
   for (const size of SIZES) {
@@ -135,6 +158,7 @@ export async function selfTest(browser, { root, shapes }) {
   for (const [rule, name, how, size = DESKTOP, says = /./] of BROKEN) {
     if (!(await see(size, how)).some((f) => f.rule === rule && says.test(f.says))) faults.push(`${rule}: ${name} was not found`);
   }
+  for (const [name, how, size, of] of KEPT) for (const f of await see(size, how, of)) faults.push(`${name}, failed: ${line(f)}`);
   await c.close();
   faults.push(...(await appTest(browser, { root, shapes, script })));
   for (const rule of RULE_NAMES) {

@@ -91,7 +91,7 @@ const side = (where) =>
       return a.left >= b.right && Math.abs(a.top - b.top) < 24;
     });
     if (!beside) say('the list is not beside the section');
-    await resize(page, { width: 1440, height: 330 });
+    await resize(page, { width: 1440, height: 300 });
     await settle(page);
     if (await nav.count()) say('a window too short for the list still shows it');
     const fold = page.getByTestId('side-fold');
@@ -176,9 +176,28 @@ const paper = (where) =>
     if (!seen.title) say('the paper has no title');
   });
 
+/** What the page is at the moment the browser takes the paper, which waits for no redraw: a table and not cards on a phone too, no column of
+ * buttons, and the figures of a report with it. */
+const atPrint = (id, size, sheet) => (where) =>
+  on(id, size, where, async (page, say) => {
+    // After the app's own listener: what it has not drawn by now does not reach the paper.
+    await page.evaluate((q) => addEventListener('beforeprint', () => {
+      const paper = document.querySelector(q);
+      window.onPaper = { tables: paper.querySelectorAll('table').length, cards: paper.querySelectorAll('.ams-table-cards, table.ams-cards').length, figures: !!paper.querySelector('.rshell__metrics'), titles: [...paper.querySelectorAll('thead th')].map((t) => t.textContent.trim()) };
+    }), sheet);
+    await page.pdf({ format: 'A4' });
+    const seen = await page.evaluate(() => window.onPaper);
+    if (!seen.tables || seen.cards) say(`${seen.tables} tables and ${seen.cards} lists of cards on paper`);
+    if (seen.titles.includes('الإجراء')) say('the paper has a column of buttons');
+    if (id.startsWith('report') && !seen.figures) say('the figures of the report are not on the paper');
+  });
+
 const LISTS = ['ksupply.store', 'kmeals.waste'];
 const checks = [
   ['a report on paper', paper],
+  ['a finance report as it is printed', atPrint('report-finance', LAPTOP, '.ams-print')],
+  ['a finance report as a phone prints it', atPrint('report-finance', SIZES.at(-1), '.ams-print')],
+  ['a kitchen order as a phone prints it', atPrint('kitchen-order', SIZES.at(-1), '.ams-print')],
   ...LISTS.flatMap((id) => SIZES.map((size) => [`the list ${id}, ${sizeName(size)}`, list(id, size)])),
   ...[...LISTS, 'bens.list'].map((id) => [`the list ${id}, loading and failed`, sameRoom(id)]),
   ['one main button beside the page\'s menu', oneMain],

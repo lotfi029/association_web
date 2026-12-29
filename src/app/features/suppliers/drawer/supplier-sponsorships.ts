@@ -7,6 +7,7 @@ import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnSponsorshipSummary } from '@data/sponsors/models/spn.model';
 import { enumLabel } from '@util/enum-labels';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
+import { AmsTableCards } from '@ui/table/table-cards';
 import { safeRxResource } from '@util/safe-resource';
 
 /**
@@ -17,7 +18,7 @@ import { safeRxResource } from '@util/safe-resource';
  */
 @Component({
   selector: 'app-supplier-sponsorships',
-  imports: [AmsPill, RouterLink],
+  imports: [AmsTableCards, AmsPill, RouterLink],
   template: `
     @if (list.isLoading() && !list.hasValue()) {
       <div class="ss-loading">جارٍ التحميل…</div>
@@ -25,7 +26,7 @@ import { safeRxResource } from '@util/safe-resource';
       <p class="ss-error">{{ msg }}</p>
     } @else {
       <div class="ss-wrap">
-        <table class="ss-table" data-testid="supplier-sponsorships">
+        <table amsCards class="ss-table" data-testid="supplier-sponsorships">
           <thead>
             <tr>
               <th>الرقم</th>

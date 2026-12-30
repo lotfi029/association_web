@@ -1,7 +1,8 @@
 // R2W1 proof (Finance rev. 2 data layer, node only): one GET per new client against the dev API as FinanceManager; each
 // reply's JSON keys are diffed against the TypeScript model the client declares (`src/app/data/finance/models/*.ts`,
-// read from source — one truth). Any extra or missing key is a failure. Nothing is written. R2W-FU adds the R2-FIX-1 /
-// R2-FIX-2 reads (pending, collections). RAP (2026-12): the asset and payroll clients are gone, and so are their reads.
+// read from source — one truth). Any extra or missing key is a failure. Nothing is written, so
+// on a fresh stack r2w2 or r2w5 runs first: it needs an active loan, a collection and a contact. R2W-FU adds the collections
+// register. The asset and payroll clients (RAP), the simple entries and `/loans/pending` (NOAPP, 410) are gone, and so are their reads.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,7 @@ const proof = new Proof('r2w1');
 
 /** interface name → its field names, from every rev. 2 model file. */
 const fields = new Map();
-for (const file of ['loan.model.ts', 'loan-setup.model.ts', 'entry.model.ts', 'position.model.ts']) {
+for (const file of ['loan.model.ts', 'loan-setup.model.ts', 'position.model.ts']) {
   const src = readFileSync(join(MODELS, file), 'utf8');
   for (const m of src.matchAll(/export interface (\w+) \{([\s\S]*?)\n\}/g)) {
     fields.set(m[1], [...m[2].matchAll(/^\s*readonly (\w+)\??:/gm)].map((f) => f[1]));
@@ -47,10 +48,11 @@ try {
   const detail = await get(`/api/finance/loans/${active.id}`);
   diff('GET /loans/{id}', detail, 'LoanDetail');
   diff('GET /loans/{id} schedule[0]', detail.schedule[0], 'LoanInstallmentItem');
-  // a loan with payments and one with contacts (the fin11 fixtures)
+  // a loan with payments and one with contacts: r2w2 and r2w5 make both. The list is by number, the oldest first, and whole without
+  // `page`; theirs are the newest, so it is read from its end.
   let paid = null;
   let contacted = null;
-  for (const l of await get('/api/finance/loans?page=0&pageSize=60')) {
+  for (const l of (await get('/api/finance/loans')).toReversed()) {
     const d = await get(`/api/finance/loans/${l.id}`);
     if (!paid && d.payments.length) paid = d;
     if (!contacted && d.contacts.length) contacted = d;
@@ -97,14 +99,7 @@ try {
   diff('GET /reports/position', pos, 'PositionReport');
   diff('… funds[0]', pos.funds[0], 'PositionFundRow');
 
-  // R2W-FU (API master f8110ac): the R2-FIX-1 / R2-FIX-2 reads the web now uses
-  const pending = await get('/api/finance/loans/pending');
-  diff('GET /loans/pending', pending, 'LoanPendingWork');
-  for (const [key, iface] of [['payouts', 'PendingLoanPayout'], ['collections', 'PendingLoanCollection'], ['reviewed', 'ReviewPendingCollection'], ['concurrentLoans', 'PendingConcurrentLoan'], ['writeOffs', 'PendingLoanWriteOff']]) {
-    if (pending[key]?.[0]) diff(`… ${key}[0]`, pending[key][0], iface);
-    else log(`/loans/pending ${key}: no row to compare`);
-  }
-  if (pending.concurrentLoans?.[0]?.otherLoans?.[0]) diff('… concurrentLoans[0].otherLoans[0]', pending.concurrentLoans[0].otherLoans[0], 'BorrowerOtherLoan');
+  // R2W-FU: the collections register
   const cols = await get('/api/finance/loans/collections?page=1&pageSize=1');
   diff('GET /loans/collections', cols, 'LoanCollectionPage');
   diff('… items[0]', cols.items[0], 'LoanCollectionRow');

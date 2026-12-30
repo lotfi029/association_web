@@ -274,9 +274,10 @@ try {
         payouts: await a.page.locator('[data-testid="fs-payouts"]').innerText(),
         closing: await a.page.locator('[data-testid="fs-closing"]').innerText(),
       };
-      const fundCash = Number(sql1(`select coalesce(sum("Balance"),0) from fin."FinancialAccounts" where "FundId"='${loanFund.id}'`));
-      log(`fund summary ${JSON.stringify(fs)}; psql Σ loan-fund balances ${fundCash}`);
-      proof.check('fund summary: closing = psql Σ loan-fund balances', fs.closing === money(fundCash), `${fs.closing} vs ${money(fundCash)}`);
+      // A fund's money is the sum of its ledger rows, on whichever account they stand (#216); never of accounts.
+      const fundCash = Number(sql1(`select coalesce(sum("Amount"),0) from fin."MoneyLedger" where "FundId"='${loanFund.id}'`));
+      log(`fund summary ${JSON.stringify(fs)}; psql Σ of the loan fund's ledger ${fundCash}`);
+      proof.check("fund summary: closing = psql Σ of the loan fund's ledger", fs.closing === money(fundCash), `${fs.closing} vs ${money(fundCash)}`);
       if (FRESH) proof.check('fresh fund summary: donations 50,000, collections 900, payouts 12,000, closing 38,900', fs.donations === money(50000) && fs.collections === money(900) && fs.payouts === money(12000) && fs.closing === money(38900), JSON.stringify(fs));
     } else proof.check('fund summary on the dashboard', false, 'not rendered');
     await a.page.screenshot({ path: new URL('./out/ld1-5-dashboard.png', import.meta.url).pathname, fullPage: true });

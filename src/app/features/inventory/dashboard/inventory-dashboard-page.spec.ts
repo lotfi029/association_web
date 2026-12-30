@@ -188,7 +188,7 @@ describe('«المطلوب الآن»', () => {
   it('an order past its date is late: red, at the top of its section, the longest late first', async () => {
     const { rows, late, titles } = await open(MANAGER, {
       [TRANSFERS]: [transfer('t1')],
-      [ORDERS]: orders([purchase('new'), purchase('yesterday', { requestedDeliveryDate: day(-1) }), purchase('today', { requestedDeliveryDate: TODAY }), purchase('old', { requestedDeliveryDate: day(-9) })]),
+      [ORDERS]: orders([purchase('new'), purchase('yesterday', { requestedDeliveryDate: day(-1), isLate: true }), purchase('today', { requestedDeliveryDate: TODAY }), purchase('old', { requestedDeliveryDate: day(-9), isLate: true })]),
     });
     expect(titles()[0]).toBe('أوامر شراء تنتظر الاستلام');
     expect(rows('أوامر شراء تنتظر الاستلام').map((r) => r.match(/مورد [a-z]+/)![0])).toEqual(['مورد old', 'مورد yesterday', 'مورد new']);

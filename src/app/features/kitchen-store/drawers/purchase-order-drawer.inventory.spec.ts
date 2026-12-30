@@ -192,7 +192,7 @@ describe('PurchaseOrderDrawer on the inventory side', () => {
   const opened = (held: readonly string[], over: Record<string, unknown> = {}) => openOrderWindow({ side: 'inventory', held, order: order({ toKitchen: false, ...over }) });
 
   it('says when the goods are needed by, and that the day has passed while they are still to come', async () => {
-    await opened([MANAGE], { status: 'InProgress', requestedDeliveryDate: '2026-01-05' });
+    await opened([MANAGE], { status: 'InProgress', requestedDeliveryDate: '2026-01-05', isLate: true });
     expect(fact('مطلوب قبل')).toBe('05/01/2026');
     expect(main().querySelector('[data-testid="po-late"]')!.textContent!.replace(/[\u2066-\u2069]/g, '')).toContain('مضى موعد التوريد: 05/01/2026');
     TestBed.resetTestingModule();

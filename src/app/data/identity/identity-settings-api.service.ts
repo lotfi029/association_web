@@ -55,6 +55,11 @@ export interface PasswordPolicy {
 
 export type PasswordPolicyUpdate = Omit<PasswordPolicy, 'modifiedAt' | 'modifiedByNameAr'>;
 
+/** `Hr.Contracts/Settings/ExceptionNoticeContracts.cs`. */
+export interface ExceptionNotice {
+  readonly days: number;
+}
+
 /**
  * FIX-I3 / I4: the Settings tabs «سجل التغييرات» (`Identity.Audit.View`) and «سياسة كلمة المرور» (`Settings.View` /
  * `Settings.Update`) — API `AuditEndpoints` and `PasswordPolicyEndpoints`.
@@ -85,5 +90,14 @@ export class IdentitySettingsApiService {
 
   savePasswordPolicy(body: PasswordPolicyUpdate) {
     return this.http.put<void>('/api/settings/password-policy', body);
+  }
+
+  /** How many days before its end an exception is said to end soon. `Notifications.Settings.Manage`. */
+  exceptionNotice() {
+    return this.http.get<ExceptionNotice>('/api/settings/exception-notice');
+  }
+
+  saveExceptionNotice(body: ExceptionNotice) {
+    return this.http.put<void>('/api/settings/exception-notice', body);
   }
 }

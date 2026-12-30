@@ -38,6 +38,21 @@ export interface NotificationDetail {
   readonly records: readonly NotificationRecord[];
 }
 
+/** Mirrors `Notifications.Contracts/NotificationSettingsContracts.cs`: a kind the caller can receive, and whether they left it on. */
+export interface MyNotificationKind {
+  readonly kind: number;
+  readonly module: string;
+  readonly isOn: boolean;
+  /** The number it follows for everyone: days, or hours for a kind that counts them; null when it follows none. */
+  readonly number: number | null;
+}
+
+/** A number of days the center keeps, for everyone. */
+export interface NotificationKindDays {
+  readonly kind: number;
+  readonly days: number;
+}
+
 /** What opens for a record. */
 export interface NotificationOpening {
   /** The caller may do it, or read it: it is gated like the calls behind it. */

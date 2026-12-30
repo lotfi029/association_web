@@ -1,5 +1,10 @@
 <ams-drawer title="الإشعارات" sizeKey="notifications" [band]="true" [open]="true" [tallOnPhone]="true" (closed)="closed.emit()" data-testid="notifications-window">
-  <ams-button amsDrawerFigure [disabled]="noneUnread()" [busy]="marking()" (click)="markAllRead()" data-testid="notifications-read-all">تحديد الكل كمقروء</ams-button>
+  <div amsDrawerFigure class="ntf__head">
+    <ams-button [disabled]="noneUnread()" [busy]="marking()" (click)="markAllRead()" data-testid="notifications-read-all">تحديد الكل كمقروء</ams-button>
+    <ams-button [icon]="true" aria-label="إعدادات الإشعارات" popup="dialog" (click)="settings.set(true)" data-testid="notifications-settings">
+      <ams-icon name="settings" [size]="18" />
+    </ams-button>
+  </div>
   @if (!empty() || filtered()) {
     <ams-filter-chips amsDrawerLead label="تصفية الإشعارات" [chips]="filters()" (pressed)="filter($event)" data-testid="notification-filters" />
   }
@@ -60,3 +65,7 @@
     }
   }
 </ams-drawer>
+
+@if (settings()) {
+  <app-notification-settings (closed)="settings.set(false)" />
+}

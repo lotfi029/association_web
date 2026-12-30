@@ -227,4 +227,18 @@ describe('NotificationListWindow', () => {
     expect(TestBed.inject(ToastBus).messages().map((m) => m.text)).toEqual(['لم تُحفظ.']);
     expect(says()).toEqual(['3 أصناف تحت حد الطلب، غير مقروء']);
   });
+
+  it('opens «إعدادات الإشعارات» over the list, and its close leaves the list as it is', () => {
+    const { el, answer, render } = open();
+    answer([UNREAD]);
+    el.querySelector<HTMLElement>('[data-testid="notifications-settings"] button')!.click();
+    render();
+    http.expectOne('/api/notifications/kinds').flush([]);
+    render();
+    const windows = () => [...el.querySelectorAll('[role="dialog"] h2')].map(words);
+    expect(windows()).toEqual(['الإشعارات', 'إعدادات الإشعارات']);
+    [...el.querySelectorAll<HTMLElement>('[data-testid="drawer-close"]')].at(-1)!.click();
+    render();
+    expect(windows()).toEqual(['الإشعارات']);
+  });
 });

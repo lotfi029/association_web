@@ -86,5 +86,5 @@
     <ams-field label="الوحدة التي يخدمها" kind="select" [options]="modules" [value]="form().servesModule || null" (valueChange)="setField('servesModule', $event ?? '')" />
   </div>
 </ams-quick-create>
-<app-transaction-create-drawer [type]="transferring() || feeds() ? 'FundTransfer' : null" [toFundId]="feeds()" (closed)="closeTransfer()" (changed)="onChanged()" />
+<app-transaction-create-drawer [type]="transferring() ? 'FundTransfer' : null" [toFundId]="feeds()" (closed)="closeTransfer()" (changed)="onChanged()" />
 <app-fund-drawer [fundId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

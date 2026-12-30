@@ -147,7 +147,7 @@
 <app-transaction-drawer
   [transactionId]="drawer.id()"
   [print]="printFor() !== null && printFor() === drawer.id()"
-  [atMissing]="step.id() === 'next'"
+  [atMissing]="atMissing() !== null && atMissing() === drawer.id()"
   (closed)="closeDrawer()"
   (changed)="onChanged()"
   (printed)="printFor.set(null)"

@@ -31,6 +31,8 @@ describe('TransactionsPage', () => {
   /** Every permission of the caller; null: all but `denied`. */
   let reads: readonly string[] | null;
   let fails: boolean;
+  /** The document `9`, when it is asked for. */
+  let asked9: object | null;
   const family = { id: 'B1', number: 'F1', fullNameAr: 'أسرة أولى' };
 
   beforeEach(() => {
@@ -40,6 +42,7 @@ describe('TransactionsPage', () => {
     denied = [];
     reads = null;
     fails = false;
+    asked9 = null;
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     const handle = (req: HttpRequest<unknown>): Observable<HttpResponse<unknown>> => {
       calls.push(req);
@@ -47,6 +50,7 @@ describe('TransactionsPage', () => {
       if (req.url === '/api/finance/accounts') return of(new HttpResponse({ body: [{ id: 'A1', number: '1', nameAr: 'الخزينة', fundId: 'F1', fundNameAr: 'صندوق' }] }));
       if (req.url === LIST && fails) return throwError(() => new HttpErrorResponse({ status: 500, url: LIST }));
       if (req.url === LIST) return of(new HttpResponse({ body: { items: rows, totalCount: 60, page: 1, pageSize: 20 } }));
+      if (req.url === `${LIST}/9` && asked9) return of(new HttpResponse({ body: asked9 }));
       if (req.url === FAMILIES) return of(new HttpResponse({ body: req.params.has('ids') ? [family] : [family, { id: 'B2', number: 'F2', fullNameAr: 'أسرة أخرى' }] }));
       return NEVER;
     };
@@ -314,6 +318,18 @@ describe('TransactionsPage', () => {
   it('without a permission to move there is nothing to choose', async () => {
     denied = ['Finance.Transactions.Create', 'Finance.Funds.Manage'];
     expect((await open()).el.querySelector('tbody [role="checkbox"]')).toBeNull();
+  });
+
+  it('`?open=&do=next` opens the document at what it lacks once: with it on screen the address asks for the document alone', async () => {
+    asked9 = {
+      ...row('9', { type: 'Expense', status: 'Draft', amount: 0, source: 'Manual' }), categoryId: null, createdBy: 'E1', createdAtUtc: '2026-12-20T08:00:00Z', hasAttachment: false,
+      reversesTransactionId: null, reversedByTransactionId: null, reverseBlocked: null,
+    };
+    const { el, settle } = await open('&open=9&do=next');
+    await settle();
+    expect(el.querySelector('app-transaction-drawer [role="dialog"]')).not.toBeNull();
+    expect(el.querySelector(`label[for="${document.activeElement?.id}"]`)?.textContent?.trim()).toBe('البند');
+    expect(address()).toEqual({ tab: 'register', open: '9' });
   });
 
   it('has the three buttons for a user who may create', async () => {

@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -11,6 +11,7 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnParam } from '@core/router/new-param';
 import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
@@ -101,8 +102,6 @@ export class LoansNowPage {
   protected readonly store = inject(LoanSetupStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly drawer = drawerParam();
-  /** `?collect=<loan>`: its collection window over this list (the notification of an installment opens it). */
-  private readonly collecting = drawerParam('collect');
   protected readonly money = money;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly telHref = telHref;
@@ -229,14 +228,7 @@ export class LoansNowPage {
     if (step.action === 'collect') this.collect.set({ loanId: loan.id });
     else this.drawer.open(loan.id);
   }
-  protected readonly collect = linkedSignal<CollectRequest | null>(() => {
-    const loanId = this.collecting.id();
-    return loanId && this.canCollect() ? { loanId } : null;
-  });
-  protected closeCollect(): void {
-    this.collect.set(null);
-    if (this.collecting.id()) this.collecting.close();
-  }
+  protected readonly collect = signal<CollectRequest | null>(null);
   /** The head's «تحصيل قسط»: the collection form with the borrower picker. */
   protected collectAny(): void {
     if (this.canCollect() && this.readiness.state() === 'ok') this.collect.set({ loanId: null });
@@ -249,7 +241,7 @@ export class LoansNowPage {
   protected onCollected(loanId: string): void {
     this.collect.set(null);
     this.refresh();
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { collect: null, open: loanId }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.drawer.open(loanId);
   }
   protected refresh(): void {
     this.readiness.refresh();
@@ -286,5 +278,9 @@ export class LoansNowPage {
   constructor() {
     void this.store.ensureLoaded();
     this.readiness.refresh();
+    // `?collect=<loan>`: its collection window over this list (the notification of an installment opens it).
+    openOnParam('collect', (loanId) => {
+      if (this.canCollect()) this.collect.set({ loanId });
+    });
   }
 }

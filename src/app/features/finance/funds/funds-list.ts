@@ -5,6 +5,7 @@ import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnParam } from '@core/router/new-param';
 import { FundsApiService } from '@data/finance/funds-api.service';
 import type { FundModule, FundSummary } from '@data/finance/models/fund.model';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
@@ -95,13 +96,12 @@ export class FundsListPage {
 
   /** «تحويل بين الصناديق». Two funds are needed. */
   protected readonly canMove = computed(() => mayMoveBetweenFunds((p) => this.permissions.has(p)) && this.all().filter((f) => f.isActive).length > 1);
-  /** `?feed=<fund>`: the transfer into that fund (the notification of a fund below zero opens it). */
-  private readonly feed = drawerParam('feed');
-  protected readonly feeds = computed(() => (mayMoveBetweenFunds((p) => this.permissions.has(p)) ? this.feed.id() : null));
+  /** The fund that `?feed=` asked the transfer for (the notification of a fund below zero). */
+  protected readonly feeds = signal<string | null>(null);
   protected readonly transferring = signal(false);
   protected closeTransfer(): void {
     this.transferring.set(false);
-    if (this.feed.id()) this.feed.close();
+    this.feeds.set(null);
   }
 
   /** «داخل …» and «خارج …», each on its line. */
@@ -173,5 +173,13 @@ export class FundsListPage {
     this.funds.reload();
     this.fundScope.reload();
     this.financeNames.invalidate();
+  }
+
+  constructor() {
+    openOnParam('feed', (fundId) => {
+      if (!mayMoveBetweenFunds((p) => this.permissions.has(p))) return;
+      this.feeds.set(fundId);
+      this.transferring.set(true);
+    });
   }
 }

@@ -194,8 +194,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
     id: 'inv',
     label: 'المخزون',
     icon: 'package',
-    // association_docs#234 (spec #233): seven pages named after the work. The page ids and paths are the ones from before (pins
+    // association_docs#234 (spec #233): pages named after the work. The page ids and paths are the ones from before (pins
     // and stored links hold them). «الأرصدة والحركات» left: its two tabs are the reports `stock-balance` and `stock-ledger`.
+    // The ledger is in the menu again as a page of its own (`ledger`), and stays a report too.
     pages: [
       {
         id: 'invov',
@@ -283,6 +284,17 @@ export const IA_GROUPS: readonly IaGroup[] = [
           }),
           tab('sa', 'التسوية', ['Inventory.StockCounts.View'], 'warehouse', { badgeKeys: ['dSa'] }),
         ],
+      },
+      {
+        // The report `stock-ledger` as a page: the same screen, fixed to that report, for the readers of that report.
+        id: 'ledger',
+        label: 'دفتر حركة المخزون',
+        title: 'دفتر حركة المخزون',
+        subtitle: 'كل حركة واردة أو صادرة على الأصناف، مع الرصيد بعدها.',
+        icon: 'bookOpen',
+        path: '/inventory/ledger',
+        tabParam: 'tab',
+        tabs: [tab('ledger', 'دفتر حركة المخزون', ['Inventory.Reports.View', 'Inventory.Transactions.View'], 'warehouse')],
       },
       {
         // INV2-S8 (prototype nav «أوامر الشراء»): the purchase orders and the Inventory kitchen-store view, the two tabs

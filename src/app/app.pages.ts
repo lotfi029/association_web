@@ -85,6 +85,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     st: DOCUMENTS_LIST,
     sa: DOCUMENTS_LIST,
   },
+  ledger: {
+    ledger: () => import('@features/inventory/reports/stock-ledger-page').then((m) => m.StockLedgerPage),
+  },
   invpo: {
     'purchase-orders': () =>
       import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
@@ -324,7 +327,7 @@ const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
   ...['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup'],
   ...['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset'],
   ...['emps', 'roles'],
-  ...['invov', 'docs', 'invpo', 'lend', 'items', 'sups', 'invsetup'],
+  ...['invov', 'docs', 'ledger', 'invpo', 'lend', 'items', 'sups', 'invsetup'],
 ]);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`).

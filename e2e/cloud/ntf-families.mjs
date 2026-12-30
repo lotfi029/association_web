@@ -5,12 +5,11 @@
 //  10. The researcher: «إكمال» opens the research of the family at its form, once, filled with what is saved.
 // Each notification names the family only. Arabic only, no id on the page, no failed call, axe on every step.
 // The morning comes when the day the kinds were told on is moved back in the stack's database (as ntflib.mjs of the API does).
-// Data: one KPROOF-NTF warehouse, unit and group (reused), and four families with a need or a research each run (never deleted, BR-007).
+// Data: one KPROOF-NTF warehouse, unit and group (reused), a box with money for the needs, and four families with a need or a research each run (never deleted, BR-007).
 //   node e2e/cloud/ntf-families.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { API_DIR, must } from './api.mjs';
+import { must, tokenFor } from './api.mjs';
+import { finlib, lib } from './chain.mjs';
 import { createFamily, familyHead } from './famlib.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visit } from './login.mjs';
 
@@ -21,8 +20,7 @@ const run = new Date().toISOString().replace(/\D/g, '').slice(2, 14);
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 const day = (n) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10);
 const list = (data) => (Array.isArray(data) ? data : data.items);
-const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
-const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
+const { sql } = lib;
 const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 
 // ─── data ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -47,7 +45,9 @@ async function seed() {
   const socialStatusId = await same('/api/social-statuses', { nameAr: 'KPROOF-NTF حالة' });
   const caseTypeIds = [await same('/api/case-types', { nameAr: 'KPROOF-NTF نوع' })];
   const categoryId = sql(`select c."Id" from ben."NeedCategories" c where c."ParentId" = '0f1c0205-0000-7000-8000-000003000000' and c."IsSelectable" and c."IsActive" order by c."Id" limit 1`);
-  const accountId = sql('select "Id" from fin."FinancialAccounts" where "IsActive" order by "Number" limit 1');
+  // A box with money of the fund that serves the needs: the confirmation refuses what the box or the fund cannot pay.
+  await (await finlib()).feedNeeds(await tokenFor('Admin'), 1000);
+  const accountId = sql('select "Id" from fin."FinancialAccounts" where "IsActive" order by "Balance" desc limit 1');
   const expenseCategoryId = sql(`select "Id" from fin."TransactionCategories" where "IsActive" and "Direction" = 2 and "Kind" = 0 and "Code" not like 'SPONSOR%' order by "Code" limit 1`);
   const family = async (name) => {
     const nameAr = `KPROOF-NTF ${name} ${run}`;
@@ -69,7 +69,7 @@ async function seed() {
     researcherName: 'KPROOF باحث', researchDate: null, researcherOpinion: 'NeedsCompletion', aidInKind: true, aidCash: false, researcherNotes: null, reviewerName: null, reviewDate: null, reviewerNotes: null,
   });
   sql(`update shared.audit_logs set "timestamp" = "timestamp" - interval '8 days' where entity_name = 'FamilyResearch' and entity_id = '${study.id}';
-       update ben."FamilyResearch" set "CreatedAtUtc" = "CreatedAtUtc" - interval '8 days' where "Id" = '${study.id}';
+       update ben."FamilyResearch" set "CreatedAtUtc" = "CreatedAtUtc" - interval '8 days' where "FamilyId" = '${study.id}';
        update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" in (9, 10)`);
   return { deliver, pay, late, study };
 }

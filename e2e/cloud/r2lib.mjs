@@ -191,30 +191,43 @@ export const covered = (page) =>
     }),
   );
 
-/** The user with no role and only `Finance.Loans.View`, on the loan fund's access list (KPROOF; created once, never
- * deleted). Returns the names of the roles it has: none. */
-export async function ensureLoansReader() {
+/** A KPROOF user with no role and these permissions only (created once, never deleted) → its id. */
+async function ensurePerson({ userName, nationalId, firstNameAr, lastNameAr, permissions, proof }) {
   const admin = await tokenFor('Admin');
-  const user = { email: 'kproof.loansreader@local', nationalId: '29001010199966' };
+  const user = { email: `${userName}@local`, nationalId };
   let emp = await client.findEmployee(admin, user);
   if (!emp) {
     const department = (await must('Admin', 'GET', '/api/departments')).find((d) => d.isActive);
     if (!department) throw new Error('no active department');
     await must('Admin', 'POST', '/api/employees', {
-      firstNameAr: 'KPROOF-BED', lastNameAr: 'قارئ القروض', nationalId: user.nationalId, departmentId: department.id, hireDate: '2026-01-01',
-      notes: 'KPROOF borrower-edit: Finance.Loans.View only, no role', email: user.email,
+      firstNameAr, lastNameAr, nationalId, departmentId: department.id, hireDate: '2026-01-01',
+      notes: `KPROOF ${proof}: ${permissions.join(', ')} only, no role`, email: user.email,
     });
     emp = await client.findEmployee(admin, user);
   }
-  await client.ensureUserLogin(admin, emp.id, emp.userName ?? 'kproof.loansreader', { grant: !emp.hasSystemAccess });
-  const permission = 'Finance.Loans.View';
+  await client.ensureUserLogin(admin, emp.id, emp.userName ?? userName, { grant: !emp.hasSystemAccess });
   const map = await must('Admin', 'GET', `/api/employees/${emp.id}/permissions/map`);
-  if (map.permissions.find((p) => p.permission === permission)?.overrideState !== 'Granted') {
-    await must('Admin', 'POST', `/api/employees/${emp.id}/permissions/grant`, { permission, reason: 'KPROOF borrower-edit: the loans reader', expiresAt: null });
+  for (const permission of permissions) {
+    if (map.permissions.find((p) => p.permission === permission)?.overrideState === 'Granted') continue;
+    await must('Admin', 'POST', `/api/employees/${emp.id}/permissions/grant`, { permission, reason: `KPROOF ${proof}: ${lastNameAr}`, expiresAt: null });
   }
+  return emp.id;
+}
+
+/** The user with no role and only `Finance.Loans.View`, on the loan fund's access list. Returns the names of the roles it has: none. */
+export async function ensureLoansReader() {
+  const id = await ensurePerson({ userName: 'kproof.loansreader', nationalId: '29001010199966', firstNameAr: 'KPROOF-BED', lastNameAr: 'قارئ القروض', permissions: ['Finance.Loans.View'], proof: 'borrower-edit' });
   // The list is replaced by the PUT, so its members are sent back with the reader added.
   const fund = await fundOf('Loan');
   const members = (await must('Admin', 'GET', `/api/finance/funds/${fund.id}/access`)).map((a) => a.employeeId);
-  if (!members.includes(emp.id)) await must('Admin', 'PUT', `/api/finance/funds/${fund.id}/access`, { employeeIds: [...members, emp.id] });
-  return (await must('Admin', 'GET', `/api/employees/${emp.id}/roles`)).map((r) => r.name);
+  if (!members.includes(id)) await must('Admin', 'PUT', `/api/finance/funds/${fund.id}/access`, { employeeIds: [...members, id] });
+  return (await must('Admin', 'GET', `/api/employees/${id}/roles`)).map((r) => r.name);
 }
+
+/** `LoansNoFund`: may read the loans and the funds, and is on no fund's access list. */
+export const ensureLoansNoFund = () =>
+  ensurePerson({ userName: 'kproof.loansnofund', nationalId: '29001010199955', firstNameAr: 'KPROOF-R2W5', lastNameAr: 'قارئ بلا صندوق', permissions: ['Finance.Loans.View', 'Finance.Funds.View'], proof: 'r2w5' });
+
+/** `LoansNoAccess`: may read the loans but not the funds, and is on no fund's access list. */
+export const ensureLoansNoAccess = () =>
+  ensurePerson({ userName: 'kproof.loansnoaccess', nationalId: '29001010199944', firstNameAr: 'KPROOF-R2W5', lastNameAr: 'قارئ خارج الصندوق', permissions: ['Finance.Loans.View'], proof: 'r2w5' });

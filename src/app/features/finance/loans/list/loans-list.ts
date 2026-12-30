@@ -285,24 +285,28 @@ export class LoansListPage {
     // R2W-FU4: `mode=opening` is «قرض قائم» (Loans.Setup).
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
     const kind = query.get('kind');
+    // As the page's own buttons: only where loans can be made. Where they cannot, the page says why (`blocked`, `readinessError`).
+    // The page has just asked again: an earlier answer does not count.
+    const known = (): boolean => !this.readiness.reading();
+    const ok = (): boolean => this.readiness.state() === 'ok';
     if (kind === 'collect')
       openOnNewParam(
-        () => this.canCollect(),
-        () => true,
+        () => this.canCollect() && ok(),
+        known,
         () => this.collect.set({ loanId: null }),
         ['kind'],
       );
     else if (query.get('mode') === 'opening')
       openOnNewParam(
-        () => this.canSetup(),
-        () => true,
+        () => this.canSetup() && ok(),
+        known,
         () => this.openNew('opening'),
         ['mode'],
       );
     else
       openOnNewParam(
-        () => this.canManage(),
-        () => true,
+        () => this.canManage() && ok(),
+        known,
         () => this.openNew('new'),
         ['kind'],
       );

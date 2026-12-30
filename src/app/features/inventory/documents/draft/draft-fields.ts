@@ -1,7 +1,7 @@
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, signal, untracked } from '@angular/core';
 import { todayCairo } from '@core/date/date';
 import { money, number, qty } from '@core/format/format';
-import type { IssueTo, ReceiptKind } from '@data/inventory/models/document.model';
+import type { DocumentHeaderInput, IssueTo, ReceiptKind } from '@data/inventory/models/document.model';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsEntryRow } from '@ui/entry-row/entry-row';
@@ -62,6 +62,10 @@ export class DraftFields {
       .filter((w) => w.id !== this.store.header().sourceWarehouseId)
       .map((w) => ({ value: w.id, label: `${w.nameAr}${w.requireReceiving ? ' · يؤكد الاستلام' : ''}` })),
   );
+  /** The only warehouse a field offers fills it by itself (`ams-field`): nobody typed that. In a saved draft it is a change to save. */
+  protected setWarehouse(change: Partial<DocumentHeaderInput>, offered: number): void {
+    this.store.patch(change, offered > 1 || this.store.doc() !== null);
+  }
   protected warehouse(id: string | null): string {
     return (id && this.reference.warehouses().get(id)?.nameAr) || 'مخزنها';
   }

@@ -47,13 +47,13 @@
         <span class="whole-line">{{ need.note }}</span>
       </ng-template>
       <ng-template amsCellTemplate="due" let-r>
-        <span class="row-marks" [class.bad]="r.group === 'late'" data-testid="now-due">{{ due(r.loan) }}</span>
+        <span class="row-marks" [class.bad]="r.group === 'late'" [class.now-soon]="r.group === 'soon'" data-testid="now-due">{{ due(r.loan) }}</span>
         @if (r.group === 'late') {
           <span class="whole-line">{{ formatDateOnly(r.loan.figures.firstUnpaid) }}</span>
         }
       </ng-template>
       <ng-template amsCellTemplate="status" let-r>
-        <span class="row-marks">
+        <span class="row-marks now-status">
           <ams-pill [variant]="pill(r).variant">{{ pill(r).label }}</ams-pill>
           @if (r.group === 'wait' && r.loan.isOpeningBalance) {
             <ams-pill variant="neutral" data-testid="now-opening">قرض قائم</ams-pill>
@@ -86,20 +86,8 @@
             >{{ step.label }}</ams-button
           >
         }
-        @if (canCollect() && r.group !== 'wait') {
-          <span class="contact" [class.contact--open]="contactMenu() === r.loan.id">
-            <ams-button size="sm" variant="ghost" popup="menu" [expanded]="contactMenu() === r.loan.id" data-testid="contact-toggle" (click)="contactMenu.set(contactMenu() === r.loan.id ? null : r.loan.id)">نتيجة التواصل</ams-button>
-            @if (contactMenu() === r.loan.id) {
-              <span class="contact__menu" role="group" aria-label="نتيجة التواصل">
-                @for (o of outcomes; track o.value) {
-                  <ams-button variant="ghost" [attr.data-outcome]="o.value" (click)="contact(r, o.value)">{{ o.label }}</ams-button>
-                }
-              </span>
-            }
-          </span>
-        }
-        @if (canManage() && !telHref(r.loan.phone)) {
-          <ams-button size="sm" variant="ghost" data-testid="worklist-edit-borrower" (click)="borrowerEdit.set(r.loan.borrowerId)">تعديل المستفيد</ams-button>
+        @if (more(r); as items) {
+          <ams-menu-button label="المزيد" variant="secondary" size="sm" testId="worklist-more" [items]="items" (selected)="chooseMore(r, $event)" />
         }
       </ng-template>
     </ams-table>

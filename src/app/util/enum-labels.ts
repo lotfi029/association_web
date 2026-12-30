@@ -440,7 +440,7 @@ export const ENUM_LABELS = {
   /** The stored loan lifecycle (`LoanStatus`). */
   loanStatus: {
     Draft: 'مسودة',
-    AwaitingApproval: 'بانتظار موافقة المدير',
+    AwaitingApproval: 'بانتظار التفعيل',
     PayoutPending: 'بانتظار ترحيل الصرف',
     Active: 'نشط',
     Paid: 'مسدد',

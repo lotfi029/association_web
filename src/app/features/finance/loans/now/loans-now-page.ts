@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -22,8 +22,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsLoading } from '@ui/load-state/load-state';
-import { useFixedPopup } from '@ui/overlay/fixed-popup';
-import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
@@ -48,17 +47,18 @@ import { LoanStartPanel } from '../start/loan-start-panel';
 
 type Row = NowRow<LoanListItem>;
 
-const OPEN_CONTACT = '.contact--open';
+const OUTCOMES: readonly MenuItem[] = enumOptions('contactOutcome').map(({ value, label }) => ({ id: value, label, path: null, query: null, group: 'نتيجة التواصل' }));
+const EDIT_BORROWER: MenuItem = { id: 'edit', label: 'تعديل المستفيد', path: null, query: null };
 const COLUMNS: readonly TableColumn[] = [
   { key: 'borrower', label: 'المستفيد', stackRole: 'main' },
   { key: 'place', label: 'المركز — القرية', drops: 3 },
   { key: 'product', label: 'نوع التمويل', drops: 1 },
-  { key: 'required', label: 'المطلوب', numeric: true },
-  { key: 'due', label: 'الموعد' },
+  { key: 'required', label: 'المطلوب', numeric: true, drops: 6 },
+  { key: 'due', label: 'الموعد', drops: 5 },
   { key: 'paidMonth', label: 'مدفوع الشهر', numeric: true, drops: 2 },
   { key: 'remaining', label: 'الباقي على القرض', numeric: true, drops: 4 },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
-  { key: 'contact', label: 'تواصل' },
+  { key: 'contact', label: 'تواصل', drops: 7 },
   { key: 'next', label: 'الخطوة التالية', stackRole: 'action' },
 ];
 /** The ready lists; the query is this page's own `show`. */
@@ -78,19 +78,19 @@ const VIEWS: readonly SavedView[] = [
  *   `shared/loans-now.ts`; every figure is the API's.
  * - The list, the centre and the village (in «تصفية») stay in the URL (`show`, `center`, `village`); the search does not.
  * - While the setup is not complete its steps come first and scroll with the rows (`ownCards`).
- * - A row: the loan's window (`?open=`); `tel:` and `wa.me` links (C8), or «لا يوجد رقم» with «تعديل المستفيد»
- *   (Loans.Manage); its next step (`loanNextStep`); «نتيجة التواصل» → `POST /loans/{id}/contacts` (Loans.Collect; reason
- *   Overdue when late, else DueThisMonth), then «آخر تواصل: …» on the row.
+ * - A row: the loan's window (`?open=`); in «تواصل», the last column to leave a narrow table, `tel:` and `wa.me` links (C8) or
+ *   «لا يوجد رقم», and «آخر تواصل: …»; its next step (`loanNextStep`), and beside it «المزيد»: «نتيجة التواصل» →
+ *   `POST /loans/{id}/contacts` (Loans.Collect; reason Overdue when late, else DueThisMonth), and «تعديل المستفيد» for a borrower with no
+ *   phone (Loans.Manage).
  */
 @Component({
   selector: 'app-loans-now',
   imports: [
-    AmsButton, AmsCard, AmsCellTemplateDirective, AmsDialog, AmsEmpty, AmsField, AmsListFrame, AmsLoading, AmsPageFrame, AmsPager, AmsPill, AmsSavedViews, AmsTable,
+    AmsButton, AmsCard, AmsCellTemplateDirective, AmsDialog, AmsEmpty, AmsField, AmsListFrame, AmsLoading, AmsMenuButton, AmsPageFrame, AmsPager, AmsPill, AmsSavedViews, AmsTable,
     BorrowerEdit, CollectDialog, LoanDrawer, LoanStartPanel, NgTemplateOutlet, RouterLink,
   ],
   templateUrl: './loans-now-page.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loans-now-page.scss'],
-  host: { '(document:click)': 'onDocumentClick($event)', '(document:keydown.escape)': 'onEscape()' },
 })
 export class LoansNowPage {
   private readonly api = inject(LoansApiService);
@@ -98,7 +98,6 @@ export class LoansNowPage {
   private readonly route = inject(ActivatedRoute);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly store = inject(LoanSetupStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly drawer = drawerParam();
@@ -109,7 +108,6 @@ export class LoansNowPage {
   protected readonly telHref = telHref;
   protected readonly waHref = waHref;
   protected readonly views = VIEWS;
-  protected readonly outcomes = enumOptions('contactOutcome');
   protected readonly canCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect));
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
 
@@ -260,11 +258,17 @@ export class LoansNowPage {
 
   // ─── «نتيجة التواصل» ──────────────────────────────────────────────────────────────────────
   protected readonly lastContact = signal<Readonly<Record<string, string>>>({});
-  protected readonly contactMenu = signal<string | null>(null);
-  private readonly contactOverlay = useOverlay(() => this.contactMenu() !== null, 'loan-contact-menu');
+  /** «المزيد»: the outcomes on a loan that is due, «تعديل المستفيد» on a row with no phone; null when it would hold nothing. */
+  protected more(row: Row): readonly MenuItem[] | null {
+    const items = [...(this.canCollect() && row.group !== 'wait' ? OUTCOMES : []), ...(this.canManage() && !telHref(row.loan.phone) ? [EDIT_BORROWER] : [])];
+    return items.length ? items : null;
+  }
+  protected chooseMore(row: Row, id: string): void {
+    if (id === EDIT_BORROWER.id) this.borrowerEdit.set(row.loan.borrowerId);
+    else void this.contact(row, id);
+  }
 
   protected async contact(row: Row, outcome: string): Promise<void> {
-    this.closeContact();
     if (!this.canCollect()) return;
     try {
       // the reason follows the row: overdue when it has late installments, else due this month
@@ -275,23 +279,11 @@ export class LoansNowPage {
       this.toast.show(loanErrorMessage(error as HttpErrorResponse, this.errorDisplay), 'danger');
     }
   }
-  /** The menu goes; the focus stays on its button. */
-  private closeContact(): void {
-    this.host.nativeElement.querySelector<HTMLElement>(`${OPEN_CONTACT} button`)?.focus();
-    this.contactMenu.set(null);
-  }
-  protected onEscape(): void {
-    if (this.contactMenu() !== null && this.contactOverlay.isTop()) this.closeContact();
-  }
-  protected onDocumentClick(event: Event): void {
-    if (this.contactMenu() !== null && !(event.target instanceof Element && event.target.closest('.contact'))) this.contactMenu.set(null);
-  }
 
   /** «تعديل المستفيد» on a row with no phone. */
   protected readonly borrowerEdit = signal<string | null>(null);
 
   constructor() {
-    useFixedPopup(() => this.contactMenu() !== null, OPEN_CONTACT, '.contact__menu', 180);
     void this.store.ensureLoaded();
     this.readiness.refresh();
   }

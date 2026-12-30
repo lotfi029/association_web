@@ -22,7 +22,7 @@ import { totalCount } from '@util/server-paging';
 import { DeviceRegister } from './device-register';
 import { DeviceWindow } from './device-window';
 import { lendingAddress } from './lending-address';
-import { CONDITION_OPTIONS, UNIT_STATUS_OPTIONS, unitStatusVariant, warehouseNames } from './lending-shared';
+import { CONDITION_OPTIONS, UNIT_STATUS_OPTIONS, unitStatusVariant, warehouseNames, warehouseSettled } from './lending-shared';
 
 const URL = '/api/inventory/lendable-units';
 
@@ -62,7 +62,7 @@ const COLUMNS: readonly TableColumn[] = [
         [hasFilters]="true"
         [filtersChosen]="chosen()"
         [lists]="lists()"
-        [loading]="!paging.sizeReady() || devices.isLoading()"
+        [loading]="!settled() || !paging.sizeReady() || devices.isLoading()"
         [failed]="!!devices.error()"
         [rowCount]="rows().length"
         errorMessage="تعذّر تحميل الأجهزة."
@@ -189,16 +189,19 @@ export class LendingUnitsTab {
     return status ? { status } : {};
   });
 
-  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filters(), this.asked()], { total: () => this.total(), fit: true });
+  protected readonly settled = warehouseSettled();
+  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filters(), this.asked()], { ready: this.settled, total: () => this.total(), fit: true });
   protected readonly devices = safeHttpResource<readonly LendableUnitSummary[]>(() =>
-    this.paging.sizeReady() ? { url: URL, params: { ...this.filters(), ...this.asked(), ...this.paging.params() } } : undefined,
+    this.settled() && this.paging.sizeReady() ? { url: URL, params: { ...this.filters(), ...this.asked(), ...this.paging.params() } } : undefined,
   );
   protected readonly rows = computed(() => this.devices.value() ?? []);
   protected readonly total = computed<number>(() => totalCount(this.devices.headers(), this.rows().length));
 
   /** Each ready list's count: one read of one row, for the count beside it. */
   private readonly counts = LISTS.map(({ key }) =>
-    safeHttpResource<readonly LendableUnitSummary[]>(() => ({ url: URL, params: { ...this.filters(), ...(key === 'all' ? {} : { status: key }), page: '0', pageSize: '1' } })),
+    safeHttpResource<readonly LendableUnitSummary[]>(() =>
+      this.settled() ? { url: URL, params: { ...this.filters(), ...(key === 'all' ? {} : { status: key }), page: '0', pageSize: '1' } } : undefined,
+    ),
   );
   protected readonly lists = computed<readonly ReadyList<ListKey>[]>(() =>
     LISTS.map(({ key, label }, i) => ({ key, label, on: key === this.list(), count: this.counts[i].hasValue() ? totalCount(this.counts[i].headers(), 0) : null })),

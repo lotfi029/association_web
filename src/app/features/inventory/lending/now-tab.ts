@@ -17,6 +17,7 @@ import { totalCount } from '@util/server-paging';
 import { lendingAddress } from './lending-address';
 import { deviceLines, devicesText, dueText, rowSteps, type RowStep } from './lending-now';
 import { LendingReconcile } from './lending-reconcile';
+import { warehouseSettled } from './lending-shared';
 import { LendingSteps } from './lending-steps';
 import { LendingWindow } from './lending-window';
 
@@ -42,7 +43,7 @@ const COLUMNS: readonly TableColumn[] = [
       <ams-list-frame
         heading="المطلوب الآن"
         testId="lnd-now"
-        [loading]="!paging.sizeReady() || loans.isLoading()"
+        [loading]="!settled() || !paging.sizeReady() || loans.isLoading()"
         [failed]="!!loans.error()"
         [rowCount]="rows().length"
         errorMessage="تعذّر تحميل الإعارات المطلوبة."
@@ -117,18 +118,19 @@ export class LendingNowTab {
   protected readonly waHref = waHref;
   protected readonly today = todayCairo();
 
-  protected readonly paging: PagingQuery = new PagingQuery(() => this.scope.selectedWarehouseId(), { total: () => this.total(), fit: true });
+  protected readonly settled = warehouseSettled();
+  protected readonly paging: PagingQuery = new PagingQuery(() => this.scope.selectedWarehouseId(), { ready: this.settled, total: () => this.total(), fit: true });
   private readonly warehouse = computed((): Record<string, string> => {
     const warehouseId = this.scope.selectedWarehouseId();
     return warehouseId ? { warehouseId } : {};
   });
   protected readonly loans = safeHttpResource<readonly LendingSummary[]>(() =>
-    this.paging.sizeReady() ? { url: '/api/inventory/lendings', params: { due: 'now', ...this.warehouse(), ...this.paging.params() } } : undefined,
+    this.settled() && this.paging.sizeReady() ? { url: '/api/inventory/lendings', params: { due: 'now', ...this.warehouse(), ...this.paging.params() } } : undefined,
   );
   protected readonly rows = computed(() => this.loans.value() ?? []);
   protected readonly total = computed<number>(() => totalCount(this.loans.headers(), this.rows().length));
 
-  private readonly dashboard = safeHttpResource<LendingDashboard>(() => ({ url: '/api/inventory/lendings/dashboard', params: this.warehouse() }));
+  private readonly dashboard = safeHttpResource<LendingDashboard>(() => (this.settled() ? { url: '/api/inventory/lendings/dashboard', params: this.warehouse() } : undefined));
   /** The first three count the loans of the list; the others devices, and requests. */
   protected readonly figures = computed((): readonly RowFigure[] => {
     const d = this.dashboard.value();

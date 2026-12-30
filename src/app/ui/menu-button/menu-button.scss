@@ -52,6 +52,22 @@
   }
 }
 
+// Beside `ams-button size="sm"`: its height, its letters and its line.
+.ams-menu-button__btn--sm {
+  --ams-icon-shift: calc(var(--letters-drop) / -2);
+
+  box-sizing: border-box;
+  gap: var(--s1);
+  height: var(--ctl-h-row);
+  padding: var(--letters-drop) var(--s2) 0;
+  font-weight: 500;
+  line-height: 22px;
+
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
+}
+
 // Placed on the screen by `useFixedPopup`: the part around it that scrolls would cut it off.
 .ams-menu-button__pop {
   position: fixed;
@@ -71,6 +87,12 @@
   &[hidden] {
     display: none;
   }
+}
+
+.ams-menu-button__group {
+  padding: var(--s2) var(--s3) var(--s1);
+  font-size: var(--fs-label);
+  color: var(--text-2);
 }
 
 .ams-menu-button__item {

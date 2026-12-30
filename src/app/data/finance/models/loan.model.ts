@@ -128,6 +128,8 @@ export interface LoanDetail {
   readonly payoutNumber: string | null;
   /** The payout document's account, waiting or posted; null on a waiting payout whose account is not chosen yet. */
   readonly payoutAccountId?: string | null;
+  readonly payoutAccountNameAr?: string | null;
+  readonly payoutDate?: string | null;
   readonly cancelReason: string | null;
   readonly notes: string | null;
   readonly schedule: readonly LoanInstallmentItem[];

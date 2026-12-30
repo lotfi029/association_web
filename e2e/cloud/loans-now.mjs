@@ -112,19 +112,22 @@ async function paths(browser, size, options) {
     proof.check('phone: nothing is wider than the screen', cards.width <= cards.screen, `${cards.width}/${cards.screen}`);
   }
 
-  await press(row(d.late), 'contact-toggle');
-  const menu = await row(d.late).locator('.contact__menu').boundingBox();
+  await tid(row(d.late), 'worklist-more').click();
+  // Every row's menu is in the page, hidden while it is closed.
+  await row(d.late).locator('.ams-menu-button__pop').waitFor({ timeout: 5000 });
+  const menu = await row(d.late).locator('.ams-menu-button__pop').boundingBox();
   const view = page.viewportSize();
   proof.check(`${size}: the outcomes are on the screen`, !!menu && menu.x >= 0 && menu.y >= 0 && menu.x + menu.width <= view.width && menu.y + menu.height <= view.height, JSON.stringify(menu));
   await page.keyboard.press('Escape');
-  await proof.until(`${size}: Escape closes them`, async () => (await page.locator('.contact__menu').count()) === 0);
-  await press(row(d.late), 'contact-toggle');
-  await row(d.late).locator('[data-outcome="Promised"]').click();
+  await proof.until(`${size}: Escape closes them`, async () => (await page.locator('[data-testid="worklist"] .ams-menu-button__pop').filter({ visible: true }).count()) === 0);
+  await tid(row(d.late), 'worklist-more').click();
+  await row(d.late).locator('[data-action-id="Promised"]').click();
   await proof.until(`${size}: «آخر تواصل» on the row`, async () => (await tid(row(d.late), 'last-contact').count()) === 1);
   const contacts = await must('Admin', 'GET', `/api/finance/loans/${d.late.id}/contacts`);
   proof.check(`${size}: recorded with the reason «متأخر»`, contacts.length === 1 && contacts[0].outcome === 'Promised' && contacts[0].reason === 'Overdue', JSON.stringify(contacts.map((c) => `${c.reason}/${c.outcome}`)));
 
-  await press(row(d.late), 'worklist-edit-borrower');
+  await tid(row(d.late), 'worklist-more').click();
+  await row(d.late).locator('[data-action-id="edit"]').click();
   await tid(page, 'borrower-fields').waitFor({ timeout: 10000 });
   proof.check(`${size}: «تعديل المستفيد» opens from the late row with no phone`, (await tid(page, 'drawer-window').count()) === 1, '');
   await settled(page);

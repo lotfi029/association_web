@@ -6,6 +6,7 @@ import { IA_PAGES, tabAllowed } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import type { InventoryDashboard } from '@data/inventory/models/dashboard.model';
+import { receiptOfOrder } from '@data/inventory/order-step';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsAttentionList, type AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsCard } from '@ui/card/card';
@@ -125,7 +126,7 @@ export class InventoryDashboardPage {
       case 'return':
         return void this.loans().start('return', start.id);
       case 'receive-order':
-        return void this.router.navigate(['/inventory/documents/new'], { queryParams: { type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId: start.id } });
+        return void this.router.navigate(['/inventory/documents/new'], { queryParams: receiptOfOrder(start.id) });
       case 'open-order':
         return this.orders.open(start.id, { side: 'inventory', changed: () => this.reread() });
       case 'buy':

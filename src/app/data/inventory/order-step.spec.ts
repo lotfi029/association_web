@@ -3,19 +3,9 @@ import { lateDraftsFirst, orderIsLate, orderStep } from './order-step';
 
 const TODAY = '2026-12-29';
 
-describe('orderIsLate: the date the goods are needed by has passed, and they are still to come', () => {
-  it.each([
-    ['InProgress', '2026-12-28', true],
-    ['PartiallyReceived', '2026-12-28', true],
-    ['InProgress', '2026-12-29', false], // its last day is not late
-    ['InProgress', '2026-12-30', false],
-    ['InProgress', null, false],
-    ['Draft', '2026-12-28', false], // the supplier has not been asked yet
-    ['Received', '2026-12-28', false],
-    ['ClosedShort', '2026-12-28', false],
-    ['Cancelled', '2026-12-28', false],
-  ] as const)('%s, needed by %s: %s', (status, requestedDeliveryDate, late) => {
-    expect(orderIsLate({ status, requestedDeliveryDate }, TODAY)).toBe(late);
+describe('orderIsLate: the API says it, by the rule its notifications go by', () => {
+  it.each([[true, true], [false, false], [undefined, false]])('isLate %s: %s', (isLate, late) => {
+    expect(orderIsLate({ isLate })).toBe(late); // an API from before it marks nothing
   });
 });
 

@@ -1,16 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { EnvironmentInjector, createEnvironmentInjector, inject, runInInjectionContext } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { type Params, Router } from '@angular/router';
 import { filter, firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
+import { receiptOfOrder } from '@data/inventory/order-step';
 import { StockReportsApiService } from '@data/inventory/stock-reports-api.service';
 import type { NotificationAction, NotificationKinds } from '@data/notifications/notification.model';
 import { ToastBus } from '@util/toast-bus';
 
-const { Lending, PurchaseOrders, Reports, Stock } = InventoryPermissions;
+const { Lending, PurchaseOrders, Reports, Retirement, Stock, StockEntries } = InventoryPermissions;
 
 /** The kinds of «المخزون». Call it in an injection context. */
 export function inventoryNotificationKinds(): NotificationKinds {
@@ -50,6 +51,13 @@ export function inventoryNotificationKinds(): NotificationKinds {
     open: (open) => void router.navigate(['/inventory/lending'], { queryParams: { open, do: form } }),
   });
 
+  /** A button that only goes to the page where it is done. */
+  const goTo = (label: string, needs: readonly string[], path: string, query: (id: string) => Params): NotificationAction => ({
+    label,
+    allowed: () => needs.every((p) => permissions.has(p)),
+    open: (id) => void router.navigate([path], { queryParams: query(id) }),
+  });
+
   return {
     // An item under its reorder level.
     11: {
@@ -65,9 +73,21 @@ export function inventoryNotificationKinds(): NotificationKinds {
         },
       ],
     },
+    // A transfer on its way. Who receives for the kitchen only may not read it on that page: they are told, with no button.
+    12: {
+      pageLabel: 'المستندات',
+      actions: [goTo('استلام', [StockEntries.View, StockEntries.Receive], '/inventory/documents', (open) => ({ open, do: 'receive' }))],
+    },
     // A loan whose return is near, or late.
     13: { pageLabel: 'الإعارات', actions: [loanForm('return', 'إرجاع'), loanForm('period', 'تمديد')] },
     // An open loan that needs follow-up.
     14: { pageLabel: 'الإعارات', actions: [loanForm('return', 'إرجاع'), loanForm('period', 'تحديد موعد')] },
+    // An order whose goods are due, or late: the receipt filled with what is left of it, as «استلام» of its page.
+    15: { pageLabel: 'أوامر الشراء', actions: [goTo('استلام', [StockEntries.Create], '/inventory/documents/new', receiptOfOrder)] },
+    // A request to take devices out for good.
+    17: {
+      pageLabel: 'التكهين',
+      actions: [goTo('تكهين', [Retirement.Request], '/inventory/lending', (open) => ({ tab: 'retirement', open, do: 'retire' }))],
+    },
   };
 }

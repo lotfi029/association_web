@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -173,6 +173,9 @@ export class RetirementWindow {
   readonly requestId = input<string | null>(null);
   /** Rendered on the request's own page (inside `amsDrawerPage`). */
   readonly inPage = input(false);
+  /** Asked for by the address: «تكهين» opens once the request is read, if it still waits and the person may. */
+  readonly retire = input(false);
+  readonly retireOpened = output<void>();
   readonly closed = output<void>();
   /** Something was done here: the list reads itself again. */
   readonly changed = output<void>();
@@ -221,7 +224,17 @@ export class RetirementWindow {
   /** Why a file could not be opened; said only on the request it is about. */
   protected readonly error = signal<string | null>(null);
 
+  private readonly forms = viewChild.required(RetirementForms);
+
   constructor() {
+    effect(() => {
+      const request = this.request();
+      if (!this.retire() || !request || request.id !== this.requestId()) return;
+      untracked(() => {
+        if (this.steps().retire) this.forms().start('retire', request);
+        this.retireOpened.emit();
+      });
+    });
     effect(() => {
       this.requestId();
       this.error.set(null);

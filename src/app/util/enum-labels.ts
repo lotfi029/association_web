@@ -21,6 +21,7 @@ export const ENUM_LABELS = {
     Finance: 'الحسابات',
     // SPN: the sponsorship engine's own module.
     Beneficiaries: 'الكفالات',
+    Notifications: 'الإشعارات',
   },
   /** `PermissionCatalogEntry.entity`, keyed `Module.Entity` (several entity names repeat across modules). */
   permissionEntity: {
@@ -29,6 +30,7 @@ export const ENUM_LABELS = {
     'Identity.Roles': 'الأدوار',
     'Identity.Audit': 'سجل التغييرات',
     'Settings.Settings': 'الجمعية والأمان',
+    'Notifications.Settings': 'مواعيد الإشعارات',
     // INV3-W0: the API catalog's new entities (Inventory.Batches is gone with the batches).
     'Inventory.Adjustments': 'اعتماد التسويات',
     'Inventory.Beneficiaries': 'المستفيدون',

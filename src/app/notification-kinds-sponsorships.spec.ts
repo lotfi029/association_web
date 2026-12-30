@@ -17,6 +17,7 @@ import '@features/sponsors/engine/payments/spn-confirm-window';
 import '@features/sponsors/engine/payments/spn-payment-form';
 import '@features/sponsors/engine/sponsorships/spn-close-window';
 import '@features/sponsors/engine/sponsorships/spn-sponsorship-form';
+import { todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { closeProgram } from './close-program';
 import { sponsorshipNotificationKinds } from './notification-kinds-sponsorships';
@@ -35,6 +36,8 @@ describe('sponsorshipNotificationKinds', () => {
   let kinds: NotificationKinds;
   let answers: Record<string, unknown>;
   let sent: { method: string; url: string; body: unknown }[];
+  /** How the server refuses a write; status 0: its answer is lost. */
+  let refused: { status: number; body?: object } | null;
   const changed = vi.fn();
 
   function start(held: readonly string[] = OFFICER): void {
@@ -55,6 +58,7 @@ describe('sponsorshipNotificationKinds', () => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     changed.mockReset();
     sent = [];
+    refused = null;
     answers = {
       '/api/spn/sponsorships': [sponsorship],
       '/api/spn/sponsorships/s1': { sponsorship, notes: null, members: [member], assignments: [], events: [] },
@@ -72,7 +76,13 @@ describe('sponsorshipNotificationKinds', () => {
     vi.waitFor(
       () => {
         TestBed.inject(ApplicationRef).tick();
-        for (const call of TestBed.inject(HttpTestingController).match(() => true)) answer(call.request, (body, count) => call.flush(body as never, { headers: { 'X-Total-Count': String(count) } }));
+        for (const call of TestBed.inject(HttpTestingController).match(() => true)) {
+          if (refused && call.request.method !== 'GET') {
+            sent.push({ method: call.request.method, url: call.request.url, body: call.request.body });
+            if (refused.status) call.flush(refused.body ?? null, { status: refused.status, statusText: 'x' });
+            else call.error(new ProgressEvent('error'));
+          } else answer(call.request, (body, count) => call.flush(body as never, { headers: { 'X-Total-Count': String(count) } }));
+        }
         TestBed.inject(ApplicationRef).tick();
         check();
       },
@@ -185,16 +195,9 @@ describe('sponsorshipNotificationKinds', () => {
     await until(() => expect(windows()).toEqual([]));
   });
 
-  it('6: a need is linked to a sponsorship; it is called by its family and never by its title', async () => {
-    start();
-    open(6, 'n1');
-    await until(() => expect(words(windows()[0])).toContain('أسرة أحمد'));
-    expect(title()).toBe('ربط بكفالة');
-    expect(words(windows()[0])).not.toContain('احتياج مخفي');
-    press('ربط');
-    await until(() => expect(words(windows()[0].querySelector('[role="alert"]'))).toBe('اختر الكفالة.'));
-    expect(sent).toEqual([]);
-
+  const alert = () => words(windows()[0]?.querySelector('[role="alert"]'));
+  /** «ربط بكفالة»: the sponsorship is searched for, chosen and loaded. */
+  const chooseSponsorship = async (): Promise<void> => {
     const picker = windows()[0].querySelector<HTMLInputElement>('app-spn-lookup-picker input')!;
     picker.focus();
     picker.value = 'يتيم';
@@ -204,6 +207,92 @@ describe('sponsorshipNotificationKinds', () => {
     option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     option.click();
     await until(() => expect(words(windows()[0].querySelector('select'))).toContain('مؤسسة الخير'));
+  };
+
+  describe('6: a link that did not go through', () => {
+    const LOST = 'انقطع الاتصال قبل وصول الرد، وقد يكون الاحتياج رُبط بالكفالة. راجع حالته قبل المحاولة مرة أخرى.';
+    const started = async (): Promise<void> => {
+      start();
+      open(6, 'n1');
+      await until(() => expect(words(windows()[0])).toContain('أسرة أحمد'));
+      await chooseSponsorship();
+    };
+
+    it('a refusal is said in the server\'s own words, a refused field too', async () => {
+      await started();
+      refused = { status: 400, body: { title: 'Validation.Failed', status: 400, detail: 'x', errors: { FromDate: ['اختر تاريخًا داخل مدة الكفالة.'] } } };
+      press('ربط');
+      await until(() => expect(alert()).toBe('اختر تاريخًا داخل مدة الكفالة.'));
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('a lost answer says the link may be made, and the need is read again: it has no sponsorship, so the window stays', async () => {
+      await started();
+      refused = { status: 0 };
+      press('ربط');
+      await until(() => expect(alert()).toBe(LOST));
+      expect(sent).toHaveLength(1);
+      expect(windows()).toHaveLength(1);
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('a lost answer of a link that was made: the need read again shows it, and the window closes', async () => {
+      await started();
+      refused = { status: 0 };
+      const assignment = { id: 'a1', needId: 'n1', sponsorshipId: 's1', memberId: 'm1', fromDate: todayCairo(), toDate: null, status: 'Active' };
+      answers['/api/spn/needs/n1'] = { need: { ...need, sponsorshipId: 's1' }, costs: [], assignments: [assignment], events: [] };
+      press('ربط');
+      await until(() => expect(changed).toHaveBeenCalledTimes(1));
+      expect(windows()).toEqual([]);
+      expect(toasts()).toEqual(['انقطع الاتصال قبل وصول الرد، ثم تبيّن أن الاحتياج رُبط بالكفالة. لا حاجة إلى إعادة المحاولة.']);
+      expect(sent).toHaveLength(1);
+    });
+
+    it('a link of the need that is not the one sent proves nothing', async () => {
+      await started();
+      refused = { status: 0 };
+      const other = { id: 'a1', needId: 'n1', sponsorshipId: 's2', memberId: 'm9', fromDate: todayCairo(), toDate: null, status: 'Active' };
+      answers['/api/spn/needs/n1'] = { need: { ...need, sponsorshipId: 's2' }, costs: [], assignments: [other], events: [] };
+      press('ربط');
+      await until(() => expect(alert()).toBe(LOST));
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('a lost answer is said also after the window was closed', async () => {
+      await started();
+      press('ربط');
+      TestBed.inject(ApplicationRef).tick();
+      await TestBed.inject(Router).navigateByUrl('/elsewhere');
+      expect(windows()).toEqual([]);
+      refused = { status: 0 };
+      await until(() => expect(toasts()).toEqual([LOST]));
+      expect(changed).not.toHaveBeenCalled();
+    });
+  });
+
+  it('6: a sponsor never sponsors himself: his own sponsorship is refused as soon as it is chosen, and nothing is sent', async () => {
+    start();
+    answers['/api/spn/needs/n1'] = { need: { ...need, recipient: { kind: 'Sponsor', id: 'sup1', number: 'SUP_1', nameAr: 'مؤسسة الخير' } }, costs: [], assignments: [], events: [] };
+    open(6, 'n1');
+    await until(() => expect(words(windows()[0])).toContain('مؤسسة الخير'));
+    await chooseSponsorship();
+    await until(() => expect(alert()).toBe('لا يكفل الكفيل احتياجًا يخصه هو.'));
+    press('ربط');
+    await until(() => expect(alert()).toBe('لا يكفل الكفيل احتياجًا يخصه هو.'));
+    expect(sent).toEqual([]);
+  });
+
+  it('6: a need is linked to a sponsorship; it is called by its family and never by its title', async () => {
+    start();
+    open(6, 'n1');
+    await until(() => expect(words(windows()[0])).toContain('أسرة أحمد'));
+    expect(title()).toBe('ربط بكفالة');
+    expect(words(windows()[0])).not.toContain('احتياج مخفي');
+    press('ربط');
+    await until(() => expect(alert()).toBe('اختر الكفالة.'));
+    expect(sent).toEqual([]);
+
+    await chooseSponsorship();
     press('ربط');
     await until(() => expect(changed).toHaveBeenCalledTimes(1));
     expect(sent.map((s) => `${s.method} ${s.url}`)).toEqual(['POST /api/spn/sponsorships/s1/assignments']);

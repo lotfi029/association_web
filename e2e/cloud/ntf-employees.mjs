@@ -1,7 +1,7 @@
 // The notifications of «الموظفون», of a person's own password and of their drafts (association_docs#303, kinds 34 to 39).
 //   1. «الموارد البشرية» on a computer: two employees locked out, with a sign-in and no role, a temporary password and an exception that
 //      ends. Each notification names them, and its button opens the employee at «فك القفل», «إسناد دور», «إعادة تعيين كلمة المرور» or
-//      «الصلاحيات الخاصة»: the address then keeps the employee alone, and nothing is written before a button there is pressed.
+//      «الصلاحيات الخاصة»: the address then keeps the employee alone, and nothing of the employee is written before a button there is pressed.
 //   2. «فك القفل» there finishes one: «بقي 1 من 2».
 //   3. Their own password: «تغيير كلمة المرور» opens the page of it.
 //   4. The storekeeper on a phone: two drafts, by their kind and never their reason; «إكمال» opens the one pressed.
@@ -44,8 +44,9 @@ async function employee(lastNameAr) {
     email: `kproof.ntf.${run}.${nationalId}@local`, phoneNumber: null, dateOfBirth: null, address: null,
   });
   await must('Admin', 'POST', `/api/employees/${id}/access/grant`, { initialPassword: secret() });
+  // One that HR holds: nobody acts on an employee who may do what they may not.
   await must('Admin', 'POST', `/api/employees/${id}/permissions/grant`, {
-    permission: 'Inventory.Lending.View', reason: 'KPROOF-NTF', expiresAt: new Date(Date.now() + 5 * 86400000).toISOString(),
+    permission: 'HR.Departments.View', reason: 'KPROOF-NTF', expiresAt: new Date(Date.now() + 5 * 86400000).toISOString(),
   });
   return { id, nameAr: `KPROOF-NTF ${lastNameAr} ${run}` };
 }
@@ -88,8 +89,8 @@ async function atNeed(s, kind, title, people, button, there) {
   await proof.until(`${kind}: and the address keeps the employee alone`, () => page.url().includes(`open=${people[0].id}`) && !page.url().includes('do='), () => page.url());
   await settled(page);
   await shot(s, String(kind));
-  const wrote = net.slice(from).filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`);
-  proof.check(`${kind}: and nothing is written`, wrote.length === 0, wrote.join(' '));
+  const wrote = net.slice(from).filter((c) => c.method !== 'GET' && !c.path.startsWith('/api/notifications/')).map((c) => `${c.method} ${c.path}`);
+  proof.check(`${kind}: and nothing of the employee is written`, wrote.length === 0, wrote.join(' '));
   await proof.step(s, `the employee at «${button}»`);
 }
 

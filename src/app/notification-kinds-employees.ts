@@ -9,7 +9,7 @@ import { ToastBus } from '@util/toast-bus';
 
 const { AssignPermissions, AssignRoles, ResetPassword, Unlock, View } = HrPermissions.Employees;
 
-/** The kinds of «الموظفون» and of the person alone (34 to 39; association_docs#303). Call it in an injection context. */
+/** The kinds of «الموظفون» and of the person alone (34 to 40; association_docs#303). Call it in an injection context. */
 export function employeeNotificationKinds(): NotificationKinds {
   const injector = inject(EnvironmentInjector);
   const permissions = inject(PermissionService);
@@ -45,6 +45,8 @@ export function employeeNotificationKinds(): NotificationKinds {
     36: { pageLabel: 'الموظفون', actions: [person('إعادة تعيين كلمة المرور', 'password', [ResetPassword])] },
     // An exception that ends soon.
     37: { pageLabel: 'الموظفون', actions: [person('عرض الاستثناء', 'exceptions', [AssignPermissions])] },
+    // The person's own exception ends soon: it only informs, and there is no page of one's own permissions to open.
+    40: { pageLabel: 'صلاحياتك', actions: [] },
     // The person's own password.
     38: {
       pageLabel: 'كلمة المرور',

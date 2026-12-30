@@ -73,6 +73,12 @@ describe('what the notifications of «الموظفون», my password and my dra
     expect([34, 35, 36, 37].map(labels)).toEqual([[], [], [], []]);
   });
 
+  it('40: my own exception informs me: it is under «صلاحياتك» and has no button, for who manages employees too', () => {
+    start(HR);
+    expect(kinds[40].pageLabel).toBe('صلاحياتك');
+    expect(labels(40)).toEqual([]);
+  });
+
   it('38: my password opens where it is changed, for anyone', async () => {
     start([]);
     expect(labels(38)).toEqual(['تغيير كلمة المرور']);

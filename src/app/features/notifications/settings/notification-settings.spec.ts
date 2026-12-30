@@ -45,6 +45,10 @@ describe('NotificationSettingsWindow', () => {
       await render();
       return asked.request.body as unknown;
     };
+    const lose = async (method: string, url: string) => {
+      http.expectOne((r) => r.method === method && r.url === url).error(new ProgressEvent('error'));
+      await render();
+    };
     const at = (n: number) => el.querySelector(`[data-kind="${n}"]`)!;
     /** Each group, then its rows. */
     const shown = () =>
@@ -75,7 +79,7 @@ describe('NotificationSettingsWindow', () => {
       await render();
     };
     const toasts = () => TestBed.inject(ToastBus).messages().map((m) => m.text);
-    return { fixture, el, render, answer, shown, turn, write, leave, tabs, tab, toasts };
+    return { fixture, el, render, answer, lose, shown, turn, write, leave, tabs, tab, toasts };
   }
 
   /** The three places the days live in, as an API nobody changed answers. */
@@ -133,6 +137,88 @@ describe('NotificationSettingsWindow', () => {
     await w.answer('PUT', `${KINDS}/11`, { title: 'Notification.KindNotFound', status: 404, detail: 'هذا النوع من الإشعارات غير موجود.' }, 404);
     expect(w.shown()[1]).toBe('صنف تحت حد الطلب | عند النقص | true');
     expect(w.toasts()).toEqual(['هذا النوع من الإشعارات غير موجود.']);
+  });
+
+  describe('a change whose answer was lost', () => {
+    const LOST = (what: string) => `انقطع الاتصال قبل وصول الرد، وقد يكون ${what}. راجع حالته قبل المحاولة مرة أخرى.`;
+    const DONE = (what: string) => `انقطع الاتصال قبل وصول الرد، ثم تبيّن أن ${what}. لا حاجة إلى إعادة المحاولة.`;
+
+    it.each([
+      ['was made', false, DONE('التغيير حُفظ')],
+      ['was not made', true, LOST('التغيير حُفظ')],
+    ])('a kind turned off: read again, it %s', async (_, isOn, said) => {
+      const w = await open();
+      await w.answer('GET', KINDS, [kind(11, 'inventory')]);
+      await w.turn(11);
+      await w.lose('PUT', `${KINDS}/11`);
+      await w.answer('GET', KINDS, [kind(11, 'inventory', null, isOn)]);
+      expect(w.shown()[1]).toBe(`صنف تحت حد الطلب | عند النقص | ${isOn}`);
+      expect(w.toasts()).toEqual([said]);
+    });
+
+    it('a kind that could not be read again stays as it was, and it is said', async () => {
+      const w = await open();
+      await w.answer('GET', KINDS, [kind(11, 'inventory')]);
+      await w.turn(11);
+      await w.lose('PUT', `${KINDS}/11`);
+      await w.lose('GET', KINDS);
+      expect(w.shown()[1]).toBe('صنف تحت حد الطلب | عند النقص | true');
+      expect(w.toasts()).toEqual([LOST('التغيير حُفظ')]);
+    });
+
+    /** «المواعيد للجميع» with the answer of a 5 written for kind 1 lost. */
+    const lostNumber = async () => {
+      held = ['Notifications.Settings.Manage'];
+      const w = await open();
+      await w.answer('GET', KINDS, []);
+      await w.tab('المواعيد للجميع');
+      await w.answer('GET', DAYS, [{ kind: 1, days: 3 }]);
+      await w.answer('GET', EXCEPTIONS, { days: 7 });
+      await w.write(1, '5');
+      await w.leave(1);
+      await w.lose('PUT', `${DAYS}/1`);
+      return w;
+    };
+
+    it('a number: read again, it was saved', async () => {
+      const w = await lostNumber();
+      await w.answer('GET', DAYS, [{ kind: 1, days: 5 }]);
+      await w.answer('GET', EXCEPTIONS, { days: 7 });
+      expect(w.shown()[1]).toBe('موعد دفع الكفيل | قبل الموعد بـ 5 أيام، ثم عند التأخر | 5');
+      expect(w.toasts()).toEqual([DONE('الرقم حُفظ')]);
+    });
+
+    it('a number: read again, it was not saved; what was written stays, and it is said under it', async () => {
+      const w = await lostNumber();
+      await w.answer('GET', DAYS, [{ kind: 1, days: 3 }]);
+      await w.answer('GET', EXCEPTIONS, { days: 7 });
+      expect(w.shown()[1]).toBe(`موعد دفع الكفيل | قبل الموعد بـ 3 أيام، ثم عند التأخر | ${LOST('الرقم حُفظ')} | 5`);
+      expect(w.toasts()).toEqual([]);
+    });
+
+    it('a number that could not be read again: it is said, and the numbers stay on screen', async () => {
+      const w = await lostNumber();
+      await w.answer('GET', EXCEPTIONS, { days: 7 });
+      await w.lose('GET', DAYS);
+      expect(w.shown()[1]).toBe(`موعد دفع الكفيل | قبل الموعد بـ 3 أيام، ثم عند التأخر | ${LOST('الرقم حُفظ')} | 5`);
+    });
+
+    it('a number of a window that was closed: in a toast', async () => {
+      held = ['Notifications.Settings.Manage'];
+      const w = await open();
+      await w.answer('GET', KINDS, []);
+      await w.tab('المواعيد للجميع');
+      await w.answer('GET', DAYS, [{ kind: 1, days: 3 }]);
+      await w.answer('GET', EXCEPTIONS, { days: 7 });
+      await w.write(1, '5');
+      await w.leave(1);
+      const sent = http.expectOne(`${DAYS}/1`);
+      w.fixture.destroy();
+      sent.error(new ProgressEvent('error'));
+      http.expectOne(EXCEPTIONS).flush({ days: 7 });
+      http.expectOne(DAYS).error(new ProgressEvent('error'));
+      expect(w.toasts()).toEqual([LOST('الرقم حُفظ')]);
+    });
   });
 
   it('reads the kinds again after a failure', async () => {

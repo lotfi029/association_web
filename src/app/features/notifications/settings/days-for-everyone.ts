@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeDone, noAnswer, wasDone } from '@core/errors/lost-answer';
 import { AmsField } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
@@ -102,20 +103,37 @@ export class NotificationDaysForEveryone {
     this.saving.add(kind);
     // A window closed before the answer does not stop it: a refusal is then said in a toast.
     this.store.save(kind, value).subscribe({
-      next: () => {
-        this.saving.delete(kind);
-        this.numbers.value.update((rows) => rows?.map((r) => (r.kind === kind ? { ...r, value } : r)));
-        this.refuse(kind, null);
-        this.toast.show('حُفظ', 'success');
-        if (this.typed()[kind] === value) this.forget(kind);
-        if (this.leftAgain.delete(kind)) this.save({ ...row, value });
-      },
+      next: () => this.saved(row, value, 'حُفظ'),
       error: (error: HttpErrorResponse) => {
-        this.saving.delete(kind);
-        this.leftAgain.delete(kind);
-        if (this.closed) this.toast.show(this.errors.refusalFor(error), 'danger');
-        else this.refuse(kind, this.errors.refusalFor(error));
+        if (noAnswer(error)) this.lost(row, value);
+        else this.notSaved(kind, this.errors.refusalFor(error));
       },
+    });
+  }
+
+  private saved(row: KindNumber, value: number, said: string): void {
+    const { kind } = row;
+    this.saving.delete(kind);
+    this.numbers.value.update((rows) => rows?.map((r) => (r.kind === kind ? { ...r, value } : r)));
+    this.refuse(kind, null);
+    this.toast.show(said, 'success');
+    if (this.typed()[kind] === value) this.forget(kind);
+    if (this.leftAgain.delete(kind)) this.save({ ...row, value });
+  }
+
+  private notSaved(kind: number, why: string): void {
+    this.saving.delete(kind);
+    this.leftAgain.delete(kind);
+    if (this.closed) this.toast.show(why, 'danger');
+    else this.refuse(kind, why);
+  }
+
+  /** The answer was lost: the numbers are read again, and this one is saved when it is what was sent. */
+  private lost(row: KindNumber, value: number): void {
+    const may = (): void => this.notSaved(row.kind, mayBeDone('الرقم حُفظ'));
+    this.store.all().subscribe({
+      next: (rows) => (rows.some((r) => r.kind === row.kind && r.value === value) ? this.saved(row, value, wasDone('الرقم حُفظ')) : may()),
+      error: may,
     });
   }
 

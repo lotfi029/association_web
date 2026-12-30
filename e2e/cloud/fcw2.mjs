@@ -24,7 +24,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { client, must, tokenFor } from './api.mjs';
 import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizardSave, createFamily } from './famlib.mjs';
-import { latinWords, launch, log, login, Proof, visibleGuids, visit, todaysBell } from './login.mjs';
+import { latinWords, launch, log, login, Proof, visibleGuids, visit } from './login.mjs';
 
 const proof = new Proof('fcw2');
 // RD2: a wizard opened again after a save must start on its first step. PRODUCT BUG (reported, not fixed here):
@@ -70,7 +70,6 @@ const selectable = (root) => {
 const medicalItem = selectable(tree.find((r) => r.id === ROOT_MEDICAL))[0];
 log(`roots ${tree.length}, medical item «${medicalItem?.nameAr}», document types ${docTypes.length}`);
 
-todaysBell(); // the counts read below are on that bell (association_docs#293)
 const browser = await launch();
 let familyId = null;
 try {

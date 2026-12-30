@@ -8,10 +8,9 @@ process.exit(0);
 // UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the visible-GUID check. Document numbers are
 // printed for PROGRESS.
 import { chain, lib } from './chain.mjs';
-import { navBadge, launch, log, login, Proof, visit, todaysBell } from './login.mjs'; // INV3-W: atLegacy went with the produce step
+import { navBadge, launch, log, login, Proof, visit } from './login.mjs'; // INV3-W: atLegacy went with the produce step
 
 const proof = new Proof('w3');
-todaysBell(); // the counts read below are on that bell (association_docs#293)
 const browser = await launch();
 const numbers = {};
 const drawer = (page) => page.locator('.ams-drawer');

@@ -43,6 +43,8 @@ export interface PurchaseOrderSummary {
   readonly createdByEmployeeId?: string | null;
   /** The date the goods are needed by (`YYYY-MM-DD`); null = none was given. */
   readonly requestedDeliveryDate: string | null;
+  /** That date has passed and the goods are still to come. Missing from an API before association_docs#297. */
+  readonly isLate?: boolean;
 }
 
 export interface PurchaseOrderDetail {
@@ -67,6 +69,8 @@ export interface PurchaseOrderDetail {
   readonly kitchenLineId: string | null;
   readonly kitchenLineNumber: string | null;
   readonly requestedDeliveryDate: string | null;
+  /** As in the list. */
+  readonly isLate?: boolean;
   readonly sentByEmployeeId: string | null;
   /** Raised from a production line (or delivered to a kitchen warehouse). */
   readonly kitchenRaised?: boolean;

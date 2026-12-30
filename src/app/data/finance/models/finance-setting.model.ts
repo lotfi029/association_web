@@ -21,6 +21,7 @@ export const FINANCE_SETTING_KEYS = {
   AttachmentMaxMb: 'Finance.AttachmentMaxMb',
   AttachmentAllowedExtensions: 'Finance.AttachmentAllowedExtensions',
   CashDenominations: 'Finance.CashDenominations',
+  AccountsCheckAfterDays: 'Finance.Accounts.CheckAfterDays',
   // Rev. 2 (D-R2-18; R2W7 — before, these read «إعداد آخر»). RAP (2026-12): Finance.Assets.MinValue is retired (the API
   // no longer returns it).
   LoansDaysToExecution: 'Finance.Loans.DaysToExecution',

@@ -159,8 +159,8 @@ export function overviewWork(): OverviewWork {
     })),
   );
   const orderTasks = computed(() => {
-    return lateOrdersFirst(orders.value() ?? []).filter((o) => stepOf(o)?.do === 'receive').map((o): OverviewTask => {
-      const late = orderIsLate(o);
+    return lateOrdersFirst(orders.value() ?? [], today).filter((o) => stepOf(o)?.do === 'receive').map((o): OverviewTask => {
+      const late = orderIsLate(o, today);
       const on = o.requestedDeliveryDate && `${late ? 'كان موعده' : 'مطلوب قبل'} ${formatDateOnly(o.requestedDeliveryDate)}`;
       return {
         id: o.id, title: o.supplierNameAr ?? 'بلا مورد', meta: said(itemsText(o.lineCount), on), late, button: 'استلام',

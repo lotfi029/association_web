@@ -3,8 +3,9 @@ import { Router } from '@angular/router';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import type { NeedPressKind } from '@data/beneficiaries/models/need.model';
-import type { NotificationAction, NotificationKinds } from '@data/notifications/notification.model';
+import type { NotificationKinds } from '@data/notifications/notification.model';
 import { mayPress } from '@features/beneficiaries/needs/need-actions';
+import { addressButtons } from './notification-opening';
 
 const { Beneficiaries } = BeneficiariesPermissions;
 
@@ -12,14 +13,12 @@ const { Beneficiaries } = BeneficiariesPermissions;
 export function familyNotificationKinds(): NotificationKinds {
   const permissions = inject(PermissionService);
   const router = inject(Router);
+  const goTo = addressButtons();
   const has = (permission: string): boolean => permissions.has(permission);
 
   /** Opens the need on the page that shows what its execution does; nothing is made before it is confirmed there. */
-  const execute = (label: string, ...presses: readonly NeedPressKind[]): NotificationAction => ({
-    label,
-    allowed: () => presses.some((press) => mayPress(press, has)),
-    open: (ids) => void router.navigate(['/beneficiaries/needs/execute'], { queryParams: { ids } }),
-  });
+  const execute = (label: string, ...presses: readonly NeedPressKind[]) =>
+    goTo(label, (has) => presses.some((press) => mayPress(press, has)), '/beneficiaries/needs/execute', (ids) => ({ ids }));
 
   return {
     // A need that can be delivered, by an issue or a loan.
@@ -29,13 +28,7 @@ export function familyNotificationKinds(): NotificationKinds {
     // A need whose date is near, or late.
     9: {
       pageLabel: 'الاحتياجات',
-      actions: [
-        {
-          label: 'عرض',
-          allowed: () => has(Beneficiaries.View),
-          open: (open) => void router.navigate(['/beneficiaries/needs'], { queryParams: { open } }),
-        },
-      ],
+      actions: [goTo('عرض', [Beneficiaries.View], '/beneficiaries/needs', (open) => ({ open }))],
     },
     // A family whose research is not finished; the record is the family.
     10: {

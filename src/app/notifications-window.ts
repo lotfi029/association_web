@@ -1,5 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { type ComponentRef, EnvironmentInjector, Injector, inject } from '@angular/core';
+import { type ComponentRef, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { NotificationNumber } from '@core/notifications/notification-number';
@@ -7,10 +6,8 @@ import type { NotificationsWindow } from '@core/notifications/notifications-wind
 import { allowedActions, allowedInforms, type NotificationRow } from '@data/notifications/notification.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
 import type { NotificationListWindow } from '@features/notifications/notification-list';
-import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
-import { ToastBus } from '@util/toast-bus';
 import { notificationKinds } from './notification-kinds';
-import { windowHost } from './window-host';
+import { sideWindowHost } from './window-host';
 
 /**
  * The app root's `NOTIFICATIONS_WINDOW` (association_docs#293): the list, and what one of them opens. One sent with a single record
@@ -21,9 +18,8 @@ export function notificationsWindow(): NotificationsWindow {
   const api = inject(NotificationsApiService);
   const number = inject(NotificationNumber);
   const errors = inject(ErrorDisplayService);
-  const toast = inject(ToastBus);
   const kinds = notificationKinds();
-  const host = windowHost(Injector.create({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }], parent: inject(EnvironmentInjector) }));
+  const host = sideWindowHost();
   const changed = () => number.askAfterSave();
 
   const pick = async (list: ComponentRef<NotificationListWindow>, { id, isUnread }: NotificationRow): Promise<void> => {
@@ -57,7 +53,7 @@ export function notificationsWindow(): NotificationsWindow {
       }),
     );
   };
-  const fail = (error: unknown) => toast.show(error instanceof HttpErrorResponse ? errors.messageFor(error) : 'تعذّر فتح الإشعارات.', 'danger');
+  const fail = (error: unknown) => errors.toastFailure(error, 'تعذّر فتح الإشعارات.');
 
   return { open: () => void open().catch(fail) };
 }

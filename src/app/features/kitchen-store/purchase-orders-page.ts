@@ -222,7 +222,7 @@ export class PurchaseOrdersPage {
     return formatDateOnly(cairoDateOf(o.createdAtUtc));
   }
   protected isLate(o: PurchaseOrderSummary): boolean {
-    return orderIsLate(o);
+    return orderIsLate(o, todayCairo());
   }
   protected received(o: PurchaseOrderSummary): string {
     return `استُلم ${number(o.receivedQuantity)} من ${number(o.orderedQuantity)}`;

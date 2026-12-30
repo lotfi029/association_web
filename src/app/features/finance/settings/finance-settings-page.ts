@@ -7,7 +7,7 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { FinanceSettingsApiService } from '@data/finance/finance-settings-api.service';
 import type { AccountLookupItem } from '@data/finance/models/finance-lookup.model';
-import { FINANCE_SETTING_KEYS, FINANCE_SETTING_NO_DATE, FinanceSettingItem } from '@data/finance/models/finance-setting.model';
+import { CHECK_AFTER_DAYS_BOUNDS, FINANCE_SETTING_KEYS, FINANCE_SETTING_NO_DATE, FinanceSettingItem } from '@data/finance/models/finance-setting.model';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -86,7 +86,7 @@ const SETTING_TEXT: Record<string, SettingText> = {
   [FINANCE_SETTING_KEYS.AccountsCheckAfterDays]: {
     label: 'مهلة الجرد والمطابقة (يوم)',
     group: 'الجرد والمطابقة',
-    description: 'أيام تمر على الحساب بلا جرد أو مطابقة قبل أن يُطلب، في «نظرة عامة» والإشعارات (من 1 إلى 365). الخزينة تُعرض للجرد كل 7 أيام.',
+    description: `أيام تمر على الحساب بلا جرد أو مطابقة قبل أن يُطلب، في «نظرة عامة» والإشعارات (من ${CHECK_AFTER_DAYS_BOUNDS.min} إلى ${CHECK_AFTER_DAYS_BOUNDS.max}). الخزينة تُعرض للجرد كل 7 أيام.`,
     editor: 'number',
     order: 7,
   },

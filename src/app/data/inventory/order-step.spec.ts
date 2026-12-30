@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { lateDraftsFirst, orderIsLate, orderStep } from './order-step';
+import { lateDraftsFirst, lateOrdersFirst, orderIsLate, orderStep } from './order-step';
 
 const TODAY = '2026-12-29';
 
 describe('orderIsLate: the API says it, by the rule its notifications go by', () => {
-  it.each([[true, true], [false, false], [undefined, false]])('isLate %s: %s', (isLate, late) => {
-    expect(orderIsLate({ isLate })).toBe(late); // an API from before it marks nothing
+  const order = (over: object = {}) => ({ status: 'InProgress', requestedDeliveryDate: '2026-12-28', ...over }) as Parameters<typeof orderIsLate>[0];
+
+  it.each([true, false])('isLate %s: what it says stands, whatever the date', (isLate) => {
+    expect(orderIsLate(order({ isLate, requestedDeliveryDate: null }), TODAY)).toBe(isLate);
+    expect(orderIsLate(order({ isLate }), TODAY)).toBe(isLate);
+  });
+
+  it.each([
+    ['its day has passed', order(), true],
+    ['its day has passed and a part of it came', order({ status: 'PartiallyReceived' }), true],
+    ['this is its last day', order({ requestedDeliveryDate: TODAY }), false],
+    ['it has no day', order({ requestedDeliveryDate: null }), false],
+    ['it is still a draft', order({ status: 'Draft' }), false],
+    ['all of it came', order({ status: 'Received' }), false],
+  ])('an API from before it says nothing, and the day decides: %s', (_, o, late) => {
+    expect(orderIsLate(o, TODAY)).toBe(late);
+    expect(lateOrdersFirst([order({ requestedDeliveryDate: null }), o], TODAY)[0]).toEqual(late ? o : order({ requestedDeliveryDate: null }));
   });
 });
 

@@ -1,8 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { EnvironmentInjector, Injector, inject } from '@angular/core';
+import { Injector, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { type Observable, firstValueFrom } from 'rxjs';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { canOpen } from '@core/nav/ia';
 import { RECORD_WINDOW, recordAnyOf } from '@core/nav/record-window';
@@ -11,9 +8,8 @@ import { KitchenPermissions, type Permission } from '@core/permissions/permissio
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { NotificationAction, NotificationKinds } from '@data/notifications/notification.model';
-import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
-import { ToastBus } from '@util/toast-bus';
-import { windowHost } from './window-host';
+import { openIfThere } from './notification-opening';
+import { sideWindowHost } from './window-host';
 
 const { MaterialRequests, MealDistributions, MealWaste, Purchases, Stock } = KitchenPermissions;
 
@@ -22,37 +18,21 @@ export function kitchenMealNotificationKinds(): NotificationKinds {
   const permissions = inject(PermissionService);
   const mealsOut = inject(KitchenMealsOutApiService);
   const production = inject(KitchenProductionApiService);
-  const errors = inject(ErrorDisplayService);
-  const toast = inject(ToastBus);
   const router = inject(Router);
   // The windows of the app root, asked for when one is to open: they are made beside this one.
-  const injector = inject(EnvironmentInjector);
-  const host = windowHost(Injector.create({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }], parent: injector }));
+  const injector = inject(Injector);
+  const host = sideWindowHost();
+  const ifThere = openIfThere();
 
   const has = (permission: string): boolean => permissions.has(permission as Permission);
   const mealsTab = (tab: 'batches' | 'distributions' | 'waste'): boolean => canOpen('/kitchen/meals', has, tab);
   const readsOrders = (): boolean => recordAnyOf({ kind: 'kitchenPurchaseOrder', id: '' }).some(has);
 
-  /** Opens the action of a record that can be deleted. The check has not seen a delete of a moment ago: what it named is then done. */
-  const still = async (read: Observable<unknown>, changed: () => void, open: () => unknown): Promise<void> => {
-    try {
-      await firstValueFrom(read);
-      await open();
-    } catch (error: unknown) {
-      if (error instanceof HttpErrorResponse && error.status === 404) {
-        toast.show('تم، ولا شيء ينتظر هنا.');
-        changed();
-        return;
-      }
-      toast.show(error instanceof HttpErrorResponse ? errors.messageFor(error) : 'تعذّر الفتح.', 'danger');
-    }
-  };
-
   /** «صرف» and «هدر» of a batch, as on the kitchen's home: a new one with the batch chosen. */
   const ofBatch = (label: string, tab: 'distributions' | 'waste', needs: Permission): NotificationAction => ({
     label,
     allowed: () => has(needs) && has(Stock.View) && mealsTab(tab),
-    open: (batch, changed) => void still(mealsOut.batch(batch), changed, () => router.navigate(['/kitchen/meals'], { queryParams: { tab, new: 1, batch } })),
+    open: (batch, changed) => void ifThere(mealsOut.batch(batch), changed, () => router.navigate(['/kitchen/meals'], { queryParams: { tab, new: 1, batch } })),
   });
 
   /** The order's own window, where it is confirmed or received. */
@@ -82,7 +62,7 @@ export function kitchenMealNotificationKinds(): NotificationKinds {
       actions: [],
       informs: {
         allowed: () => recordAnyOf({ kind: 'mealBatch', id: '' }).some(has),
-        open: (id, changed) => void still(mealsOut.batch(id), changed, () => injector.get(RECORD_WINDOW).open({ kind: 'mealBatch', id }, changed)),
+        open: (id, changed) => void ifThere(mealsOut.batch(id), changed, () => injector.get(RECORD_WINDOW).open({ kind: 'mealBatch', id }, changed)),
       },
     },
     // A draft order that waited too long.
@@ -97,7 +77,7 @@ export function kitchenMealNotificationKinds(): NotificationKinds {
           label: 'صرف',
           allowed: () => has(MealDistributions.Confirm) && mealsTab('distributions'),
           open: (open, changed) =>
-            void still(mealsOut.distribution(open), changed, () => router.navigate(['/kitchen/meals'], { queryParams: { tab: 'distributions', open } })),
+            void ifThere(mealsOut.distribution(open), changed, () => router.navigate(['/kitchen/meals'], { queryParams: { tab: 'distributions', open } })),
         },
       ],
     },
@@ -108,7 +88,7 @@ export function kitchenMealNotificationKinds(): NotificationKinds {
         {
           label: 'شراء المواد',
           allowed: () => has(MaterialRequests.Submit) && canOpen('/kitchen/production', has, 'lines'),
-          open: (lineId, changed) => void still(production.line(lineId), changed, () => buyMaterials(lineId, changed)),
+          open: (lineId, changed) => void ifThere(production.line(lineId), changed, () => buyMaterials(lineId, changed)),
         },
       ],
     },

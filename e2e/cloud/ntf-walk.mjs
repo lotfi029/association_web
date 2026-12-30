@@ -9,14 +9,13 @@
 //   5. The newest that waits of every kind the person has (on a phone, of every module) opens what it is about.
 // Everywhere: Arabic only, no id, nothing beside the screen, no refused call. It is meant for a stack where the other proofs of the center
 // already ran, so that 2 and 5 meet every module; it passes on an empty one too.
-// The database is told that the drafts are some days old, and that the morning comes again (as ntflib.mjs of the API does).
+// The database is told that the drafts are some days old, and that the morning comes again (`ntflib.mjs`).
 // Data: two KPROOF-NTW warehouses, a unit, a group and a supplier (reused), and an item, a transfer and a draft for each of the four (never deleted, BR-007).
 //   node e2e/cloud/ntf-walk.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { API_DIR, draftIssue, must, tokenFor } from './api.mjs';
+import { draftIssue, must, tokenFor } from './api.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visibleGuids, visit } from './login.mjs';
+import { listWindow, morning, spaces, sql } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -24,9 +23,6 @@ const proof = new Proof('ntf-walk');
 const run = new Date().toISOString().replace(/\D/g, '').slice(2, 14);
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 const items = (data) => (Array.isArray(data) ? data : data.items);
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
-const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
-const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
 
 const [LOW_STOCK, TRANSFER, DRAFT] = [11, 12, 39];
 const TITLE = 'تحويل في الطريق بانتظار الاستلام';
@@ -80,8 +76,7 @@ async function receive(role, d) {
   const had = new Set((await mine(role)).map((n) => n.id));
   const draft = await draftIssue(role, `NTW ${run}`, today);
   sql(`update inv."StockDocuments" set "CreatedAtUtc" = now() - interval '3 days' where "Id" = '${draft.id}'`);
-  await readUntil(async () => sql(`select count(*) from ntf."Mornings" where "Kind" = ${DRAFT}`), (n) => n === '1', 40000);
-  sql(`update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" = ${DRAFT}`);
+  await morning(DRAFT);
   const news = (kind) => readUntil(async () => (await mine(role)).find((n) => n.kind === kind && !had.has(n.id)), Boolean, 40000);
   if (!(await news(DRAFT))) throw new Error(`${role}: not told of the draft`);
   const transfer = await document('stock-transfers', { sourceWarehouseId: d.main, targetWarehouseId: d.branch }, d.item, { qty: 3 });
@@ -94,7 +89,6 @@ async function receive(role, d) {
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const bell = (page) => page.locator('[data-testid="bell"] button');
 const dialog = (page, name) => page.getByRole('dialog', { name, exact: true });
-const listWindow = (page) => dialog(page, 'الإشعارات');
 const settings = (page) => dialog(page, 'إعدادات الإشعارات');
 const gear = (page) => listWindow(page).getByRole('button', { name: 'إعدادات الإشعارات', exact: true });
 const chip = (page, id) => listWindow(page).locator(`[data-chip="${id}"]`);

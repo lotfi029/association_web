@@ -1,15 +1,12 @@
-import { EnvironmentInjector, Injector, inject } from '@angular/core';
 import type { PurchaseOrderWindow } from '@core/kitchen/purchase-order-window';
-import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
-import { windowHost } from './window-host';
+import { sideWindowHost } from './window-host';
 
 /**
  * KD-N: the app root's `PURCHASE_ORDER_WINDOW` - the kitchen-store PO window (`PurchaseOrderDrawer`) created on demand over the
  * current page and destroyed when it closes or the page is left. Loaded lazily, so the PO window stays in its own chunk.
- * It is created outside the routes, so it brings the window placement of both its modules with it (association_docs#88, #241).
  */
 export function purchaseOrderWindow(): PurchaseOrderWindow {
-  const host = windowHost(Injector.create({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }], parent: inject(EnvironmentInjector) }));
+  const host = sideWindowHost();
   const open: PurchaseOrderWindow['open'] = (poId, options) => {
     const left = host.ask();
     void import('@features/kitchen-store/drawers/purchase-order-drawer').then(({ PurchaseOrderDrawer }) => {

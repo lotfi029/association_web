@@ -1,4 +1,4 @@
-import { INVENTORY_SETTING_KEYS as KEYS } from '@data/inventory/models/inventory.model';
+import { INVENTORY_SETTING_KEYS as KEYS, LENDING_DAYS_BOUNDS as BOUNDS } from '@data/inventory/models/inventory.model';
 import { isMoney } from '@util/money';
 
 /** `SettingKeys.None`: a setting that is not set. */
@@ -54,9 +54,9 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
     heading: 'الإعارة',
     saveLabel: 'حفظ إعدادات الإعارة',
     fields: [
-      { key: KEYS.LendingDefaultPeriodDays, label: 'المدة المعتادة (يوم)', kind: 'number', min: 1, max: 3650 },
-      { key: KEYS.LendingDueSoonDays, label: '«قرب الموعد» قبل (يوم)', kind: 'number', min: 0, max: 365 },
-      { key: KEYS.LendingOpenFollowUpDays, label: '«مفتوحة منذ مدة طويلة» بعد (يوم)', kind: 'number', min: 1, max: 3650 },
+      { key: KEYS.LendingDefaultPeriodDays, label: 'المدة المعتادة (يوم)', kind: 'number', ...BOUNDS[KEYS.LendingDefaultPeriodDays] },
+      { key: KEYS.LendingDueSoonDays, label: '«قرب الموعد» قبل (يوم)', kind: 'number', ...BOUNDS[KEYS.LendingDueSoonDays] },
+      { key: KEYS.LendingOpenFollowUpDays, label: '«مفتوحة منذ مدة طويلة» بعد (يوم)', kind: 'number', ...BOUNDS[KEYS.LendingOpenFollowUpDays] },
       { key: KEYS.LendingPledgeRequired, label: 'الإقرار الموقّع مطلوب قبل التسليم', kind: 'bool' },
     ],
   },

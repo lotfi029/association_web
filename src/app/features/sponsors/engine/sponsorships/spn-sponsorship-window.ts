@@ -36,7 +36,7 @@ import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { EXPORT_FORMATS, httpError, paymentStatusVariant, recipientLink, recipientText, spnLabel, sponsorshipStatusVariant } from '../spn-shared';
 import { SpnRecipientName } from '../spn-recipient-name';
 import { spnTable } from '../spn-table';
-import { assignMemberOptions } from './assign-members';
+import { assignMemberOptions, sponsorsHimself } from './assign-members';
 import { SpnMemberForm } from './spn-member-form';
 
 type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignment'; id: string; name: string };
@@ -489,10 +489,8 @@ export class SpnSponsorshipWindow {
 
   protected readonly needSearch: SpnSearch = async (text) => {
     const page = await firstValueFrom(this.api.needs({ search: text || null, unassigned: true, status: 'Approved', page: 0, pageSize: 20 }));
-    // SPN-R (A2): a sponsor never sponsors himself - hide the needs whose recipient is one of this sponsorship's members.
-    const own = new Set((this.detail()?.members ?? []).map((m) => m.supplierId));
     return page.items
-      .filter((n) => !(n.recipient.kind === 'Sponsor' && own.has(n.recipient.id)))
+      .filter((n) => !sponsorsHimself(n, this.detail()))
       .map((n) => ({ id: n.id, label: `${n.number} — ${n.titleAr} — ${recipientText(n.recipient)}` }));
   };
 

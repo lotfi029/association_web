@@ -3,11 +3,12 @@ import { BehaviorSubject, Observable, defer, filter, finalize, forkJoin, map, sw
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions, KitchenPermissions, NotificationsPermissions } from '@core/permissions/permissions';
 import { FinanceSettingsApiService } from '@data/finance/finance-settings-api.service';
-import { FINANCE_SETTING_KEYS } from '@data/finance/models/finance-setting.model';
+import { CHECK_AFTER_DAYS_BOUNDS, FINANCE_SETTING_KEYS } from '@data/finance/models/finance-setting.model';
 import { IdentitySettingsApiService } from '@data/identity/identity-settings-api.service';
 import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
-import { INVENTORY_SETTING_KEYS } from '@data/inventory/models/inventory.model';
+import { INVENTORY_SETTING_KEYS, LENDING_DAYS_BOUNDS } from '@data/inventory/models/inventory.model';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
+import { KITCHEN_NUMBER_BOUNDS } from '@data/kitchen/models/kv2.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
 
 /** The number a kind follows, as «المواعيد للجميع» shows it. */
@@ -28,18 +29,18 @@ interface NumberStore {
   readonly save: (kind: number, value: number) => Observable<void>;
 }
 
-/** The numbers that were settings of the inventory before the center: the same limits as there. */
+/** The numbers that were settings of the inventory before the center. */
 const LENDING = [
-  { kind: 13, key: INVENTORY_SETTING_KEYS.LendingDueSoonDays, least: 0, most: 365 },
-  { kind: 14, key: INVENTORY_SETTING_KEYS.LendingOpenFollowUpDays, least: 1, most: 3650 },
+  { kind: 13, key: INVENTORY_SETTING_KEYS.LendingDueSoonDays },
+  { kind: 14, key: INVENTORY_SETTING_KEYS.LendingOpenFollowUpDays },
 ] as const;
 
-/** The kitchen's numbers (association_docs#300, #301): the same limits as on its settings page. */
+/** The kitchen's numbers (association_docs#300, #301). */
 const KITCHEN = [
-  { kind: 19, key: 'mealsExpiringHours', least: 1, most: 168, inHours: true },
-  { kind: 21, key: 'lineShortDays', least: 1, most: 365 },
-  { kind: 23, key: 'lineFinishDays', least: 1, most: 365 },
-  { kind: 25, key: 'draftOrderDays', least: 1, most: 365 },
+  { kind: 19, key: 'mealsExpiringHours', inHours: true },
+  { kind: 21, key: 'lineShortDays', inHours: false },
+  { kind: 23, key: 'lineFinishDays', inHours: false },
+  { kind: 25, key: 'draftOrderDays', inHours: false },
 ] as const;
 
 const ACCOUNT_NOT_CHECKED = 32;
@@ -69,9 +70,10 @@ export class KindNumbers {
       read: () =>
         this.inventory.all().pipe(
           map((settings) =>
-            LENDING.flatMap(({ kind, key, least, most }) => {
+            LENDING.flatMap(({ kind, key }) => {
               const setting = settings.find((s) => s.key === key);
-              return setting ? [{ kind, value: Number(setting.value), least, most }] : [];
+              const { min, max } = LENDING_DAYS_BOUNDS[key];
+              return setting ? [{ kind, value: Number(setting.value), least: min, most: max }] : [];
             }),
           ),
         ),
@@ -82,9 +84,10 @@ export class KindNumbers {
       read: () =>
         this.kitchen.settings().pipe(
           map((settings) =>
-            KITCHEN.flatMap(({ key, ...number }) => {
+            KITCHEN.flatMap(({ kind, key, inHours }) => {
               const value = settings[key];
-              return value === undefined ? [] : [{ ...number, value }];
+              const { min, max } = KITCHEN_NUMBER_BOUNDS[key];
+              return value === undefined ? [] : [{ kind, value, least: min, most: max, inHours }];
             }),
           ),
         ),
@@ -98,7 +101,7 @@ export class KindNumbers {
           map((settings) =>
             settings
               .filter((s) => s.key === FINANCE_SETTING_KEYS.AccountsCheckAfterDays)
-              .map((s) => ({ kind: ACCOUNT_NOT_CHECKED, value: Number(s.value), least: 1, most: 365 })),
+              .map((s) => ({ kind: ACCOUNT_NOT_CHECKED, value: Number(s.value), least: CHECK_AFTER_DAYS_BOUNDS.min, most: CHECK_AFTER_DAYS_BOUNDS.max })),
           ),
         ),
       save: (_, days) => this.finance.update(FINANCE_SETTING_KEYS.AccountsCheckAfterDays, String(days)),

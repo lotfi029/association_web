@@ -1068,6 +1068,14 @@ export interface ProductionSettings {
   readonly lineFinishDays?: number;
 }
 
+/** The least and the most of each number, as the API checks them (`UpdateProductionSettingsValidator`). */
+export const KITCHEN_NUMBER_BOUNDS = {
+  mealsExpiringHours: { min: 1, max: 168 },
+  draftOrderDays: { min: 1, max: 365 },
+  lineShortDays: { min: 1, max: 365 },
+  lineFinishDays: { min: 1, max: 365 },
+} as const;
+
 /** Production/ProductionContracts.cs */
 export interface UpdateProductionSettingsCommand {
   readonly defaultWarehouseId: string | null;

@@ -12,6 +12,7 @@ import { must, tokenFor } from './api.mjs';
 import { finlib, lib } from './chain.mjs';
 import { createFamily, familyHead } from './famlib.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visit } from './login.mjs';
+import { listWindow, spaces } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -21,7 +22,6 @@ const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).for
 const day = (n) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10);
 const list = (data) => (Array.isArray(data) ? data : data.items);
 const { sql } = lib;
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 
 // ─── data ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 const same = async (path, body, make) => list(await must('Admin', 'GET', path)).find((x) => x.nameAr === body.nameAr)?.id ?? (await must('Admin', 'POST', make ?? path, body)).id;
@@ -77,7 +77,6 @@ const told = (role, kind, household) =>
   readUntil(async () => list(await must(role, 'GET', '/api/notifications?pageSize=50')).find((n) => n.kind === kind && !n.isDone && n.lineAr.includes(household.nameAr)), Boolean, 60000);
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 
 /** Opens the notification of this family from the bell, as a person does; one that holds more families is opened at this one. */
 async function open(s, kind, household, record, button, title) {

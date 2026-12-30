@@ -30,5 +30,8 @@ export const FINANCE_SETTING_KEYS = {
   SponsorshipsMonthSwitchDay: 'Finance.Sponsorships.MonthSwitchDay',
 } as const;
 
+/** The least and the most of «مهلة الجرد والمطابقة», as the API checks them. */
+export const CHECK_AFTER_DAYS_BOUNDS = { min: 1, max: 365 } as const;
+
 /** The stored form of "no date" (`FinanceSettingKeys.NoDate`): the API refuses a blank value. */
 export const FINANCE_SETTING_NO_DATE = '(none)';

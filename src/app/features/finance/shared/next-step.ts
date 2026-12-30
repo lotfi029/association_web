@@ -1,6 +1,7 @@
 import { addDays } from '@util/date';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { TransactionDetail, TransactionStatus, TransactionType } from '@data/finance/models/transaction.model';
+import { mayCheckAccounts, mayStartCheck } from './may';
 
 /**
  * FRD «الخطوة التالية»: the one action that moves a row forward, or null when there is nothing to do. Pure functions,
@@ -150,19 +151,12 @@ export function checkedToday(row: Pick<AccountStepRow, 'type' | 'lastReconciledO
   return row.type === 'Cash' ? 'جُردت اليوم' : 'طوبقت حتى اليوم';
 }
 
-/** Who may count a cash box or check a bank account: it holds every fund's money, so all of them must be open to the caller
- * (403 `Reconciliation.NeedsAllFunds`). */
-export function mayCheckAccounts(has: Has): boolean {
-  return has(FinancePermissions.Reconciliation.Prepare) && has(FinancePermissions.Funds.AllFunds);
-}
-
 /**
- * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`mayCheckAccounts`,
- * and `…View`: the window reads the check it makes); `urgent` when it needs one. An inactive account, or
- * one already checked today, has nothing.
+ * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`mayStartCheck`); `urgent` when it
+ * needs one. An inactive account, or one already checked today, has nothing.
  */
 export function accountNextStep(row: AccountStepRow, has: Has, today: string): (NextStep & { readonly urgent: boolean }) | null {
-  if (!row.isActive || !mayCheckAccounts(has) || !has(FinancePermissions.Reconciliation.View)) return null;
+  if (!row.isActive || !mayStartCheck(has)) return null;
   if (checkedToday(row, today)) return null;
   return {
     label: row.type === 'Cash' ? 'جرد خزينة' : 'مطابقة بنك',

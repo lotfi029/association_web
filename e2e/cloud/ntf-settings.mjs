@@ -10,6 +10,7 @@
 import { mkdirSync } from 'node:fs';
 import { must } from './api.mjs';
 import { failedCalls, latinWords, launch, login, Proof, settled, visit } from './login.mjs';
+import { listWindow, spaces } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -18,8 +19,6 @@ const [LOW_STOCK, RETURN, NEED, MEALS, UNCHECKED] = [11, 13, 6, 19, 32];
 const KINDS = '/api/notifications/kinds';
 const DAYS = '/api/notifications/days';
 
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 const settings = (page) => page.getByRole('dialog', { name: 'إعدادات الإشعارات', exact: true });
 const gear = (page) => listWindow(page).getByRole('button', { name: 'إعدادات الإشعارات' });
 const row = (page, kind) => settings(page).locator(`[data-kind="${kind}"]`);

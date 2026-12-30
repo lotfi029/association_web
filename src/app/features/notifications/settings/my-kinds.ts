@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeDone, noAnswer, wasDone } from '@core/errors/lost-answer';
 import type { MyNotificationKind } from '@data/notifications/notification.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -68,9 +69,26 @@ export class MyNotificationKinds {
         this.toast.show(isOn ? 'سيصلك هذا الإشعار' : 'لن يصلك هذا الإشعار بعد الآن', 'success');
       },
       error: (error: HttpErrorResponse) => {
+        if (noAnswer(error)) return this.lost(kind, isOn, done);
         done();
         this.errors.toastFor(error);
       },
+    });
+  }
+
+  /** The kinds are read again, and the switch shows what the API holds. */
+  private lost(kind: number, isOn: boolean, done: () => void): void {
+    const say = (isDone: boolean): void => {
+      done();
+      this.toast.show(isDone ? wasDone('التغيير حُفظ') : mayBeDone('التغيير حُفظ'), isDone ? 'success' : 'danger');
+    };
+    this.api.myKinds().subscribe({
+      next: (rows) => {
+        const now = rows.find((r) => r.kind === kind);
+        if (now) this.kinds.value.update((shown) => shown?.map((r) => (r.kind === kind ? now : r)));
+        say(now?.isOn === isOn);
+      },
+      error: () => say(false),
     });
   }
 }

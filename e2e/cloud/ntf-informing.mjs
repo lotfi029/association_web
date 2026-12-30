@@ -7,6 +7,7 @@
 import { mkdirSync } from 'node:fs';
 import { must, tokenFor } from './api.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visibleGuids, visit } from './login.mjs';
+import { listWindow, spaces } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -14,7 +15,6 @@ const proof = new Proof('ntf-informing');
 const run = new Date().toISOString().replace(/\D/g, '').slice(2, 14);
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 const list = (data) => (Array.isArray(data) ? data : data.items);
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 const SUPPLIER = 'KPROOF-NTF مورد';
 
 const employeeOf = async (role) => JSON.parse(Buffer.from((await tokenFor(role)).split('.')[1], 'base64url').toString('utf8')).sub;
@@ -57,7 +57,6 @@ async function received({ store, supplier, item }, qty) {
 }
 const told = (role, number) => readUntil(async () => list(await must(role, 'GET', '/api/notifications?pageSize=50')).find((n) => n.kind === 16 && n.lineAr.includes(number)), Boolean, 40000);
 
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 
 async function walk(browser, order, title, options, name) {
   const s = await login(browser, 'Storekeeper', options);

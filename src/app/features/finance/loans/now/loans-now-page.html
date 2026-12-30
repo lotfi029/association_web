@@ -122,7 +122,7 @@
     <ams-field label="القرية" kind="select" [options]="villageOptions()" [value]="villageId()" (valueChange)="setVillage($event)" />
   </div>
 </ams-dialog>
-<app-collect-dialog [request]="collect()" (closed)="closeCollect()" (saved)="onCollected($event)" />
+<app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected($event)" />
 <!-- After the collection window: that one gives the focus back to its opener first. -->
 <app-loan-drawer [loanId]="drawer.id()" (closed)="drawer.close()" (changed)="refresh()" />
 <app-borrower-edit [borrowerId]="borrowerEdit()" (closed)="borrowerEdit.set(null)" (saved)="loans.reload()" />

@@ -14,11 +14,10 @@
 // BR-007); back over the limit at the end.
 //   node e2e/cloud/ntf.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { API_DIR, client, must, tokenFor } from './api.mjs';
+import { client, must, tokenFor } from './api.mjs';
 import { createFamily, familyHead } from './famlib.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, ROLES, settled, todaysBell, visit } from './login.mjs';
+import { listWindow, morning, spaces } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -75,19 +74,13 @@ const rowOf = async (role, id) => list(await must(role, 'GET', '/api/notificatio
 
 /** Two late loans and two open ones, each with a family of its own, told in one morning. */
 async function lend({ store, group }) {
-  const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
-  const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
-  const morning = async () => {
-    sql('update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" in (13, 14)');
-    await readUntil(async () => sql(`select count(*) from ntf."Mornings" where "Kind" in (13, 14) and "ToldOn" = date '${today}'`), (n) => n === '2', 40000);
-  };
   const day = (n) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10);
   const socialStatusId = await same('/api/social-statuses', { nameAr: 'KPROOF-NTF حالة' });
   const caseTypeIds = [await same('/api/case-types', { nameAr: 'KPROOF-NTF نوع' })];
   const piece = await same('/api/inventory/uoms', { nameAr: 'KPROOF-NTF قطعة', symbol: null, allowsFractions: false });
   const bed = (await must('Admin', 'POST', '/api/inventory/items', { code: null, nameAr: `KPROOF-NTF سرير ${run}`, itemGroupId: group, stockUomId: piece, isTemplate: false, attributeIds: null, description: null })).id;
   await must('Admin', 'PUT', `/api/inventory/items/${bed}/lendable`, { isLendable: true, defaultLoanDays: 30 });
-  await morning(); // what was there before
+  await morning(13, 14); // what was there before
   const loans = [];
   for (const [name, due] of [['أسرة أولى', day(-5)], ['أسرة ثانية', day(-5)], ['أسرة ثالثة', null], ['أسرة رابعة', null]]) {
     const nameAr = `KPROOF-NTF ${name} ${run}`;
@@ -99,7 +92,7 @@ async function lend({ store, group }) {
     });
     loans.push({ id, nameAr });
   }
-  await morning();
+  await morning(13, 14);
   return { late: loans.slice(0, 2), open: loans.slice(2) };
 }
 
@@ -123,13 +116,11 @@ const bell = (page) => page.locator('[data-testid="bell"] button');
 /** In one read: a number that goes away between two would leave the second waiting for it. */
 const mark = async (page) => ((await page.locator('[data-testid="bell-number"]').allInnerTexts())[0] ?? '').trim();
 const says = (n) => (n === 0 ? '' : n > 99 ? '99+' : String(n));
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 const loansWindow = (page) => page.getByRole('dialog', { name: 'الإعارات', exact: true });
 const oneWindow = (page) => page.getByRole('dialog', { name: 'الأصناف', exact: true });
 const rowIn = (page, id) => listWindow(page).locator(`[data-notification="${id}"]`);
 /** What the list calls each module: a person with several has a filter for each. */
 const MODULES = { sponsorships: 'الكفالات', families: 'الأسر', inventory: 'المخزون', kitchen: 'المطبخ', finance: 'الحسابات', employees: 'الموظفون', me: 'لي' };
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/ntf-${s.role}-${name}.png` }) : null);
 
 async function openList(page) {

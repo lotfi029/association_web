@@ -1,5 +1,5 @@
 import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
-import { openOnNewParam } from '@core/router/new-param';
+import { openOnNewParam, openOnParam } from '@core/router/new-param';
 import { Component, DestroyRef, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -129,8 +129,8 @@ export class TransactionsPage {
   protected readonly columns = COLUMNS;
   protected readonly statusPill = statusPill;
   protected readonly drawer = drawerParam();
-  /** `?open=<document>&do=next`: at what it still lacks (the notification of an automatic document opens it so). */
-  protected readonly step = drawerParam('do');
+  /** The document that `?open=<document>&do=next` asked for at what it still lacks (the notification of an automatic document). */
+  protected readonly atMissing = signal<string | null>(null);
   protected readonly phone = mediaSignal(PHONE_QUERY);
   protected readonly typeOptions: readonly FieldOption[] = [{ value: '', label: 'كل الأنواع' }, ...TYPES.map((t) => ({ value: t, label: enumLabel('transactionType', t) }))];
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('transactionStatus')];
@@ -154,6 +154,7 @@ export class TransactionsPage {
   protected readonly paging = new PagingQuery(() => [this.filters(), this.fundId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount(), fit: true });
 
   constructor() {
+    openOnParam('do', (step) => this.atMissing.set(step === 'next' ? this.drawer.id() : null));
     useResolvedNames(computed(() => { const id = this.supplierId(); return id ? [id] : []; }), 'supplier');
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer|FundTransfer` opens that document's create drawer.
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
@@ -422,17 +423,13 @@ export class TransactionsPage {
 
   protected closeDrawer(): void {
     this.printFor.set(null);
-    this.showDocument(null);
+    this.atMissing.set(null);
+    this.drawer.close();
   }
 
   protected openRow(id: string): void {
     this.printFor.set(null);
-    this.showDocument(id);
-  }
-
-  /** One navigation for both: two at once would drop one of them. */
-  private showDocument(open: string | null): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { open, do: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.drawer.open(id);
   }
 
   protected onChanged(): void {

@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, type HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { type Observable, map } from 'rxjs';
 import { totalCount } from '@util/server-paging';
@@ -32,8 +32,9 @@ export class NotificationsApiService {
       .pipe(map(({ body, headers }) => ({ items: body!.items, modules: body!.modules, total: totalCount(headers, body!.items.length) })));
   }
 
-  get(id: string): Observable<NotificationDetail> {
-    return this.http.get<NotificationDetail>(`${NOTIFICATIONS}/${id}`);
+  /** `context`: `sessionNeutral()` where the page asks by itself. */
+  get(id: string, context?: HttpContext): Observable<NotificationDetail> {
+    return this.http.get<NotificationDetail>(`${NOTIFICATIONS}/${id}`, { context });
   }
 
   markRead(id: string): Observable<void> {

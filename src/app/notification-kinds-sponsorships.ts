@@ -1,17 +1,15 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { EnvironmentInjector, Injector, type Type, inject } from '@angular/core';
+import { Injector, type Type, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import type { NotificationAction, NotificationKinds } from '@data/notifications/notification.model';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { pageThrough } from '@util/page-through';
 import { ToastBus } from '@util/toast-bus';
-import { closeProgram } from './close-program';
-import { windowHost } from './window-host';
+import { sideWindowHost } from './window-host';
 
 const { Sponsorships, SponsorOrders, SponsorPayments } = BeneficiariesPermissions;
 
@@ -23,16 +21,14 @@ export function sponsorshipNotificationKinds(): NotificationKinds {
   const errors = inject(ErrorDisplayService);
   const toast = inject(ToastBus);
   const router = inject(Router);
-  const program = closeProgram();
-  const host = windowHost(Injector.create({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }], parent: inject(EnvironmentInjector) }));
+  // Asked for when it is to open: it is another window of the app root, made beside this one.
+  const injector = inject(Injector);
+  const host = sideWindowHost();
 
   const action = (label: string, permission: string, open: (recordId: string, changed: () => void) => void | Promise<void>): NotificationAction => ({
     label,
     allowed: () => permissions.has(Sponsorships.View) && permissions.has(permission),
-    open: (recordId, changed) =>
-      void Promise.resolve(open(recordId, changed)).catch((error: unknown) =>
-        toast.show(error instanceof HttpErrorResponse ? errors.messageFor(error) : 'تعذّر فتح النافذة.', 'danger'),
-      ),
+    open: (recordId, changed) => void Promise.resolve(open(recordId, changed)).catch((error: unknown) => errors.toastFailure(error, 'تعذّر فتح النافذة.')),
   });
 
   /** A window that closes itself through its `open`. It says what it saved right after it closes, so it goes a moment later. */
@@ -111,7 +107,7 @@ export function sponsorshipNotificationKinds(): NotificationKinds {
       pageLabel: 'الكفالات',
       actions: [
         action('تغيير النهاية', Sponsorships.Manage, changeEnd),
-        action('إغلاق البرنامج', Sponsorships.Manage, (sponsorshipId, changed) => program.open({ sponsorshipId }, changed)),
+        action('إغلاق البرنامج', Sponsorships.Manage, (sponsorshipId, changed) => injector.get(CLOSE_PROGRAM).open({ sponsorshipId }, changed)),
       ],
     },
     // An amount from a sponsor that nobody confirmed.

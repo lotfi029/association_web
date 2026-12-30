@@ -56,6 +56,11 @@ export class ErrorDisplayService {
     this.toast.show(this.messageFor(error, params), 'danger');
   }
 
+  /** The same for any failure of an async step: `otherwise` where no answer of the API is behind it (a chunk that did not load). */
+  toastFailure(error: unknown, otherwise: string): void {
+    this.toast.show(error instanceof HttpErrorResponse ? this.messageFor(error) : otherwise, 'danger');
+  }
+
   problemOf(error: HttpErrorResponse): ApiProblemDetails | null {
     return isApiProblemDetails(error.error) ? error.error : null;
   }

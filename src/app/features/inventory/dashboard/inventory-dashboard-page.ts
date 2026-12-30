@@ -115,6 +115,10 @@ export class InventoryDashboardPage {
 
   /** The document open over the page; `receive`: with the receipt of the transfer on top. */
   protected readonly document = signal<{ readonly id: string; readonly receive: boolean } | null>(null);
+  /** Once: a document read again never opens the receipt a second time. */
+  protected receiveOpened(): void {
+    this.document.update((d) => d && { ...d, receive: false });
+  }
   private readonly loans = viewChild.required<LendingSteps>('loans');
   private readonly requests = viewChild.required<RetirementForms>('requests');
 

@@ -4,10 +4,11 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import type { NotificationDetail } from '@data/notifications/notification.model';
-import { itemsWorld, type ItemsWorld, ok, screen, words } from '@features/inventory/items/item.fixture';
+import { itemsWorld, type ItemsWorld, ok, refuse, screen, words } from '@features/inventory/items/item.fixture';
 // The windows' own chunks, loaded with this file: a test then times no download, only the window.
 import '@features/notifications/notification-list';
 import '@features/notifications/notification-records';
+import { ToastBus } from '@util/toast-bus';
 import { notificationsWindow } from './notifications-window';
 
 const N = '/api/notifications';
@@ -74,6 +75,15 @@ describe('kitchenLineNotificationKinds', () => {
     await pick(22, LINES.slice(0, 1), COOK);
     await until(() => expect(url()).toBe('/kitchen/production?tab=lines&open=line1'));
     expect(document.querySelector('app-notification-list')).toBeNull();
+  });
+
+  it.each([21, 22, 23, 24])('a line deleted a moment ago says «تم», and nothing opens (%i)', async (kind) => {
+    const answer = world.answer;
+    world.answer = (req) => (req.url === '/api/kitchen/production-lines/line1' ? refuse(404, 'Kitchen.LineNotFound', 'البند غير موجود.') : answer(req));
+    await pick(kind, LINES.slice(0, 1), COOK);
+    await until(() => expect(TestBed.inject(ToastBus).messages().map((m) => m.text)).toEqual(['تم، ولا شيء ينتظر هنا.']));
+    expect(url()).toBe('/');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it.each([

@@ -145,6 +145,26 @@ describe('LoansNowPage', () => {
     expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=dashboard&center=c1&village=v1&show=late');
   });
 
+  it('`?collect=` opens the collection of that loan once: with it on screen the address no longer asks for it', async () => {
+    const { el, settle } = await open('?tab=dashboard&show=late&collect=2');
+    const collecting = () => el.querySelector('app-collect-dialog [role="dialog"]');
+    expect(collecting()).not.toBeNull();
+    expect(calls.some((c) => c.url === `${LOANS}/2`)).toBe(true);
+    expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=dashboard&show=late');
+    // The same loan is asked for again, as from another notification.
+    await TestBed.inject(Router).navigateByUrl('/finance/loans?tab=dashboard&collect=3');
+    await settle();
+    expect(calls.some((c) => c.url === `${LOANS}/3`)).toBe(true);
+    expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=dashboard');
+  });
+
+  it('`?collect=` opens nothing for who may not collect', async () => {
+    held = [View];
+    const { el } = await open('?tab=dashboard&collect=2');
+    expect(el.querySelector('app-collect-dialog [role="dialog"]')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=dashboard');
+  });
+
   it('a row with a phone calls and writes; one with none says so and offers «تعديل المستفيد»', async () => {
     const { row } = await open();
     const edit = (id: string) => row(id)!.querySelector('[data-action-id="edit"]');

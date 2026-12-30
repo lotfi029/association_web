@@ -225,6 +225,24 @@ describe('«المطلوب الآن»: the one button of each row', () => {
     expect(words(dialog())).toMatch(/استلام التحويل.*المستلم من أرز.*تأكيد الاستلام/);
   });
 
+  it('the receipt of a transfer opens once: closed, it does not come back when the document is read again', async () => {
+    const { press, section, words, el, fill, sent } = await open(MANAGER, {
+      [TRANSFERS]: [transfer('t1')], [`${DOCS}/t1`]: () => documentDetail({ ...transfer('t1'), number: 'ST-1' } as object, { twoStep: true, allowedActions: ['receive', 'cancel'] }), [`${TRANSFERS}/t1/preview`]: effect(),
+      [`${TRANSFERS}/t1/cancel`]: new Refusal(409, 'لا يمكن إلغاء التحويل الآن.'),
+    });
+    const receipt = () => el.querySelector('[data-testid="doc-receive-dialog"]');
+    await press('استلام', section('تحويلات تنتظر الاستلام'));
+    expect(receipt()).not.toBeNull();
+    await press('إلغاء', receipt()!);
+    expect(receipt()).toBeNull();
+    await press('إلغاء المستند');
+    await fill('سبب الإلغاء', 'أُرسل خطأ');
+    await press('إلغاء المستند', el.querySelector('[data-testid="reason-window"]'));
+    expect(sent('POST')).toHaveLength(1);
+    expect(words(el)).toContain('لا يمكن إلغاء التحويل الآن.');
+    expect(receipt()).toBeNull();
+  });
+
   it('«إرجاع» of a late loan opens the return of its devices, and the work is read again once it is done', async () => {
     const { press, section, dialog, words, asked, fill, sent } = await open(MANAGER, { [LENDINGS]: [loan(1)], [`${LENDINGS}/${loan(1).id}`]: detail(loan(1)) });
     expect(words(section('إعارات متأخرة'))).toMatch(/أسرة 1.*كرسي متحرك.*متأخرة 5 أيام/);

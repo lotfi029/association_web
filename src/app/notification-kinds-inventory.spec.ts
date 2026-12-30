@@ -20,7 +20,7 @@ describe('inventoryNotificationKinds', () => {
 
   it.each([
     [12, 'المستندات', 'استلام', [StockEntries.View, StockEntries.Receive], '/inventory/documents?open=r1&do=receive'],
-    [15, 'أوامر الشراء', 'استلام', [PurchaseOrders.Manage, StockEntries.Create], '/inventory/documents/new?type=PurchaseReceipt&receiptKind=Purchase&purchaseOrderId=r1'],
+    [15, 'أوامر الشراء', 'استلام', [PurchaseOrders.View, PurchaseOrders.Manage, StockEntries.Create], '/inventory/documents/new?type=PurchaseReceipt&receiptKind=Purchase&purchaseOrderId=r1'],
     [17, 'التكهين', 'تكهين', [Retirement.Request], '/inventory/lending?tab=retirement&open=r1&do=retire'],
   ])('kind %s, of «%s»: «%s» opens at the action', async (number, page, label, held, address) => {
     const shown = kind(number, held);
@@ -40,7 +40,8 @@ describe('inventoryNotificationKinds', () => {
 
   it.each([
     [12, 'who receives for the kitchen only', ['Kitchen.Deliveries.Receive', StockEntries.Receive]],
-    [15, 'who may order but write no receipt', [PurchaseOrders.Manage]],
+    [15, 'who may order but write no receipt', [PurchaseOrders.View, PurchaseOrders.Manage]],
+    [15, 'who may not read the order that the receipt is filled from', [PurchaseOrders.Manage, StockEntries.Create]],
     [17, 'who may only read loans', [Lending.View]],
   ])('kind %s: %s has no button', (number, _, held) => {
     expect(kind(number, held).buttons).toEqual([]);

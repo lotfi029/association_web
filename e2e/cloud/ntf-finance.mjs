@@ -8,10 +8,9 @@
 // Data: KPROOF-NTFF loan, account, fund and receipt, new each run (never deleted, BR-007); the fund is filled again at the end.
 //   node e2e/cloud/ntf-finance.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { API_DIR, must } from './api.mjs';
+import { must } from './api.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visit } from './login.mjs';
+import { listWindow, morning, spaces, sql } from './ntflib.mjs';
 import { categoryByCode, daysAgo, fundedAccount, fundOf, loanWorld, newTag, nid, today } from './r2lib.mjs';
 
 const shots = process.argv[2];
@@ -21,13 +20,6 @@ const TAG = newTag('NTFF');
 const ROLE = 'FinanceManager';
 const T = '/api/finance/transactions';
 const rows = (data) => (Array.isArray(data) ? data : data.items);
-const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
-const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
-
-async function morning() {
-  sql('update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" in (29, 30, 32)');
-  await readUntil(async () => sql(`select count(*) from ntf."Mornings" where "Kind" in (29, 30, 32) and "ToldOn" = date '${today()}'`), (n) => n === '3', 40000);
-}
 
 // ─── data ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** An existing loan of 12 months that began `days` ago. */
@@ -61,7 +53,7 @@ async function receipt() {
 async function data() {
   const world = await loanWorld(TAG);
   await fundedAccount(TAG, { label: 'خزينة التحصيل', amount: 100 });
-  await morning(); // what was there before
+  await morning(29, 30, 32); // what was there before
   const [late, followed] = [await loan(world, 'مقترض متأخر', 50), await loan(world, 'مقترض المتابعة', 5)];
   await must(ROLE, 'POST', `/api/finance/loans/${followed.id}/contacts`, { reason: 'DueThisMonth', outcome: 'Promised', followUpOn: today(), note: null });
   const account = { nameAr: `KPROOF-خزينة بلا جرد ${TAG}` };
@@ -77,14 +69,12 @@ async function data() {
   });
   await must('Admin', 'POST', `${T}/${expense}/submit`, { consent: { missing: 377, fromGeneral: false } });
   const entry = await receipt();
-  await morning();
+  await morning(29, 30, 32);
   return { late, followed, account, fund, entry, box };
 }
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const tid = (scope, id) => scope.locator(`[data-testid="${id}"]`);
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 
 async function person(browser, size, options, d) {
   const s = await login(browser, ROLE, options);

@@ -373,6 +373,13 @@ describe('KitchenHomePage', () => {
     expect(reads.filter((r) => r.startsWith(HOME))).toEqual([`${HOME}?from=${TODAY}&to=${TODAY}&groupBy=day`]);
   });
 
+  it('says the hours of the kitchen\'s setting on what ends soon', async () => {
+    const said = home(410, 500, 77, 2);
+    answers[HOME] = { ...said, readyMeals: { ...said.readyMeals, expiringHours: 48 } };
+    await open();
+    expect(figures()[3]).toEqual(['تنتهي خلال 48 ساعة', '2']);
+  });
+
   it('«حصص اليوم» counts what the lines planned today made, not what ended today', async () => {
     answers[HOME] = { ...home(0, 500, 77, 2), kpis: { producedToday: kpi(60), producedOfPlannedToday: kpi(0), plannedToday: kpi(500) } };
     await open();

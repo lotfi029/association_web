@@ -57,6 +57,10 @@
     </fieldset>
   </ams-settings-card>
 
+  @if (settings.value(); as now) {
+    <app-kitchen-follow-up-times [settings]="now" [canEdit]="canEdit()" (saved)="settings.value.set($event)" />
+  }
+
   @if (canEdit()) {
     <ams-settings-card
       heading="إضافة مخزن"

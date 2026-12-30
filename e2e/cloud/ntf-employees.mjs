@@ -9,31 +9,21 @@
 // Data: two KPROOF-NTF employees and two draft issues each run (never deleted, BR-007). The password of HR is as new again at the end.
 //   node e2e/cloud/ntf-employees.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { API_DIR, draftIssue, must, tokenFor } from './api.mjs';
+import { draftIssue, must, tokenFor } from './api.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visibleGuids, visit } from './login.mjs';
+import { listWindow, morning, spaces, sql } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 const proof = new Proof('ntf-employees');
 const run = new Date().toISOString().replace(/\D/g, '').slice(2, 14);
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
-const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
-const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 const items = (data) => (Array.isArray(data) ? data : data.items);
 const employeeOf = async (role) => JSON.parse(Buffer.from((await tokenFor(role)).split('.')[1], 'base64url').toString('utf8')).sub;
 const secret = () => `Kp1!${randomBytes(12).toString('hex')}`;
 
 const KINDS = [35, 36, 37, 38, 39];
-async function morning() {
-  await readUntil(async () => sql(`select count(*) from ntf."Mornings" where "Kind" in (${KINDS})`), (n) => n === String(KINDS.length), 40000);
-  sql(`update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" in (${KINDS})`);
-  await readUntil(async () => sql(`select count(*) from ntf."Mornings" where "Kind" in (${KINDS}) and "ToldOn" = date '${today}'`), (n) => n === String(KINDS.length), 40000);
-}
-
 async function employee(lastNameAr) {
   const departmentId = items(await must('Admin', 'GET', '/api/departments')).find((d) => d.isActive).id;
   let nationalId;
@@ -52,7 +42,6 @@ async function employee(lastNameAr) {
 }
 
 const bell = (page) => page.locator('[data-testid="bell"] button');
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/ntf-employees-${name}.png` }) : null);
 const newest = async (role, kind) => items(await must(role, 'GET', '/api/notifications?pageSize=100')).find((n) => n.kind === kind);
 
@@ -103,7 +92,7 @@ async function atNeed(s, kind, title, people, button, there) {
 const browser = await launch();
 const hr = await employeeOf('HR');
 try {
-  await morning(); // what was there before
+  await morning(...KINDS); // what was there before
   const people = [await employee('أول'), await employee('ثان')];
   const ids = people.map((p) => `'${p.id}'`).join(', ');
   const drafts = [await draftIssue('Storekeeper', `NTF سبب ${run}`, today), await draftIssue('Storekeeper', `NTF سبب ${run}`, today)];
@@ -112,7 +101,7 @@ try {
   const { maxAgeDays } = await must('Admin', 'GET', '/api/settings/password-policy');
   sql(`update hr."AspNetUsers" set "PasswordChangedAt" = now() - interval '${maxAgeDays - 6} days' where "Id" = '${hr}'`);
   sql(`update inv."StockDocuments" set "CreatedAtUtc" = now() - interval '3 days' where "Id" in (${drafts.map((d) => `'${d.id}'`).join(', ')})`);
-  await morning();
+  await morning(...KINDS);
 
   const s = await login(browser, 'HR');
   const { page } = s;

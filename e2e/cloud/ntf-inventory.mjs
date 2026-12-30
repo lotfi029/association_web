@@ -8,11 +8,10 @@
 // Data: two KPROOF-NTI warehouses, two units, a group and a supplier (reused), and two new items and a family each run (never deleted, BR-007).
 //   node e2e/cloud/ntf-inventory.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { API_DIR, must, tokenFor } from './api.mjs';
+import { must, tokenFor } from './api.mjs';
 import { createFamily, familyHead, freshNationalId } from './famlib.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visibleGuids, visit } from './login.mjs';
+import { listWindow, morning, spaces } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -84,17 +83,9 @@ async function departed(d) {
   return { id, nameAr };
 }
 
-/** The morning of the orders comes again in the stack. */
-async function morning() {
-  const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
-  const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
-  sql('update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" = 15');
-  await readUntil(async () => sql(`select count(*) from ntf."Mornings" where "Kind" = 15 and "ToldOn" = date '${today}'`), (n) => n === '1', 40000);
-}
-
 /** One of each: what the storekeeper is told, and the record behind it. */
 async function make(d) {
-  await morning(); // what the runs before this one left
+  await morning(15); // what the runs before this one left
   const mine = async () => list(await must(ROLE, 'GET', '/api/notifications?pageSize=50'));
   const had = new Set((await mine()).map((n) => n.id));
 
@@ -108,7 +99,7 @@ async function make(d) {
   await must('Admin', 'POST', `/api/inventory/purchase-orders/${order}/lines`, { productId: d.item.id, quantity: 7, notes: null });
   await must('Admin', 'PUT', `/api/inventory/purchase-orders/${order}/send`);
   const loan = await departed(d);
-  await morning();
+  await morning(15);
 
   const told = (kind) => readUntil(async () => (await mine()).find((n) => n.kind === kind && !had.has(n.id)), Boolean, 40000);
   return {
@@ -120,8 +111,6 @@ async function make(d) {
 }
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/ntf-inventory-${name}.png` }) : null);
 
 /** Presses the button of a notification of one record in the list: it opens at its action, and nothing is written. */

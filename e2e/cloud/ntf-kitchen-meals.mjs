@@ -10,11 +10,10 @@
 // Data: KPROOF items, meals, lines and orders, new each run (klib.mjs), left as they end; one batch is deleted as a person deletes it.
 //   node e2e/cloud/ntf-kitchen-meals.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { API_DIR, must } from './api.mjs';
+import { must } from './api.mjs';
 import { kitchenLine } from './klib.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visit } from './login.mjs';
+import { listWindow, morning, spaces, sql } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -22,8 +21,6 @@ const proof = new Proof('ntf-kitchen-meals');
 const [LINES, ORDERS, MEALS_OUT, SETTINGS] = ['/api/kitchen/production-lines', '/api/inventory/purchase-orders', '/api/kitchen/meal-distributions', '/api/kitchen/settings'];
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 const list = (data) => (Array.isArray(data) ? data : data.items);
-const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
-const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
 
 // ─── data ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 const batchOf = async (line) => {
@@ -37,12 +34,6 @@ async function bought(line, status = 'InProgress') {
   });
   const { materialRequests } = await readUntil(() => must('Admin', 'GET', `${LINES}/${line.id}`), (l) => l.materialRequests.some((r) => r.purchaseOrderStatus === status), 30000);
   return materialRequests.find((r) => r.purchaseOrderStatus === status).purchaseOrderId;
-}
-async function morning(...kinds) {
-  const told = `select count(*) from ntf."Mornings" where "Kind" in (${kinds}) and "ToldOn" = date '${today}'`;
-  await readUntil(async () => sql(told), (n) => n === String(kinds.length), 40000);
-  sql(`update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" in (${kinds})`);
-  await readUntil(async () => sql(told), (n) => n === String(kinds.length), 40000);
 }
 const orderNumber = async (id) => (await must('Admin', 'GET', `${ORDERS}/${id}`)).number;
 
@@ -81,8 +72,6 @@ async function told(kind, record) {
 }
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 const id = (t) => `[data-testid="${t}"]`;
 
 async function openNotification(page, n) {

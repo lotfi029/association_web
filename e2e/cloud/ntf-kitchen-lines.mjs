@@ -7,27 +7,18 @@
 // Data: KPROOF- items, meals and lines, new in each run and never deleted (BR-007).
 //   node e2e/cloud/ntf-kitchen-lines.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { API_DIR, must } from './api.mjs';
+import { must } from './api.mjs';
 import { kitchenLine } from './klib.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visit } from './login.mjs';
+import { listWindow, morning, spaces, sql } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 const proof = new Proof('ntf-kitchen-lines');
-const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 
-const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
-const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
 const check = async () => {
   const since = sql('select now()');
   await readUntil(async () => sql(`select count(*) from ntf."CheckState" where "LastRunAtUtc" > timestamptz '${since}'`), (n) => n === '1', 40000);
-};
-const morning = async () => {
-  await check();
-  sql('update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" in (21, 23)');
-  await readUntil(async () => sql(`select count(*) from ntf."Mornings" where "Kind" in (21, 23) and "ToldOn" = date '${today}'`), (n) => n === '2', 40000);
 };
 
 /** `step`: what is open in the line's window; `sends`: the call its main button makes. */
@@ -40,22 +31,22 @@ const KINDS = [
 
 /** One line of each kind, told to the Cook. */
 async function seed() {
-  await morning(); // what was there before
+  await check();
+  await morning(21, 23); // what was there before
   const lines = [];
   for (const k of KINDS) {
     lines.push({ ...k, line: await kitchenLine(k.status, { name: 'بند إشعار', finish: 6, bought: k.kind === 24 }) });
     if (k.kind === 22) await check(); // told alone: the next lines are ready too for a moment, before they start
   }
   sql(`update kit."ProductionLines" set "FirstRunAtUtc" = "FirstRunAtUtc" - interval '25 hours' where "Id" = '${lines[2].line.id}'`);
-  await morning();
+  await check();
+  await morning(21, 23);
   for (const l of lines) l.nameAr = (await must('Admin', 'GET', `/api/kitchen/production-lines/${l.line.id}`)).line.displayNameAr;
   return lines;
 }
 /** The Cook's notification of this line. */
 const told = async ({ kind, nameAr }) => (await must('Cook', 'GET', '/api/notifications?pageSize=100')).items.find((n) => n.kind === kind && n.lineAr === nameAr);
 
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 
 async function walk(s, l, phone) {
   const { page, net } = s;

@@ -9,11 +9,10 @@
 // Data: one KPROOF-NTFSPN social status and case type (reused); two families, a sponsor and two sponsorships each run (never deleted, BR-007).
 //   node e2e/cloud/ntf-sponsorships.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { API_DIR, must } from './api.mjs';
+import { must } from './api.mjs';
 import { createFamily, familyHead } from './famlib.mjs';
 import { failedCalls, fillDate, latinWords, launch, login, Proof, readUntil, settled, visit } from './login.mjs';
+import { listWindow, morning, spaces, sql } from './ntflib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -26,12 +25,6 @@ const KINDS = [1, 2, 3, 4, 5, 6];
 const AMOUNT = 98765;
 const TITLE = 'KPROOF سر طبي';
 
-const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
-const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
-const morning = async () => {
-  sql(`update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" in (${KINDS})`);
-  await readUntil(async () => sql(`select count(*) from ntf."Mornings" where "Kind" in (${KINDS}) and "ToldOn" = date '${today}'`), (n) => n === '6', 40000);
-};
 
 // ─── data ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 const admin = (method, path, body) => must('Admin', method, path, body);
@@ -77,8 +70,6 @@ async function seed() {
 }
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
-const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
-const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/ntf-sponsorships-${s.role}-${name}.png` }) : null);
 const rowWith = (page, title, name) => listWindow(page).locator('[data-notification]').filter({ hasText: title }).filter({ hasText: name }).first();
 
@@ -109,9 +100,9 @@ const finished = async (title, name) => proof.check(`«${title}» says «تم»`
 
 const browser = await launch();
 try {
-  await morning(); // what was there before
+  await morning(...KINDS); // what was there before
   const d = await seed();
-  await morning();
+  await morning(...KINDS);
   const all = [
     ['تأخر دفع كفيل', d.sponsor.nameAr], ['كفالة بانتظار الصرف', d.late.number], ['قرب انتهاء كفالة', d.late.number],
     ['مبلغ من كفيل بانتظار التأكيد', d.sponsor.nameAr], ['أمر صرف بانتظار الإكمال', d.order.number], ['احتياج بلا كفالة', d.alone.nameAr],

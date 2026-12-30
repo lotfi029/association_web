@@ -12,8 +12,9 @@ import type {
 export type RoleState = Pick<RoleDetail, 'id' | 'version'>;
 
 const madeOn = ({ version }: RoleState) => ({ headers: { 'If-Match': `"${version}"` }, observe: 'response' as const });
-/** The version a change left the role in, opaque; null when the answer does not say. */
-const newVersion = map((r: HttpResponse<void>) => r.headers.get('ETag')?.replace(/^W\//, '').replace(/^"|"$/g, '') || null);
+/** The version a write left the role in, opaque; null when the answer does not say. */
+const versionIn = (r: HttpResponse<unknown>): string | null => r.headers.get('ETag')?.replace(/^W\//, '').replace(/^"|"$/g, '') || null;
+const newVersion = map(versionIn);
 
 /**
  * H4 — `/api/roles/*` (`Identity.Roles.*`) and `/api/employees/{id}/roles*`
@@ -35,7 +36,7 @@ export class RoleApiService {
   }
 
   create(body: CreateRoleBody) {
-    return this.http.post<{ id: string }>('/api/roles', body);
+    return this.http.post<{ id: string }>('/api/roles', body, { observe: 'response' }).pipe(map((r) => ({ id: r.body!.id, version: versionIn(r) })));
   }
 
   update(role: RoleState, body: UpdateRoleBody) {

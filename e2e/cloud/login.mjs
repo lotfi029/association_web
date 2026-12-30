@@ -228,10 +228,16 @@ export async function foreignDates(page) {
   return [...new Set(text.match(FOREIGN_DATE) ?? [])];
 }
 
-/** BS-W0: types an ISO date into the app's date field (`ams-field kind="date"`) as dd/mm/yyyy. */
-export async function fillDate(locator, iso) {
-  // The date field's own input inside a wrapper, else the locator itself (already the input).
+/**
+ * BS-W0: types an ISO date into the app's date field (`ams-field kind="date"`) as dd/mm/yyyy. `locator`: the field's own input, or
+ * anything around it (then its first date input). A field just put on the page has its input a moment later, so that is waited for.
+ */
+export async function fillDate(locator, iso, { timeout = 30000 } = {}) {
   const inner = locator.locator('input[data-date]').first();
+  const itself = locator.and(locator.page().locator('input[data-date]'));
+  await inner.or(itself).first().waitFor({ state: 'attached', timeout }).catch((e) => {
+    throw new Error(`fillDate: no date input (input[data-date]) at or inside ${locator}: ${e.message.split('\n')[0]}`, { cause: e });
+  });
   const field = (await inner.count()) ? inner : locator;
   await field.fill(iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
   await field.blur();

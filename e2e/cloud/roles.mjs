@@ -39,13 +39,21 @@ async function walk(s, role, view, api) {
   const groups = await pg.locator('[data-testid^="roles-group-"]').evaluateAll((els) => els.map((g) => [g.querySelector('h2').textContent.trim(), [...g.querySelectorAll('[data-testid^="role-open-"]')].map((a) => a.dataset.testid.slice('role-open-'.length)).sort()]));
   const own = api.roles.filter((r) => !r.isDefault).map((r) => r.name).sort();
   check('the groups are the areas of the roles plan, then the association\'s own', same(groups, [...GROUPS, ...(own.length ? [['أدوار أضافتها الجمعية', own]] : [])]), JSON.stringify(groups));
-  const rows = Object.fromEntries(await pg.locator('[data-row-id]').evaluateAll((els) => els.map((e) => [e.dataset.rowId, e.innerText.replace(/\s+/g, ' ')])));
+  // Each part from its own element: [name, description, members, permissions, kind]. A count is the cell under its title, or on a phone's card the
+  // field of that label, so the digits of a name are never taken for one.
+  const rows = Object.fromEntries(await pg.locator('[data-row-id]').evaluateAll((els) => els.map((e) => {
+    const titles = [...(e.closest('table')?.querySelectorAll('thead th') ?? [])].map((t) => t.innerText.trim());
+    const count = (label) => (titles.length ? e.cells[titles.indexOf(label)] : e.querySelector(`[data-label="${label}"] dd`));
+    const parts = [e.querySelector('.ams-row__name'), e.querySelector('.ams-row__sub'), count('الأعضاء'), count('الصلاحيات'), e.querySelector('.ams-pill__text')];
+    return [e.dataset.rowId, parts.map((el) => (el?.offsetParent ? el.innerText.replace(/\s+/g, ' ').trim() : ''))];
+  })));
+  // A stored name may have spaces around it (the API proof hrstale leaves two); the page shows it without them.
+  const flat = (t) => String(t).replace(/\s+/g, ' ').trim();
   const wrong = api.roles.filter((r) => {
-    const row = rows[r.id] ?? '';
     const kind = !r.isDefault ? 'أضافته الجمعية' : r.matchesDefault ? 'افتراضي' : 'معدّل';
-    return ![r.nameAr, r.description ?? 'لا يوجد وصف', kind].every((w) => row.includes(w)) || ![r.memberCount, r.permissionCount].every((n) => row.match(/\d+/g)?.includes(String(n)));
+    return !same(rows[r.id], [r.nameAr, r.description || 'لا يوجد وصف', r.memberCount, r.permissionCount, kind].map(flat));
   });
-  check('every role shows its description, kind and the API\'s two counts', wrong.length === 0 && Object.keys(rows).length === api.roles.length, wrong.map((r) => `${r.name}: ${rows[r.id]}`).join(' | '));
+  check('every role shows its description, kind and the API\'s two counts', wrong.length === 0 && Object.keys(rows).length === api.roles.length, wrong.map((r) => `${r.name}: ${rows[r.id]?.join(' · ')}`).join(' | '));
   const count = (f) => String(api.roles.filter(f).length);
   const want = [['الكل', () => true], ['المعدّلة', (r) => r.isDefault && !r.matchesDefault], ['أضافتها الجمعية', (r) => !r.isDefault], ['بلا أعضاء', (r) => r.memberCount === 0]].map(([l, f]) => `${l} ${count(f)}`);
   check('the ready lists and their counts', same(await lists(), want), (await lists()).join(' | '));

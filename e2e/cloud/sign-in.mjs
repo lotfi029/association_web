@@ -60,7 +60,10 @@ async function signedOut(browser, size) {
   const name = (what) => `${size}: ${what}`;
   const [read] = await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/organization/sign-in')), page.goto(`${WEB_URL}/login`)]);
   proof.check(name('the public read answers without a token'), read.status() === 200 && !read.request().headers()['authorization'], String(read.status()));
-  const saved = await read.json();
+  // The browser may drop the body of the page's own read before it is taken, so what is saved is asked for again, also with no token.
+  const again = await page.request.get(`${WEB_URL}/api/organization/sign-in`);
+  if (again.status() !== 200) throw new Error(`the public read, asked again -> ${again.status()}`);
+  const saved = await again.json();
   await page.waitForLoadState('networkidle');
   const real = await saysAll(page, size, saved);
   proof.check(name('the panel says what is saved'), real.ok, real.said);

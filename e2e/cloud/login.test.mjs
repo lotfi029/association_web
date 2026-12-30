@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
-import { launch, settled, watchCalls } from './login.mjs';
+import { fillDate, launch, settled, watchCalls } from './login.mjs';
 
 let server, base, browser;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -79,4 +79,38 @@ test('a call without an answer is still named', async () => {
   await sends(page, '/api/stuck?takes=9000');
   await wait(200);
   await assert.rejects(settled(page, { timeout: 1000 }), /still loading after 1 s: GET \/api\/stuck/);
+});
+
+/** A date field just put on the page (`src/app/ui/field`): its wrapper stands at once, its input `after` ms later. */
+async function dateField(afterMs) {
+  const page = await browser.newPage();
+  await page.setContent('<ams-field data-testid="day"></ams-field>');
+  await page.evaluate((ms) => {
+    const put = () => (document.querySelector('ams-field').innerHTML = '<label for="d">آخر يوم</label><ams-date-input><input id="d" data-date="date"></ams-date-input>');
+    if (ms === 0) put();
+    else if (ms) setTimeout(put, ms);
+  }, afterMs);
+  return page;
+}
+
+test('a date is typed into a field whose input comes a moment after its wrapper', async () => {
+  const page = await dateField(600);
+  await fillDate(page.getByTestId('day'), '2026-12-31', { timeout: 4000 });
+  assert.equal(await page.locator('#d').inputValue(), '31/12/2026');
+});
+
+test('a date is typed into the input itself, there or on its way, and emptied', async () => {
+  for (const afterMs of [0, 600]) {
+    const page = await dateField(afterMs);
+    const input = page.getByLabel('آخر يوم', { exact: true });
+    await fillDate(input, '2026-12-31', { timeout: 4000 });
+    assert.equal(await input.inputValue(), '31/12/2026');
+    await fillDate(input, '');
+    assert.equal(await input.inputValue(), '');
+  }
+});
+
+test('a date field without an input is named', async () => {
+  const page = await dateField(null);
+  await assert.rejects(fillDate(page.getByTestId('day'), '2026-12-31', { timeout: 500 }), /no date input .*day/);
 });

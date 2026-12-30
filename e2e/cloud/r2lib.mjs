@@ -135,6 +135,17 @@ export async function loanMenu(page, action) {
 /** What «المزيد» holds for this user and this loan. */
 export const loanMenuIds = (page) => page.locator('[data-testid="loan-actions"] [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
 
+const LOANS_MORE = 'ams-menu-button:has([data-testid="loans-more"])';
+/** One entry of «المزيد» above the list of «القروض»: `existing` («قرض قائم»), `columns`, `summary`, `csv`. */
+export async function loansListMenu(page, action) {
+  await page.locator('[data-testid="loans-more"]').click();
+  await page.locator(`${LOANS_MORE} [data-action-id="${action}"]`).click();
+}
+/** What that menu holds for this user, each as `id:words`. */
+export const loansListMenuItems = (page) => page.locator(`${LOANS_MORE} [data-action-id]`).evaluateAll((els) => els.map((e) => `${e.getAttribute('data-action-id')}:${e.textContent.trim()}`));
+/** How many menus «جديد» the page has: «القرض الحسن» had one that repeated the buttons of its tabs (association_docs#286). */
+export const newMenus = (page) => page.locator('.hub').getByRole('button', { name: 'جديد', exact: true }).count();
+
 /** What the collection window says the amount covers, one line for each installment. */
 export const covered = (page) =>
   page.locator('[data-testid="collect-coverage"] dt').evaluateAll((els) =>

@@ -3,8 +3,8 @@
 // bound), through the real /login. KPROOF-R2W-FU4 data (own borrowers; N3). Nothing is deleted.
 // `Loans.Setup` is held by FinanceManager (and Admin) only — the LoansOfficer's three permissions do not include it — so
 // FinanceManager creates the existing loan; Admin enters the second one and FinanceManager activates it.
-//   1. LoansOfficer: no «قرض قائم» page action.
-//   2. FinanceManager: «قرض قائم» (`?new=1&mode=opening`) → borrower → funding (§3.2 loan 1: 12,000 / 10 % / 12,
+//   1. LoansOfficer: no «قرض قائم» in «المزيد» of «القروض».
+//   2. FinanceManager: «قرض قائم» in «المزيد» of «القروض» opens its window; so does its address (`?new=1&mode=opening`) → borrower → funding (§3.2 loan 1: 12,000 / 10 % / 12,
 //      registered 120 days ago) → «ما تم تحصيله حتى الآن» 3,600 as of today (a collected ≥ net due is refused live) →
 //      the window previews 4 paid installments → save → «تفعيل القرض» → Active, Q 4 on the page, the opening line, the list badge,
 //      the printed sheet's line.
@@ -13,7 +13,7 @@
 //   5. A concurrent existing loan for the same borrower (Admin) → «تفعيل القرض» on its page → Active.
 import { must } from './api.mjs';
 import { launch, log, login, Proof, visit } from './login.mjs';
-import { COLLECT_SAVE, field, fillTerms, fundedAccount, LOAN_MAIN, loanMenu, loanWorld, NEW_LOAN, nid, pickBorrower, pressNewLoan, today } from './r2lib.mjs';
+import { COLLECT_SAVE, field, fillTerms, fundedAccount, LOAN_MAIN, loanMenu, loansListMenu, loansListMenuItems, loanWorld, NEW_LOAN, nid, pickBorrower, pressNewLoan, today } from './r2lib.mjs';
 
 const proof = new Proof('r2wfu4');
 const browser = await launch();
@@ -31,27 +31,33 @@ try {
   // ─── 1. LoansOfficer: no «قرض قائم» ───────────────────────────────────────────────────────────────────────
   const lo = await login(browser, 'LoansOfficer');
   await visit(lo.page, '/finance/loans?tab=loans');
-  const loActions = await lo.page.$$eval('.hub [data-action-id]', (els) =>
-    els.map((e) => e.getAttribute('data-action-id')),
-  );
+  await lo.page.locator('[data-testid="loans-more"]').waitFor({ timeout: 15000 });
+  const loActions = await loansListMenuItems(lo.page);
   proof.check(
-    'LoansOfficer (no Loans.Setup): no «قرض قائم» action',
-    !loActions.includes('existing'),
-    loActions.join(','),
+    'LoansOfficer (no Loans.Setup): no «قرض قائم» in «المزيد», nor anywhere else on the page',
+    loActions.some((t) => t.startsWith('columns:')) && (await lo.page.locator('.hub [data-action-id="existing"]').count()) === 0,
+    loActions.join(' | '),
   );
   await proof.step(lo, 'loans › actions');
 
   // ─── 2. FinanceManager: «قرض قائم» ──────────────────────────────────────────────────────────
   const fm = await login(browser, FM);
   await visit(fm.page, '/finance/loans?tab=loans');
-  const fmActions = await fm.page.$$eval('.hub [data-action-id]', (els) =>
-    els.map((e) => e.getAttribute('data-action-id')),
-  );
+  await fm.page.locator('[data-testid="loans-more"]').waitFor({ timeout: 15000 });
+  const fmActions = await loansListMenuItems(fm.page);
   proof.check(
-    'FinanceManager: «قرض قائم» is a page action',
-    fmActions.includes('existing'),
-    fmActions.join(','),
+    'FinanceManager: «قرض قائم» is in «المزيد» of «القروض»',
+    fmActions.includes('existing:قرض قائم'),
+    fmActions.join(' | '),
   );
+  await loansListMenu(fm.page, 'existing');
+  await fm.page.locator('[data-testid="new-loan-opening"]').waitFor({ timeout: 15000 });
+  const pressed = (await fm.page.locator(`${NEW_LOAN} [data-testid="drawer-window"] h2`).first().innerText()).trim();
+  proof.check('… and opens the window of an existing loan', pressed === 'قرض قائم', pressed);
+  await proof.step(fm, 'loans › المزيد › قرض قائم');
+  await fm.page.keyboard.press('Escape');
+  await fm.page.locator('[data-testid="drawer-window"]').waitFor({ state: 'detached', timeout: 10000 });
+  // Its address still opens it.
   await visit(fm.page, '/finance/loans?tab=loans&new=1&mode=opening');
   const page = fm.page;
   await page.waitForSelector('[data-testid="new-loan-borrower"]', { timeout: 15000 });

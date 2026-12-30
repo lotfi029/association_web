@@ -5,10 +5,10 @@
 //   2. A second loan for the same borrower → «قرض متزامن», which only marks it: no text promises a manager's approval;
 //      «حفظ بلا صرف» with no account → a Draft → paid out from the loan page → Active at once.
 //   3. A national ID that belongs to an existing (inactive) borrower → 409 → the window switches to that borrower.
-//   4. «قرض قائم» is a page action for Loans.Setup (R2W-FU4); cancel: a Draft loan cancelled with a reason → «ملغي».
+//   4. Two create buttons and no menu «جديد»; «قرض قائم» is in «المزيد» of «القروض» for Loans.Setup (R2W-FU4); cancel: a Draft loan cancelled with a reason → «ملغي».
 import { must } from './api.mjs';
 import { launch, log, login, plainText, Proof, visit } from './login.mjs';
-import { approvalWords, field, fillTerms, fundedAccount, loanMenu, loanWorld, money, NEW_LOAN, newTag, nid, pickBorrower, pressNewLoan, toasts } from './r2lib.mjs';
+import { approvalWords, field, fillTerms, fundedAccount, loanMenu, loansListMenuItems, loanWorld, money, NEW_LOAN, newMenus, newTag, nid, pickBorrower, pressNewLoan, toasts } from './r2lib.mjs';
 
 const proof = new Proof('r2w3');
 const browser = await launch();
@@ -114,16 +114,16 @@ try {
   proof.check('409 Loan.NationalIdTaken → the window shows the existing borrower', foundText.includes(`KPROOF-مستفيد موقوف ${TAG}`), foundText.slice(0, 120));
   await proof.step(lo, 'new loan › duplicate national ID → existing borrower');
 
-  // ─── 4. the page actions (R2W-FU4: «قرض قائم» with Loans.Setup); cancel a Draft loan ──────────────────────
-  await visit(fm.page, '/finance/loans?tab=loans');
-  const items = await fm.page.$$eval('.hub [data-action-id]', (els) =>
-    els.map((e) => `${e.getAttribute('data-action-id')}:${e.textContent.trim()}`),
-  );
-  proof.check(
-    'FinanceManager (Loans.Setup): the page actions are «تحصيل قسط» + «قرض جديد» + «قرض قائم» (I-1, R2W-FU4)',
-    items.length === 3 && items.some((t) => t.includes('قرض قائم')),
-    items.join(' | '),
-  );
+  // ─── 4. the create buttons, and «قرض قائم» in «المزيد» with Loans.Setup; cancel a Draft loan ───────────────
+  for (const [name, tab, buttons] of [['المطلوب الآن', 'dashboard', ['now-new-loan', 'dash-collect']], ['القروض', 'loans', ['loans-new', 'loans-collect']]]) {
+    await visit(fm.page, `/finance/loans?tab=${tab}`);
+    await fm.page.locator(`[data-testid="${buttons[0]}"]`).waitFor({ timeout: 15000 });
+    const shown = [await buttonText(fm.page, buttons[0]), await buttonText(fm.page, buttons[1])];
+    const menus = await newMenus(fm.page);
+    proof.check(`FinanceManager: «${name}» has «قرض جديد» + «تحصيل قسط», and no menu «جديد»`, shown.join() === 'قرض جديد,تحصيل قسط' && menus === 0, `${shown.join(' | ')}; menus ${menus}`);
+  }
+  const items = await loansListMenuItems(fm.page);
+  proof.check('FinanceManager (Loans.Setup): «قرض قائم» is in «المزيد» of «القروض» (I-1, R2W-FU4)', items.includes('existing:قرض قائم'), items.join(' | '));
   const draft = (
     await must('FinanceManager', 'POST', '/api/finance/loans', {
       borrowerId: null,

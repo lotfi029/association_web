@@ -67,6 +67,10 @@ Make a worktree with `npm run worktree:make <branch>` and remove it with `npm ru
 - **Every create opens a window** (`ui/quick-create`). It shows the required fields first, and «المزيد من التفاصيل»
   shows the rest. It opens where its route says (`AMS_WINDOW_PLACEMENT`: at the side in the modules above, else centred);
   some finance creates (FRD) also name `placement="side"` with a `formKey`.
+- **«الإشعارات» (association_docs#293):** the bell of whom the API has opened it for (`notificationsBell` in the preferences); the others keep
+  the bell of the live counts. What a kind opens is in `notification-kinds-<module>.ts` at the app root. A request the page sends by itself
+  carries `sessionNeutral()`, so it never renews or ends the session. Proof: `e2e/cloud/ntf.mjs`; a proof that reads a count off the old bell
+  calls `todaysBell()` first.
 - **Finance menu:** «الحسابات» (`fov`), «الحركات» (`ftx`), «الخزائن والبنوك» (`facc`), «الصناديق» (`ffund`), «القرض الحسن»
   (`floan`). Proof: `e2e/cloud/fin-menu.mjs`. «إعدادات الحسابات» (`fset`, `/finance/settings`) is off the menu (`IaPage.unlisted`):
   «إعدادات الوحدات» and a link on every finance page (`HubPage`) open it. Its sections are the categories, the loan types with

@@ -106,6 +106,8 @@ async function names(s, name) {
 async function period(s, name) {
   const { page } = s;
   await openReport(page);
+  // Its first read has to end: the app cancels it when a period is chosen, and a cancelled answer can't be read (association_docs#167).
+  await settled(page);
   const asked = [];
   const note = (r) => isOverview(r) && asked.push(new URL(r.url()).searchParams);
   page.on('request', note);

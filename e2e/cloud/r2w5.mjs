@@ -215,8 +215,8 @@ try {
   await visit(lo.page, `/finance/loans?center=${world.center}`);
   const own = row(lo.page, loan1.id);
   await own.waitFor({ timeout: 15000 });
-  await press(own, 'contact-toggle');
-  await own.locator('[data-outcome="Promised"]').click();
+  await tid(own, 'worklist-more').click();
+  await own.locator('[data-action-id="Promised"]').click();
   await tid(own, 'last-contact').waitFor({ timeout: 10000 });
   const lastContact = await text(tid(own, 'last-contact'));
   proof.check('«نتيجة التواصل» → «آخر تواصل: وعد بالسداد» on the row', lastContact === 'آخر تواصل: وعد بالسداد', lastContact);

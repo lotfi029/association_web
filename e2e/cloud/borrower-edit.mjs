@@ -106,11 +106,13 @@ async function paths(size, options, world) {
   await settled(page);
   const row = page.locator(`[data-testid="worklist"] [data-row-id]:has([data-loan="${late.number}"])`);
   await row.waitFor({ timeout: 10000 });
+  const edit = row.locator('[data-action-id="edit"]');
+  await tid(row, 'worklist-more').click();
   if (phone) {
-    const h = (await tid(row, 'worklist-edit-borrower').locator('button').boundingBox())?.height ?? 0;
+    const h = (await edit.boundingBox())?.height ?? 0;
     proof.check('phone: the dashboard button is 44px tall', h >= 44, `${h}`);
   }
-  await press(row, 'worklist-edit-borrower');
+  await edit.click();
   await ready(page);
   proof.check(`${size}: the dashboard button opens one window, on the same page`, (await windows(page)) === 1 && new URL(page.url()).searchParams.get('tab') === 'dashboard', page.url());
   proof.check(`${size}: nothing to save yet`, await tid(page, 'borrower-save').locator('button').isDisabled(), '');
@@ -122,7 +124,7 @@ async function paths(size, options, world) {
   await press(page, 'borrower-save');
   await settled(page);
   proof.check(`${size}: the phone is saved from the dashboard`, (await borrowerNow(late.borrower)).phone === '01011111111', '');
-  await proof.until(`${size}: the row now offers «اتصال»`, async () => (await tid(row, 'tel-link').count()) === 1 && (await tid(row, 'worklist-edit-borrower').count()) === 0);
+  await proof.until(`${size}: the row now offers «اتصال»`, async () => (await tid(row, 'tel-link').count()) === 1 && (await edit.count()) === 0);
   proof.check(`${size}: the window is closed`, (await windows(page)) === 0, '');
   await clean(s, `${size}: saved from the dashboard`, mark);
 
@@ -225,7 +227,7 @@ async function reader(world) {
   const row = page.locator(`[data-testid="worklist"] [data-row-id]:has([data-loan="${late.number}"])`);
   await row.waitFor({ timeout: 10000 });
   await settled(page);
-  proof.check('reader: the row says «لا يوجد رقم» and offers no edit', (await row.innerText()).includes('لا يوجد رقم') && (await tid(page, 'worklist-edit-borrower').count()) === 0, '');
+  proof.check('reader: the row says «لا يوجد رقم» and offers no edit', (await row.innerText()).includes('لا يوجد رقم') && (await page.locator('[data-testid="worklist"] [data-action-id="edit"]').count()) === 0, '');
   await clean(s, 'reader: dashboard', mark);
   mark = s.net.length;
   await visit(page, `/finance/loans?tab=loans&open=${late.id}`);

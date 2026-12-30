@@ -102,6 +102,36 @@ describe('AmsMenuButton (D4)', () => {
     expect({ left: parseFloat(pop.style.left), top: parseFloat(pop.style.top) }).toEqual(wanted);
   });
 
+  it('names a group of commands once, over its first one; a press on the name is no press on what the menu stands in', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(AmsMenuButton);
+    const command = { path: null, query: null };
+    fixture.componentRef.setInput('items', [{ id: 'a', label: 'أ', group: 'النتيجة', ...command }, { id: 'b', label: 'ب', group: 'النتيجة', ...command }, { id: 'c', label: 'ج', ...command }]);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    let outside = 0;
+    el.parentElement!.addEventListener('click', () => outside++);
+    expect([...el.querySelector('.ams-menu-button__pop')!.children].map((e) => e.textContent!.trim())).toEqual(['النتيجة', 'أ', 'ب', 'ج']);
+    el.querySelector<HTMLElement>('.ams-menu-button__group')!.click();
+    expect(outside).toBe(0);
+    el.querySelector<HTMLElement>('[data-action-id="a"]')!.click();
+    expect(outside).toBe(1);
+  });
+
+  it('Escape in the open menu gives the focus back to its button', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Host);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const button = el.querySelector('button')!;
+    button.click();
+    fixture.detectChanges();
+    el.querySelector<HTMLElement>('.ams-menu-button__item')!.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(button);
+  });
+
   it('a command that cannot be given now stays in the menu, disabled', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(AmsMenuButton);

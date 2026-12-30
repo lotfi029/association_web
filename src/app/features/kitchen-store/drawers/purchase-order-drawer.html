@@ -276,6 +276,9 @@
         <ams-button [variant]="canKitchenReceive() ? 'secondary' : 'primary'" data-testid="po-receive" [disabled]="settling()" (click)="receive()">{{ inKitchen() || canKitchenReceive() ? 'استلام في المخزن' : 'استلام' }}</ams-button>
       }
       <ams-button variant="secondary" (click)="print()">طباعة التقرير</ams-button>
+      @if (!inKitchen()) {
+        <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="po-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([d.id], $event)" />
+      }
       @if (d.status === 'PartiallyReceived' && canManage()) {
         <ams-button variant="secondary" [disabled]="settling()" (click)="closeShort()">إغلاق بما استُلم</ams-button>
       }

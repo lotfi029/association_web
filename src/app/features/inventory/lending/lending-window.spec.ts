@@ -148,4 +148,12 @@ describe('a loan', () => {
     const { el } = await openScreen(LendingPage, { path: PAGE, query: '?at=log', answer: (req) => (req.url.endsWith('/timeline') ? [] : answering(FULL)(req)) });
     expect(el.querySelector('[data-testid="lnd-timeline"]')).not.toBeNull();
   });
+
+  it('goes to a file from its window, whatever its state', async () => {
+    const answer: Answer = (req) => (req.url === `${LENDINGS}/export` ? new Blob(['x']) : answering(FULL)(req));
+    const { sent, press } = await openScreen(LendingPage, { path: PAGE, held: [View], answer });
+    await press('تصدير');
+    await press('بي دي إف');
+    expect(sent('POST').map((r) => [r.url, r.body])).toEqual([[`${LENDINGS}/export`, { ids: [LOAN.id], format: 'pdf' }]]);
+  });
 });

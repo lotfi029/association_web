@@ -370,4 +370,16 @@ describe('PurchaseOrdersPage on the inventory side', () => {
     expect(words(rowOf('2'))).toContain('المخزن الرئيسي');
     expect(words(rowOf('2'))).toContain('بند إنتاج');
   });
+
+  it('the chosen orders go to one file; who may not export reports is offered the PDF only', async () => {
+    await open();
+    for (const id of ['2', '3']) rowOf(id).querySelector<HTMLElement>('[role="checkbox"]')!.click();
+    await wait();
+    expect(words(el())).toContain('2 محدد');
+    pageButton('تصدير')!.click();
+    await wait();
+    expect(pageButton('إكسل')).toBeUndefined();
+    pageButton('بي دي إف')!.click();
+    expect(http.expectOne({ method: 'POST', url: `${ORDERS}/export` }).request.body).toEqual({ ids: ['2', '3'], format: 'pdf' });
+  });
 });

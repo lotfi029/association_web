@@ -28,6 +28,7 @@ import { ToastBus } from '@util/toast-bus';
 import { lineAddress } from '../lines/line-address';
 import type { LineActionId } from '../lines/line-now';
 import { KitchenLineWindow } from '../lines/line-window';
+import { withinHours } from '../shared/expiry-hours';
 import { decisionStep, type DecisionStep, type DraftOrder, mayOpenLine, mayReadOrder } from './decision-step';
 import { isPostponed, postpone, type Postponed, postponedFrom, postponedKey } from './postponed';
 
@@ -301,7 +302,7 @@ export class KitchenHomePage {
         ? [{ key: 'waiting', label: 'بنود تنتظر المواد', value: byStatus ? number(byStatus['AwaitingMaterials'] ?? 0) : null, unit: '', caption: 'لا يبدأ إنتاجها بعد', tone: 'neutral', to: list('/kitchen/production', 'lines', { list: 'waiting' }) } as const]
         : []),
       { key: 'ready', label: 'وجبات جاهزة', value: ready ? number(ready.servingsOnHand) : null, unit: '', caption: 'حصص متاحة للصرف', tone: 'neutral', to: list('/kitchen/meals', 'batches') },
-      { key: 'expiring', label: 'تنتهي خلال 24 ساعة', value: ready ? number(expiring) : null, unit: '', caption: 'دفعات تحتاج الصرف', tone: expiring > 0 ? 'warning' : 'neutral', to: list('/kitchen/meals', 'batches', { list: 'soon' }) },
+      { key: 'expiring', label: `تنتهي ${withinHours(ready?.expiringHours)}`, value: ready ? number(expiring) : null, unit: '', caption: 'دفعات تحتاج الصرف', tone: expiring > 0 ? 'warning' : 'neutral', to: list('/kitchen/meals', 'batches', { list: 'soon' }) },
     ];
   });
 }

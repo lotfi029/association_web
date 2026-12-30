@@ -125,9 +125,12 @@ export class TransactionsPage {
   protected readonly fundScope = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   protected readonly columns = COLUMNS;
   protected readonly statusPill = statusPill;
   protected readonly drawer = drawerParam();
+  /** `?open=<document>&do=next`: at what it still lacks (the notification of an automatic document opens it so). */
+  protected readonly step = drawerParam('do');
   protected readonly phone = mediaSignal(PHONE_QUERY);
   protected readonly typeOptions: readonly FieldOption[] = [{ value: '', label: 'كل الأنواع' }, ...TYPES.map((t) => ({ value: t, label: enumLabel('transactionType', t) }))];
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('transactionStatus')];
@@ -419,12 +422,17 @@ export class TransactionsPage {
 
   protected closeDrawer(): void {
     this.printFor.set(null);
-    this.drawer.close();
+    this.showDocument(null);
   }
 
   protected openRow(id: string): void {
     this.printFor.set(null);
-    this.drawer.open(id);
+    this.showDocument(id);
+  }
+
+  /** One navigation for both: two at once would drop one of them. */
+  private showDocument(open: string | null): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { open, do: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected onChanged(): void {

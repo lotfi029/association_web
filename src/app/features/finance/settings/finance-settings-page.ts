@@ -83,6 +83,13 @@ const SETTING_TEXT: Record<string, SettingText> = {
     editor: 'text',
     order: 6,
   },
+  [FINANCE_SETTING_KEYS.AccountsCheckAfterDays]: {
+    label: 'مهلة الجرد والمطابقة (يوم)',
+    group: 'الجرد والمطابقة',
+    description: 'أيام تمر على الحساب بلا جرد أو مطابقة قبل أن يُطلب، في «نظرة عامة» والإشعارات (من 1 إلى 365). الخزينة تُعرض للجرد كل 7 أيام.',
+    editor: 'number',
+    order: 7,
+  },
 };
 
 /** The loan days: the server lists them here too, but they are set in one place, «أيام القرض» of «أنواع التمويل». */

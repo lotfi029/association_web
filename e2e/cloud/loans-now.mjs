@@ -1,6 +1,6 @@
 // The loans page's three lists: live web proof, through the real /login. KPROOF- data through the API in node; nothing is deleted.
 // Admin, on a desktop and on a phone, each with its own centre and loans:
-//   1. «المطلوب الآن»  - the late and the due within 7 days, the most late first, then the waiting; a loan due later is not there;
+//   1. «المطلوب الآن»  - the late and the due within 3 days, the most late first, then the waiting; a loan due later is not there;
 //                       every row has its button; «نتيجة التواصل» is recorded with the row's reason; the ready lists and the
 //                       centre and village filters, kept in the URL; «تعديل المستفيد» opens from the late row with no phone.
 //   2. the waiting    - «صرف القرض» and «تفعيل القرض» open the loan's window on that button; once activated, the loan is late.
@@ -64,7 +64,7 @@ async function data(size) {
   // One after the other: the borrowers' national IDs and the loans' numbers follow the order.
   const recent = await existing(world, 'متأخر قليلًا', 50);
   const late = await existing(world, 'متأخر كثيرًا', 100, { phone: null });
-  const soon = await existing(world, 'قريب', 26);
+  const soon = await existing(world, 'قريب', 28); // due today to 3 days from now, by the length of the month
   const far = await existing(world, 'بعيد', 16);
   const waiting = await existing(world, 'قائم ينتظر', 75, { activate: false });
   const draft = await registerLoan('Admin', world, { name: `KPROOF-لم يُصرف ${tag}` });
@@ -91,7 +91,7 @@ async function paths(browser, size, options) {
   const waitingInOrder = [d.waiting, d.draft].sort((a, b) => a.number.localeCompare(b.number));
   const rows = await order();
   proof.check(`${size}: the most late first, then the due, then the waiting`, is(rows, [d.late, d.recent, d.soon, ...waitingInOrder]), rows.join(', '));
-  proof.check(`${size}: a loan due after 7 days is not asked for`, !rows.includes(d.far.number), d.far.number);
+  proof.check(`${size}: a loan due two weeks from now is not asked for`, !rows.includes(d.far.number), d.far.number);
   const next = async (loan) => (await row(loan).locator('[data-next]').innerText()).trim();
   const buttons = [await next(d.late), await next(d.soon), await next(d.draft), await next(d.waiting)];
   proof.check(`${size}: every row has its button`, JSON.stringify(buttons) === JSON.stringify(['تحصيل قسط', 'تحصيل قسط', 'صرف القرض', 'تفعيل القرض']), buttons.join('، '));

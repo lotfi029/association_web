@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NotificationsWindow } from '@core/notifications/notifications-window';
 import type { NotificationDetail, NotificationRow } from '@data/notifications/notification.model';
+import { RECORD_WINDOW, type RecordRef } from '@core/nav/record-window';
 import { type LineWorld, lineProviders, newWorld, writes } from '@features/kitchen/lines/line.fixture';
 // The windows' own chunks, loaded with this file: a test then times no download, only the window.
 import '@features/kitchen/lines/line-window';
@@ -23,6 +24,8 @@ const COOK = [
 describe('the notifications of the kitchen\'s meals and purchases', () => {
   let world: LineWorld;
   let windows: NotificationsWindow;
+  /** The records opened in a window of their own. */
+  let opened: RecordRef[];
 
   const words = (node: Element | null | undefined): string => node?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const records = () => document.querySelector<HTMLElement>('app-notification-records');
@@ -41,12 +44,13 @@ describe('the notifications of the kitchen\'s meals and purchases', () => {
       total: ids.length, remaining: ids.length,
     };
     const detail: NotificationDetail = { id: 'n1', kind, module: 'kitchen', titleAr: row.titleAr, total: ids.length, records: ids.map((recordId) => ({ recordId, nameAr: `اسم ${recordId}` })) };
+    opened = [];
     world = newWorld({ status: 'AwaitingMaterials', toBuy: 3, held });
     world.read[N] = () => ({ items: [row], modules: ['kitchen'] });
     world.read[`${N}/n1`] = () => detail;
     world.read['/api/kitchen/meal-batches/b1'] = () => ({ id: 'b1' });
     world.read['/api/kitchen/meal-distributions/d1'] = () => ({ id: 'd1' });
-    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), ...lineProviders(world)] });
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), ...lineProviders(world), { provide: RECORD_WINDOW, useValue: { open: (ref: RecordRef) => opened.push(ref) } }] });
     windows = TestBed.runInInjectionContext(notificationsWindow);
   }
   async function pick(): Promise<void> {
@@ -112,6 +116,23 @@ describe('the notifications of the kitchen\'s meals and purchases', () => {
     expect(writes(world)).toEqual([]);
   });
 
+  it('meals recorded as waste have no button: the name of each opens its batch (20)', async () => {
+    start(20, ['b1', 'r2']);
+    await pick();
+    await until(() => expect(buttons()).toEqual(['اسم b1']));
+    expect(words(records()!.querySelector('h2'))).toBe('الوجبات الجاهزة');
+    records()!.querySelector<HTMLButtonElement>('[data-record="b1"] button')!.click();
+    await until(() => expect(opened).toEqual([{ kind: 'mealBatch', id: 'b1' }]));
+    expect(writes(world)).toEqual([]);
+  });
+
+  it('who may not see the batches reads the name alone (20)', async () => {
+    start(20, ['b1', 'r2'], ['Kitchen.MealWaste.Create']);
+    await pick();
+    await until(() => expect(words(records()?.querySelector('[data-record] strong'))).toBe('اسم b1'));
+    expect(buttons()).toEqual([]);
+  });
+
   it('a document of meals opens in its window, where «صرف» is', async () => {
     start(27, ['d1']);
     await pick();
@@ -127,6 +148,7 @@ describe('the notifications of the kitchen\'s meals and purchases', () => {
 
   it.each([
     [19, 'b1', '/api/kitchen/meal-batches/b1'],
+    [20, 'b1', '/api/kitchen/meal-batches/b1'],
     [27, 'd1', '/api/kitchen/meal-distributions/d1'],
     [28, 'l1', '/api/kitchen/production-lines/l1'],
   ])('deleted a moment ago, it says «تم» and opens nothing (%i)', async (kind, id, address) => {

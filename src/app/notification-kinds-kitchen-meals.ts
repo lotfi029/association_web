@@ -5,7 +5,7 @@ import { type Observable, firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { canOpen } from '@core/nav/ia';
-import { recordAnyOf } from '@core/nav/record-window';
+import { RECORD_WINDOW, recordAnyOf } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions, type Permission } from '@core/permissions/permissions';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
@@ -76,6 +76,15 @@ export function kitchenMealNotificationKinds(): NotificationKinds {
   return {
     // A batch of meals near its end.
     19: { pageLabel: 'الوجبات الجاهزة', actions: [ofBatch('صرف', 'distributions', MealDistributions.Create), ofBatch('هدر', 'waste', MealWaste.Create)] },
+    // Meals that the system recorded as waste. It only informs: the batch opens as it is.
+    20: {
+      pageLabel: 'الوجبات الجاهزة',
+      actions: [],
+      informs: {
+        allowed: () => recordAnyOf({ kind: 'mealBatch', id: '' }).some(has),
+        open: (id, changed) => void still(mealsOut.batch(id), changed, () => injector.get(RECORD_WINDOW).open({ kind: 'mealBatch', id }, changed)),
+      },
+    },
     // A draft order that waited too long.
     25: { pageLabel: 'أوامر شراء المطبخ', actions: [ofOrder('تأكيد الأمر', [MaterialRequests.Submit, Purchases.Manage])] },
     // A confirmed order whose goods have not all come.

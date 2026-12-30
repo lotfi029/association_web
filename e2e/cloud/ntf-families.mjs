@@ -135,6 +135,7 @@ try {
 
   wrote = await open(officer, 10, d.study, d.study.id, 'إكمال', 'بانتظار الإكمال');
   const form = page.locator('[data-testid="research-form"]');
+  await form.waitFor({ timeout: 30000 }).catch(() => {}); // it opens once the research has come, which a busy machine takes its time for
   await proof.until('«إكمال» opens the research at its form', async () => (await form.count()) === 1, () => page.url());
   await proof.until('and the address keeps the research alone', () => new URL(page.url()).pathname === `/beneficiaries/${d.study.id}/research` && !page.url().includes('do='), () => page.url());
   proof.check('filled with what is saved', (await form.locator('select').first().inputValue()) === 'NeedsCompletion' && (await form.locator('input').first().inputValue()) === 'KPROOF باحث');

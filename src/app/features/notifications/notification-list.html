@@ -23,7 +23,7 @@
                   <ams-opener look="line" [wholeRow]="true" [aria-label]="n.says" testId="notification-open" (click)="picked.emit(n.row)">
                     <span class="ntf__words">
                       <span class="ntf__title">{{ n.row.titleAr }}</span>
-                      <span class="ntf__line">{{ n.row.lineAr }}</span>
+                      <span class="ntf__line"><app-notification-text [text]="n.row.lineAr" /></span>
                     </span>
                   </ams-opener>
                 </span>

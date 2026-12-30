@@ -16,6 +16,7 @@ import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { addDays, cairoDateOf, cairoTimeOf, formatDateOnly, todayCairo } from '@util/date';
 import { NOTIFICATION_MODULES } from './notification-modules';
+import { NotificationText } from './notification-text';
 
 const PAGE_SIZE = 20;
 type Show = 'all' | 'unread' | 'waiting';
@@ -33,7 +34,7 @@ interface ShownRow {
  * opens then is `notifications-window.ts`. */
 @Component({
   selector: 'app-notification-list',
-  imports: [AmsButton, AmsDrawer, AmsEmpty, AmsFilterChips, AmsIcon, AmsLoadError, AmsLoading, AmsOpener, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsEmpty, AmsFilterChips, AmsIcon, AmsLoadError, AmsLoading, AmsOpener, AmsPill, NotificationText],
   templateUrl: './notification-list.html',
   styleUrl: './notification-list.scss',
   host: { style: 'display: contents' },

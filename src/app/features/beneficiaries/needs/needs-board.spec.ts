@@ -1,8 +1,8 @@
-import { HttpHeaders, HttpResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Component, input, output } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -73,12 +73,15 @@ describe('NeedsBoardPage', () => {
   let rows: Record<NeedTurn, NeedDto[]>;
   let broken: NeedTurn | null;
   let waiting: boolean;
+  /** What the read of the whole ready group (more rows than a step) answers, when not the rows themselves. */
+  let wholeRead: (() => Observable<never>) | null;
   let totals: Partial<Record<NeedTurn, number>>;
   let asked: { turn: NeedTurn; page: number }[];
   let fixture: ComponentFixture<NeedsBoardPage>;
   let granted: (permission: string) => boolean;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const executeAll = (): HTMLButtonElement | null => el().querySelector('[data-testid="needs-execute-all"] button');
   const group = (turn: NeedTurn): HTMLElement | null => el().querySelector(`[data-testid="needs-group-${turn}"]`);
   /** Past the page's wait of 250 ms after a change, on the test's own clock: a slow navigation cannot outlast it. */
   const settle = async (): Promise<void> => {
@@ -97,6 +100,7 @@ describe('NeedsBoardPage', () => {
     totals = {};
     broken = null;
     waiting = false;
+    wholeRead = null;
     asked = [];
     granted = () => true;
     const api: Partial<NeedsApiService> = {
@@ -104,6 +108,7 @@ describe('NeedsBoardPage', () => {
         const turn = filter.turn as NeedTurn;
         asked.push({ turn, page });
         if (waiting) return NEVER;
+        if (wholeRead && size > 20) return wholeRead();
         if (turn === broken) return throwError(() => new Error('down'));
         const all = rows[turn];
         return of(new HttpResponse({ body: all.slice(page * size, (page + 1) * size), headers: new HttpHeaders({ 'X-Total-Count': String(totals[turn] ?? all.length) }) }));
@@ -115,7 +120,7 @@ describe('NeedsBoardPage', () => {
         provideRouter([]),
         { provide: NeedsApiService, useValue: api },
         { provide: PermissionService, useValue: { has: (p: string) => granted(p) } },
-        { provide: ErrorDisplayService, useValue: { messageFor: () => 'خطأ' } },
+        { provide: ErrorDisplayService, useValue: { messageFor: (e: HttpErrorResponse) => (e.error as { detail?: string } | null)?.detail ?? 'خطأ' } },
       ],
     });
     TestBed.overrideComponent(NeedsBoardPage, { remove: { imports: [NeedWindow, NeedEditor] }, add: { imports: [WindowStub, EditorStub] } });
@@ -144,6 +149,101 @@ describe('NeedsBoardPage', () => {
     expect(request?.mode).toBe('execute');
     expect(request?.needs.map((n) => n.number)).toEqual(rows.Now.map((n) => n.number));
     request?.answer(null);
+  });
+
+  it('sends every ready need, those not on screen too, and its number is what it sends', async () => {
+    rows.Now = Array.from({ length: 45 }, () => need('Now'));
+    fixture = TestBed.createComponent(NeedsBoardPage);
+    await settle();
+    expect(group('Now')?.querySelectorAll('[data-testid^="need-row-"]').length).toBe(20);
+    expect(text(executeAll())).toBe('تنفيذ الكل معًا (45)');
+    executeAll()?.click();
+    await settle();
+    const request = TestBed.inject(NeedPressRunner).request();
+    expect(request?.needs.length).toBe(45);
+    expect(request?.needs.map((n) => n.id)).toEqual(rows.Now.map((n) => n.id));
+    request?.answer(null);
+  });
+
+  it('never sends a need the caller cannot execute, and says no number it is not sure of', async () => {
+    // Finance chooses the account: who spends without seeing the accounts cannot execute a need that lacks one.
+    granted = (p) => p !== 'Finance.Transactions.View';
+    rows.Now = Array.from({ length: 45 }, (_, i) => need('Now', i === 42 ? { missing: ['الحساب'] } : {}));
+    const refused = rows.Now[42].id;
+    fixture = TestBed.createComponent(NeedsBoardPage);
+    await settle();
+    expect(text(executeAll())).toBe('تنفيذ الجاهز معًا');
+    executeAll()?.click();
+    await settle();
+    const request = TestBed.inject(NeedPressRunner).request();
+    expect(request?.needs.length).toBe(44);
+    expect(request?.needs.map((n) => n.id)).not.toContain(refused);
+    request?.answer(null);
+  });
+
+  it('sends nothing when the rest cannot be read, says why in the words of the server, and can try again', async () => {
+    rows.Now = Array.from({ length: 45 }, () => need('Now'));
+    const answer = new Subject<never>();
+    wholeRead = () => answer;
+    fixture = TestBed.createComponent(NeedsBoardPage);
+    await settle();
+    executeAll()?.click();
+    await settle();
+    expect(executeAll()?.getAttribute('aria-busy')).toBe('true');
+    answer.error(new HttpErrorResponse({ status: 503, error: { detail: 'الخدمة متوقفة الآن.' } }));
+    await settle();
+    expect(TestBed.inject(NeedPressRunner).request()).toBeNull();
+    expect(executeAll()?.getAttribute('aria-busy')).toBeNull();
+    const alert = (): HTMLElement | null => el().querySelector('[data-testid="needs-execute-failed"]');
+    expect(text(alert())).toContain('الخدمة متوقفة الآن.');
+    expect(group('Now')?.querySelectorAll('[data-testid^="need-row-"]').length).toBe(20);
+    wholeRead = null;
+    alert()?.querySelector<HTMLButtonElement>('[data-testid="load-retry"] button')?.click();
+    await settle();
+    expect(alert()).toBeNull();
+    const request = TestBed.inject(NeedPressRunner).request();
+    expect(request?.needs.length).toBe(45);
+    request?.answer(null);
+  });
+
+  it('sends the first 200 of more, the most one press takes, and says so', async () => {
+    rows.Now = Array.from({ length: 250 }, () => need('Now'));
+    fixture = TestBed.createComponent(NeedsBoardPage);
+    await settle();
+    expect(text(executeAll())).toBe('تنفيذ أول 200 من 250 معًا');
+    executeAll()?.click();
+    await settle();
+    const request = TestBed.inject(NeedPressRunner).request();
+    expect(request?.needs.map((n) => n.id)).toEqual(rows.Now.slice(0, 200).map((n) => n.id));
+    request?.answer(null);
+  });
+
+  it('opens nothing when the search changed or the page closed while it was reading', async () => {
+    rows.Now = Array.from({ length: 45 }, () => need('Now'));
+    const answer = (): Subject<never> => {
+      const s = new Subject<never>();
+      wholeRead = () => s;
+      return s;
+    };
+    const all = (s: Subject<never>): void => {
+      s.next(new HttpResponse({ body: rows.Now, headers: new HttpHeaders({ 'X-Total-Count': '45' }) }) as never);
+    };
+    fixture = TestBed.createComponent(NeedsBoardPage);
+    await settle();
+    const first = answer();
+    executeAll()?.click();
+    await TestBed.inject(Router).navigate([], { queryParams: { q: 'محمود' } });
+    await settle();
+    all(first);
+    await settle();
+    expect(TestBed.inject(NeedPressRunner).request()).toBeNull();
+
+    const second = answer();
+    executeAll()?.click();
+    fixture.destroy();
+    all(second);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(TestBed.inject(NeedPressRunner).request()).toBeNull();
   });
 
   it('has no first group and no button for who executes nothing', async () => {

@@ -2,10 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, debounceTime, forkJoin, map, type Observable, of, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, firstValueFrom, forkJoin, map, type Observable, of, switchMap, tap } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import type { NeedDto, NeedFacets, NeedTurn } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
@@ -14,10 +14,12 @@ import { AmsCard } from '@ui/card/card';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsLoadError } from '@ui/load-state/load-state';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
+import { pageThrough } from '@util/page-through';
 import { totalCount } from '@util/server-paging';
 import { canExecute, documentLink, mayPress } from './need-actions';
 import { NeedEditor } from './need-editor';
 import { NeedPressRunner } from './need-press';
+import { MAX_PRESS } from './need-press-plan';
 import { NeedWindow } from './need-window';
 import { executeAllLabel, needsSummary } from './need-words';
 import { NeedsTable } from './needs-table';
@@ -60,7 +62,8 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
  *   250 ms after the last change, a stale answer cancelled. The search (`?q=`) and one family (`?family=`) narrow them all.
  * - The page is `ams-list-frame` with its own cards, one a group, which scroll under the search; the search is its only filter, with no ready lists.
  * - The table is the shared `needs-table`: one state and one button a row, gated like its route. «تنفيذ … معًا» sends every
- *   ready row of the first group to the one confirmation, which keeps each refused need's server sentence under its row.
+ *   ready need of the first group, on screen or not (at most `MAX_PRESS`), to the one confirmation, which keeps each
+ *   refused need's server sentence under its row.
  * - «احتياج جديد» and «إكمال البيانات» open the form here; a row opens the need window (`?open=<id>`).
  * A medical need never reaches a caller without `Members.Health`: the server leaves it out of the list and the counts.
  */
@@ -99,10 +102,13 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
 
       @for (g of shown(); track g.id) {
         <ams-card [heading]="g.title" [subheading]="g.partial" [flush]="true" [attr.data-testid]="'needs-group-' + g.id">
-          @if (g.id === 'Now' && ready().length > 1) {
+          @if (g.id === 'Now' && (readyCount() ?? 2) > 1) {
             <div amsCardActions>
-              <ams-button variant="primary" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="needs-execute-all">{{ executeAllLabel() }}</ams-button>
+              <ams-button variant="primary" [disabled]="press.busy()" [busy]="gathering()" (click)="executeAll()" data-testid="needs-execute-all">{{ executeAllLabel() }}</ams-button>
             </div>
+          }
+          @if (g.id === 'Now' && gatherFailed(); as why) {
+            <ams-load-error [message]="why" hint="" [compact]="true" (retried)="executeAll()" data-testid="needs-execute-failed" />
           }
           @if (g.failed) {
             <ams-load-error message="تعذّر تحميل الاحتياجات." (retried)="reload()" />
@@ -113,7 +119,7 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
               [needs]="g.rows"
               scope="page"
               [refusals]="refusals()"
-              [busy]="press.busy()"
+              [busy]="press.busy() || gathering()"
               (opened)="drawer.open($event.id)"
               [canUpdate]="canUpdate()"
               (completeRequested)="editor.edit($event)"
@@ -194,6 +200,7 @@ export class NeedsBoardPage {
 
   protected setParam(name: 'q' | 'family' | 'done', value: string | null): void {
     this.pages.set(ONE_PAGE);
+    this.gatherFailed.set(null);
     // The old list's parameters leave the address with the first change made here.
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -280,13 +287,72 @@ export class NeedsBoardPage {
   }
 
   // ─── presses ────────────────────────────────────────────────────────────────────────────────────────────────────
-  /** The first group's rows the caller can execute now: what «تنفيذ … معًا» sends to the confirmation. */
+  /** The first group's rows on hand that the caller can execute now. */
   protected readonly ready = computed(() => (this.data().groups.Now?.rows ?? []).filter((n) => canExecute(n, this.has)));
-  protected readonly executeAllLabel = computed(() => executeAllLabel(this.ready().length));
+  /** How many ready needs there are for the button, or null when only reading them all would tell. The server's total is the
+   *  caller's own (the API's `NeedTurns`), and differs from `canExecute` in one case: a money need without an account, for
+   *  someone who spends but may not see the accounts. */
+  protected readonly readyCount = computed(() => {
+    const now = this.data().groups.Now;
+    const ready = this.ready().length;
+    if (!now || now.total <= now.rows.length) return ready;
+    const sure = ready === now.rows.length && (!mayPress('spend', this.has) || this.has(FinancePermissions.Transactions.View));
+    return sure ? now.total : null;
+  });
+  protected readonly executeAllLabel = computed(() => {
+    const ready = this.readyCount();
+    return executeAllLabel(ready === null ? null : Math.min(ready, MAX_PRESS), ready);
+  });
+  /** The rest of the first group is being read for «تنفيذ … معًا». */
+  protected readonly gathering = signal(false);
+  /** Why that read failed (the server's text): nothing was sent. */
+  protected readonly gatherFailed = signal<string | null>(null);
   protected readonly refusals = signal<Readonly<Record<string, string>>>({});
 
+  private gone = false;
   private late: ReturnType<typeof setTimeout> | undefined;
-  private readonly stop = inject(DestroyRef).onDestroy(() => clearTimeout(this.late));
+  private readonly stop = inject(DestroyRef).onDestroy(() => {
+    this.gone = true;
+    clearTimeout(this.late);
+  });
+
+  /** «تنفيذ … معًا»: reads the ready needs that are not on screen, then opens the one confirmation with all of them (the first
+   *  `MAX_PRESS` in the list's order). Nothing opens when the page, its filter or another window moved on meanwhile. */
+  protected async executeAll(): Promise<void> {
+    this.gatherFailed.set(null);
+    const now = this.data().groups.Now;
+    if (!now || now.total <= now.rows.length) return this.runPress('execute', this.ready().slice(0, MAX_PRESS));
+    this.gathering.set(true);
+    const [family, search] = [this.familyId(), this.search()];
+    const moved = (): boolean => this.gone || this.familyId() !== family || this.search() !== search;
+    let needs: readonly NeedDto[];
+    try {
+      needs = await this.everyReady();
+    } catch (e: unknown) {
+      if (!moved()) this.gatherFailed.set(this.messageOf(e));
+      return;
+    } finally {
+      this.gathering.set(false);
+    }
+    if (moved() || this.press.request()) return;
+    if (needs.length) await this.runPress('execute', needs);
+    else this.gatherFailed.set('لا يوجد ما يمكن تنفيذه الآن.');
+  }
+
+  private async everyReady(): Promise<readonly NeedDto[]> {
+    const filter = { familyId: this.familyId(), search: this.search(), turn: 'Now' as const };
+    const ready = new Map<string, NeedDto>();
+    await pageThrough(
+      async (page, pageSize) => {
+        const answer = await firstValueFrom(this.api.board(filter, page, pageSize));
+        const rows = answer.body ?? [];
+        for (const n of rows) if (canExecute(n, this.has)) ready.set(n.id, n);
+        return { items: rows, totalCount: totalCount(answer.headers, rows.length) };
+      },
+      { firstPage: 0, onPage: () => ready.size < MAX_PRESS },
+    );
+    return [...ready.values()].slice(0, MAX_PRESS);
+  }
 
   protected async runPress(mode: 'execute' | 'buy', needs: readonly NeedDto[]): Promise<void> {
     if (!needs.length) return;
@@ -298,9 +364,13 @@ export class NeedsBoardPage {
       clearTimeout(this.late);
       this.late = setTimeout(() => this.reload(), 2000);
     } catch (e: unknown) {
-      this.refusals.set(Object.fromEntries(needs.map((n) => [n.id, e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'حدث خطأ.'])));
+      this.refusals.set(Object.fromEntries(needs.map((n) => [n.id, this.messageOf(e)])));
     }
     this.reload();
+  }
+
+  private messageOf(e: unknown): string {
+    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'حدث خطأ.';
   }
 
   protected openDocument(n: NeedDto): void {

@@ -4,8 +4,8 @@ import type { PurchaseOrderStatus, PurchaseOrderSummary } from './models/purchas
 export const awaitsReceipt = (status: PurchaseOrderStatus): boolean => status === 'InProgress' || status === 'PartiallyReceived';
 
 /** association_docs#241, #297: the day the goods are needed by has passed while they are still to come. The API says so, for its
- * notifications go by the same rule; one from before it marks nothing. */
-export const orderIsLate = (o: Pick<PurchaseOrderSummary, 'isLate'>): boolean => o.isLate === true;
+ * notifications go by the same rule; with one from before it the day decides (`today` is Cairo's). */
+export const orderIsLate = (o: Dated, today: string): boolean => o.isLate ?? (awaitsReceipt(o.status) && !!o.requestedDeliveryDate && o.requestedDeliveryDate < today);
 
 /** The address of the receipt that is filled with what is left of an order (`/inventory/documents/new`). */
 export const receiptOfOrder = (purchaseOrderId: string) => ({ type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId });
@@ -27,7 +27,7 @@ function lateFirst<T extends Dated>(orders: readonly T[], isLate: (o: T) => bool
 /** «مسودات»: the drafts whose day has passed first. */
 export const lateDraftsFirst = <T extends Dated>(orders: readonly T[], today: string): readonly T[] => lateFirst(orders, (o) => draftIsLate(o, today));
 /** «أوامر شراء تنتظر الاستلام» of «نظرة عامة»: the orders to call about first. */
-export const lateOrdersFirst = <T extends Dated>(orders: readonly T[]): readonly T[] => lateFirst(orders, orderIsLate);
+export const lateOrdersFirst = <T extends Dated>(orders: readonly T[], today: string): readonly T[] => lateFirst(orders, (o) => orderIsLate(o, today));
 
 /** What an order waits for. `waitsFor` says what a draft still lacks, and that its day has passed; `do` is null when the person may
  * not do the step. */

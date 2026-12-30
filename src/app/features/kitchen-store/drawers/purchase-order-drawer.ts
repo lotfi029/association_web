@@ -210,7 +210,7 @@ export class PurchaseOrderDrawer {
   /** association_docs#241: said on the inventory's side; the kitchen's window is as it was. */
   protected readonly late = computed(() => {
     const d = this.detail.value();
-    return !!d && !this.inKitchen() && orderIsLate(d);
+    return !!d && !this.inKitchen() && orderIsLate(d, todayCairo());
   });
   protected readonly DRAFT_LATE = DRAFT_LATE;
   /** Said beside the date, in the colour of what waits for the person; red is for an order the supplier is late with. */

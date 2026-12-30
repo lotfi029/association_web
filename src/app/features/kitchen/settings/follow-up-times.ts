@@ -12,11 +12,13 @@ import { draftOver } from '@util/draft-over';
 const FIELDS = [
   { key: 'mealsExpiringHours', label: 'التنبيه قبل انتهاء صلاحية الوجبات (ساعة)', max: 168, problem: 'عدد الساعات من 1 إلى 168.' },
   { key: 'draftOrderDays', label: 'التنبيه بعد بقاء أمر الشراء دون تأكيد (يوم)', max: 365, problem: 'عدد الأيام من 1 إلى 365.' },
+  { key: 'lineShortDays', label: 'التنبيه قبل موعد بند إنتاج تنقصه المواد (يوم)', max: 365, problem: 'عدد الأيام من 1 إلى 365.' },
+  { key: 'lineFinishDays', label: 'التنبيه بعد بدء بند إنتاج لم يُنهَ (يوم)', max: 365, problem: 'عدد الأيام من 1 إلى 365.' },
 ] as const;
 type FieldKey = (typeof FIELDS)[number]['key'];
 type Times = Record<FieldKey, number | null>;
 
-/** «مواعيد المتابعة» (association_docs#301): when the kitchen's pages and its notifications count something as waiting. Saved by its own
+/** «مواعيد المتابعة» (association_docs#300, #301): when the kitchen's pages and its notifications count something as waiting. Saved by its own
  * button; its page asks `changed` and `saving` before it is left. An API without these numbers has no card. */
 @Component({
   selector: 'app-kitchen-follow-up-times',
@@ -61,8 +63,8 @@ export class FollowUpTimes {
 
   protected readonly fields = FIELDS;
   protected readonly edit = draftOver<Times>(() => {
-    const { mealsExpiringHours, draftOrderDays } = this.settings();
-    return mealsExpiringHours && draftOrderDays ? { mealsExpiringHours, draftOrderDays } : null;
+    const { mealsExpiringHours, draftOrderDays, lineShortDays, lineFinishDays } = this.settings();
+    return mealsExpiringHours && draftOrderDays && lineShortDays && lineFinishDays ? { mealsExpiringHours, draftOrderDays, lineShortDays, lineFinishDays } : null;
   });
   readonly changed = computed(() => this.edit.changed());
   readonly saving = signal(false);

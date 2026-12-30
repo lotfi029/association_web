@@ -184,7 +184,7 @@ describe('the kitchen\'s «الإعدادات»', () => {
     });
 
     describe('«مواعيد المتابعة»', () => {
-      const TIMES = { ...SAVED, mealsExpiringHours: 24, draftOrderDays: 3 };
+      const TIMES = { ...SAVED, mealsExpiringHours: 24, draftOrderDays: 3, lineShortDays: 4, lineFinishDays: 1 };
       const fields = (): HTMLInputElement[] => [...card('مواعيد المتابعة').querySelectorAll<HTMLInputElement>('input')];
       const type = async (nth: number, value: string): Promise<void> => {
         fields()[nth].value = value;
@@ -193,17 +193,19 @@ describe('the kitchen\'s «الإعدادات»', () => {
         await settle();
       };
 
-      it('shows the hours of the meals and the days of the orders, and saves them without the warehouse', async () => {
+      it('shows the hours of the meals and the days of the orders and the lines, and saves them without the warehouse', async () => {
         await start(MANAGER, { [SETTINGS]: TIMES });
-        expect(fields().map((f) => f.value)).toEqual(['24', '3']);
+        expect(fields().map((f) => f.value)).toEqual(['24', '3', '4', '1']);
         await type(0, '48');
+        await type(2, '5');
+        await type(3, '2');
         await page.press('حفظ المواعيد');
         const call = put();
-        expect(call.request.body).toEqual({ defaultWarehouseId: null, mealsExpiringHours: 48, draftOrderDays: 3 });
-        call.flush({ ...TIMES, mealsExpiringHours: 48 });
+        expect(call.request.body).toEqual({ defaultWarehouseId: null, mealsExpiringHours: 48, draftOrderDays: 3, lineShortDays: 5, lineFinishDays: 2 });
+        call.flush({ ...TIMES, mealsExpiringHours: 48, lineShortDays: 5, lineFinishDays: 2 });
         await settle();
         expect(done('مواعيد المتابعة')).toBe('تم الحفظ');
-        expect(fields().map((f) => f.value)).toEqual(['48', '3']);
+        expect(fields().map((f) => f.value)).toEqual(['48', '3', '5', '2']);
         expect(chosen()).toContain('مخزن المطبخ');
       });
 
@@ -217,9 +219,20 @@ describe('the kitchen\'s «الإعدادات»', () => {
         expect(words(card('مواعيد المتابعة'))).toContain('عدد الأيام من 1 إلى 365.');
       });
 
+      it('each number of the lines says what it counts, and is kept to 365 days', async () => {
+        await start(MANAGER, { [SETTINGS]: TIMES });
+        expect(page.field('التنبيه قبل موعد بند إنتاج تنقصه المواد (يوم)').value).toBe('4');
+        expect(page.field('التنبيه بعد بدء بند إنتاج لم يُنهَ (يوم)').value).toBe('1');
+        await type(2, '366');
+        await type(3, '0');
+        await page.press('حفظ المواعيد');
+        http.expectNone({ method: 'PUT', url: SETTINGS });
+        expect(words(card('مواعيد المتابعة')).split('عدد الأيام من 1 إلى 365.').length - 1).toBe(2);
+      });
+
       it('who may only read sees them and cannot change them; an older API has no card', async () => {
         await start(COOK, { [SETTINGS]: TIMES });
-        expect(fields().map((f) => f.disabled)).toEqual([true, true]);
+        expect(fields().map((f) => f.disabled)).toEqual([true, true, true, true]);
         expect(page.has('حفظ المواعيد')).toBe(false);
         TestBed.resetTestingModule();
         await start(MANAGER);

@@ -1058,10 +1058,14 @@ export interface ProductionExtraSummary {
 export interface ProductionSettings {
   readonly defaultWarehouseId: string | null;
   readonly defaultWarehouseNameAr: string | null;
-  /** A batch is near its end from this many hours before (association_docs#301). An older API sends neither number. */
+  /** A batch is near its end from this many hours before (association_docs#301). An older API sends none of these numbers. */
   readonly mealsExpiringHours?: number;
   /** A draft order waits too long after this many days. */
   readonly draftOrderDays?: number;
+  /** A line short of materials waits for someone from this many days before its planned day (association_docs#300). */
+  readonly lineShortDays?: number;
+  /** A line in production waits to be finished after this many days. */
+  readonly lineFinishDays?: number;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1075,6 +1079,8 @@ export interface UpdateProductionSettingsRequest {
   /** What is left out, or null, stays as it is. */
   readonly mealsExpiringHours?: number | null;
   readonly draftOrderDays?: number | null;
+  readonly lineShortDays?: number | null;
+  readonly lineFinishDays?: number | null;
 }
 
 /** Production/ProductionContracts.cs */

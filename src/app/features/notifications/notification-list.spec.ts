@@ -32,7 +32,7 @@ describe('NotificationListWindow', () => {
     });
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(NotificationListWindow);
-    fixture.componentRef.setInput('kinds', { 11: { pageLabel: 'الأصناف', actions: [{ label: 'شراء', allowed: mayBuy, open: () => undefined }] } });
+    fixture.componentRef.setInput('kinds', { 11: { pageLabel: 'الأصناف', actions: [{ label: 'شراء', allowed: mayBuy, open: () => undefined }] }, 16: { pageLabel: 'أوامر الشراء', actions: [], informs: { allowed: () => true, open: () => undefined } } });
     const picked: string[] = [];
     fixture.componentInstance.picked.subscribe((n) => picked.push(n.id));
     const el: HTMLElement = fixture.nativeElement;
@@ -99,6 +99,17 @@ describe('NotificationListWindow', () => {
     expect(rows()[0]).toBe('تأخر إرجاع إعارتين أسرة أحمد، أسرة سعيد متأخر 09:15');
     expect(says()).toEqual(['تأخر إرجاع إعارتين، متأخر، غير مقروء', 'صنفان تحت حد الطلب، مقروء']);
     expect([...el.querySelectorAll('.is-late')].map((r) => r.getAttribute('data-notification'))).toEqual(['n4']);
+  });
+
+  it('one that only informs has no button and says nothing of «تم»; a document number in its line reads left to right', () => {
+    const { el, answer, rows, says, picked } = open();
+    answer([row('n5', 'تم استلام أمر الشراء', { kind: 16, isUnread: true, lineAr: 'PO-000012 · شركة النور', total: 1, remaining: 1 })]);
+    expect(rows()).toEqual(['تم استلام أمر الشراء PO-000012 09:15']);
+    expect(words(el.querySelector('.ntf__line'))).toBe('PO-000012 · شركة النور');
+    expect([...el.querySelectorAll('.ntf__line [dir="ltr"]')].map(words)).toEqual(['PO-000012']);
+    expect(says()).toEqual(['تم استلام أمر الشراء، غير مقروء']);
+    el.querySelector<HTMLElement>('[data-testid="notification-open"]')!.click();
+    expect(picked).toEqual(['n5']);
   });
 
   it('a row and its button both open the notification', () => {

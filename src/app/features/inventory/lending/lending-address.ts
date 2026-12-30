@@ -6,11 +6,13 @@ import type { LendingStep } from './lending-now';
 export type LendingTab = 'now' | 'log';
 
 /** The open loan and its tab in the address: `?open=<id>` in a list's window, `?at=log` for the history (none is the loan itself).
- * `?do=return` or `?do=period` opens it at that form (a notification does, association_docs#294); the form is only opened, never sent. */
+ * `?do=return` or `?do=period` opens it at that form (a notification does, association_docs#294), and `?do=retire` a retirement request
+ * at «تكهين» (#297); the form is only opened, never sent. */
 export interface LendingAddress {
   id(): string | null;
   tab(): LendingTab;
   step(): LendingStep | null;
+  retires(): boolean;
   show(id: string): void;
   moveTo(tab: string): void;
   /** The form was opened: the address no longer asks for it, so a reload does not open it again. */
@@ -31,6 +33,7 @@ export function lendingAddress(): LendingAddress {
       const step = params().get('do');
       return step === 'return' || step === 'period' ? step : null;
     }),
+    retires: computed(() => params().get('do') === 'retire'),
     show: (id) => write({ open: id, at: null, do: null }),
     moveTo: (tab) => write({ at: tab === 'log' ? 'log' : null }),
     stepOpened: () => write({ do: null }),

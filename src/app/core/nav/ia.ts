@@ -662,33 +662,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         // NOAPP: «تنتظر اعتمادك» is gone; an old `?tab=pending` link lands on the loans list.
         tabAliases: { pending: 'loans' },
-        actionsLabel: 'جديد',
-        actions: [
-          {
-            id: 'collect',
-            label: 'تحصيل قسط',
-            detail: 'تحصيل من مستفيد',
-            tab: 'loans',
-            permission: 'Finance.Loans.Collect',
-            query: { kind: 'collect' },
-          },
-          {
-            id: 'loan',
-            label: 'قرض جديد',
-            detail: 'تسجيل مستفيد وقرض',
-            tab: 'loans',
-            permission: 'Finance.Loans.Manage',
-          },
-          // R2W-FU4 (I-1): an existing loan entered with what was collected before the system (`POST /loans/opening`).
-          {
-            id: 'existing',
-            label: 'قرض قائم',
-            detail: 'قرض بدأ قبل النظام',
-            tab: 'loans',
-            permission: 'Finance.Loans.Setup',
-            query: { mode: 'opening' },
-          },
-        ],
+        // No page actions: each tab has its own create buttons, and «قرض قائم» is in «المزيد» of «القروض».
         tabs: [
           // The officer's day; it keeps the id of the board it replaced, so every old link and the badge still land here.
           tab('dashboard', 'المطلوب الآن', ['Finance.Loans.View'], null, { badgeKeys: ['lnLate'] }),

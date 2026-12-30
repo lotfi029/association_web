@@ -81,7 +81,7 @@ function storedColumns(): readonly string[] {
  * R2W2 (G1-B), the tab «القروض» (prototype `lnlist`): `GET /api/finance/loans?centerId&villageId&projectId&
  * productId&status&lifecycle&search&page&pageSize` (`Finance.Loans.View`), server paging (`PagingQuery`, 0-based,
  * `X-Total-Count`). The village filter follows the center. CSV (`?format=csv`) needs `Finance.Reports.Export`.
- * «المزيد» holds what is done with the list: its columns, «ملخص القروض» and the CSV.
+ * «المزيد» holds «قرض قائم» and what is done with the list: its columns, «ملخص القروض» and the CSV.
  * A row opens the loan's window here (`?open=<id>`), which has «فتح كصفحة». «ملخص القروض» (`?summary=`) sums the loans up by
  * centre, village and project.
  * No access to the loan fund → the access message (R3) instead of an empty list.
@@ -199,22 +199,27 @@ export class LoansListPage {
     }
   }
 
-  /** «المزيد»: what is done with the list, beside what is done with a loan. */
+  /** «المزيد»: «قرض قائم» (Loans.Setup), a loan that began before the system, then what is done with the list. */
   protected readonly more = computed<readonly MenuItem[]>(() => {
     const item = (id: string, label: string): MenuItem => ({ id, label, path: null, query: null });
     return [
+      ...(this.canSetup() ? [{ ...item('existing', 'قرض قائم'), disabled: this.readiness.state() !== 'ok' }] : []),
       item('columns', `الأعمدة (${this.shown().length})`),
       ...(this.readiness.state() === 'ok' ? [item('summary', 'ملخص القروض')] : []),
       ...(this.canExport() ? [{ ...item('csv', 'تصدير CSV'), disabled: this.exporting() }] : []),
     ];
   });
   protected chooseMore(id: string): void {
-    if (id === 'columns') this.chooserOpen.set(true);
+    if (id === 'existing') this.pressExisting();
+    else if (id === 'columns') this.chooserOpen.set(true);
     else if (id === 'summary') this.summary.open('center');
     else if (id === 'csv') void this.exportCsv();
   }
   protected pressNew(): void {
     if (this.readiness.state() === 'ok') this.openNew('new');
+  }
+  private pressExisting(): void {
+    if (this.readiness.state() === 'ok') this.openNew('opening');
   }
   protected pressCollect(): void {
     if (this.readiness.state() === 'ok') this.collect.set({ loanId: null });

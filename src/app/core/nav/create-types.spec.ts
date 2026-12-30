@@ -50,8 +50,6 @@ describe('the types of «ماذا تريد أن تضيف؟»', () => {
       'stock-adjustment': ['docs', 'sa'],
       'opening-balance': ['docs', 'ob'],
       lending: ['lend', 'lending'],
-      'loan-collection': ['floan', 'collect'],
-      loan: ['floan', 'loan'],
       'meal-distribution': ['kmeals', 'distribution'],
       'meal-waste': ['kmeals', 'waste'],
     };
@@ -66,15 +64,20 @@ describe('the types of «ماذا تريد أن تضيف؟»', () => {
     }
   });
 
-  it('opens the windows of «الحركات», whose create buttons are in its lists, not in the page header', () => {
-    const page = IA_PAGES.find((p) => p.id === 'ftx')!;
-    const WINDOWS: Readonly<Record<string, readonly [permissions: readonly string[], query: Readonly<Record<string, string>>]>> = {
+  it.each<readonly [page: string, windows: Readonly<Record<string, readonly [permissions: readonly string[], query: Readonly<Record<string, string>>]>>]>([
+    ['ftx', {
       income: [['Finance.Transactions.Create'], { tab: 'register', new: '1', kind: 'Income' }],
       expense: [['Finance.Transactions.Create'], { tab: 'register', new: '1', kind: 'Expense' }],
       'money-transfer': [['Finance.Transactions.Create'], { tab: 'register', new: '1', kind: 'Transfer' }],
-    };
+    }],
+    ['floan', {
+      'loan-collection': [['Finance.Loans.Collect'], { tab: 'loans', new: '1', kind: 'collect' }],
+      loan: [['Finance.Loans.Manage'], { tab: 'loans', new: '1' }],
+    }],
+  ])('opens the windows of the page %s, whose create buttons are in its lists, not in the page header', (pageId, windows) => {
+    const page = IA_PAGES.find((p) => p.id === pageId)!;
     expect(page.actions).toBeUndefined();
-    for (const [id, [permissions, query]] of Object.entries(WINDOWS)) {
+    for (const [id, [permissions, query]] of Object.entries(windows)) {
       const type = byId(id);
       expect([type.permission].flat(), id).toEqual(permissions);
       expect(type.also, id).toBeUndefined();

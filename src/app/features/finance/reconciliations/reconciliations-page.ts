@@ -19,7 +19,8 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
 import { ActivatedRoute } from '@angular/router';
 import { openOnNewParam } from '@core/router/new-param';
 import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
-import { mayCheckAccounts, reconciliationNextStep, reconciliationResult, type NextStep } from '../shared/next-step';
+import { mayCheckAccounts } from '../shared/may';
+import { reconciliationNextStep, reconciliationResult, type NextStep } from '../shared/next-step';
 import { viewCounts } from '../shared/view-counts';
 import { pageOf } from '../shared/page-of';
 import { viewsKey } from '../shared/views-key';

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { mayCheckAccounts, accountNextStep, accountsToCheck, checkedToday, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, needsReconciliation, reviewRoute, transactionNextStep, type ReviewRow, type TransactionStepRow } from './next-step';
+import { mayCheckAccounts } from './may';
+import { accountNextStep, accountsToCheck, checkedToday, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, needsReconciliation, reviewRoute, transactionNextStep, type ReviewRow, type TransactionStepRow } from './next-step';
 
 const ALL = () => true;
 const row = (patch: Partial<TransactionStepRow>): TransactionStepRow => ({

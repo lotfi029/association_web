@@ -1,6 +1,7 @@
 import { addDays } from '@util/date';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { TransactionDetail, TransactionStatus, TransactionType } from '@data/finance/models/transaction.model';
+import { mayCheckAccounts, mayStartCheck } from './may';
 
 /**
  * FRD «الخطوة التالية»: the one action that moves a row forward, or null when there is nothing to do. Pure functions,
@@ -148,22 +149,6 @@ export function accountsToCheck(
 export function checkedToday(row: Pick<AccountStepRow, 'type' | 'lastReconciledOn'>, today: string): string | null {
   if (!row.lastReconciledOn || row.lastReconciledOn < today) return null;
   return row.type === 'Cash' ? 'جُردت اليوم' : 'طوبقت حتى اليوم';
-}
-
-/** Who may count a cash box or check a bank account: it holds every fund's money, so all of them must be open to the caller
- * (403 `Reconciliation.NeedsAllFunds`). */
-export function mayCheckAccounts(has: Has): boolean {
-  return has(FinancePermissions.Reconciliation.Prepare) && has(FinancePermissions.Funds.AllFunds);
-}
-
-/** Who may start one: the window reads the check it makes. */
-export function mayStartCheck(has: Has): boolean {
-  return mayCheckAccounts(has) && has(FinancePermissions.Reconciliation.View);
-}
-
-/** «تحويل بين الصناديق»: its form reads the accounts, which takes the documents' view. */
-export function mayMoveBetweenFunds(has: Has): boolean {
-  return has(FinancePermissions.Transactions.Create) && has(FinancePermissions.Transactions.View);
 }
 
 /**

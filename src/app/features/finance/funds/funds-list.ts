@@ -21,7 +21,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
-import { mayMoveBetweenFunds } from '../shared/next-step';
+import { mayMoveBetweenFunds } from '../shared/may';
 import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { FundDrawer } from './fund-drawer';
 import { FUND_MODULES, fundPills, fundRows, fundsTotal, partNote, waitingText } from './fund-view';

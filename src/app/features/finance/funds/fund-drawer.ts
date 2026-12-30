@@ -37,7 +37,7 @@ import { ChangeFundDialog, type ChangeFundAsk } from '../transactions/change-fun
 import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import { statusPill } from '../transactions/transaction-labels';
-import { mayMoveBetweenFunds } from '../shared/next-step';
+import { mayMoveBetweenFunds } from '../shared/may';
 import { FUND_MODULES, changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, otherFund, waitingText, withPockets } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 

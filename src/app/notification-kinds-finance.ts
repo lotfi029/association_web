@@ -1,6 +1,6 @@
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { NotificationKinds } from '@data/notifications/notification.model';
-import { mayMoveBetweenFunds, mayStartCheck } from '@features/finance/shared/next-step';
+import { mayMoveBetweenFunds, mayStartCheck } from '@features/finance/shared/may';
 import { addressButtons } from './notification-opening';
 
 const { Accounts, Funds, Loans, Transactions } = FinancePermissions;

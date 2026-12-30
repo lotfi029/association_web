@@ -3,13 +3,13 @@
 // (N3). The LoansOfficer's loan-fund access is set off and restored (PUT of the access list — never a DELETE).
 //   1. FinanceManager: a type 12,000 / 10 % / 12 shows 10,800 / 900 / 900 before save, equal to the API after save.
 //   2. A used type: edit → «النوع مستخدم في قروض — انسخه نوعًا جديدًا» → «نسخ كنوع جديد» → a new type.
-//   3. Center → village, in the window «تصفية» of the loans list: the village filter lists only the chosen center's villages.
+//   3. Center → village: the village filter lists only the chosen center's villages.
 //   4. Loans list: search by a fin11 national ID → that loan; CSV downloads with Arabic headers.
-//   5. The page of a fin11 loan: every figure = `GET /loans/{id}`; its lists have the API's rows; print media → the A4 sheet with the logo.
+//   5. The page of a fin11 loan: every figure = `GET /loans/{id}`; the 5 tabs; print media → the A4 sheet with the logo.
 //   6. LoansOfficer without loan-fund access → the access message; with it → the list.
 import { readFileSync } from 'node:fs';
 import { api, must } from './api.mjs';
-import { launch, log, login, Proof, readUntil, visit } from './login.mjs';
+import { launch, log, login, Proof, visit } from './login.mjs';
 
 const proof = new Proof('r2w2');
 const browser = await launch();
@@ -17,8 +17,6 @@ const TAG = `R2W2-${Date.now().toString(36)}`;
 const money = (n) => `${new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} ج.م.`;
 const FM = 'FinanceManager';
 const text = async (page, sel) => (await page.locator(sel).first().innerText()).trim();
-/** A funding type's row in «أنواع التمويل»; the name is on the cell inside it. */
-const typeRow = (page, name) => page.locator(`[data-testid="products-table"] [data-row-id]:has([data-product="${name}"])`);
 
 async function fillField(page, scope, label, value) {
   const input = page.locator(`${scope} .ams-fgroup:has(label:text-is("${label}")) input, ${scope} .ams-fgroup:has(label:text-is("${label}")) textarea`).first();
@@ -56,7 +54,7 @@ try {
   proof.check('type 12,000 / 10 % / 12 → 10,800 / 900 / 900 before save', before.net === money(10800) && before.inst === money(900) && before.last === money(900), JSON.stringify(before));
   await proof.step(fm, 'product form (live figures)');
   await fm.page.getByRole('button', { name: 'حفظ النوع' }).click();
-  await typeRow(fm.page, name).waitFor();
+  await fm.page.waitForSelector(`tr[data-product="${name}"]`);
   const saved = (await must(FM, 'GET', '/api/finance/loans/products?includeInactive=true')).find((p) => p.nameAr === name);
   proof.check('the API stored the same figures', saved && saved.netDue === 10800 && saved.installment === 900 && saved.lastInstallment === 900, JSON.stringify(saved && { n: saved.netDue, i: saved.installment, l: saved.lastInstallment }));
   await proof.step(fm, 'product saved');
@@ -68,7 +66,7 @@ try {
     productId: saved.id, projectId: project, registrationDate: new Date().toISOString().slice(0, 10), executionDateOverride: null, guarantor: null, notes: 'KPROOF',
   });
   await visit(fm.page, '/finance/settings?tab=loan-types');
-  await typeRow(fm.page, name).getByRole('button', { name: 'تعديل' }).click();
+  await fm.page.locator(`tr[data-product="${name}"]`).getByRole('button', { name: 'تعديل' }).click();
   const lockedMsg = await text(fm.page, '[data-testid="product-error"]');
   proof.check('a used type → «النوع مستخدم في قروض — انسخه نوعًا جديدًا»', lockedMsg.includes('انسخه نوعًا جديدًا'), lockedMsg);
   // the server refuses the edit too (409 Loan.ProductLocked), the same words
@@ -79,19 +77,17 @@ try {
   await fm.page.click('[data-testid="product-copy"]');
   const copyName = `${name} (نسخة)`;
   await fm.page.getByRole('button', { name: 'حفظ النوع' }).click();
-  await typeRow(fm.page, copyName).waitFor();
+  await fm.page.waitForSelector(`tr[data-product="${copyName}"]`);
   proof.check('«نسخ كنوع جديد» → a new type', !!(await must(FM, 'GET', '/api/finance/loans/products?includeInactive=true')).find((p) => p.nameAr === copyName), copyName);
   await proof.step(fm, 'locked → copy', { allow403: false });
 
   // ─── 3. center → village ──────────────────────────────────────────────────────────────────────────────
   await visit(fm.page, '/finance/loans?tab=loans');
-  await fm.page.click('[data-testid="filters-open"]');
-  const filter = (label) => fm.page.locator(`[data-testid="loans-filters"] .ams-fgroup:has(label:text-is("${label}")) select`);
-  await filter('المركز').selectOption(center);
-  const apiVillages = (await must(FM, 'GET', `/api/finance/loans/villages?centerId=${center}&includeInactive=true`)).map((v) => v.nameAr).sort().join('|');
-  const villagesIn = (options) => options.filter((o) => o !== 'الكل').sort().join('|');
-  const villageOpts = await readUntil(() => filter('القرية').locator('option').allInnerTexts(), (options) => villagesIn(options) === apiVillages);
-  proof.check('the village filter lists only the center\'s villages', villagesIn(villageOpts) === apiVillages, villageOpts.join(' | '));
+  await fm.page.locator('.ams-fgroup:has(label:text-is("المركز")) select').selectOption(center);
+  await fm.page.waitForTimeout(300);
+  const villageOpts = await fm.page.locator('.ams-fgroup:has(label:text-is("القرية")) select option').allInnerTexts();
+  const apiVillages = (await must(FM, 'GET', `/api/finance/loans/villages?centerId=${center}&includeInactive=true`)).map((v) => v.nameAr);
+  proof.check('the village filter lists only the center\'s villages', villageOpts.filter((o) => o !== 'الكل').sort().join('|') === apiVillages.sort().join('|'), villageOpts.join(' | '));
   await proof.step(fm, 'loans › center → village');
 
   // ─── 4. search by national ID; CSV ────────────────────────────────────────────────────────────────────

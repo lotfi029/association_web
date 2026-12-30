@@ -404,6 +404,19 @@ describe('EmployeesListPage', () => {
       expect(opened()).toEqual(['e1', null, null]);
     });
 
+    it.each([
+      ['unlock', 'access', null],
+      ['role', 'access', 'role'],
+      ['password', 'access', 'reset'],
+      ['exceptions', 'exceptions', null],
+      ['constructor', null, null],
+    ])('a notification opens the person at `do=%s`, once: the address then keeps the person alone', async (at, tab, step) => {
+      const { el, settle } = await open(MAY, { url: `/employees?open=e2&do=${at}`, rows: [person(1), person(2, NO_ROLE)] });
+      await settle();
+      expect(['data-id', 'data-tab', 'data-step'].map((a) => el.querySelector('app-employee-record')!.getAttribute(a))).toEqual(['e2', tab, step]);
+      expect(TestBed.inject(Router).url).toBe(tab ? '/employees?open=e2' : `/employees?open=e2&do=${at}`);
+    });
+
     it('on a phone the card has the need and its button, and nothing in their place without one', async () => {
       const wide = window.matchMedia;
       window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;

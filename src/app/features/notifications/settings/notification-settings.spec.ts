@@ -96,7 +96,7 @@ describe('NotificationSettingsWindow', () => {
 
   it('shows what the person can receive, by module, each with when it is sent, and no days for everyone', async () => {
     const w = await open();
-    await w.answer('GET', KINDS, [kind(11, 'inventory'), kind(13, 'inventory', 7), kind(14, 'inventory', 180, false), kind(1, 'sponsorships', 2), kind(25, 'kitchen'), kind(39, 'me', 1), kind(99, 'inventory')]);
+    await w.answer('GET', KINDS, [kind(11, 'inventory'), kind(13, 'inventory', 7), kind(14, 'inventory', 180, false), kind(1, 'sponsorships', 2), kind(25, 'kitchen'), kind(39, 'me', 1), kind(40, 'me', 7), kind(99, 'inventory')]);
     expect(w.shown()).toEqual([
       '# الكفالات',
       'موعد دفع الكفيل | قبل الموعد بيومين، ثم عند التأخر | true',
@@ -108,6 +108,7 @@ describe('NotificationSettingsWindow', () => {
       'أمر شراء للمطبخ ينتظر التأكيد | إذا طال انتظاره | true',
       '# لي',
       'مسوداتك التي لم تكتمل | بعد يوم واحد | true',
+      'استثناء في صلاحياتك ينتهي قريبًا | قبل النهاية بـ 7 أيام | true',
     ]);
     expect(w.tabs()).toEqual([]);
   });

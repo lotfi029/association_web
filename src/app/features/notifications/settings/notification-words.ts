@@ -75,6 +75,8 @@ export const KINDS_BY_MODULE: Readonly<Record<string, Readonly<Record<number, Ki
   me: {
     38: words('كلمة مرورك تنتهي قريبًا', beforeEnd),
     39: words('مسوداتك التي لم تكتمل', after),
+    // The employee's own copy of 37.
+    40: words('استثناء في صلاحياتك ينتهي قريبًا', beforeEnd),
   },
 };
 

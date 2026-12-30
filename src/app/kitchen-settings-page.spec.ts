@@ -183,6 +183,58 @@ describe('the kitchen\'s «الإعدادات»', () => {
       http.expectNone((r) => r.url.endsWith('/default'));
     });
 
+    describe('«مواعيد المتابعة»', () => {
+      const TIMES = { ...SAVED, mealsExpiringHours: 24, draftOrderDays: 3 };
+      const fields = (): HTMLInputElement[] => [...card('مواعيد المتابعة').querySelectorAll<HTMLInputElement>('input')];
+      const type = async (nth: number, value: string): Promise<void> => {
+        fields()[nth].value = value;
+        fields()[nth].dispatchEvent(new Event('input', { bubbles: true }));
+        fields()[nth].dispatchEvent(new Event('change', { bubbles: true }));
+        await settle();
+      };
+
+      it('shows the hours of the meals and the days of the orders, and saves them without the warehouse', async () => {
+        await start(MANAGER, { [SETTINGS]: TIMES });
+        expect(fields().map((f) => f.value)).toEqual(['24', '3']);
+        await type(0, '48');
+        await page.press('حفظ المواعيد');
+        const call = put();
+        expect(call.request.body).toEqual({ defaultWarehouseId: null, mealsExpiringHours: 48, draftOrderDays: 3 });
+        call.flush({ ...TIMES, mealsExpiringHours: 48 });
+        await settle();
+        expect(done('مواعيد المتابعة')).toBe('تم الحفظ');
+        expect(fields().map((f) => f.value)).toEqual(['48', '3']);
+        expect(chosen()).toContain('مخزن المطبخ');
+      });
+
+      it('a number outside its bounds is not sent', async () => {
+        await start(MANAGER, { [SETTINGS]: TIMES });
+        await type(0, '169');
+        await type(1, '0');
+        await page.press('حفظ المواعيد');
+        http.expectNone({ method: 'PUT', url: SETTINGS });
+        expect(words(card('مواعيد المتابعة'))).toContain('عدد الساعات من 1 إلى 168.');
+        expect(words(card('مواعيد المتابعة'))).toContain('عدد الأيام من 1 إلى 365.');
+      });
+
+      it('who may only read sees them and cannot change them; an older API has no card', async () => {
+        await start(COOK, { [SETTINGS]: TIMES });
+        expect(fields().map((f) => f.disabled)).toEqual([true, true]);
+        expect(page.has('حفظ المواعيد')).toBe(false);
+        TestBed.resetTestingModule();
+        await start(MANAGER);
+        expect(card('مواعيد المتابعة')).toBeUndefined();
+      });
+
+      it('leaving with a typed number asks first', async () => {
+        await start(MANAGER, { [SETTINGS]: TIMES });
+        await type(1, '5');
+        void TestBed.inject(Router).navigateByUrl('/elsewhere');
+        await settle();
+        expect(question()).toBe('تغييرات لم تُحفظ');
+      });
+    });
+
     it('a stopped warehouse cannot be chosen as the default', async () => {
       await start(MANAGER, { [WAREHOUSES]: [TWO[0], { ...TWO[1], warehouseIsActive: false }] });
       expect(radios().map((r) => r.disabled)).toEqual([false, true]);

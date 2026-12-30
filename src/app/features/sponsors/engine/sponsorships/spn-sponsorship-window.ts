@@ -19,7 +19,7 @@ import type {
 import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
@@ -36,6 +36,7 @@ import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { EXPORT_FORMATS, httpError, paymentStatusVariant, recipientLink, recipientText, spnLabel, sponsorshipStatusVariant } from '../spn-shared';
 import { SpnRecipientName } from '../spn-recipient-name';
 import { spnTable } from '../spn-table';
+import { assignMemberOptions } from './assign-members';
 import { SpnMemberForm } from './spn-member-form';
 
 type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignment'; id: string; name: string };
@@ -484,16 +485,7 @@ export class SpnSponsorshipWindow {
   protected readonly ending = signal<EndTarget | null>(null);
   protected readonly cancelling = signal<SpnPaymentItem | null>(null);
 
-  protected readonly assignMemberOptions = computed<readonly FieldOption[]>(() => {
-    const d = this.detail();
-    if (!d) return [];
-    const active = d.members.filter((m) => m.status === 'Active');
-    if (d.sponsorship.type === 'Direct') return active.map((m) => ({ value: m.id, label: m.supplierNameAr ?? '—' }));
-    return [
-      { value: '', label: 'رصيد الكفالة (الأعضاء بالمبلغ الثابت)' },
-      ...active.filter((m) => m.share === 'Responsible').map((m) => ({ value: m.id, label: `${m.supplierNameAr ?? '—'} — مسؤول` })),
-    ];
-  });
+  protected readonly assignMemberOptions = computed(() => assignMemberOptions(this.detail()));
 
   protected readonly needSearch: SpnSearch = async (text) => {
     const page = await firstValueFrom(this.api.needs({ search: text || null, unassigned: true, status: 'Approved', page: 0, pageSize: 20 }));

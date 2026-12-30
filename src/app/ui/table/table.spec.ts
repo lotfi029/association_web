@@ -123,6 +123,17 @@ class ListHost {
   readonly cellText = (_: unknown, key: string) => (key === 'name' ? 'سكر' : 'تمت المراجعة مع مسؤول المخزن ومندوب الجمعية');
 }
 
+@Component({
+  imports: [AmsTable],
+  template: `<ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" />`,
+})
+class FreshRowsHost {
+  readonly columns = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((key) => ({ key, label: key }));
+  readonly rows = () => [{ id: '1' }];
+  readonly rowId = (r: { id: string }) => r.id;
+  readonly cellText = (_: unknown, key: string) => key;
+}
+
 describe('ams-table: the list of its page', () => {
   beforeEach(() => {
     window.matchMedia ??= ((query: string) =>
@@ -185,13 +196,15 @@ describe('ams-table: the list of its page', () => {
       { key: 'status', label: 'الحالة', stackRole: 'end' as const },
       { key: 'do', label: 'الإجراء', stackRole: 'action' as const },
     ];
-    /** A table that takes 160px for each column, and 130px once its columns stand closer. */
-    function setup(room: number, inputs: Record<string, unknown> = {}) {
-      const at = { room };
+    /** A table that takes 160px for each column, and 130px once its columns stand closer; `at.widths` says another width by a column's title. */
+    function setup(room: number, inputs: Record<string, unknown> = {}, widths: Readonly<Record<string, number>> = {}) {
+      const at = { room, widths };
       vi.stubGlobal('innerWidth', 1366);
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => at.room);
       vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-        return this.localName === 'table' ? Math.max(at.room, this.querySelectorAll('thead th').length * (this.closest('.ams-table-shell--close') ? 130 : 160)) : at.room;
+        const width = (th: Element) => at.widths[th.textContent!.trim()] ?? (this.closest('.ams-table-shell--close') ? 130 : 160);
+        if (this.localName === 'th') return width(this);
+        return this.localName === 'table' ? Math.max(at.room, [...this.querySelectorAll('thead th')].reduce((sum, th) => sum + width(th), 0)) : at.room;
       });
       const fixture = TestBed.createComponent<AmsTable<{ id: string }>>(AmsTable);
       const set = (all: Record<string, unknown>) => {
@@ -222,6 +235,37 @@ describe('ams-table: the list of its page', () => {
       window.dispatchEvent(new Event('afterprint'));
     });
 
+    it('brings them back in the same room when other rows need less of it', () => {
+      const t = setup(800, {}, { 'ملاحظة': 400 });
+      expect(t.titles()).not.toContain('القرية');
+      t.at.widths = { 'الاسم': 110, 'القرية': 110, 'التاريخ': 110, 'سجّله': 110, 'ملاحظة': 110, 'الحالة': 110, 'الإجراء': 110 };
+      t.set({ rows: [{ id: '2' }] });
+      expect(t.titles()).toEqual(['الاسم', 'القرية', 'التاريخ', 'سجّله', 'ملاحظة', 'الحالة', 'الإجراء']);
+    });
+
+    it('gives the room a wide column leaves to those that went before it, the most important first', () => {
+      // 1140 of 1000: without the village and who wrote it 40 are still missing; without the note as well 360 are free.
+      const t = setup(1000, {}, { 'الاسم': 200, 'القرية': 50, 'التاريخ': 120, 'سجّله': 50, 'ملاحظة': 400, 'الحالة': 120, 'الإجراء': 200 });
+      expect(t.titles()).toEqual(['الاسم', 'القرية', 'التاريخ', 'سجّله', 'الحالة', 'الإجراء']);
+      // Only one of them fits: the village, whose `drops` is the lowest, stays out.
+      t.at.widths = { 'الاسم': 200, 'القرية': 150, 'التاريخ': 120, 'سجّله': 150, 'ملاحظة': 400, 'الحالة': 120, 'الإجراء': 200 };
+      t.at.room = 850;
+      t.set({ rows: [{ id: '2' }] });
+      expect(t.titles()).toEqual(['الاسم', 'التاريخ', 'سجّله', 'الحالة', 'الإجراء']);
+    });
+
+    it('new rows leave a person\'s own choice of columns as it is', () => {
+      const t = setup(800);
+      t.el.querySelector<HTMLElement>('[aria-label="تخصيص الأعمدة"]')!.click();
+      t.set({});
+      t.el.querySelector<HTMLElement>('.ams-pop__item[aria-label="التاريخ"]')!.click();
+      t.set({});
+      const chosen = ['الاسم', 'ملاحظة', 'الحالة', 'الإجراء'];
+      expect(t.titles()).toEqual(chosen);
+      t.set({ rows: [{ id: '2' }] });
+      expect(t.titles()).toEqual(chosen);
+    });
+
     it('with columns that all must stay they stand closer first, and are cards only when that is not enough', () => {
       const report = setup(950, { dropsColumns: false });
       expect([report.titles().length, !!report.el.querySelector('.ams-table-shell--close')]).toEqual([7, true]);
@@ -249,6 +293,17 @@ describe('ams-table: the list of its page', () => {
       t.at.room = widest;
       // Its own long text is no reason.
       expect(gives()).toBe(false);
+    });
+
+    it('settles where a page hands it a new list of the same rows on every check', () => {
+      setup(800); // the widths
+      const fixture = TestBed.createComponent(FreshRowsHost);
+      TestBed.inject(ApplicationRef).attachView(fixture.componentRef.hostView);
+      for (let i = 0; i < 3; i++) {
+        fixture.changeDetectorRef.markForCheck();
+        TestBed.inject(ApplicationRef).tick();
+        expect((fixture.nativeElement as HTMLElement).querySelectorAll('thead th').length).toBe(5);
+      }
     });
 
     it('is cards at once where the place has no room for a table', () => {

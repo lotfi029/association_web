@@ -3,6 +3,12 @@
 import { client, must, tokenFor } from './api.mjs';
 
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+/** The Cairo date `n` days before today. */
+export const daysAgo = (n) => {
+  const d = new Date(`${today()}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+};
 export const newTag = (step) => `${step}-${Date.now().toString(36)}`;
 export const money = (n) => `${new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)} ج.م.`;
 let nidCounter = 0;
@@ -62,6 +68,36 @@ export async function registerLoan(role, world, { name, phone = '01000000000', n
 /** Payout of a Draft loan from `account`: the one request creates the document and posts it (NOAPP) → Active. */
 export async function payOut(role, loan, account) {
   return must(role, 'POST', `/api/finance/loans/${loan}/payout`, { accountId: account, date: today(), method: null, reference: null });
+}
+
+/**
+ * A paid-out loan of a new borrower in `world` that began `days` ago (registered two days before), with one collection of today for
+ * each amount of `paid`, and one contact when `contact`. Its installments are due a month apart from the day it began: of a loan that
+ * began 118 days ago three are due, the third 26 days ago at least (so late with up to 25 grace days), and the fourth is not.
+ */
+export async function backdatedLoan(role, world, { name, days, account, phone = '01012345678', paid = [], contact = false }) {
+  const nationalId = nid();
+  const { id } = await must(role, 'POST', '/api/finance/loans', {
+    borrowerId: null,
+    newBorrower: { fullName: name, nationalId, phone, centerId: world.center, villageId: world.village, familyId: null, notes: 'KPROOF' },
+    productId: world.product, projectId: world.project, registrationDate: daysAgo(days + 2), executionDateOverride: daysAgo(days), guarantor: null, notes: 'KPROOF',
+  });
+  await payOut(role, id, account);
+  for (const amount of paid) {
+    await must(role, 'POST', `/api/finance/loans/${id}/collections`, { date: today(), amount, accountId: account, method: null, notes: 'KPROOF' });
+  }
+  if (contact) await must(role, 'POST', `/api/finance/loans/${id}/contacts`, { reason: 'Overdue', outcome: 'Promised', followUpOn: null, note: 'KPROOF' });
+  const { loan } = await must(role, 'GET', `/api/finance/loans/${id}`);
+  return { id, nationalId, number: loan.number, borrower: loan.borrowerId };
+}
+
+/** Puts `role`'s user on the loan fund's access list (the seed does not), and leaves them there. */
+export async function ensureLoanAccess(role) {
+  const { sub } = JSON.parse(Buffer.from((await tokenFor(role)).split('.')[1], 'base64url').toString('utf8'));
+  const path = `/api/finance/funds/${(await fundOf('Loan')).id}/access`;
+  // The list is replaced by the PUT, so its members are sent back with this one added.
+  const members = (await must('admin@local', 'GET', path)).map((a) => a.employeeId);
+  if (!members.includes(sub)) await must('admin@local', 'PUT', path, { employeeIds: [...members, sub] });
 }
 
 /** The words of the removed approval step still written in `scope` (a collection and a payout post at once); [] = none. */

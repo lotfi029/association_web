@@ -46,7 +46,6 @@ export const SETTING_GROUPS: readonly SettingGroup[] = [
         hint: 'يبدأ به كل احتياج جديد. عند التنفيذ يُكمَّل الناقص من المخازن الأخرى.',
         kind: 'warehouse',
       },
-      { key: KEYS.LowStockCheckIntervalMinutes, label: 'فحص حد الطلب كل (دقيقة)', hint: 'يبحث عن الأصناف التي نزلت تحت حد الطلب وينبّه بها.', kind: 'number', min: 0, max: 10080 },
       { key: KEYS.RequireDistributionProof, label: 'إثبات الاستلام مطلوب قبل الصرف لأسرة', kind: 'bool' },
     ],
   },

@@ -290,6 +290,11 @@ export function formatInstantCairo(value: string | null | undefined): string {
   return isolate(`${get('day')}/${get('month')}/${get('year')} ${get('hour')}:${get('minute')}`);
 }
 
+/** The time of an instant in Cairo, `HH:mm`, where its day is said beside it. */
+export function cairoTimeOf(value: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: CAIRO_TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value));
+}
+
 /** The Cairo-local calendar date of an instant, as `YYYY-MM-DD` (for a date-only display of a `*AtUtc`). */
 export function cairoDateOf(value: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: CAIRO_TZ }).format(new Date(value));

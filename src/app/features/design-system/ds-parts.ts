@@ -29,6 +29,7 @@ import { AmsReportShell } from '@ui/report-shell/report-shell';
 import { ReportCellVm, ReportQueryState, ReportSortVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { AmsSavedViews, SavedView } from '@ui/saved-views/saved-views';
 import { AmsChoiceCards } from '@ui/choice-cards/choice-cards';
+import { AmsFilterChips } from '@ui/filter-chips/filter-chips';
 import { AmsSegmented } from '@ui/segmented/segmented';
 import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsCellTemplateDirective, AmsTable, TableColumn, TableSort } from '@ui/table/table';
@@ -80,6 +81,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsFacetChips,
     AmsFacetPanel,
     AmsField,
+    AmsFilterChips,
     AmsFundNote,
     AmsFundOffer,
     AmsFundPicker,
@@ -108,6 +110,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     <section class="panel" data-testid="ds-choices">
       <h2>الاختيار والتاريخ</h2>
       <ams-segmented label="العرض" [options]="segments" [(value)]="segment" />
+      <ams-filter-chips label="تصفية القائمة" [chips]="chips()" (pressed)="chosenChip.set(chosenChip() === $event ? '' : $event)" />
       <ams-choice-cards label="طريقة الاستلام" [options]="ways" [(value)]="way" />
       <ams-check-list label="أيام التوزيع" [options]="days" [(value)]="chosenDays" />
       <p>القائمة القصيرة في نافذة يظهر أولها، والباقي مع «عرض المزيد»، ورقم الجهاز لا ينقسم.</p>
@@ -244,6 +247,10 @@ export class DsParts {
   protected readonly pickedFund = signal<string | null>('a');
   protected readonly shortFund = { ...this.fund, missing: 450, enough: false };
 
+  protected readonly chosenChip = signal('unread');
+  protected readonly chips = computed(() =>
+    [{ id: 'unread', label: 'غير مقروء (3)' }, { id: 'stock', label: 'المخزون' }, { id: 'kitchen', label: 'المطبخ' }].map((c) => ({ ...c, on: c.id === this.chosenChip() })),
+  );
   protected readonly segments = [
     { value: 'all', label: 'الكل', count: 8 },
     { value: 'low', label: 'تحت الحد', count: 3 },

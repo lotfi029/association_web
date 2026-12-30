@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Observable, Subscription, of, switchMap } from 'rxjs';
+import { Observable, Subscription, of, switchMap, tap } from 'rxjs';
 import { SessionResets } from '@core/auth/session-resets';
 import { TokenStore } from '@core/auth/token-store';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -12,6 +12,8 @@ const PIN_KINDS = ['menuPins', 'createPins', 'reportPins'] as const;
 /** The three lists of `GET /api/employees/me/preferences`: menu pages, create buttons, reports. */
 export type PinKind = (typeof PIN_KINDS)[number];
 type Pins = Readonly<Record<PinKind, readonly string[]>>;
+/** What the read answers. `notificationsBell` is no preference: it says whether the person has the bell «الإشعارات»; an older API leaves it out. */
+type Preferences = Pins & { readonly notificationsBell?: boolean | null };
 
 interface Change {
   readonly kind: PinKind;
@@ -37,6 +39,7 @@ export interface PinList {
 
 const PREFERENCES = '/api/employees/me/preferences';
 const KNOWN_KEY_PREFIX = 'ams.pins.';
+const BELL_KEY_PREFIX = 'ams.bell.';
 /** Where this browser alone kept the menu's pins before the server did. */
 const OLD_KEY_PREFIX = 'ams.sidebar.pins.';
 /** The API's limits for one list. */
@@ -67,6 +70,10 @@ export class PinStore {
   private readonly saved = signal<Pins>(NONE);
   /** What the person changed since, oldest first, until the server has it. */
   private readonly changes = signal<readonly Change[]>([]);
+  private readonly _notificationsBell = signal(false);
+  /** association_docs#293: the person has the bell «الإشعارات». Until the read returns, what this browser last knew. */
+  readonly notificationsBell = this._notificationsBell.asReadonly();
+
   /** The server's lists have been read. Until then nothing is saved: a save replaces the whole list. */
   private known = false;
   private reading = false;
@@ -126,6 +133,7 @@ export class PinStore {
     this.saving.clear();
     this.changes.set([]);
     this.saved.set(person ? lastKnown(person) : NONE);
+    this._notificationsBell.set(person !== null && readJson<unknown>(BELL_KEY_PREFIX + person, false) === true);
     if (person) this.read();
   }
 
@@ -161,8 +169,13 @@ export class PinStore {
   private readFromServer(): Observable<Pins> {
     const old = this.owner ? oldPins(this.owner) : [];
     return this.http
-      .get<Pins>(PREFERENCES)
-      .pipe(switchMap((pins) => (old.length > 0 && pins.menuPins.length === 0 ? this.put('menuPins', old) : of(pins))));
+      .get<Preferences>(PREFERENCES)
+      .pipe(tap((read) => this.keepBell(read.notificationsBell === true)), switchMap((pins) => (old.length > 0 && pins.menuPins.length === 0 ? this.put('menuPins', old) : of(pins))));
+  }
+
+  private keepBell(isOpen: boolean): void {
+    this._notificationsBell.set(isOpen);
+    writeJson(BELL_KEY_PREFIX + this.owner, isOpen);
   }
 
   private put(kind: PinKind, ids: readonly string[]): Observable<Pins> {

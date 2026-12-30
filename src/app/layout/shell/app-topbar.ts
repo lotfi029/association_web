@@ -18,10 +18,13 @@ export interface BellItem {
   readonly query: Record<string, string> | null;
 }
 
+const MAX_ON_BELL = 99;
+
 /**
  * The top bar: one search, the scope selector of the current tab (warehouse / fund, from `ScopeStore` / `FundScopeStore`)
  * and the bell (D-3): a line for each kind of work that waits for this user, each a link; its number is
- * their sum. It says that nothing waits only when every count is in. The day's date is on the pages that need it, not
+ * their sum. It says that nothing waits only when every count is in. Who has `notifications` has the bell «الإشعارات»
+ * in its place (association_docs#293): the number of the unread, and a press opens their window. The day's date is on the pages that need it, not
  * here. Up to 900px a menu button opens the sidebar drawer. Styles: `styles/_shell.scss`.
  */
 @Component({
@@ -43,6 +46,9 @@ export class AppTopbar {
   readonly bellFailed = input(false);
   readonly bellRetried = output<void>();
   readonly menuToggled = output<void>();
+  /** The bell is «الإشعارات», with this many unread (null: not known yet); null when the person has the bell of the counts. */
+  readonly notifications = input<{ readonly unread: number | null } | null>(null);
+  readonly notificationsOpened = output<void>();
 
   protected readonly bellOpen = signal(false);
   /** WEB-7 (C-3): the bell's list is an overlay too — Escape closes it only when it is on top. */
@@ -62,6 +68,15 @@ export class AppTopbar {
   protected readonly bellLabel = computed(() => {
     const parts = [this.bellTotal() ? `${this.bellTotal()} بحاجة إلى إجراء` : '', this.bellFailed() ? 'تعذّر تحميل بعض الأرقام' : ''].filter(Boolean);
     return ['التنبيهات', parts.join('، و')].filter(Boolean).join(' — ');
+  });
+
+  protected readonly notificationsLabel = computed(() => {
+    const unread = this.notifications()?.unread;
+    return unread ? `الإشعارات، ${unread} غير مقروء` : 'الإشعارات';
+  });
+  protected readonly notificationsMark = computed(() => {
+    const unread = this.notifications()?.unread ?? 0;
+    return unread > MAX_ON_BELL ? `${MAX_ON_BELL}+` : `${unread || ''}`;
   });
 
   protected onDocumentClick(event: Event): void {

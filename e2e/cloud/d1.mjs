@@ -15,12 +15,14 @@ import { must } from './api.mjs';
 import { sql1 } from './crlib.mjs'; // INV3-W: existing KPROOF kitchen data (the produce chain needs a kitchen issue - WD3)
 import {
   axeCheck, collectNav, expectedCreate, expectedNav, hubTabs, launch, legacyUrl, log, login, openOverrides, Proof, tabSel, ROLES, tokenClaims, visit, WEB_URL,
+  todaysBell,
 } from './login.mjs';
 import { IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { legacyTarget } from '../../src/app/core/router/legacy-map.ts';
 import { OLD_ROUTES } from '../../src/app/core/router/legacy-routes.fixture.ts';
 
 const proof = new Proof('d1');
+todaysBell(); // the counts read below are on that bell (association_docs#293)
 const browser = await launch();
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const numbers = {};

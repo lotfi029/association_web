@@ -23,6 +23,8 @@ export interface OrderingReport {
 export interface LowStockOrdering {
   /** The warehouses the caller may order for, each with the side its order is managed from. */
   readonly stores: Signal<ReadonlyMap<string, LowStockStore>>;
+  /** `stores` is whole: every read behind it has ended. */
+  readonly settled: Signal<boolean>;
   /** «أمر شراء» is offered. */
   readonly offered: Signal<boolean>;
   /** Its window is open; closed again whenever the report or its filters change. */
@@ -44,6 +46,7 @@ export function lowStockOrdering(report: OrderingReport): LowStockOrdering {
     for (const s of kitchen.stores()) if (!all.has(s.id)) all.set(s.id, { ...s, side: 'kitchen' });
     return all;
   });
+  const settled = computed(() => !kitchen.isLoading() && (scope.warehouseScopeSettled() || !permissions.has(InventoryPermissions.PurchaseOrders.Manage)));
   const offered = computed(() => {
     if (!report.starts()) return false;
     const asked = report.warehouseId();
@@ -56,5 +59,5 @@ export function lowStockOrdering(report: OrderingReport): LowStockOrdering {
   effect(() => {
     if (report.starts() && permissions.has(InventoryPermissions.PurchaseOrders.Manage)) untracked(() => scope.ensureWarehouseScopeLoaded());
   });
-  return { stores, offered, open };
+  return { stores, settled, offered, open };
 }

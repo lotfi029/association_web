@@ -12,7 +12,7 @@
 import { mkdirSync } from 'node:fs';
 import { IA_GROUPS, pageAllowed } from '../../src/app/core/nav/ia.ts';
 import { must } from './api.mjs';
-import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+import { latinWords, launch, log, login, Proof, tokenClaims, visit, todaysBell } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -173,6 +173,7 @@ async function phone(browser, role) {
   await s.context.close();
 }
 
+todaysBell(); // the counts read below are on that bell (association_docs#293)
 const browser = await launch();
 try {
   for (const role of ['Admin', 'Storekeeper']) {

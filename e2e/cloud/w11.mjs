@@ -11,9 +11,10 @@ process.exit(0);
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { finlib, lib } from './chain.mjs';
-import { navBadge, latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { navBadge, latinWords, launch, log, login, Proof, visit, todaysBell } from './login.mjs';
 
 const proof = new Proof('w11');
+todaysBell(); // the counts read below are on that bell (association_docs#293)
 const browser = await launch();
 const numbers = {};
 const drawer = (page) => page.locator('.ams-drawer').first();

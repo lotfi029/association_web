@@ -8,6 +8,7 @@ import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { SessionChangedError, TokenStore } from '@core/auth/token-store';
 import type { ApiProblemDetails } from '@core/errors/api-error';
 import { isApiProblemDetails } from '@core/errors/api-error';
+import { SESSION_NEUTRAL } from './session-neutral';
 
 const API_PREFIX = '/api/';
 const AUTH_LOGIN = '/api/auth/login';
@@ -23,6 +24,7 @@ const AUTH_PREFIX = '/api/auth/';
  * | 401, empty body | genuinely expired/invalid token | single-flight refresh (`RefreshCoordinator`, the HttpOnly cookie), retry once; sign out only on the refresh's own 400/401 (WEB-2, CW-2); `Auth.SessionExpired` leaves «انتهت جلسة العمل» on /login |
  * | 401, `detail === "must_change_password"` | `:86-89` | route to `/change-password`, no refresh, no sign-out |
  * | 401, `detail` ∈ stamp_mismatch/user_not_found/invalid_subject | `:48,70,77` | hard sign-out — refresh checks the same stamp, so it cannot help |
+ * | 401 of a `SESSION_NEUTRAL` request | the page asked by itself | propagate as-is: no refresh, no sign-out |
  * | 503 | the security-stamp DB read itself threw | GET/HEAD: retry with backoff; other methods: propagate (WEB-3); never sign out |
  * | 429 | shared 10/min/IP auth bucket | propagate as-is; caller renders its own message |
  *
@@ -79,8 +81,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
-      // Sent before the user ended their own session here: the page stays until they leave it.
-      if (error.status === 401 && !tokenStore.endedHere) {
+      // Sent before the user ended their own session here: the page stays until they leave it. One the page sent by itself
+      // (`SESSION_NEUTRAL`) neither renews the session nor ends it.
+      if (error.status === 401 && !tokenStore.endedHere && !req.context.get(SESSION_NEUTRAL)) {
         const problem = isApiProblemDetails(error.error) ? (error.error as ApiProblemDetails) : null;
         const detail = problem?.detail;
 

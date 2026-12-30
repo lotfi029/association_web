@@ -55,7 +55,6 @@ export const INVENTORY_SETTING_KEYS = {
   /** The warehouse every need starts with (a warehouse id or `(none)`). */
   DefaultWarehouseId: 'Inventory.DefaultWarehouseId',
   RequireDistributionProof: 'Inventory.RequireDistributionProof',
-  LowStockCheckIntervalMinutes: 'Inventory.LowStockCheckIntervalMinutes',
   LendingDefaultPeriodDays: 'Lending.DefaultPeriodDays',
   LendingDueSoonDays: 'Lending.DueSoonDays',
   LendingOpenFollowUpDays: 'Lending.OpenFollowUpDays',

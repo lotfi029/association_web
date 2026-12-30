@@ -11,7 +11,7 @@
 //   node e2e/cloud/kmenu.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_GROUPS, tabAllowed } from '../../src/app/core/nav/ia.ts';
-import { expectedNav, hubTabs, latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+import { expectedNav, hubTabs, latinWords, launch, log, login, Proof, tokenClaims, visit, todaysBell } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -161,6 +161,7 @@ async function windows(browser, device) {
   await s.context.close();
 }
 
+todaysBell(); // the counts read below are on that bell (association_docs#293)
 const browser = await launch();
 try {
   // Independent sessions, each in its own context.

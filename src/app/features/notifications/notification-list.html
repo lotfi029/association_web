@@ -1,0 +1,62 @@
+<ams-drawer title="الإشعارات" sizeKey="notifications" [open]="true" [tallOnPhone]="true" (closed)="closed.emit()" data-testid="notifications-window">
+  <div amsDrawerLead class="ntf__lead">
+    <ams-button variant="ghost" [disabled]="noneUnread()" [busy]="marking()" (click)="markAllRead()" data-testid="notifications-read-all">تحديد الكل كمقروء</ams-button>
+    @if (!empty() || filtered()) {
+      <ams-filter-chips label="تصفية الإشعارات" [chips]="filters()" (pressed)="filter($event)" data-testid="notification-filters" />
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <ams-loading />
+    }
+    @case ('failed') {
+      <ams-load-error message="تعذّر تحميل الإشعارات." (retried)="retry()" />
+    }
+    @default {
+      @for (day of days(); track day.day) {
+        <section class="ntf__day">
+          <h3 class="ntf__day-name" data-testid="notification-day">{{ day.label }}</h3>
+          <ul>
+            @for (n of day.rows; track n.row.id) {
+              <li class="ntf__row" [class.is-unread]="n.row.isUnread" [class.is-done]="n.row.isDone" [attr.data-notification]="n.row.id">
+                <span class="ntf__tile" aria-hidden="true"><ams-icon [name]="n.icon" [size]="20" /></span>
+                <span class="ntf__text">
+                  <ams-opener look="line" [wholeRow]="true" [aria-label]="n.says" testId="notification-open" (click)="picked.emit(n.row)">
+                    <span class="ntf__words">
+                      <span class="ntf__title">{{ n.row.titleAr }}</span>
+                      <span class="ntf__line">{{ n.row.lineAr }}</span>
+                    </span>
+                  </ams-opener>
+                </span>
+                @if (n.action; as action) {
+                  <span class="ntf__action">
+                    <ams-button size="sm" [aria-label]="action + ': ' + n.row.titleAr" (click)="picked.emit(n.row)">{{ action }}</ams-button>
+                  </span>
+                }
+                @if (n.row.isDone) {
+                  <ams-pill variant="success">تم</ams-pill>
+                }
+                <span class="ntf__time num" dir="ltr">{{ n.time }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      } @empty {
+        @if (filtered()) {
+          <ams-empty message="لا إشعارات هنا"><p class="ntf__hint">غيّر التصفية لترى غيرها.</p></ams-empty>
+        } @else {
+          <ams-empty message="لا إشعارات لك الآن"><p class="ntf__hint">ما يحتاج إليك سيظهر هنا.</p></ams-empty>
+        }
+      }
+      @if (hasMore()) {
+        <div class="ntf__more">
+          @if (more() === 'failed') {
+            <p role="alert">تعذّر تحميل المزيد.</p>
+          }
+          <ams-button [busy]="more() === 'busy'" (click)="showMore()" data-testid="notifications-more">عرض المزيد</ams-button>
+        </div>
+      }
+    }
+  }
+</ams-drawer>

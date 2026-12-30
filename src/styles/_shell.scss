@@ -111,6 +111,25 @@
   pointer-events: none;
 }
 
+// association_docs#293: the number of the unread on «الإشعارات».
+.tb__unread {
+  position: absolute;
+  top: 1px;
+  inset-inline-end: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--s1);
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-pill);
+  background: var(--danger-solid);
+  color: var(--on-dark);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
 .tb__bellwrap {
   position: relative;
 }

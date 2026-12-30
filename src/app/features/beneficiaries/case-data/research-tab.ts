@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { drawerParam } from '@core/router/drawer-param';
 import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { RESEARCHER_OPINIONS, type ResearchRequest } from '@data/beneficiaries/models/case-data.model';
 import { AmsButton } from '@ui/button/button';
@@ -128,6 +129,17 @@ export class FamilyResearchTab {
   protected readonly draft = signal<ResearchRequest>(EMPTY);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+
+  /** `?do=edit`, as a notification opens the research: its form opens once what is saved has come, and the address is cleaned. */
+  private readonly asked = drawerParam('do');
+
+  constructor() {
+    effect(() => {
+      if (this.asked.id() !== 'edit' || this.research.isLoading()) return;
+      this.asked.close();
+      if (this.research.hasValue() && this.canEdit()) untracked(() => this.startEdit());
+    });
+  }
 
   protected aidText(kind: boolean, cash: boolean): string {
     return kind && cash ? 'عينية ونقدية' : kind ? 'عينية' : cash ? 'نقدية' : '—';

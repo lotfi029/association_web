@@ -34,6 +34,7 @@ export const ROLES = {
   Accountant: 'kproof.accountant@local',
   KitchenAccountant: 'kproof.kitchenaccountant@local',
   FinanceManager: 'kproof.financemanager@local',
+  BeneficiaryOfficer: 'kproof.beneficiaryofficer@local',
   // R2W0 (Finance rev. 2): the API's `scripts/kproof/users.json` LoansOfficer (Loans.View/Manage/Collect).
   LoansOfficer: 'kproof.loansofficer@local',
   // PTY P6: the dedicated sponsorship-only reader (no role, one grant Beneficiaries.Sponsorships.View) - created by

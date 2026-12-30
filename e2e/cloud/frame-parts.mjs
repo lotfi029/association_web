@@ -2,11 +2,13 @@
 // made-up answers: no server and no data. What a page looks like as it stands is measured by `rules.mjs`; here is what takes a press or
 // two pages to see: the rows that fit, more rows, the folded side list, «عرض الكل», the same room while loading, a table that turns
 // into cards, and paper.
-//   npm run build && node e2e/cloud/frame-parts.mjs [folder of the build]      (ONLY=<words> runs the checks whose name has them)
+//   npm run build && node e2e/cloud/frame-parts.mjs [folder of the build]      (ONLY=<words> runs the checks whose name has them;
+//   python3 with pypdf reads the PDF)
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as catalog from '../../src/app/core/permissions/permissions.ts';
 import { sideBySide } from './fitlib.mjs';
+import { pagesOf, times } from './pdf-text.mjs';
 import { context, launch, newPage, open, resize, settle, thrown } from './rules/browser.mjs';
 import { DESIGN_SYSTEM, menuPages, OTHER_PAGES } from './rules/pages.mjs';
 import { SIZES, sizeName } from './rules/run.mjs';
@@ -196,9 +198,30 @@ const atPrint = (id, size, sheet) => (where) =>
     if (id.startsWith('report') && !seen.figures) say('the figures of the report are not on the paper');
   });
 
+/** A table longer than its page says its column titles again on the next one: those that sort it, which are buttons, and the plain ones. */
+const titlesOnEveryPage = (id) => (where) =>
+  on(id, LAPTOP, where, async (page, say) => {
+    await page.getByRole('button', { name: 'طباعة' }).click();
+    await page.waitForFunction(() => window.printed, null, { timeout: 30000 });
+    await page.emulateMedia({ media: 'print' });
+    await settle(page);
+    const titles = await page.evaluate(() => [...document.querySelectorAll('.ams-print thead th')].map((th) => (th.querySelector('.ams-sort')?.firstChild ?? th).textContent.trim()));
+    const sheets = await pagesOf(await page.pdf({ format: 'A4', preferCSSPageSize: true }));
+    if (sheets.length < 2) say('is on one page, so no title is said again');
+    if (!titles.length || titles.some((t) => !t)) say(`its titles are «${titles.join('», «')}»`);
+    // Word by word, since a title of two words may take two lines, and as many times as the titles have it: one title does not stand for another.
+    const rows = sheets.map((text, i) => ({ text, page: i + 1 })).filter(({ text }) => /REC-\d/.test(text));
+    for (const word of new Set(titles.flatMap((t) => t.split(/\s+/)))) {
+      const without = rows.filter(({ text }) => times(text, word) < times(titles.join(' '), word));
+      if (without.length) say(`«${word}» of the titles is not on ${without.length} of ${rows.length} pages, the first of them page ${without[0].page}`);
+    }
+  });
+
 const LISTS = ['ksupply.store', 'kmeals.waste'];
 const checks = [
   ['a report on paper', paper],
+  ['the titles of a report on every page of paper', titlesOnEveryPage('report')],
+  ['the titles of the stock ledger on every page of paper', titlesOnEveryPage('report-movements')],
   ['a finance report as it is printed', atPrint('report-finance', LAPTOP, '.ams-print')],
   ['a finance report as a phone prints it', atPrint('report-finance', SIZES.at(-1), '.ams-print')],
   ['a kitchen order as a phone prints it', atPrint('kitchen-order', SIZES.at(-1), '.ams-print')],

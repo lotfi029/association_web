@@ -2,14 +2,16 @@
 //   1. A transfer on its way: «استلام» opens it at its receipt, over its own window; confirming it there is «تم».
 //   2. An order whose goods are due today, told in the morning: «استلام» opens the receipt filled with what is left of the order.
 //   3. A request to retire: «تكهين» opens it at that form.
+//   4. A person who holds a loan is recorded as dead: told by the family's name only, with no button; the row opens the loan.
 //   None of them writes anything until its form is sent, and the address does not ask for the form again.
 // The morning comes when the day the orders were told on is moved back in the stack's database (as ntf-morning.mjs of the API does).
-// Data: two KPROOF-NTI warehouses, a unit, a group and a supplier (reused), and one new item each run (never deleted, BR-007).
+// Data: two KPROOF-NTI warehouses, two units, a group and a supplier (reused), and two new items and a family each run (never deleted, BR-007).
 //   node e2e/cloud/ntf-inventory.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { API_DIR, must, tokenFor } from './api.mjs';
+import { createFamily, familyHead, freshNationalId } from './famlib.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visibleGuids, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -60,7 +62,26 @@ async function seed() {
   item.id = (await must('Admin', 'POST', '/api/inventory/items', { code: null, nameAr: item.nameAr, itemGroupId: group, stockUomId: unit, isTemplate: false, attributeIds: null, description: null })).id;
   const receipt = await document('purchase-receipts', { targetWarehouseId: main.id, receiptKind: 'Purchase', supplierId: vendor.id }, [[item.id, { qty: 50, rate: 1 }]]);
   await must('Admin', 'POST', `/api/inventory/purchase-receipts/${receipt}/submit`, {});
-  return { main, branch, vendor, item };
+  return { main, branch, vendor, item, group };
+}
+
+/** A device that is with a person of a new family, and then that person is recorded as dead. */
+async function departed(d) {
+  const admin = (method, path, body) => must('Admin', method, path, body);
+  const nameAr = `KPROOF-NTI أسرة ${run}`;
+  const socialStatusId = await same('/api/social-statuses', { nameAr: 'KPROOF-NTI حالة' });
+  const caseType = await same('/api/case-types', { nameAr: 'KPROOF-NTI نوع' });
+  const { id: family } = await createFamily(admin, { fullNameAr: nameAr, socialStatusId, caseTypeIds: [caseType], head: familyHead(nameAr) });
+  const { id: person } = await admin('POST', `/api/families/${family}/beneficiaries`, { fullNameAr: `KPROOF-NTI ابن ${run}`, relation: 'Son', gender: 'Male', nationalId: freshNationalId() });
+  const unit = await same('/api/inventory/uoms', { nameAr: 'KPROOF-NTI جهاز', symbol: null, allowsFractions: false });
+  const { id: bed } = await admin('POST', '/api/inventory/items', { code: null, nameAr: `KPROOF-NTI سرير ${run}`, itemGroupId: d.group, stockUomId: unit, isTemplate: false, attributeIds: null, description: null });
+  await admin('PUT', `/api/inventory/items/${bed}/lendable`, { isLendable: true, defaultLoanDays: 30 });
+  const { id } = await admin('POST', '/api/inventory/lendings/opening', {
+    familyId: family, beneficiaryId: person, warehouseId: d.main.id, productId: bed, supplierId: null, count: 1, serialNumbers: null, condition: 'Good', unitValue: null,
+    purpose: 'KPROOF-NTI', periodType: 'Open', lentOn: today, expectedReturnDate: null, receiverName: 'KPROOF-NTI', receiverNationalId: null, receiverPhone: null, notes: null,
+  });
+  await admin('POST', `/api/families/${family}/beneficiaries/${person}/status`, { status: 'Deceased', date: null, reason: 'KPROOF-NTI', reasonKind: 'Death' });
+  return { id, nameAr };
 }
 
 /** The morning of the orders comes again in the stack. */
@@ -86,6 +107,7 @@ async function make(d) {
   const { id: order } = await must('Admin', 'POST', '/api/inventory/purchase-orders', { warehouseId: d.main.id, supplierId: d.vendor.id, notes: 'KPROOF-NTI', requestedDeliveryDate: today });
   await must('Admin', 'POST', `/api/inventory/purchase-orders/${order}/lines`, { productId: d.item.id, quantity: 7, notes: null });
   await must('Admin', 'PUT', `/api/inventory/purchase-orders/${order}/send`);
+  const loan = await departed(d);
   await morning();
 
   const told = (kind) => readUntil(async () => (await mine()).find((n) => n.kind === kind && !had.has(n.id)), Boolean, 40000);
@@ -93,6 +115,7 @@ async function make(d) {
     transfer: { id: transfer, told: (await told(12)).id, title: 'تحويل في الطريق بانتظار الاستلام', line: `من ${d.main.nameAr} إلى ${d.branch.nameAr}` },
     order: { id: order, told: (await told(15)).id, title: 'موعد توريد أمر شراء اليوم', line: d.vendor.nameAr },
     request: { id: request, told: (await told(17)).id, title: 'طلب تكهين بانتظار التنفيذ', line: number },
+    loan: { id: loan.id, told: (await told(18)).id, title: 'وفاة فرد لديه عهدة', line: loan.nameAr },
   };
 }
 
@@ -124,12 +147,32 @@ async function press(s, { told, title, line }, button, name, opened) {
   proof.check(`${name}: no id on screen`, guids.length === 0, guids.join(' '));
   await shot(s, name);
 }
+/** A row with no button: it opens its record itself, which only marks it as read. */
+async function openRow(s, { told, title, line }, name, opened) {
+  const { page, net } = s;
+  await visit(page, '/home');
+  await page.locator('[data-testid="bell"] button').click();
+  const row = listWindow(page).locator(`[data-notification="${told}"]`);
+  await row.waitFor({ timeout: 20000 });
+  const text = spaces(await row.innerText());
+  proof.check(`${name}: its text and the family, and nothing else but the time`, text.startsWith(`${title} ${line}`) && /^\d\d:\d\d$/.test(text.slice(`${title} ${line}`.length).trim()), text);
+  proof.check(`${name}: no button beside it`, (await row.locator('ams-button').count()) === 0);
+  const sent = net.length;
+  await row.locator('[data-testid="notification-open"]').click();
+  await proof.until(`${name}: its row opens the record`, opened, () => page.url());
+  await settled(page);
+  const wrote = net.slice(sent).filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`);
+  proof.check(`${name}: only the mark is written`, wrote.join() === `PUT /api/notifications/${told}/read`, wrote.join());
+  const guids = await visibleGuids(page);
+  proof.check(`${name}: no id on screen`, guids.length === 0, guids.join(' '));
+  await shot(s, name);
+}
 const isDone = (id) => readUntil(async () => list(await must(ROLE, 'GET', '/api/notifications?pageSize=50')).find((n) => n.id === id)?.isDone, Boolean, 40000);
 
 const browser = await launch();
 try {
   const d = await seed();
-  const { transfer, order, request } = await make(d);
+  const { transfer, order, request, loan } = await make(d);
   const s = await login(browser, ROLE);
   const { page } = s;
 
@@ -145,6 +188,8 @@ try {
   await press(s, request, 'تكهين', 'request', async () => (await form.count()) === 1 && page.url().includes(`open=${request.id}`) && !page.url().includes('do='));
   await form.getByRole('button', { name: 'رجوع' }).click();
   await proof.until('request: closing the form leaves the request', async () => (await form.count()) === 0 && (await page.getByRole('dialog', { name: d.item.nameAr }).count()) === 1, () => page.url());
+
+  await openRow(s, loan, 'loan', async () => page.url().includes(`open=${loan.id}`) && (await page.getByRole('dialog', { name: loan.line }).count()) === 1);
 
   const failed = failedCalls(s.net);
   proof.check('no failed call', failed.length === 0, JSON.stringify(failed));

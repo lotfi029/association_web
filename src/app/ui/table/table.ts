@@ -44,7 +44,7 @@ export interface TableColumn {
   /** The column names its row (who, which order): a screen reader says it with each of the row's cells. */
   readonly rowHeader?: boolean;
   /** With less room than the table needs on a desktop its columns go one by one, and it stays a table (`dropsColumns`): the lowest number first, then those
-   * with a `hideAt`, then the others from the last one. What names the row, its state and its buttons never go. */
+   * with a `hideAt`, then the others from the last one; one that still fits when a wide one has gone stays. What names the row, its state and its buttons never go. */
   readonly drops?: number;
   /** This column's width in px, so that several tables under each other line up; the columns without one share the rest. */
   readonly width?: number;
@@ -276,6 +276,14 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
       this.effectiveColumns();
       this.yields.set(false);
     });
+    // And they may need less room: all the columns are tried again, before anything is drawn. (Apart from the one above, which every left-out column runs.)
+    effect(() => {
+      this.rows();
+      untracked(() => {
+        if (this.dropped().size) this.dropped.set(new Set());
+        this.close.set(false);
+      });
+    });
     afterRenderEffect(() => {
       this.rows();
       this.effectiveColumns();
@@ -320,10 +328,10 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
     if (window.innerWidth >= DESKTOP && room >= TABLE_ROOM) {
       // Of a few columns each says much: they stand closer first.
       const may = this.dropsColumns() && this.visibleKeys() === null && (this.close() || this.columns().length > FEW);
-      const next = may ? this.leastImportant() : undefined;
-      if (next || !this.close()) {
+      const out = may ? this.leavesOut(table, room) : [];
+      if (out.length || !this.close()) {
         this.droppedIn = room;
-        if (next) this.dropped.update((d) => new Set(d).add(next.key));
+        if (out.length) this.dropped.update((d) => new Set([...d, ...out]));
         else this.close.set(true);
         return;
       }
@@ -334,12 +342,30 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
     this.needs.set(table.offsetWidth);
   }
 
-  private leastImportant(): TableColumn | undefined {
+  /** The columns to leave out of a table that is wider than its room: the least important first, until it fits. A wide one that went last may leave
+   * room for some that went before it: those stay, the most important first. Each column of a table that is too wide is as narrow as it can be, so what
+   * its title measures is what it takes. */
+  private leavesOut(table: HTMLElement, room: number): readonly string[] {
     const rank = (c: TableColumn, i: number): number => c.drops ?? (c.hideAt ? { phone: 100, drawer: 200, tablet: 100 }[c.hideAt] : 1000) - i;
-    return this.effectiveColumns()
-      .map((c, i) => ({ c, rank: rank(c, i) }))
+    const titles = table.querySelectorAll<HTMLElement>('thead th:not(.ams-table-tick)');
+    const may = this.effectiveColumns()
+      .map((c, i) => ({ c, rank: rank(c, i), width: titles[i]?.offsetWidth ?? 0 }))
       .filter(({ c }) => !c.rowHeader && (!c.stackRole || c.stackRole === 'wide'))
-      .sort((a, b) => a.rank - b.rank)[0]?.c;
+      .sort((a, b) => a.rank - b.rank);
+    let over = table.offsetWidth - room;
+    const out: typeof may = [];
+    for (const one of may) {
+      if (over <= 1) break;
+      out.push(one);
+      over -= one.width;
+    }
+    const stays = new Set<string>();
+    for (const { c, width } of [...out].reverse()) {
+      if (over + width > 0) continue;
+      stays.add(c.key);
+      over += width;
+    }
+    return out.map(({ c }) => c.key).filter((key) => !stays.has(key));
   }
 
   /** The column that names the rows of a list keeps room for a few words. */

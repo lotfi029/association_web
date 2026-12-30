@@ -35,16 +35,17 @@ import { collectionNextStep, type NextStep } from '../../shared/next-step';
 import { viewCounts } from '../../shared/view-counts';
 import { viewsKey } from '../../shared/views-key';
 
+/** «المطابقة» is the widest column and says what differs and what to review, so with too little room it is the last to go. */
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'رقم المستند' },
-  { key: 'date', label: 'التاريخ' },
+  { key: 'number', label: 'رقم المستند', drops: 6 },
+  { key: 'date', label: 'التاريخ', drops: 5 },
   { key: 'borrower', label: 'المستفيد', stackRole: 'main' },
   { key: 'loan', label: 'رقم القرض', drops: 3 },
   { key: 'village', label: 'القرية', drops: 1 },
-  { key: 'installmentNo', label: 'القسط', numeric: true },
-  { key: 'amount', label: 'المبلغ', numeric: true },
+  { key: 'installmentNo', label: 'القسط', numeric: true, drops: 4 },
+  { key: 'amount', label: 'المبلغ', numeric: true, drops: 7 },
   { key: 'scheduled', label: 'قيمة القسط', numeric: true, drops: 2 },
-  { key: 'check', label: 'المطابقة' },
+  { key: 'check', label: 'المطابقة', drops: 8 },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
   { key: 'next', label: 'الخطوة التالية', stackRole: 'action' },
 ];

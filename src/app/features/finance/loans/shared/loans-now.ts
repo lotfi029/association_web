@@ -1,8 +1,8 @@
 import type { LoanListItem } from '@data/finance/models/loan.model';
 import { addDays, countAr, formatDateOnly, inclusiveDayCount } from '@util/date';
 
-/** Choice 14 (the owner): «المطلوب الآن» is what is late or due within these days. */
-export const DUE_WITHIN_DAYS = 7;
+/** «قريبًا» of an API released before it said so itself (`LoanFigures.dueSoon`). */
+const DUE_WITHIN_DAYS = 7;
 
 /** The loans whose money is not out yet: not paid out, waiting for «تفعيل القرض», or a payout left unposted. */
 export const WAITING_STATUSES: readonly string[] = ['Draft', 'AwaitingApproval', 'PayoutPending'];
@@ -19,13 +19,14 @@ export interface NowRow<T extends NowLoan> {
 
 const ORDER: Readonly<Record<NowGroup, number>> = { late: 0, soon: 1, wait: 2 };
 
-/** Why a loan is on «المطلوب الآن», or null when it is not. Late is the API's count (it knows the grace days). */
+/** Why a loan is on «المطلوب الآن», or null when it is not. Late and near are the API's (it knows the grace days
+ * and the days of the notification of installments, which holds the same ones). */
 export function nowGroup(loan: NowLoan, today: string): NowGroup | null {
   if (WAITING_STATUSES.includes(loan.status)) return 'wait';
   if (loan.status !== 'Active') return null;
   if (loan.figures.late > 0) return 'late';
   const due = loan.figures.firstUnpaid;
-  return due !== null && due <= addDays(today, DUE_WITHIN_DAYS) ? 'soon' : null;
+  return (loan.figures.dueSoon ?? (due !== null && due <= addDays(today, DUE_WITHIN_DAYS))) ? 'soon' : null;
 }
 
 /** The rows of «المطلوب الآن»: the most late first (the oldest unpaid installment), then what is due, then what waits. */

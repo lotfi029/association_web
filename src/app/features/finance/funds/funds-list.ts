@@ -94,7 +94,14 @@ export class FundsListPage {
 
   /** «تحويل بين الصناديق». Two funds are needed. */
   protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions) && this.all().filter((f) => f.isActive).length > 1);
+  /** `?feed=<fund>`: the transfer into that fund (the notification of a fund below zero opens it). */
+  private readonly feed = drawerParam('feed');
+  protected readonly feeds = computed(() => (mayMoveBetweenFunds(this.permissions) ? this.feed.id() : null));
   protected readonly transferring = signal(false);
+  protected closeTransfer(): void {
+    this.transferring.set(false);
+    if (this.feed.id()) this.feed.close();
+  }
 
   /** «داخل …» and «خارج …», each on its line. */
   protected readonly waits = (row: FundSummary): readonly string[] => waitingText(row)?.split(' / ') ?? [];

@@ -26,6 +26,7 @@ import { SpnLookupPicker } from '../spn-lookup-picker';
 import { queryValue } from '../spn-open-param';
 import { SpnSearches } from '../spn-searches';
 import { financeStateVariant, httpError, options, paymentStatusVariant, spnLabel } from '../spn-shared';
+import { confirmedText } from './payment-confirmed';
 import { SpnPaymentForm } from './spn-payment-form';
 
 /** SPN «الدفعات» (`/api/spn/payments`): money members paid in, recorded, then confirmed in one action (NOAPP). */
@@ -195,21 +196,11 @@ export class SpnPaymentsTab {
   /** PTY P6: the payment being confirmed in the confirm window (the account to post at once). */
   protected readonly confirming = signal<SpnPaymentItem | null>(null);
 
-  /** PTY close-out B: after a confirm, re-read that payment and say whether its income was posted or waits in Finance
-   * (an inactive sponsor's payment is kept as a Draft even with an account). */
   protected async onConfirmed(): Promise<void> {
     const row = this.confirming();
     this.confirming.set(null);
     this.list.reload();
-    if (!row) return;
-    let state: string | null | undefined;
-    try {
-      const page = await firstValueFrom(this.api.payments({ sponsorshipId: row.sponsorshipId, page: 0, pageSize: 500 }));
-      state = page.items.find((p) => p.id === row.id)?.financeState;
-    } catch {
-      state = null;
-    }
-    this.toast.show(state === 'Posted' ? 'أُكّدت الدفعة ورُحّلت.' : 'أُكّدت الدفعة — بانتظار الترحيل في المالية.', 'success');
+    if (row) this.toast.show(await confirmedText(this.api, row), 'success');
   }
 
   protected run(call: Observable<unknown>, done: string): void {

@@ -104,18 +104,20 @@ export interface AccountStepRow {
   readonly type: string;
   readonly isActive: boolean;
   readonly lastReconciledOn?: string | null;
+  readonly checkAfterDays?: number;
 }
 
-/** A cash box is counted every week; a bank account is checked every month. */
+/** A cash box is counted every week; a bank account is checked after the days of the finance setting (`checkAfterDays`; these, when an API
+ * released before it does not say). */
 const COUNT_DAYS = 7;
 const BANK_CHECK_DAYS = 30;
 
 /** «تحتاج جردًا أو مطابقة»: never checked; a cash box last counted 7 days ago or more; a bank account last checked more
- * than 30 days ago. `today` is a Cairo date (`YYYY-MM-DD`). */
+ * than the days of the setting ago. `today` is a Cairo date (`YYYY-MM-DD`). */
 export function needsReconciliation(row: AccountStepRow, today: string): boolean {
   if (!row.isActive) return false;
   if (!row.lastReconciledOn) return true;
-  return row.type === 'Cash' ? row.lastReconciledOn <= addDays(today, -COUNT_DAYS) : row.lastReconciledOn < addDays(today, -BANK_CHECK_DAYS);
+  return row.type === 'Cash' ? row.lastReconciledOn <= addDays(today, -COUNT_DAYS) : row.lastReconciledOn < addDays(today, -(row.checkAfterDays ?? BANK_CHECK_DAYS));
 }
 
 /** An account the finance home asks to check (the dashboard's `StaleAccount`). */
@@ -127,7 +129,7 @@ export interface AccountToCheck {
   readonly lastReconciled: string | null;
 }
 
-/** What the finance home lists. The dashboard waits 30 days for every account, so the cash boxes come from the accounts
+/** What the finance home lists. The dashboard waits the days of the setting for every account, so the cash boxes come from the accounts
  * list, by the rule above; without it (no `Finance.Accounts.View`, or not read yet) the dashboard's own rows stay. */
 export function accountsToCheck(
   dashboard: readonly AccountToCheck[],

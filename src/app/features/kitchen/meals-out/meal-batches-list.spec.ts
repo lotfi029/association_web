@@ -45,13 +45,18 @@ describe('MealBatchesList: «الوجبات الجاهزة»', () => {
 
   it('opens on what can be handed out, the batch that expires soonest first', async () => {
     await open(COOK);
-    expect(page.all('.ams-list__pick').map(words)).toEqual(['متاحة 2', 'تنتهي خلال 24 ساعة 1', 'الكل 4']);
+    expect(page.all('.ams-list__pick').map(words)).toEqual(['متاحة 2', 'تنتهي قريبًا 1', 'الكل 4']);
     expect(names()).toEqual(['عدس بالخضار', 'أرز بالدجاج']);
-    await page.press('تنتهي خلال 24 ساعة 1');
+    await page.press('تنتهي قريبًا 1');
     expect(names()).toEqual(['عدس بالخضار']);
   });
 
-  it('an address may open it on what expires within 24 hours', async () => {
+  it('what is near its end is the API\'s to say, by the hours of the kitchen\'s setting', async () => {
+    await open(COOK, [{ ...LATER, isNearExpiry: true }, { ...SOON, isNearExpiry: false }], '?list=soon');
+    expect(names()).toEqual(['أرز بالدجاج']);
+  });
+
+  it('an address may open it on what expires soon', async () => {
     await open(COOK, undefined, '?tab=batches&list=soon');
     expect(page.byId('ready-soon')!.getAttribute('aria-pressed')).toBe('true');
     expect(names()).toEqual(['عدس بالخضار']);

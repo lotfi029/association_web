@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -65,13 +65,13 @@ const COLUMNS: readonly TableColumn[] = [
 const VIEWS: readonly SavedView[] = [
   { id: 'all', label: 'الكل', query: '' },
   { id: 'late', label: 'متأخر', query: 'show=late' },
-  { id: 'soon', label: 'خلال 7 أيام', query: 'show=soon' },
+  { id: 'soon', label: 'مستحق قريبًا', query: 'show=soon' },
   { id: 'wait', label: 'ينتظر الصرف أو التفعيل', query: 'show=wait' },
 ];
 
 /**
- * «المطلوب الآن» (the loans page's first list, tab `dashboard`): the officer's day. What is late or due within 7 days
- * (choice 14), the most late first, then the loans that wait for their payout or for «تفعيل القرض».
+ * «المطلوب الآن» (the loans page's first list, tab `dashboard`): the officer's day. What is late or due soon (the
+ * days of the notification of installments), the most late first, then the loans that wait for their payout or for «تفعيل القرض».
  *
  * - `GET /api/finance/loans?lifecycle=` (`Finance.Loans.View`), every page of the active and the waiting loans: an
  *   installment due next week may fall in the next month, which `/loans/dashboard` leaves out. The rules are in
@@ -102,6 +102,8 @@ export class LoansNowPage {
   protected readonly store = inject(LoanSetupStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly drawer = drawerParam();
+  /** `?collect=<loan>`: its collection window over this list (the notification of an installment opens it). */
+  private readonly collecting = drawerParam('collect');
   protected readonly money = money;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly telHref = telHref;
@@ -229,7 +231,14 @@ export class LoansNowPage {
     if (step.action === 'collect') this.collect.set({ loanId: loan.id });
     else this.drawer.open(loan.id);
   }
-  protected readonly collect = signal<CollectRequest | null>(null);
+  protected readonly collect = linkedSignal<CollectRequest | null>(() => {
+    const loanId = this.collecting.id();
+    return loanId && this.canCollect() ? { loanId } : null;
+  });
+  protected closeCollect(): void {
+    this.collect.set(null);
+    if (this.collecting.id()) this.collecting.close();
+  }
   /** The head's «تحصيل قسط»: the collection form with the borrower picker. */
   protected collectAny(): void {
     if (this.canCollect() && this.readiness.state() === 'ok') this.collect.set({ loanId: null });
@@ -242,7 +251,7 @@ export class LoansNowPage {
   protected onCollected(loanId: string): void {
     this.collect.set(null);
     this.refresh();
-    this.drawer.open(loanId);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { collect: null, open: loanId }, queryParamsHandling: 'merge', replaceUrl: true });
   }
   protected refresh(): void {
     this.readiness.refresh();

@@ -27,7 +27,7 @@ import { MealBatchWindow } from './meal-batch-window';
 type ListKey = 'ready' | 'soon' | 'all';
 const LISTS: readonly { readonly key: ListKey; readonly label: string; readonly empty: string; readonly holds: (b: MealBatchSummary) => boolean }[] = [
   { key: 'ready', label: 'متاحة', empty: 'لا توجد وجبات جاهزة للصرف.', holds: canBeHandedOut },
-  { key: 'soon', label: 'تنتهي خلال 24 ساعة', empty: 'لا تنتهي أي دفعة خلال 24 ساعة.', holds: (b) => canBeHandedOut(b) && b.hoursLeft <= 24 },
+  { key: 'soon', label: 'تنتهي قريبًا', empty: 'لا توجد دفعة قرب انتهاء صلاحيتها.', holds: (b) => canBeHandedOut(b) && (b.isNearExpiry ?? b.hoursLeft <= 24) },
   { key: 'all', label: 'الكل', empty: 'لا توجد دفعات وجبات بعد.', holds: () => true },
 ];
 

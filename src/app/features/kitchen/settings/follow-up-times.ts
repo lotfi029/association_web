@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeDone, noAnswer } from '@core/errors/lost-answer';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { ProductionSettings } from '@data/kitchen/models/kv2.model';
 import { AmsField } from '@ui/field/field';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 import { draftOver } from '@util/draft-over';
+import { ToastBus } from '@util/toast-bus';
 
 /** The numbers of the kitchen's settings, with the bounds the API keeps (`UpdateProductionSettingsValidator`). */
 const FIELDS = [
@@ -56,6 +58,8 @@ type Times = Record<FieldKey, number | null>;
 export class FollowUpTimes {
   private readonly api = inject(KitchenProductionApiService);
   private readonly errors = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly destroyed = inject(DestroyRef);
 
   readonly settings = input.required<ProductionSettings>();
   readonly canEdit = input.required<boolean>();
@@ -87,12 +91,29 @@ export class FollowUpTimes {
     this.saving.set(true);
     try {
       const now = await firstValueFrom(this.api.updateSettings({ defaultWarehouseId: null, ...form }));
-      this.saved.emit(now);
+      this.show(now);
       this.edit.clear();
     } catch (e) {
-      this.refusal.set(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'حدث خطأ.');
+      if (noAnswer(e)) await this.lost(form);
+      else this.say(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'حدث خطأ.');
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** The numbers are read again: they are saved when they are the ones that were sent. */
+  private async lost(sent: Times): Promise<void> {
+    const now = await firstValueFrom(this.api.settings()).catch(() => null);
+    if (now) this.show(now);
+    if (now && FIELDS.every((f) => now[f.key] === sent[f.key])) return this.edit.clear();
+    this.say(mayBeDone('حفظ المواعيد تم'));
+  }
+  private show(now: ProductionSettings): void {
+    if (!this.destroyed.destroyed) this.saved.emit(now);
+  }
+  /** In the card, or in a toast once the page was left. */
+  private say(text: string): void {
+    if (this.destroyed.destroyed) this.toast.show(text, 'danger');
+    else this.refusal.set(text);
   }
 }

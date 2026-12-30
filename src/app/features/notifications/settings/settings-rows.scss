@@ -1,0 +1,35 @@
+.ns__note { margin: 0 0 var(--s2); color: var(--text-2); font-size: var(--fs-sm); }
+
+.ns__group + .ns__group { margin-top: var(--s5); }
+
+.ns__module {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  padding: var(--s2) 0;
+  color: var(--heading);
+  font-size: var(--fs-body);
+  font-weight: 700;
+
+  ams-icon { color: var(--accent-fg); }
+}
+
+ul { margin: 0; padding: 0; list-style: none; }
+
+.ns__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--s8);
+  padding: var(--s1) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ns__words { flex: 1; min-width: 0; }
+.ns__name { display: block; color: var(--heading); font-size: var(--fs-body); }
+.ns__when { display: block; color: var(--text-2); font-size: var(--fs-sm); }
+.ns__error { display: block; color: var(--danger); font-size: var(--fs-sm); }
+
+// Its error stands under the name, where there is room for it.
+.ns__number { flex: none; width: 72px; }

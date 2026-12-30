@@ -110,6 +110,9 @@ export const OTHER_PAGES = [
   { id: 'notifications', path: '/home', press: '[data-testid="bell"] button' },
   { id: 'notifications-filtered', path: '/home', states: ['normal'], press: ['[data-testid="bell"] button', '[data-chip="waiting"]', '[data-chip="kitchen"]'] },
   { id: 'notification', path: '/home', states: ['normal', 'much'], press: ['[data-testid="bell"] button', '[data-testid="notification-open"]'] },
+  // «إعدادات الإشعارات» over the list (association_docs#296): what reaches the person, and the days for everyone.
+  { id: 'notification-settings', path: '/home', press: ['[data-testid="bell"] button', '[data-testid="notifications-settings"] button'] },
+  { id: 'notification-days', path: '/home', press: ['[data-testid="bell"] button', '[data-testid="notifications-settings"] button', '[data-testid="notification-settings-window"] [data-inner-tab-id="days"]'] },
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

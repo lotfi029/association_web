@@ -260,7 +260,7 @@
     }
   }
   @if (detail.value(); as d) {
-    <div amsDrawerFoot class="po-foot no-print">
+    <div amsDrawerFoot class="po-foot no-print" [class.po-foot--page]="onPage">
       @if (error(); as msg) {
         <p class="inline-error" role="alert">{{ msg }}</p>
       }

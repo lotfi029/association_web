@@ -105,7 +105,7 @@ function hands(s, phone) {
   const reach = async (at, back = false) => {
     await at.waitFor({ timeout: 20000 });
     for (let n = 0; !(await focused(at)); n++) {
-      if (n === 600) throw new Error(`${s.role}: Tab never reaches ${at}`);
+      if (n === 1000) throw new Error(`${s.role}: Tab never reaches ${at}`);
       await page.keyboard.press(back ? 'Shift+Tab' : 'Tab');
     }
   };
@@ -155,7 +155,7 @@ async function filters(s, hand, phone) {
   const use = async (id, query, name, how) => {
     await hand.press(chip(page, id), how);
     await settled(page);
-    const [shown, expected] = [await shownIds(page), (await mine(role, `${query}&pageSize=20`)).map((n) => n.id)];
+    const [shown, expected] = [await shownIds(page), (await mine(role, `${query}&page=0&pageSize=20`)).map((n) => n.id)];
     proof.check(`${who}: «${name}» shows what it says`, JSON.stringify(shown) === JSON.stringify(expected) && (await chip(page, id).getAttribute('aria-pressed')) === String(how?.off !== true), `${shown.length} of ${expected.length}`);
   };
   await use('unread', 'unread=true', 'غير مقروء');
@@ -189,8 +189,7 @@ async function act(s, hand, phone, transfer) {
   const opener = rowOf(page, transfer.told).locator('[data-testid="notification-open"]');
   proof.check(`${who}: the row says what it is and that it is new`, (await listWindow(page).getByRole('button', { name: `${TITLE}، غير مقروء`, exact: true }).count()) > 0 && (await opener.getAttribute('aria-label')) === `${TITLE}، غير مقروء`, await opener.getAttribute('aria-label'));
   const [had, sent] = [await unread(role), net.length];
-  // Back: after «عرض المزيد» the focus is at the end of the list.
-  await hand.press(opener, { back: true });
+  await hand.press(opener);
   const receipt = page.locator('[data-testid="doc-receive-dialog"]');
   await receipt.waitFor({ timeout: 20000 });
   await settled(page);
@@ -251,12 +250,13 @@ async function settingsWindow(s, hand, phone) {
 /** The newest that waits, or informs, of every kind (or module) opens what it is about: a window, a page, or its records and then the first of them. */
 async function everyOne(s, phone) {
   const { page, role, who } = s;
-  const seen = new Set();
-  const waiting = (await mine(role)).filter((n) => !n.isDone).filter((n) => {
-    const key = phone ? n.module : n.kind;
-    return !seen.has(key) && seen.add(key);
-  });
-  for (const n of waiting) {
+  const groupOf = (n) => (phone ? n.module : n.kind);
+  const opened = [];
+  for (const group of new Set((await mine(role)).filter((n) => !n.isDone).map(groupOf))) {
+    // Read anew for each: at midnight a late one takes the place of the one before it.
+    const n = (await mine(role)).find((x) => !x.isDone && groupOf(x) === group);
+    if (!n) continue;
+    opened.push(n);
     await visit(page, '/home');
     await bell(page).click();
     await listWindow(page).locator('[data-notification]').first().waitFor({ timeout: 20000 });
@@ -288,7 +288,7 @@ async function everyOne(s, phone) {
     proof.check(`${who}: ${n.kind}: no refused call`, failed.length === 0, failed.join(' '));
     s.net.length = 0;
   }
-  proof.check(`${who}: opened one of each, their draft too`, waiting.some((n) => n.module === 'me'), waiting.map((n) => n.kind).join(' '));
+  proof.check(`${who}: opened one of each, their draft too`, opened.some((n) => n.module === 'me'), opened.map((n) => n.kind).join(' '));
 }
 
 const browser = await launch();

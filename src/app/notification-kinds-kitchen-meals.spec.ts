@@ -147,6 +147,27 @@ describe('the notifications of the kitchen\'s meals and purchases', () => {
   });
 
   it.each([
+    ['another order of it is on its way', 'InProgress'],
+    ['another order of it is a draft', 'Draft'],
+  ])('a line that still lacks materials opens at its purchase also while %s', async (_, status) => {
+    start(28, ['l1']);
+    world.orders = [{ id: 'po1', number: 'PO_1', status }];
+    await pick();
+    await until(() => expect(document.querySelector('app-kitchen-purchase-rows')).not.toBeNull());
+    await until(() => expect(words(document.querySelector('[data-testid="line-main"]'))).toBe('شراء المواد'));
+    expect(writes(world)).toEqual([]);
+  });
+
+  it('a line with nothing left to buy opens at the order that is on its way', async () => {
+    start(28, ['l1']);
+    world.toBuy = 0;
+    world.orders = [{ id: 'po1', number: 'PO_1', status: 'InProgress' }];
+    await pick();
+    await until(() => expect(words(document.querySelector('[data-testid="line-main"]'))).toBe('استلام'));
+    expect(document.querySelector('app-kitchen-purchase-rows')).toBeNull();
+  });
+
+  it.each([
     [19, 'b1', '/api/kitchen/meal-batches/b1'],
     [20, 'b1', '/api/kitchen/meal-batches/b1'],
     [27, 'd1', '/api/kitchen/meal-distributions/d1'],

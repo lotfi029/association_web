@@ -113,6 +113,8 @@ async function paths(browser, size, options) {
   }
 
   await tid(row(d.late), 'worklist-more').click();
+  // Every row's menu is in the page, hidden while it is closed.
+  await row(d.late).locator('.ams-menu-button__pop').waitFor({ timeout: 5000 });
   const menu = await row(d.late).locator('.ams-menu-button__pop').boundingBox();
   const view = page.viewportSize();
   proof.check(`${size}: the outcomes are on the screen`, !!menu && menu.x >= 0 && menu.y >= 0 && menu.x + menu.width <= view.width && menu.y + menu.height <= view.height, JSON.stringify(menu));

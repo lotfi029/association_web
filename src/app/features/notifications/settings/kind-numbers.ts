@@ -4,7 +4,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, NotificationsPermissions } from '@core/permissions/permissions';
 import { IdentitySettingsApiService } from '@data/identity/identity-settings-api.service';
 import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
-import { INVENTORY_SETTING_KEYS } from '@data/inventory/models/inventory.model';
+import { INVENTORY_SETTING_KEYS, LENDING_DAYS_BOUNDS } from '@data/inventory/models/inventory.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
 
 /** The number a kind follows, as «المواعيد للجميع» shows it. */
@@ -23,10 +23,10 @@ interface NumberStore {
   readonly save: (kind: number, value: number) => Observable<void>;
 }
 
-/** The numbers that were settings of the inventory before the center: the same limits as there. */
+/** The numbers that were settings of the inventory before the center. */
 const LENDING = [
-  { kind: 13, key: INVENTORY_SETTING_KEYS.LendingDueSoonDays, least: 0, most: 365 },
-  { kind: 14, key: INVENTORY_SETTING_KEYS.LendingOpenFollowUpDays, least: 1, most: 3650 },
+  { kind: 13, key: INVENTORY_SETTING_KEYS.LendingDueSoonDays },
+  { kind: 14, key: INVENTORY_SETTING_KEYS.LendingOpenFollowUpDays },
 ] as const;
 
 const ENDING_EXCEPTION = 37;
@@ -53,9 +53,10 @@ export class KindNumbers {
       read: () =>
         this.inventory.all().pipe(
           map((settings) =>
-            LENDING.flatMap(({ kind, key, least, most }) => {
+            LENDING.flatMap(({ kind, key }) => {
               const setting = settings.find((s) => s.key === key);
-              return setting ? [{ kind, value: Number(setting.value), least, most }] : [];
+              const { min, max } = LENDING_DAYS_BOUNDS[key];
+              return setting ? [{ kind, value: Number(setting.value), least: min, most: max }] : [];
             }),
           ),
         ),

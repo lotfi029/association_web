@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, linkedSignal, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { mayBeMade, noAnswer } from '@core/errors/lost-answer';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -14,10 +15,11 @@ import { isAdminRole } from '../role-words';
 import { RoleApiService } from '../services/role-api.service';
 import { type RoleRefusal, roleWriter } from '../services/role-writer';
 
-/** A new role; `reason` says why it did not get the permissions of the role it copies, which is `from`. */
+/** A new role; `reason` says why it did not get the permissions of the role it copies, which is `from`; `stale`: because someone
+ * else changed the new role first. */
 export interface NewRole {
   readonly id: string;
-  readonly copy: { readonly from: string; readonly reason: string | null } | null;
+  readonly copy: { readonly from: string; readonly reason: string | null; readonly stale: boolean } | null;
 }
 
 interface RoleFields {
@@ -211,31 +213,32 @@ export class RoleForm {
     // Read first: a role that can't be read makes no new one.
     const source = copy ? await firstValueFrom(this.api.get(copy)) : null;
     let id: string;
+    let version: string | null;
     try {
-      ({ id } = await firstValueFrom(this.api.create(body)));
+      ({ id, version } = await firstValueFrom(this.api.create(body)));
     } catch (error: unknown) {
       if (noAnswer(error)) this.writes.made({ roleId: null });
       this.show(this.writer.refused(error, mayBeMade('الدور', 'قائمة الأدوار')));
       return;
     }
-    const made: NewRole = { id, copy: source && (await this.copyTo(id, source)) };
+    const made: NewRole = { id, copy: source && (await this.copyTo(id, version, source)) };
     this.writes.made({ roleId: id });
     if (!this.writer.gone) this.created.emit(made);
     else if (made.copy?.reason) this.toast.show(`حُفظ الدور، ولم تُنسخ صلاحيات «${made.copy.from}». ${made.copy.reason}`, 'danger');
     else this.toast.show('حُفظ الدور.', 'success');
   }
 
-  private async copyTo(id: string, source: RoleDetail): Promise<NonNullable<NewRole['copy']>> {
+  private async copyTo(id: string, version: string | null, source: RoleDetail): Promise<NonNullable<NewRole['copy']>> {
     const from = roleLabel(source.name, source.nameAr);
     try {
       if (source.permissions.length) {
-        // Read for its version, which every save names.
-        const made = await firstValueFrom(this.api.get(id));
+        // Every save names a version. An API that is not released yet answers the create without one: only then is the role read for it.
+        const made = version ? { id, version } : await firstValueFrom(this.api.get(id));
         await firstValueFrom(this.api.setPermissions(made, source.permissions));
       }
-      return { from, reason: null };
+      return { from, reason: null, stale: false };
     } catch (error: unknown) {
-      return { from, reason: error instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(error) : 'حدث خطأ.' };
+      return { from, reason: error instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(error) : 'حدث خطأ.', stale: hasCode(error, 'Role.Stale') };
     }
   }
 

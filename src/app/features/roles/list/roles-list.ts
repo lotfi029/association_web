@@ -100,7 +100,7 @@ export class RolesListPage {
   /** Its page is next: there its permissions are chosen, or what a copy brought is reviewed. */
   protected onCreated({ id, copy }: NewRole): void {
     this.showCreateForm.set(false);
-    const failedCopy: FailedCopy | null = copy?.reason ? { roleId: id, from: copy.from, reason: copy.reason } : null;
+    const failedCopy: FailedCopy | null = copy?.reason ? { roleId: id, from: copy.from, reason: copy.reason, stale: copy.stale } : null;
     // The page itself says that a copy failed.
     if (!failedCopy) this.toast.show(copy ? 'حُفظ الدور. راجع صلاحياته الآن.' : 'حُفظ الدور. اختر صلاحياته الآن.', 'success');
     void this.router.navigateByUrl(`/roles/${id}`, failedCopy ? { state: { failedCopy } } : undefined);

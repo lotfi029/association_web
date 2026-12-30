@@ -20,7 +20,8 @@ const proof = new Proof('kmd');
 const TAG = `KPROOF-صرف ${Date.now().toString(36).toUpperCase()}`;
 const LIST = '/kitchen/meals?tab=distributions';
 const HAND_OUTS = '/api/kitchen/meal-distributions';
-const png = join(tmpdir(), 'kmd-proof.png');
+// The page shows the file's name, which is stored data: named KPROOF, `latinWords` knows it as such.
+const png = join(tmpdir(), 'KPROOF-kmd.png');
 writeFileSync(png, Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5f0000000049454e44ae426082', 'hex'));
 
 const isStep = (r, step) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith(`/${step}`);

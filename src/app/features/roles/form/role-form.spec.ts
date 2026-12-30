@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -51,7 +52,7 @@ async function open(url: string, { held = ADMIN, members = [] }: { held?: readon
   const http = TestBed.inject(HttpTestingController);
   const root = harness.fixture.nativeElement as HTMLElement;
   /** The server's roles; a test changes them as the API would. */
-  const server = { roles: ROLES as readonly Role[], listReads: 0, listFails: false, roleFails: '' };
+  const server = { roles: ROLES as readonly Role[], listReads: 0, listFails: false, roleFails: '', roleReads: [] as string[] };
   const settle = async (): Promise<void> => {
     for (let i = 0; i < 5; i++) {
       harness.detectChanges();
@@ -66,6 +67,7 @@ async function open(url: string, { held = ADMIN, members = [] }: { held?: readon
         } else if (path === '/api/permissions/catalog') r.flush(CATALOG);
         else if (path.endsWith('/members')) r.flush(members);
         else {
+          server.roleReads.push(path);
           const found = [...server.roles, NEW].find((x) => path === `/api/roles/${x.id}`);
           if (server.roleFails) r.flush({ title: 'Hr.Busy', status: 503, detail: server.roleFails }, { status: 503, statusText: 'x' });
           else if (found) r.flush(found);
@@ -101,8 +103,8 @@ async function open(url: string, { held = ADMIN, members = [] }: { held?: readon
     input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
     await settle();
   };
-  const answer = async (request: TestRequest, body: object | null): Promise<void> => {
-    request.flush(body);
+  const answer = async (request: TestRequest, body: object | null, headers: Record<string, string> = {}): Promise<void> => {
+    request.flush(body, { headers });
     await settle();
   };
   const refuse = async (request: TestRequest, detail: string, title = 'Role.Refused', errors: Record<string, readonly string[]> = { [title]: [detail] }, status = 409): Promise<void> => {
@@ -203,19 +205,60 @@ describe('«دور جديد»', () => {
   });
 
   it('a copy creates the role, then gives it what the other role was given', async () => {
-    const { press, sent, nothingSent, answer, url, copyFailed } = await filled('r-acc');
+    const { press, sent, nothingSent, answer, server, url, copyFailed } = await filled('r-acc');
     await press('حفظ الدور');
     const create = sent('POST', '/api/roles');
     nothingSent();
     await answer(create, { id: 'r-new' });
     const permissions = sent('PUT', '/api/roles/r-new/permissions');
     expect(permissions.request.body).toEqual({ permissions: ['Finance.Funds.Manage', 'Finance.Loans.View'] });
-    // It names the state of the new role, like every save.
+    // It names the state of the new role, like every save; this create did not answer it, so the role was read.
+    expect(server.roleReads).toContain('/api/roles/r-new');
     expect(permissions.request.headers.get('If-Match')).toBe('"new-1"');
     expect(url()).toBe('/roles');
     await answer(permissions, null);
     expect(url()).toBe('/roles/r-new');
     expect(copyFailed()).toBe('');
+  });
+
+  it('a copy names the version that the create answered, and does not read the new role for it', async () => {
+    const { press, sent, answer, server, url, toasts, copyFailed } = await filled('r-acc');
+    await press('حفظ الدور');
+    await answer(sent('POST', '/api/roles'), { id: 'r-new' }, { ETag: '"made-1"' });
+    const permissions = sent('PUT', '/api/roles/r-new/permissions');
+    expect(permissions.request.headers.get('If-Match')).toBe('"made-1"');
+    expect(server.roleReads).not.toContain('/api/roles/r-new');
+    await answer(permissions, null);
+    expect(url()).toBe('/roles/r-new');
+    expect(toasts()).toEqual(['حُفظ الدور. راجع صلاحياته الآن.']);
+    expect(copyFailed()).toBe('');
+  });
+
+  it('a new role that someone else changed before the copy: its page says so in the server\'s words, with the role as it is now, until it is saved', async () => {
+    const stale = 'تغيّر هذا الدور بعد أن فتحته، فلم يُحفظ شيء. راجعه كما هو الآن ثم أعد المحاولة.';
+    const { root, press, settle, sent, answer, refuse, server, url, heading, copyFailed } = await filled('r-acc');
+    await press('حفظ الدور');
+    await answer(sent('POST', '/api/roles'), { id: 'r-new' }, { ETag: '"made-1"' });
+    const theirs = { ...NEW, version: 'theirs', nameAr: 'محاسب جديد', permissions: ['Finance.Funds.Manage'], effectivePermissions: ['Finance.Funds.Manage'] };
+    server.roles = [...ROLES, theirs];
+    await refuse(sent('PUT', '/api/roles/r-new/permissions'), stale, 'Role.Stale');
+    expect(url()).toBe('/roles/r-new');
+    expect(server.roleReads).toContain('/api/roles/r-new');
+    expect(heading()).toContain('محاسب جديد');
+    // It has what the other person gave, so it is not said to be empty.
+    expect(copyFailed()).toBe(`لم تُنسخ صلاحيات «محاسب». ${stale}`);
+    root.querySelector<HTMLInputElement>('[data-testid="permission-row-Finance.Loans.View"] input')!.click();
+    await settle();
+    await press('حفظ الصلاحيات');
+    await press('حفظ الصلاحيات');
+    const given = sent('PUT', '/api/roles/r-new/permissions');
+    expect(given.request.headers.get('If-Match')).toBe('"theirs"');
+    expect(given.request.body).toEqual({ permissions: ['Finance.Funds.Manage', 'Finance.Loans.View'] });
+    server.roles = [...ROLES, { ...theirs, version: 'mine', permissions: ['Finance.Funds.Manage', 'Finance.Loans.View'] }];
+    await answer(given, null, { ETag: '"mine"' });
+    expect(copyFailed()).toBe('');
+    // Nor is it said again when the page is opened from the same place in the history.
+    expect((TestBed.inject(Location).getState() as { failedCopy?: unknown }).failedCopy).toBeUndefined();
   });
 
   it('when the permissions are refused, the role\'s page says that it is empty and why, until it has some', async () => {

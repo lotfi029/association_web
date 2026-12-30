@@ -79,6 +79,14 @@ async function walk(browser, role, device) {
     await visit(page, '/kitchen');
     await page.locator(`${id('home-tasks-none')}, [data-attention-id]`).first().waitFor({ timeout: 20000 });
   };
+  /** A home shows the tasks that fit (association_docs#254) and folds the rest, again at every visit: «عرض الكل» shows them all. It
+   * goes away once they are on screen, a moment after the press; when it does not, the checks and presses after it fail. */
+  const showAll = async () => {
+    const all = page.locator(id('home-tasks-all'));
+    if (!(await all.count())) return;
+    await all.locator('button').click();
+    await all.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  };
 
   // 1. The page, in its order.
   await home();
@@ -99,9 +107,8 @@ async function walk(browser, role, device) {
   const sent = await read(page, '/api/kitchen/decisions');
   proof.check(`${who}: the rows are the API's, in its order`, same(await rowKeys(page), sent.items.map((d) => d.key)), `${sent.items.length} of ${sent.total}`);
   proof.check(`${who}: the badge is the API's total`, digits(await page.locator(id('home-tasks-count')).innerText()) === sent.total);
-  // A home shows the tasks that fit (association_docs#254): «عرض الكل» shows them all, and only then is what it says of how many true.
-  const all = page.locator(id('home-tasks-all')).locator('button');
-  if (await all.count()) await all.click();
+  // Only with every row on screen is what it says of how many true.
+  await showAll();
   proof.check(`${who}: «عرض الكل» shows every row`, await page.locator('[data-attention-id]').evaluateAll((rows) => rows.every((r) => r.checkVisibility())));
   proof.check(`${who}: it says when there are more`, ((await page.locator(id('home-more')).count()) === 1) === (sent.total > sent.items.length && sent.items.length > 0));
   if (!sent.total) proof.check(`${who}: with nothing waiting it says so`, (await page.locator(id('home-tasks-none')).innerText()).includes('لا شيء ينتظر قرارك الآن'));
@@ -110,6 +117,7 @@ async function walk(browser, role, device) {
   const kinds = [...new Map(sent.items.map((d) => [d.kind, d])).values()];
   for (const d of kinds) {
     await home();
+    await showAll();
     const row = page.locator(`[data-attention-id="${d.key}"]`);
     const labels = (await row.locator('button').allInnerTexts()).map((t) => t.trim());
     const [main] = labels.filter((l) => l !== LATER);

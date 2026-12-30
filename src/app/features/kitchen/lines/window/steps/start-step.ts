@@ -14,6 +14,9 @@ export class StartStep implements LineStep {
   private readonly api = inject(KitchenRunsApiService);
 
   async run(): Promise<void> {
-    await this.store.act(() => this.api.start(this.store.id()!), 'بدأ إنتاج البند.', 'إنتاج البند بدأ');
+    await this.store.act(() => this.api.start(this.store.id()!), 'بدأ إنتاج البند.', 'إنتاج البند بدأ', {
+      plain: 'start',
+      reread: () => ['InProduction', 'Produced'].includes(this.store.status()),
+    });
   }
 }

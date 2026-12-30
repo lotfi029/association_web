@@ -39,6 +39,9 @@ import { StartStep } from './steps/start-step';
     @if (store.failure(); as sentence) {
       <p class="error no-print" role="alert">{{ sentence }}</p>
     }
+    @for (s of store.sentences(); track s.key) {
+      <p class="error no-print" role="alert">{{ s.sentence }}</p>
+    }
     @if (store.seesCost()) {
       <p class="meal" data-testid="line-meal-cost">
         <span>{{ store.card()?.producedServings ? 'تكلفة الوجبة الفعلية' : 'تكلفة الوجبة التقديرية' }}</span>
@@ -69,7 +72,7 @@ export class NowTab {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const injector = inject(Injector);
     effect(() => {
-      if (!this.store.failure() && !this.store.refusals()) return;
+      if (!this.store.failure() && !this.store.sentences().length && !this.store.refusals()) return;
       afterNextRender({ read: () => host.querySelector(':scope > [role="alert"], :scope > :not([hidden]) [role="alert"]')?.scrollIntoView?.({ block: 'center' }) }, { injector });
     });
   }

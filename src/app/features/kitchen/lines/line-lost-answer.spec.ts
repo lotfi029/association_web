@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastBus } from '@util/toast-bus';
+import { reader } from '../meals-out/hand-out.fixture';
 import { type LineWorld, openLine, orderLine, writes } from './line.fixture';
 
 const L1 = '/api/kitchen/production-lines/l1';
@@ -176,9 +177,12 @@ describe('a step whose answer is lost', () => {
     await line.click('line-main');
     expect(line.alerts()).toEqual([maybe('الإنتاج سُجّل')]);
     expect(line.main()).not.toContain('تأكيد');
-    // Asking again is the next action.
+    // Asking again settles nothing yet: the sentence stays beside the confirmation, until the finish is answered.
     await line.click('line-main');
-    expect([line.main()!.includes('تأكيد'), line.alerts()]).toEqual([true, []]);
+    expect([line.main()!.includes('تأكيد'), line.alerts()]).toEqual([true, [maybe('الإنتاج سُجّل')]]);
+    line.w.lose = {};
+    await line.click('line-main');
+    expect(line.alerts()).toEqual([]);
   });
 
   it('cancelling says it on the line', async () => {
@@ -268,5 +272,151 @@ describe('a step whose answer is lost', () => {
     late.next();
     await new Promise((r) => setTimeout(r));
     expect(bus.messages().map((m) => m.text)).toEqual([maybe('إنتاج البند بدأ')]);
+  });
+
+  /** association_docs#274: another action says nothing about the lost step, and without the message nobody goes back to it. */
+  describe('the message about it stays through other actions, until that step is settled', () => {
+    const EXTRA = 'POST /api/kitchen/extras';
+    const ORDER = { id: 'po1', number: 'PO_1', status: 'InProgress', lines: [{ purchaseQty: 2 }] };
+
+    /** A ready line whose purchase was sent and not answered. */
+    async function lostPurchase() {
+      const line = await open({ status: 'Ready', toBuy: 2, lose: { [BUY]: 0 } });
+      await line.choose('purchase');
+      await line.click('line-main');
+      expect(line.alerts()).toEqual([SAFE]);
+      line.w.lose = {};
+      const go = async (tab: string) => {
+        line.el.querySelector<HTMLElement>(`[data-inner-tab-id="${tab}"]`)!.click();
+        await line.settle();
+      };
+      const addMaterial = async () => {
+        await go('materials');
+        const add = reader(() => line.byId('extra-add')!, line.settle);
+        await add.choose('الصنف', 0);
+        await add.type(add.field('الكمية (كجم)'), '4');
+        await add.press('إضافة');
+      };
+      return { ...line, go, addMaterial };
+    }
+
+    it('a lost purchase, then a material that is added', async () => {
+      const line = await lostPurchase();
+      await line.addMaterial();
+      expect(writes(line.w).map((c) => `${c.method} ${c.url}`)).toEqual([BUY, EXTRA]);
+      await line.go('now');
+      expect(line.alerts()).toEqual([SAFE]);
+    });
+
+    it('goes when the same purchase is pressed again and answered', async () => {
+      const line = await lostPurchase();
+      await line.addMaterial();
+      await line.go('now');
+      expect(line.alerts()).toEqual([SAFE]);
+      await line.click('line-main');
+      expect(writes(line.w).map((c) => `${c.method} ${c.url}`)).toEqual([BUY, EXTRA, BUY]);
+      expect(line.alerts()).toEqual([]);
+    });
+
+    it('says that the purchase was made once a read after another action shows it', async () => {
+      const line = await lostPurchase();
+      await line.click('line-buying-back');
+      expect(line.alerts()).toEqual([SAFE]);
+      line.w.orders = [ORDER];
+      line.w.status = 'InProduction';
+      await line.click('line-main');
+      expect([line.step(), line.alerts()]).toEqual(['finish', [ORDERED]]);
+      // Settled, it is a sentence like any other.
+      await line.go('materials');
+      await line.go('now');
+      expect(line.alerts()).toEqual([]);
+    });
+
+    it('a read made from another tab shows the purchase: a toast says it, and «الآن» no longer asks to press again', async () => {
+      const line = await lostPurchase();
+      line.w.orders = [ORDER];
+      await line.addMaterial();
+      await line.go('now');
+      expect([line.alerts(), line.main()]).toEqual([[], 'بدء الإنتاج']);
+      expect(line.toasts()).toContainEqual(['info', ORDERED]);
+    });
+
+    it('the refusal of another action is said beside it, and goes with the next one', async () => {
+      const line = await lostPurchase();
+      await line.click('line-buying-back');
+      line.w.refuse = { [`POST ${L1}/start`]: 'المواد لا تكفي.' };
+      await line.click('line-main');
+      expect(line.alerts()).toEqual(['المواد لا تكفي.', SAFE]);
+      line.w.refuse = {};
+      await line.click('line-main');
+      expect(line.alerts()).toEqual([SAFE]);
+    });
+
+    it('a refusal of the same purchase takes its place', async () => {
+      const line = await lostPurchase();
+      line.w.refuse = { [BUY]: 'المورد موقوف.' };
+      await line.click('line-main');
+      expect(line.alerts()).toEqual(['المورد موقوف.']);
+    });
+
+    it('a lost material is said in its own row, and not again on «الآن»', async () => {
+      const line = await lostPurchase();
+      line.w.lose = { [EXTRA]: 0 };
+      await line.addMaterial();
+      expect(line.alerts()).toEqual([SAFE]);
+      await line.go('now');
+      expect(line.alerts()).toEqual([SAFE]);
+      line.w.lose = {};
+      await line.click('line-main');
+      expect(line.alerts()).toEqual([]);
+      await line.go('materials');
+      expect(line.alerts()).toEqual([SAFE]);
+    });
+
+    it('lost after the window was closed and opened again, then seen: what is being bought now stays open', async () => {
+      const late = new Subject<void>();
+      const line = await open({ status: 'Ready', toBuy: 2, hold: { [BUY]: late }, lose: { [BUY]: 0 } });
+      await line.choose('purchase');
+      await line.click('line-main');
+      await line.show(null);
+      await line.show('l1');
+      await line.choose('purchase');
+      line.w.orders = [ORDER];
+      late.next();
+      await line.settle();
+      expect([line.alerts(), line.main()]).toEqual([[ORDERED], 'شراء المواد']);
+    });
+
+    describe.each<[string, string, Partial<LineWorld>, Partial<LineWorld>, string]>([
+      ['activating', `POST ${L1}/activate`, { status: 'Draft' }, { status: 'Ready' }, 'البند فُعّل'],
+      ['starting an order', 'PUT /api/inventory/purchase-orders/po1/send', { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'Draft' }] }, { orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }] }, 'أمر الشراء تأكَّد'],
+      ['starting production', `POST ${L1}/start`, { status: 'Ready' }, { status: 'InProduction' }, 'إنتاج البند بدأ'],
+      ['finishing', `POST ${L1}/finish`, { status: 'InProduction' }, { status: 'Produced', runCount: 1 }, 'الإنتاج سُجّل'],
+    ])('%s, which has no number', (name, call, world, after, done) => {
+      const press = async (line: Awaited<ReturnType<typeof open>>) => {
+        await line.click('line-main');
+        if (name === 'finishing') await line.click('line-main');
+      };
+
+      it('stays through another tab, until it is pressed again and answered', async () => {
+        const line = await open({ ...world, lose: { [call]: 0 } });
+        await press(line);
+        line.w.lose = {};
+        for (const tab of ['materials', 'now']) {
+          line.el.querySelector<HTMLElement>(`[data-inner-tab-id="${tab}"]`)!.click();
+          await line.settle();
+        }
+        expect(line.alerts()).toEqual([maybe(done)]);
+        await press(line);
+        expect(line.alerts()).toEqual([]);
+      });
+
+      it('says that it was made once a read shows it', async () => {
+        const line = await open({ ...world, lose: { [call]: 0 } });
+        Object.assign(line.w, after);
+        await press(line);
+        expect(line.alerts()).toEqual([wasDone(done)]);
+      });
+    });
   });
 });

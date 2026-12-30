@@ -216,8 +216,11 @@ export class FinishStep implements LineStep {
       ingredients: this.rows().map((r) => ({ itemId: r.item.itemId, consumed: r.used ?? 0, wasted: r.wasted ?? 0, varianceReason: r.asksWhy ? r.reason.trim() : null })),
       notes: this.notes().trim() || null,
     };
+    const known = new Set((this.store.card()?.runs ?? []).map((r) => r.id));
     this.sent = true;
     await this.store.act(() => this.api.finish(this.store.id()!, request), 'سُجّل الإنتاج.', 'الإنتاج سُجّل', {
+      plain: 'finish',
+      reread: () => !!this.store.card()?.runs.some((r) => !known.has(r.id) && r.servings === request.servings),
       refused: () => {
         this.sent = false;
         this.store.asking.set(null);

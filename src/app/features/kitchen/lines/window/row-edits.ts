@@ -74,11 +74,11 @@ export class RowEdits<D extends object, B = never> {
         this.store.once(adding.once).renew();
         this.empty();
         this.refuse(NEW_ROW, wasDone(done));
-        this.store.sayDone(adding.once, done);
       });
     });
   }
   private forgetSent(): void {
+    this.store.unsay(this.adding.once);
     this.store.sentRows.update((all) => ({ ...all, [this.adding.once]: undefined }));
   }
   private empty(): void {
@@ -130,7 +130,7 @@ export class RowEdits<D extends object, B = never> {
     const step = sent ? { id: this.adding.once, number: this.store.once(this.adding.once).number } : null;
     return this.store.calls.run(async (here) => {
       this.refuse(id, null);
-      this.store.failure.set(null);
+      this.store.nextAction();
       try {
         await firstValueFrom(call, { defaultValue: null });
         if (sent && here()) this.forgetSent();
@@ -140,9 +140,10 @@ export class RowEdits<D extends object, B = never> {
       } catch (e) {
         const unsure = sent && noAnswer(e) ? sent : null;
         // The line says it too, for when it cannot be read again and the row goes with it.
-        if (unsure && !this.store.sayLost(unsure.done, here, step)) return false;
+        if (unsure && !this.store.sayLost(this.adding.once, unsure.done, here, step)) return false;
         const safe = this.store.holds(step);
         if (unsure && safe) this.store.sentRows.update((all) => ({ ...all, [this.adding.once]: unsure }));
+        if (sent && !unsure && here()) this.store.unsay(this.adding.once);
         if (sent && savedBefore(e) && here()) this.forgetSent();
         this.refuse(id, unsure ? (safe ? SAFE_TO_REPEAT : mayBeDone(unsure.done)) : e instanceof HttpErrorResponse ? this.messages.refusalFor(e) : 'تعذّر الحفظ.');
         if (this.removing() === id) this.removing.set(null);

@@ -1,6 +1,6 @@
 import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import type { NeedRowAction } from '../needs/need-actions';
-import { byNeedOrder } from '../needs/need-rules';
+import { byNeedOrder, waitingNeedState } from '../needs/need-rules';
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import { daysAgo } from '@util/date';
 
@@ -25,7 +25,7 @@ export function familyWaits(f: BeneficiarySummary): readonly FamilyWait[] {
   if (f.status === 'Inactive') return [wait('غير نشطة', f.statusReason)];
 
   const n = f.nextNeed;
-  const need = n ? wait(n.titleAr, needPlace(n.kind, n.turn, n.waitsFor), n.turn !== 'Other', n.id) : null;
+  const need = n ? wait(n.titleAr, waitingNeedState(n).label, n.turn !== 'Other', n.id) : null;
   return [
     ...(need?.mine ? [need] : []),
     ...(f.researcherOpinion === 'NeedsCompletion' ? [wait('البحث الاجتماعي غير مكتمل', null, true)] : []),
@@ -33,12 +33,6 @@ export function familyWaits(f: BeneficiarySummary): readonly FamilyWait[] {
     ...(need && !need.mine ? [need] : []),
     ...(f.status !== 'Waiting' && f.waitingBeneficiariesCount > 0 ? [wait('فرد منها في قائمة الانتظار')] : []),
   ];
-}
-
-function needPlace(kind: string, turn: string, waitsFor: string | null): string {
-  if (turn === 'Now') return kind === 'Finance' ? 'جاهز للصرف' : 'جاهز للتسليم';
-  if (turn === 'Step') return 'ينقصه شيء منك';
-  return waitsFor === 'Finance' ? 'عند المالية' : waitsFor === 'Stock' ? 'عند المخزن' : 'ينتظر إكمال البيانات';
 }
 
 /** Where the family lives, the nearest name first («إبشواي، الفيوم»). */

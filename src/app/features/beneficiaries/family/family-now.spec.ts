@@ -10,11 +10,12 @@ describe('what a family waits for', () => {
   it('nothing', () => expect(said({})).toEqual([]));
 
   it('names the need and where it stands', () => {
-    expect(said({ nextNeed: need('Now') })).toEqual(['سرير طبي|جاهز للتسليم|true']);
+    expect(said({ nextNeed: need('Now') })).toEqual(['سرير طبي|متاح الآن|true']);
     expect(said({ nextNeed: need('Now', 'Finance') })).toEqual(['سرير طبي|جاهز للصرف|true']);
     expect(said({ nextNeed: need('Step') })).toEqual(['سرير طبي|ينقصه شيء منك|true']);
-    expect(said({ nextNeed: need('Other', 'Issue', 'Stock') })).toEqual(['سرير طبي|عند المخزن|false']);
-    expect(said({ nextNeed: need('Other', 'Finance', 'Finance') })).toEqual(['سرير طبي|عند المالية|false']);
+    expect(said({ nextNeed: need('Other', 'Issue', 'Stock') })).toEqual(['سرير طبي|بانتظار المخزن|false']);
+    expect(said({ nextNeed: need('Other', 'Finance', 'Finance') })).toEqual(['سرير طبي|بانتظار المالية|false']);
+    expect(said({ nextNeed: need('Other', 'Issue', 'Data') })).toEqual(['سرير طبي|بانتظار إكمال البيانات|false']);
   });
 
   it('puts what the user can do before the waiting list, and that before what others do', () => {

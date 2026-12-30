@@ -20,12 +20,27 @@ export function needStatusVariant(status: NeedStatus): PillVariant {
 
 /** The need's one state in a list, for the signed-in user: ready, what it lacks, or whom it waits for. */
 export function needState(n: Pick<NeedDto, 'status' | 'statusAr' | 'kind' | 'tags' | 'missing' | 'turn' | 'waitsFor'>): { readonly label: string; readonly tone: PillVariant } {
-  if (n.status !== 'Draft') return { label: n.statusAr, tone: needStatusVariant(n.status) };
+  return n.status === 'Draft' ? waitingNeedState(n) : { label: n.statusAr, tone: needStatusVariant(n.status) };
+}
+
+/** An open need, as much of it as its reader has: a family's `nextNeed` comes without `tags` and `missing`. */
+interface WaitingNeed {
+  readonly kind: string;
+  readonly turn: string;
+  readonly waitsFor: string | null;
+  readonly tags?: readonly NeedTag[];
+  readonly missing?: readonly string[];
+}
+
+/** The one place that words an open need: «الأسر» (through `familyWaits`), «الآن», the need's window and the needs page. */
+export function waitingNeedState(n: WaitingNeed): { readonly label: string; readonly tone: PillVariant } {
   if (n.turn === 'Now') return { label: n.kind === 'Finance' ? 'جاهز للصرف' : 'متاح الآن', tone: 'success' };
   if (n.turn === 'Other') {
     const label = n.waitsFor === 'Finance' ? 'بانتظار المالية' : n.waitsFor === 'Stock' ? 'بانتظار المخزن' : 'بانتظار إكمال البيانات';
     return { label, tone: 'info' };
   }
+  // The user's own step, and the reader was not told which.
+  if (!n.tags || !n.missing) return { label: 'ينقصه شيء منك', tone: 'danger' };
   if (n.tags.includes('AwaitingCompletion')) return { label: 'المستند ينتظر الإكمال', tone: 'info' };
   const missing = n.missing.filter((m) => m !== 'المخزن' && m !== 'الحساب');
   if (missing.length) return { label: `ينقصه: ${missing.join('، ')}`, tone: 'danger' };

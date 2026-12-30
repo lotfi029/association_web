@@ -72,6 +72,8 @@ export class DocumentWindow {
   readonly inPage = input(false);
   /** Opened to receive a transfer: its receipt is on top at once. */
   readonly receive = input(false);
+  /** That was seen to, whether the person could receive it or not. */
+  readonly receiveOpened = output<void>();
   readonly closed = output<void>();
   /** Something was tried here: the list reads itself again. */
   readonly changed = output<void>();
@@ -115,13 +117,14 @@ export class DocumentWindow {
       this.receiveOpen.set(false);
       this.cancelOpen.set(false);
       this.deleteOpen.set(false);
-      this.asked = false;
     });
     effect(() => {
-      const may = this.actions().has('receive');
-      if (!this.receive() || !may || untracked(() => this.asked)) return;
-      this.asked = true;
-      this.receiveOpen.set(true);
+      const d = this.d();
+      if (!this.receive() || !d || d.header.id !== this.documentId()) return;
+      untracked(() => {
+        if (this.actions().has('receive')) this.receiveOpen.set(true);
+        this.receiveOpened.emit();
+      });
     });
   }
 
@@ -133,8 +136,6 @@ export class DocumentWindow {
   protected readonly receiveOpen = signal(false);
   protected readonly cancelOpen = signal(false);
   protected readonly deleteOpen = signal(false);
-  /** The receipt was opened for the list already. */
-  private asked = false;
   private readonly actions = computed<ReadonlySet<DocAction>>(() => new Set(this.d()?.allowedActions ?? []));
   private readonly blocked = computed(() => (this.preview()?.problems.length ?? 0) > 0);
 

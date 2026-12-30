@@ -19,14 +19,21 @@ const loan = (patch: Partial<Omit<NowLoan, 'figures'>> = {}, figures: Partial<Lo
   },
 });
 
-describe('nowGroup (choice 14: late, or due within 7 days)', () => {
+describe('nowGroup (late, or due soon)', () => {
   const due = (firstUnpaid: string | null, late = 0) => nowGroup(loan({}, { firstUnpaid, late }), TODAY);
 
   it('late is the count the API sends, whatever the date', () => {
     expect(due('2026-10-01', 3)).toBe('late');
   });
 
-  it('due up to the seventh day, the next month included; the eighth day waits', () => {
+  it('near is what the API says, whatever the date', () => {
+    const soon = (dueSoon: boolean, firstUnpaid: string) => nowGroup(loan({}, { firstUnpaid, dueSoon }), TODAY);
+    expect(soon(true, '2026-12-29')).toBe('soon');
+    expect(soon(false, '2026-12-30')).toBeNull();
+    expect(nowGroup(loan({}, { firstUnpaid: '2026-12-20', dueSoon: false, late: 1 }), TODAY)).toBe('late');
+  });
+
+  it('an API that does not say: due up to the seventh day, the next month included; the eighth day waits', () => {
     expect(due('2026-12-26')).toBe('soon');
     expect(due('2027-01-02')).toBe('soon');
     expect(due('2027-01-03')).toBeNull();

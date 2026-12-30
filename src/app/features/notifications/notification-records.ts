@@ -1,15 +1,18 @@
 import { Component, computed, effect, inject, input, linkedSignal, output, untracked } from '@angular/core';
 import { NotificationNumber } from '@core/notifications/notification-number';
-import { allowedActions, type NotificationAction, type NotificationDetail, type NotificationKind } from '@data/notifications/notification.model';
+import { allowedActions, allowedInforms, type NotificationDetail, type NotificationKind, type NotificationOpening } from '@data/notifications/notification.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsOpener } from '@ui/opener/opener';
+import { NotificationText } from './notification-text';
 
-/** One notification with the records that still wait, each with its buttons (association_docs#293). It is read again each time the
+/** One notification with the records that still wait, each with its buttons (association_docs#293), or those it informs of, each opened by
+ * its name (association_docs#297). It is read again each time the
  * number of the bell is, so what is finished meanwhile leaves it. */
 @Component({
   selector: 'app-notification-records',
-  imports: [AmsButton, AmsDrawer],
+  imports: [AmsButton, AmsDrawer, AmsOpener, NotificationText],
   template: `
     <ams-drawer [title]="kind()?.pageLabel ?? detail().titleAr" sizeKey="notifications" [open]="true" [tallOnPhone]="true" (closed)="closed.emit()" data-testid="notification-window">
       <div amsDrawerLead class="ntf-one__lead">
@@ -23,7 +26,13 @@ import { AmsDrawer } from '@ui/drawer/drawer';
       <ul class="ntf-one">
         @for (r of now().records; track r.recordId) {
           <li [attr.data-record]="r.recordId">
-            <strong>{{ r.nameAr }}</strong>
+            <strong>
+              @if (informs(); as informs) {
+                <ams-opener (click)="acted.emit({ recordId: r.recordId, action: informs })"><app-notification-text [text]="r.nameAr" /></ams-opener>
+              } @else {
+                <app-notification-text [text]="r.nameAr" />
+              }
+            </strong>
             @if (actions().length) {
               <span class="ntf-one__actions">
                 @for (a of actions(); track a.label; let first = $first) {
@@ -56,12 +65,13 @@ export class NotificationRecordsWindow {
   readonly detail = input.required<NotificationDetail>();
   /** Null for a kind this app does not know. */
   readonly kind = input<NotificationKind | null>(null);
-  /** A button of a record was pressed. */
-  readonly acted = output<{ readonly recordId: string; readonly action: NotificationAction }>();
+  /** A button of a record was pressed, or its name where it only informs. */
+  readonly acted = output<{ readonly recordId: string; readonly action: NotificationOpening }>();
   readonly closed = output<void>();
 
   protected readonly now = linkedSignal(() => this.detail());
   protected readonly actions = computed(() => allowedActions(this.kind()));
+  protected readonly informs = computed(() => allowedInforms(this.kind()));
   protected readonly left = computed(() => {
     const { total, records } = this.now();
     return records.length > 0 && records.length < total ? `بقي ${records.length} من ${total}` : null;

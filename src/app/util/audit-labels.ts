@@ -53,6 +53,8 @@ const ENTITIES: Readonly<Record<string, string>> = {
   HealthStatus: 'حالة صحية',
   IncomeStatus: 'حالة دخل',
   CaseType: 'نوع حالة',
+  // ntf
+  KindDays: 'موعد إشعار',
   // ben: the sponsorship engine
   DurationType: 'فترة كفالة',
   SponsorEngineSettings: 'إعدادات الكفالات',

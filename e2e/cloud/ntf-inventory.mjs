@@ -101,7 +101,7 @@ const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' 
 const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/ntf-inventory-${name}.png` }) : null);
 
-/** Presses the button of a notification of one record in the list: it opens at its action, and nothing is sent. */
+/** Presses the button of a notification of one record in the list: it opens at its action, and nothing is written. */
 async function press(s, { told, title, line }, button, name, opened) {
   const { page, net } = s;
   await visit(page, '/home');
@@ -115,7 +115,9 @@ async function press(s, { told, title, line }, button, name, opened) {
   await proof.until(`${name}: «${button}» opens at the action`, opened, () => page.url());
   await settled(page);
   proof.check(`${name}: the list is closed`, (await listWindow(page).count()) === 0);
-  proof.check(`${name}: nothing is sent`, !net.slice(sent).some((c) => c.method !== 'GET' && c.path.startsWith('/api/inventory')), net.slice(sent).filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`).join(' '));
+  // `/preview` only works out what a document would do to the balance.
+  const wrote = net.slice(sent).filter((c) => c.method !== 'GET' && c.path.startsWith('/api/inventory') && !c.path.endsWith('/preview')).map((c) => `${c.method} ${c.path}`);
+  proof.check(`${name}: nothing is written`, wrote.length === 0, wrote.join(' '));
   const latin = await latinWords(page, '[role="dialog"]');
   proof.check(`${name}: Arabic only`, latin.length === 0, latin.join(' '));
   const guids = await visibleGuids(page);

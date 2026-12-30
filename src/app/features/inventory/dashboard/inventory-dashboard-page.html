@@ -45,6 +45,6 @@
   </section>
 </ams-page-frame>
 
-<app-document-window [documentId]="document()?.id ?? null" [receive]="document()?.receive ?? false" (closed)="document.set(null)" (changed)="reread()" (deleted)="document.set(null)" />
+<app-document-window [documentId]="document()?.id ?? null" [receive]="document()?.receive ?? false" (receiveOpened)="receiveOpened()" (closed)="document.set(null)" (changed)="reread()" (deleted)="document.set(null)" />
 <app-lending-steps #loans (done)="reread()" />
 <app-retirement-forms #requests (done)="reread()" />

@@ -1,4 +1,3 @@
-import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { HttpClient, HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import {
   Component,
@@ -34,13 +33,12 @@ import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsOpener } from '@ui/opener/opener';
-import { useFocusReturn } from '@ui/overlay/focus-return';
-import { useOverlay } from '@ui/overlay/overlay-stack';
 import { attachmentErrorText } from '../beneficiary-errors';
 import { BlobUrlCache, FetchQueue, fileKind, fileSize } from './thumb-loader';
 import { safeHttpResource } from '@util/safe-resource';
@@ -83,8 +81,8 @@ export class InView {
  *   only once on screen, at most 4 at a time (`FetchQueue`), a skeleton until it loads. The object URLs live in a
  *   `BlobUrlCache` (sized `ATTACHMENT_LIMIT`) and are revoked on eviction, on a reload that dropped the row, and on
  *   destroy. BS-W7 (C-1): an eviction only drops the URL — it never re-requests; a thumbnail back on screen is requested
- *   by `onInView` as usual. The lightbox (prev / next, Escape, focus trapped and returned) reuses the cached blob or
- *   fetches it.
+ *   by `onInView` as usual. The lightbox is the shared side window (`ams-drawer`) with prev / next; it reuses the
+ *   cached blob or fetches it.
  * - BS-W7 (C-2): a thumbnail whose request failed shows «تعذّر التحميل» (still clickable) and is not retried from the
  *   queue; the lightbox retries it and shows the API's error text, and a success replaces the tile. A list reload
  *   (upload, remove) clears the failures, so each gets one fresh try per reload (N2) — never a loop.
@@ -98,11 +96,11 @@ export class InView {
 @Component({
   selector: 'app-beneficiary-attachments',
   imports: [
-    CdkTrapFocus,
     AmsButton,
     AmsConfirmDialog,
     AmsDialog,
     AmsDate,
+    AmsDrawer,
     AmsField,
     AmsFileDrop,
     AmsIcon,
@@ -184,7 +182,6 @@ export class BeneficiaryAttachments {
         }
       });
     });
-    useFocusReturn(() => this.lightboxIndex() !== null);
     inject(DestroyRef).onDestroy(() => {
       this.queue.stop();
       this.cache.clear();
@@ -244,11 +241,6 @@ export class BeneficiaryAttachments {
   });
   protected readonly lightboxUrl = signal<string | null>(null);
   protected readonly lightboxError = signal<string | null>(null);
-  protected readonly lightboxTitleId = 'att-lightbox-title';
-  private readonly lightboxOverlay = useOverlay(
-    () => this.lightboxIndex() !== null,
-    'attachment-lightbox',
-  );
 
   protected openLightbox(index: number): void {
     this.lightboxIndex.set(index);
@@ -268,17 +260,11 @@ export class BeneficiaryAttachments {
     this.lightboxUrl.set(null);
   }
 
-  /** Escape closes (top overlay only); in RTL ArrowLeft is «التالي», ArrowRight «السابق». */
+  /** In RTL ArrowLeft is «التالي», ArrowRight «السابق». An arrow the window used itself (its heights on a phone) is not ours. */
   protected onLightboxKey(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      event.preventDefault();
-      if (this.lightboxOverlay.isTop()) this.closeLightbox();
-    } else if (event.key === 'ArrowLeft') {
-      this.step(1);
-    } else if (event.key === 'ArrowRight') {
-      this.step(-1);
-    }
+    if (event.defaultPrevented) return;
+    if (event.key === 'ArrowLeft') this.step(1);
+    else if (event.key === 'ArrowRight') this.step(-1);
   }
 
   private async showInLightbox(): Promise<void> {

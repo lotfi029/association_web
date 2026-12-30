@@ -1,8 +1,10 @@
 // BRD live proof (Beneficiaries redesign): no window of «المستفيدون والكفلاء» is centred. As Admin through the real /login,
 // each form, step form, quick form and confirmation is opened on desktop and phone: it is the side window (a bottom sheet
-// on a phone), inside the screen, resizable, and closes on Escape with nothing left behind. Nothing is saved.
+// on a phone), inside the screen, resizable, and closes on Escape with nothing left behind. Nothing is saved in them; the
+// family gets two KPROOF pictures when it has fewer than two, so that the window of a picture can be opened too.
 //   node e2e/cloud/brd.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
+import { client, must, tokenFor } from './api.mjs';
 import { lib } from './chain.mjs';
 import { launch, log, login, Proof, visit } from './login.mjs';
 
@@ -12,6 +14,23 @@ const proof = new Proof('brd');
 const family = lib.sql1(`select "FamilyId" from ben."Beneficiaries" where "FamilyId" is not null group by 1 order by count(*) desc limit 1`);
 const id = (t) => `[data-testid="${t}"]`;
 const f = `/beneficiaries/${family}`;
+const PICTURE = `${id('att-images')} .att__thumb button`;
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5f0000000049454e44ae426082', 'hex');
+
+/** The family has two pictures at least: what is missing is uploaded, and kept. */
+async function twoPictures() {
+  const path = `/api/families/${family}/attachments`;
+  const have = (await must('Admin', 'GET', path)).filter((a) => a.isImage).length;
+  for (let n = have + 1; n <= 2; n++) {
+    const form = new FormData();
+    form.append('title', `KPROOF-صورة ${n}`);
+    form.append('file', new Blob([PNG], { type: 'image/png' }), `KPROOF-brd-${n}.png`);
+    const r = await fetch(client.API_URL + path, { method: 'POST', headers: { Authorization: `Bearer ${await tokenFor('Admin')}` }, body: form });
+    if (!r.ok) throw new Error(`picture upload -> ${r.status} ${(await r.text()).slice(0, 200)}`);
+  }
+}
+await twoPictures();
+
 const WINDOWS = [
   ['family-create', '/beneficiaries', id('family-create-open')],
   ['families-filters', '/beneficiaries', id('filters-open')],
@@ -24,6 +43,7 @@ const WINDOWS = [
   ['family-merge', `${f}/members`, id('restructure-merge')],
   ['housing', `${f}/housing`, id('housing-edit')],
   ['research', `${f}/research`, id('research-edit')],
+  ['family-picture', `${f}/records`, PICTURE],
   ['need-add', '/beneficiaries/needs', id('needs-add')],
   ['setting', '/beneficiaries/settings/edu', id('ben-settings-add-edu')],
   ['need-category', '/beneficiaries/settings/tree', id('need-add-root')],
@@ -35,7 +55,8 @@ const WINDOWS = [
   ['spn-payment', '/sponsorships?tab=payments', id('spn-payment-new')],
   ['spn-duration', '/beneficiaries/settings/periods', id('spn-duration-new')],
 ];
-const CENTRED = '.ams-dialog, .ams-confirm-dialog, .ams-reason-dialog, .ams-wizard';
+// The shared centred windows, and any window a page builds for itself.
+const CENTRED = '.ams-dialog, .ams-confirm-dialog, .ams-reason-dialog, .ams-wizard, [role="dialog"][aria-modal="true"]:not([data-testid="drawer-window"])';
 
 const browser = await launch();
 async function walk(device, viewport) {
@@ -64,7 +85,8 @@ async function walk(device, viewport) {
       else if (await win.count()) await page.keyboard.press('Escape');
       await win.waitFor({ state: 'detached', timeout: 5000 });
     } catch (e) {
-      proof.check(`${name} (${device}): opens and closes`, false, String(e).split('\n')[0]);
+      const centred = await page.locator(CENTRED).count().catch(() => '?');
+      proof.check(`${name} (${device}): opens and closes`, false, `centred windows: ${centred}; ${String(e).split('\n')[0]}`);
     }
   }
 }
@@ -97,7 +119,46 @@ async function sponsorWindow() {
     proof.check('a sponsor beside their list', false, String(e).split('\n')[0]);
   }
 }
-await Promise.all([sponsorWindow(), walk('desk', { width: 1440, height: 900 }), walk('phone', { width: 390, height: 844 })]);
+
+/** A picture of the family: which one it is, the next and the previous by button and by arrow, its size, and the focus back. */
+async function pictureWindow() {
+  const { page } = await login(browser, 'Admin', { viewport: { width: 1440, height: 900 } });
+  const win = page.locator(id('drawer-window'));
+  const picture = page.locator(PICTURE).first();
+  const shown = async () => ({ title: (await win.locator('h2').innerText()).trim(), count: (await win.locator(id('att-picture-count')).innerText()).trim() });
+  try {
+    await visit(page, `${f}/records`);
+    await picture.waitFor({ timeout: 10000 });
+    const titles = (await page.locator(`${id('att-images')} .att__cap b`).allInnerTexts()).map((t) => t.trim());
+    const is = (s, n) => s.title === titles[n - 1] && s.count === `${n} / ${titles.length}`;
+    await picture.click();
+    await win.locator('.att-picture img').waitFor({ timeout: 8000 });
+    const seen = [await shown()];
+    for (const go of [
+      () => win.getByRole('button', { name: 'التالي', exact: true }).click(),
+      () => win.getByRole('button', { name: 'السابق', exact: true }).click(),
+      () => page.keyboard.press('ArrowLeft'),
+      () => page.keyboard.press('ArrowRight'),
+    ]) {
+      await go();
+      await page.waitForTimeout(200);
+      seen.push(await shown());
+    }
+    proof.check('a picture says its title and its count; next and previous work by button and by arrow', titles.length >= 2 && [1, 2, 1, 2, 1].every((n, i) => is(seen[i], n)), JSON.stringify({ titles, seen }));
+    const before = (await win.boundingBox()).width;
+    await win.locator(id('drawer-grip')).focus();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(400);
+    const after = (await win.boundingBox()).width;
+    proof.check('the arrows on its edge change its size, not the picture', after > before && is(await shown(), 1), JSON.stringify({ before, after }));
+    await page.keyboard.press('Escape');
+    await win.waitFor({ state: 'detached', timeout: 5000 });
+    proof.check('Escape closes the picture, and the focus is on it again', await picture.evaluate((e) => document.activeElement === e));
+  } catch (e) {
+    proof.check('a picture of the family', false, String(e).split('\n')[0]);
+  }
+}
+await Promise.all([sponsorWindow(), pictureWindow(), walk('desk', { width: 1440, height: 900 }), walk('phone', { width: 390, height: 844 })]);
 await browser.close();
 log(proof.failures.length ? `FAILED (${proof.failures.length})\n${proof.failures.join('\n')}` : `brd: all checks passed (${proof.rows.length} rows)`);
 process.exit(proof.failures.length ? 1 : 0);

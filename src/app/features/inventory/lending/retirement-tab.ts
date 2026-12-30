@@ -16,7 +16,7 @@ import { enumLabel, enumOptions } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { lendingAddress } from './lending-address';
-import { RETIREMENT_REASON_OPTIONS, warehouseNames } from './lending-shared';
+import { RETIREMENT_REASON_OPTIONS, warehouseNames, warehouseSettled } from './lending-shared';
 import { RetirementCreate } from './retirement-create';
 import { RetirementForms } from './retirement-forms';
 import { requestItems, requestStatusVariant, requestSteps } from './retirement-rules';
@@ -59,7 +59,7 @@ const COLUMNS: readonly TableColumn[] = [
         [hasFilters]="true"
         [filtersChosen]="chosen()"
         [lists]="lists()"
-        [loading]="!paging.sizeReady() || requests.isLoading()"
+        [loading]="!settled() || !paging.sizeReady() || requests.isLoading()"
         [failed]="!!requests.error()"
         [rowCount]="rows().length"
         errorMessage="تعذّر تحميل طلبات التكهين."
@@ -172,16 +172,17 @@ export class LendingRetirementTab {
     return Object.fromEntries(Object.entries(all).filter((f): f is [string, string] => !!f[1]));
   });
 
-  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filters(), this.list(), this.status()], { total: () => this.total(), fit: true });
+  protected readonly settled = warehouseSettled();
+  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filters(), this.list(), this.status()], { ready: this.settled, total: () => this.total(), fit: true });
   protected readonly requests = safeHttpResource<readonly RetirementSummary[]>(() =>
-    this.paging.sizeReady() ? { url: URL, params: { ...this.filters(), ...this.picked().asks, ...(this.status() ? { status: this.status() } : {}), ...this.paging.params() } } : undefined,
+    this.settled() && this.paging.sizeReady() ? { url: URL, params: { ...this.filters(), ...this.picked().asks, ...(this.status() ? { status: this.status() } : {}), ...this.paging.params() } } : undefined,
   );
   protected readonly rows = computed(() => this.requests.value() ?? []);
   protected readonly total = computed<number>(() => totalCount(this.requests.headers(), this.rows().length));
 
   /** Each ready list's count: one read of one row, for the count beside it. */
   private readonly counts = LISTS.map(({ asks }) =>
-    safeHttpResource<readonly RetirementSummary[]>(() => ({ url: URL, params: { ...this.filters(), ...asks, page: '0', pageSize: '1' } })),
+    safeHttpResource<readonly RetirementSummary[]>(() => (this.settled() ? { url: URL, params: { ...this.filters(), ...asks, page: '0', pageSize: '1' } } : undefined)),
   );
   protected readonly lists = computed<readonly ReadyList<ListKey>[]>(() =>
     LISTS.map(({ key, label }, i) => ({ key, label, on: key === this.list(), count: this.counts[i].hasValue() ? totalCount(this.counts[i].headers(), 0) : null })),

@@ -201,11 +201,12 @@ export class DraftStore {
     this.error.set(null);
   }
 
-  patch(change: Partial<DocumentHeaderInput>): void {
+  /** `typed` is false for what nobody chose. */
+  patch(change: Partial<DocumentHeaderInput>, typed = true): void {
     this.header.update((h) => ({ ...h, ...change }));
     // The devices that were ticked stand in the warehouse before.
     if ('sourceWarehouseId' in change) this.lines.update((all) => all.map((l) => (l.unitIds.length ? { ...l, unitIds: [], qty: null } : l)));
-    this.changed.set(true);
+    if (typed) this.changed.set(true);
   }
 
   /** The lines that are saved: a row of a return with no quantity is left out. */

@@ -69,6 +69,17 @@ export function ownWarehouses(): Signal<readonly FieldOption[]> {
   return computed(() => lendingWarehouses(scope));
 }
 
+/**
+ * The warehouse chosen at the top is known, or its read failed. Until then a list asks for nothing and keeps the page of its address
+ * (`PagingQuery.ready`): a warehouse that arrives is not a change of it. A failed read ends the wait too: the list then shows what the person may
+ * see of every warehouse, instead of loading for ever. Call it in an injection context.
+ */
+export function warehouseSettled(): Signal<boolean> {
+  const scope = inject(ScopeStore);
+  scope.ensureWarehouseScopeLoaded();
+  return scope.warehouseScopeSettled;
+}
+
 /** The warehouse a form starts on: the one the page shows when it is one of `options`, else the first. */
 export function firstWarehouse(options: readonly FieldOption[], shown: string | null): string {
   return options.find((o) => o.value === shown)?.value ?? options[0]?.value ?? '';

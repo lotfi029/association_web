@@ -23,7 +23,7 @@ import { totalCount } from '@util/server-paging';
 import { lendingAddress } from './lending-address';
 import { LendingCreate, type LendingPreset, type LendingSaved } from './lending-create';
 import { devicesText, dueText } from './lending-now';
-import { LENDING_STATUS_OPTIONS, lendingStatusVariant } from './lending-shared';
+import { LENDING_STATUS_OPTIONS, lendingStatusVariant, warehouseSettled } from './lending-shared';
 import { LendingWindow } from './lending-window';
 
 const URL = '/api/inventory/lendings';
@@ -71,7 +71,7 @@ const COLUMNS: readonly TableColumn[] = [
         [hasFilters]="true"
         [filtersChosen]="chosen()"
         [lists]="lists()"
-        [loading]="!paging.sizeReady() || lendings.isLoading()"
+        [loading]="!settled() || !paging.sizeReady() || lendings.isLoading()"
         [failed]="!!lendings.error()"
         [rowCount]="rows().length"
         errorMessage="تعذّر تحميل الإعارات."
@@ -195,16 +195,17 @@ export class LendingLendingsTab {
     return Object.fromEntries(Object.entries(all).filter((f): f is [string, string] => !!f[1]));
   });
 
-  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filters(), this.list(), this.status()], { total: () => this.total(), fit: true });
+  protected readonly settled = warehouseSettled();
+  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filters(), this.list(), this.status()], { ready: this.settled, total: () => this.total(), fit: true });
   protected readonly lendings = safeHttpResource<readonly LendingSummary[]>(() =>
-    this.paging.sizeReady() ? { url: URL, params: { ...this.filters(), ...this.picked().asks, ...(this.status() ? { status: this.status() } : {}), ...this.paging.params() } } : undefined,
+    this.settled() && this.paging.sizeReady() ? { url: URL, params: { ...this.filters(), ...this.picked().asks, ...(this.status() ? { status: this.status() } : {}), ...this.paging.params() } } : undefined,
   );
   protected readonly rows = computed(() => this.lendings.value() ?? []);
   protected readonly total = computed<number>(() => totalCount(this.lendings.headers(), this.rows().length));
 
   /** Each ready list's count: one read of one row, for the count beside it. */
   private readonly counts = LISTS.map(({ asks }) =>
-    safeHttpResource<readonly LendingSummary[]>(() => ({ url: URL, params: { ...this.filters(), ...asks, page: '0', pageSize: '1' } })),
+    safeHttpResource<readonly LendingSummary[]>(() => (this.settled() ? { url: URL, params: { ...this.filters(), ...asks, page: '0', pageSize: '1' } } : undefined)),
   );
   protected readonly lists = computed<readonly ReadyList<ListKey>[]>(() =>
     LISTS.map(({ key, label }, i) => ({ key, label, on: key === this.list(), count: this.counts[i].hasValue() ? totalCount(this.counts[i].headers(), 0) : null })),
@@ -237,10 +238,9 @@ export class LendingLendingsTab {
     const asked = inject(ActivatedRoute).snapshot.queryParamMap;
     this.preset = { familyId: asked.get('familyId'), memberId: asked.get('memberId') };
     // It opens once the person's warehouses are in: the form picks its warehouse as it opens.
-    this.scope.ensureWarehouseScopeLoaded();
     openOnNewParam(
-      () => this.canManage() && this.scope.warehouseScopeSettled(),
-      () => this.scope.warehouseScopeSettled(),
+      () => this.canManage() && this.settled(),
+      this.settled,
       () => this.wizardOpen.set(true),
       ['familyId', 'memberId'],
     );

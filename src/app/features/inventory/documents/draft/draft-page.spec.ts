@@ -5,7 +5,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leaveGuard } from '@core/router/leave-guard';
 import type { DocumentDetail, DocumentPreview } from '@data/inventory/models/document.model';
-import { DOC_ID, DOC_URL, FAMILY, KEEPER, MAIN, MANAGER, OIL, RICE, VENDOR, detail, documentProviders, effect, line, oil, reader, screen, words } from '../document.fixture';
+import { ScopeStore } from '@data/reference/scope.store';
+import { BRANCH, DOC_ID, DOC_URL, FAMILY, KEEPER, MAIN, MANAGER, OIL, RICE, VENDOR, detail, documentProviders, effect, line, oil, reader, screen, words } from '../document.fixture';
 import { DocumentPage } from '../page/document-page';
 import { DraftPage } from './draft-page';
 
@@ -188,6 +189,82 @@ describe('DraftPage: a document that is typed, as a page', () => {
       http.expectOne(`${COUNTS}/${DOC_ID}/submit`).flush({ id: DOC_ID, number: 'SA-2026-0003', status: 'Submitted' });
       await settle();
       expect(url()).toBe(PAGE);
+    });
+  });
+
+  // association_docs#324: after a link or a reload the page is there before the reader's warehouses are.
+  describe('the warehouse chosen at the top, when its answer comes late', () => {
+    const own = (id: string, nameAr: string) => ({ id, code: null, nameAr, isActive: true, canOperate: true, isKitchenStore: false });
+    const BOTH = [own(MAIN, 'المخزن الرئيسي'), own(BRANCH, 'مخزن الفرع')];
+    const mine = () => http.expectOne('/api/inventory/warehouses/mine');
+    const arrive = async (warehouses = BOTH): Promise<void> => {
+      mine().flush({ hasAll: true, canOperateAll: true, warehouses });
+      await settle();
+    };
+    const late = async (address: string, held = KEEPER, d?: DocumentDetail): Promise<void> => {
+      TestBed.overrideProvider(ScopeStore, { useFactory: () => new ScopeStore(), deps: [] });
+      await open(address, held, d);
+    };
+
+    it('the document starts once it is known, and has it', async () => {
+      localStorage.setItem('ams.scope.warehouse.e1', MAIN);
+      await late(`${NEW}?type=StockIssue`);
+      expect(page.buttons()).not.toContain('حفظ كمسودة');
+      await arrive();
+      expect(page.field('من مخزن').value).toBe(MAIN);
+      await page.press('إلغاء');
+      expect(url()).toBe('/inventory/documents?tab=si');
+    });
+
+    it('a transfer between the only two warehouses has both, and nothing was typed', async () => {
+      localStorage.setItem('ams.scope.warehouse.e1', MAIN);
+      await late(`${NEW}?type=StockTransfer`);
+      await arrive();
+      expect([page.field('من مخزن').value, page.field('إلى مخزن').value]).toEqual([MAIN, BRANCH]);
+      await page.press('إلغاء');
+      expect(url()).toBe('/inventory/documents?tab=st');
+    });
+
+    describe('their read failed', () => {
+      const fail = async (): Promise<void> => {
+        mine().flush(null, { status: 500, statusText: 'x' });
+        await settle();
+      };
+
+      it('the form opens and says so, as its window does', async () => {
+        await late(`${NEW}?type=StockIssue`);
+        await fail();
+        expect(page.field('من مخزن').value).toBe('');
+        await fail(); // the form asks once more by itself
+        expect(words(root())).toContain('تعذّر تحميل المخازن');
+        expect(page.buttons()).toContain('حفظ كمسودة');
+      });
+
+      it('they come after all: what was typed stays', async () => {
+        await late(`${NEW}?type=StockIssue`);
+        await fail();
+        await page.type(page.field('ملاحظات (اختياري)'), 'توزيع');
+        await arrive();
+        expect(page.field('ملاحظات (اختياري)').value).toBe('توزيع');
+      });
+
+      it('they come after all, and there is one: it is filled, and nothing was typed', async () => {
+        await late(`${NEW}?type=StockIssue`);
+        await fail();
+        await arrive([BOTH[0]]);
+        expect(page.field('من مخزن').value).toBe(MAIN);
+        await page.press('إلغاء');
+        expect(url()).toBe('/inventory/documents?tab=si');
+      });
+    });
+
+    it('a saved draft and a return do not wait for it', async () => {
+      await late(`${PAGE}?edit=1`, KEEPER, draft());
+      expect(page.field('الكمية').value).toBe('2');
+      TestBed.resetTestingModule();
+      await late(`${NEW}?returnOf=${DOC_ID}`, KEEPER, detail({ status: 'Submitted' }, { allowedActions: ['return'] }));
+      expect(page.byId('draft-return-of')).not.toBeNull();
+      mine();
     });
   });
 });

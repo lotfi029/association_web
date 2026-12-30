@@ -44,8 +44,9 @@ describe('kitchenLineNotificationKinds', () => {
     world = itemsWorld();
     world.answer = (req) => {
       if (req.url === N) {
-        const { records: _, ...row } = detail;
-        return ok({ items: [{ ...row, lineAr: 'غداء السبت', sentAtUtc: '2026-12-30T07:15:00Z', isUnread: false, isDone: false, isLate: false, remaining: row.total }], modules: ['kitchen'] }, 1);
+        const { id, kind, module, titleAr, total } = detail;
+        const row = { id, kind, module, titleAr, total, lineAr: 'غداء السبت', sentAtUtc: '2026-12-30T07:15:00Z', isUnread: false, isDone: false, isLate: false, remaining: total };
+        return ok({ items: [row], modules: ['kitchen'] }, 1);
       }
       return req.url === `${N}/n1` ? ok(detail) : null;
     };

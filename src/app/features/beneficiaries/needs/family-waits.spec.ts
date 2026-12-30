@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import type { NeedDto } from '@data/beneficiaries/models/need.model';
+import type { FamilyNextNeed } from '@data/reference/models/master-data.model';
 import { familyWaits } from '../family/family-now';
 import { FamilyWaits } from './family-waits';
 
@@ -35,7 +36,7 @@ const waitingFor = (n: NeedDto) =>
     id: 'f',
     status: 'Active',
     waitingBeneficiariesCount: 0,
-    nextNeed: { id: n.id, number: n.number, titleAr: 'سرير طبي', kind: n.kind, turn: n.turn, waitsFor: n.waitsFor },
+    nextNeed: { id: n.id, number: n.number, titleAr: 'سرير طبي', kind: n.kind, turn: n.turn, waitsFor: n.waitsFor, tags: n.tags as FamilyNextNeed['tags'], missing: n.missing } satisfies FamilyNextNeed,
   }) as BeneficiarySummary;
 
 const inList = (n: NeedDto) => familyWaits(waitingFor(n))[0]?.detail;
@@ -70,5 +71,28 @@ describe('one need, in «الأسر» and in «الآن» of the file', () => {
   ] as const)('waiting for someone else (%s)', (waitsFor, words) => {
     const n = need({ turn: 'Other', waitsFor });
     expect([inList(n), inFile(n)]).toEqual([words, words]);
+  });
+
+  it('the reader\'s own step, while its purchase order is open', () => {
+    const n = need({ turn: 'Step', tags: ['Unavailable', 'Buying'] });
+    expect([inList(n), inFile(n)]).toEqual(['قيد الشراء', 'قيد الشراء']);
+  });
+
+  it.each([
+    ['fields are missing', ['Incomplete'], ['اسم المستلم', 'بند المصروف'], 'ينقصه: اسم المستلم، بند المصروف'],
+    ['its document waits', ['AwaitingCompletion'], [], 'المستند ينتظر الإكمال'],
+    ['nothing in stock', ['Unavailable'], [], 'غير متاح'],
+    ['nothing in stock and no warehouse named', ['Incomplete', 'Unavailable'], ['المخزن'], 'غير متاح'],
+  ] as const)('the reader\'s own step: %s', (_, tags, missing, words) => {
+    const n = need({ turn: 'Step', tags, missing });
+    expect([inList(n), inFile(n)]).toEqual([words, words]);
+  });
+
+  it.each([
+    ['absent', {}],
+    ['null', { tags: null, missing: null }],
+  ])('the reader\'s own step, from an API that does not say why (%s)', (_, why) => {
+    const nextNeed: FamilyNextNeed = { id: 'n', number: 'NED-1', titleAr: 'سرير طبي', kind: 'Issue', turn: 'Step', waitsFor: null, ...why };
+    expect(familyWaits({ ...waitingFor(need({})), nextNeed })[0]?.detail).toBe('ينقصه شيء منك');
   });
 });

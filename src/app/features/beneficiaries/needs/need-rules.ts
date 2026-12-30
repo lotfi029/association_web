@@ -23,13 +23,13 @@ export function needState(n: Pick<NeedDto, 'status' | 'statusAr' | 'kind' | 'tag
   return n.status === 'Draft' ? waitingNeedState(n) : { label: n.statusAr, tone: needStatusVariant(n.status) };
 }
 
-/** An open need, as much of it as its reader has: a family's `nextNeed` comes without `tags` and `missing`. */
+/** An open need, as much of it as its reader has: a family's `nextNeed` from an older API has no `tags` and `missing`. */
 interface WaitingNeed {
   readonly kind: string;
   readonly turn: string;
   readonly waitsFor: string | null;
-  readonly tags?: readonly NeedTag[];
-  readonly missing?: readonly string[];
+  readonly tags?: readonly NeedTag[] | null;
+  readonly missing?: readonly string[] | null;
 }
 
 /** The one place that words an open need: «الأسر» (through `familyWaits`), «الآن», the need's window and the needs page. */

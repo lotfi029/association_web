@@ -1,10 +1,8 @@
-<ams-drawer title="الإشعارات" sizeKey="notifications" [open]="true" [tallOnPhone]="true" (closed)="closed.emit()" data-testid="notifications-window">
-  <div amsDrawerLead class="ntf__lead">
-    <ams-button variant="ghost" [disabled]="noneUnread()" [busy]="marking()" (click)="markAllRead()" data-testid="notifications-read-all">تحديد الكل كمقروء</ams-button>
-    @if (!empty() || filtered()) {
-      <ams-filter-chips label="تصفية الإشعارات" [chips]="filters()" (pressed)="filter($event)" data-testid="notification-filters" />
-    }
-  </div>
+<ams-drawer title="الإشعارات" sizeKey="notifications" [band]="true" [open]="true" [tallOnPhone]="true" (closed)="closed.emit()" data-testid="notifications-window">
+  <ams-button amsDrawerFigure [disabled]="noneUnread()" [busy]="marking()" (click)="markAllRead()" data-testid="notifications-read-all">تحديد الكل كمقروء</ams-button>
+  @if (!empty() || filtered()) {
+    <ams-filter-chips amsDrawerLead label="تصفية الإشعارات" [chips]="filters()" (pressed)="filter($event)" data-testid="notification-filters" />
+  }
 
   @switch (state()) {
     @case ('loading') {

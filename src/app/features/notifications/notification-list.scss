@@ -1,10 +1,5 @@
-.ntf__lead {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s2);
-  padding: var(--s2) var(--s4);
-  border-bottom: 1px solid var(--border);
+.ntf__day {
+  container-type: inline-size;
 }
 
 .ntf__day ul {
@@ -49,6 +44,7 @@
     }
 
     .ntf__title { font-weight: 700; }
+    .ntf__tile { background: var(--surface); }
   }
 
   &.is-done {
@@ -101,7 +97,8 @@
   padding: var(--s4);
 }
 
-:host-context(.ams-drawer--narrow) {
+// As narrow as a phone, on any screen: the row alone opens it, and its line is read whole.
+@container (max-width: 530px) {
   .ntf__action { display: none; }
   .ntf__line { white-space: normal; }
 }

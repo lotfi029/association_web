@@ -35,7 +35,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
     </ams-drawer>
   `,
   styles: `
-    .ntf-one__lead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+    .ntf-one__lead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2); font-size: var(--fs-sm); }
     .ntf-one__lead p { margin: 0; color: var(--text-2); }
     .ntf-one { margin: 0; padding: 0; list-style: none; }
     .ntf-one li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 60px; padding: var(--s2) 0; border-bottom: 1px solid var(--border); }

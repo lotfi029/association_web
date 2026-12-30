@@ -1,5 +1,4 @@
 import { money } from '@core/format/format';
-import { FinancePermissions } from '@core/permissions/permissions';
 import type { FundChange, FundDocument, FundSummary } from '@data/finance/models/fund.model';
 import type { FieldOption } from '@ui/field/field';
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
@@ -13,11 +12,6 @@ import { isWaiting } from '../shared/next-step';
 
 const UNKNOWN = '—';
 const BELOW_ZERO = 'تحت الصفر';
-
-/** «تحويل بين الصناديق»: its form reads the accounts, which takes the documents' view. */
-export function mayMoveBetweenFunds(permissions: { has(permission: string): boolean }): boolean {
-  return permissions.has(FinancePermissions.Transactions.Create) && permissions.has(FinancePermissions.Transactions.View);
-}
 
 /** The fund with what is in its pockets: what its row and its window say it holds. */
 export function withPockets(f: FundSummary): FundSummary {

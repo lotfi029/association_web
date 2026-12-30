@@ -5,6 +5,7 @@ import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { type NotificationKinds, allowedActions } from '@data/notifications/notification.model';
@@ -17,6 +18,7 @@ import '@features/sponsors/engine/payments/spn-payment-form';
 import '@features/sponsors/engine/sponsorships/spn-close-window';
 import '@features/sponsors/engine/sponsorships/spn-sponsorship-form';
 import { ToastBus } from '@util/toast-bus';
+import { closeProgram } from './close-program';
 import { sponsorshipNotificationKinds } from './notification-kinds-sponsorships';
 
 const { Sponsorships, SponsorOrders, SponsorPayments } = BeneficiariesPermissions;
@@ -41,6 +43,7 @@ describe('sponsorshipNotificationKinds', () => {
       providers: [
         provideRouter([{ path: '**', children: [] }]), provideHttpClient(), provideHttpClientTesting(),
         { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), hasAny: (all: readonly string[]) => all.some((p) => held.includes(p)) } },
+        { provide: CLOSE_PROGRAM, useFactory: closeProgram },
         { provide: FundScopeStore, useValue: { all: () => [], canRead: () => true, ensureLoaded: () => undefined, reload: () => undefined } },
         { provide: InteractivityChecker, useValue: { isFocusable: focusable, isTabbable: focusable, isVisible: () => true, isDisabled: () => false } },
       ],

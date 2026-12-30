@@ -37,7 +37,8 @@ import { ChangeFundDialog, type ChangeFundAsk } from '../transactions/change-fun
 import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import { statusPill } from '../transactions/transaction-labels';
-import { FUND_MODULES, changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, mayMoveBetweenFunds, otherFund, waitingText, withPockets } from './fund-view';
+import { mayMoveBetweenFunds } from '../shared/next-step';
+import { FUND_MODULES, changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, otherFund, waitingText, withPockets } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
 type FundTab = 'pockets' | 'docs' | 'settings';
@@ -113,7 +114,7 @@ export class FundDrawer {
   protected readonly canAllowNegative = computed(() => this.permissions.has(FinancePermissions.Funds.AllowNegative));
   protected readonly canAssign = computed(() => this.permissions.has(FinancePermissions.Funds.AssignAccess));
   /** «تحويل بين الصناديق»: from this fund, or into it when it is a program's pocket or below zero. */
-  protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions));
+  protected readonly canMove = computed(() => mayMoveBetweenFunds((p) => this.permissions.has(p)));
   protected readonly transferring = signal(false);
   protected readonly feeds = computed(() => this.isPocket() || (this.d()?.balance ?? 0) < 0);
   protected readonly money = money;

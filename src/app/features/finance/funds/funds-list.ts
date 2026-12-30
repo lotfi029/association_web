@@ -20,9 +20,10 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { mayMoveBetweenFunds } from '../shared/next-step';
 import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { FundDrawer } from './fund-drawer';
-import { FUND_MODULES, fundPills, fundRows, fundsTotal, mayMoveBetweenFunds, partNote, waitingText } from './fund-view';
+import { FUND_MODULES, fundPills, fundRows, fundsTotal, partNote, waitingText } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -93,10 +94,10 @@ export class FundsListPage {
   });
 
   /** «تحويل بين الصناديق». Two funds are needed. */
-  protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions) && this.all().filter((f) => f.isActive).length > 1);
+  protected readonly canMove = computed(() => mayMoveBetweenFunds((p) => this.permissions.has(p)) && this.all().filter((f) => f.isActive).length > 1);
   /** `?feed=<fund>`: the transfer into that fund (the notification of a fund below zero opens it). */
   private readonly feed = drawerParam('feed');
-  protected readonly feeds = computed(() => (mayMoveBetweenFunds(this.permissions) ? this.feed.id() : null));
+  protected readonly feeds = computed(() => (mayMoveBetweenFunds((p) => this.permissions.has(p)) ? this.feed.id() : null));
   protected readonly transferring = signal(false);
   protected closeTransfer(): void {
     this.transferring.set(false);

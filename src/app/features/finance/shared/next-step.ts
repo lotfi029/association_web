@@ -156,13 +156,22 @@ export function mayCheckAccounts(has: Has): boolean {
   return has(FinancePermissions.Reconciliation.Prepare) && has(FinancePermissions.Funds.AllFunds);
 }
 
+/** Who may start one: the window reads the check it makes. */
+export function mayStartCheck(has: Has): boolean {
+  return mayCheckAccounts(has) && has(FinancePermissions.Reconciliation.View);
+}
+
+/** «تحويل بين الصناديق»: its form reads the accounts, which takes the documents' view. */
+export function mayMoveBetweenFunds(has: Has): boolean {
+  return has(FinancePermissions.Transactions.Create) && has(FinancePermissions.Transactions.View);
+}
+
 /**
- * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`mayCheckAccounts`,
- * and `…View`: the window reads the check it makes); `urgent` when it needs one. An inactive account, or
- * one already checked today, has nothing.
+ * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`mayStartCheck`); `urgent` when it
+ * needs one. An inactive account, or one already checked today, has nothing.
  */
 export function accountNextStep(row: AccountStepRow, has: Has, today: string): (NextStep & { readonly urgent: boolean }) | null {
-  if (!row.isActive || !mayCheckAccounts(has) || !has(FinancePermissions.Reconciliation.View)) return null;
+  if (!row.isActive || !mayStartCheck(has)) return null;
   if (checkedToday(row, today)) return null;
   return {
     label: row.type === 'Cash' ? 'جرد خزينة' : 'مطابقة بنك',

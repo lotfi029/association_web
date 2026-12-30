@@ -32,10 +32,11 @@ const collection = (id: string, flagged: boolean) => ({
 /** «التحصيلات» over its own services and HTTP client; only the wire and the widths are faked. */
 describe('LoanCollectionsPage', () => {
   let items: unknown[];
+  let held: readonly string[];
 
   beforeEach(() => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
-    const held: readonly string[] = [View, Manage, Collect];
+    held = [View, Manage, Collect];
     const handle = (req: HttpRequest<unknown>) => {
       if (req.url === '/api/finance/loans/collections') return of(new HttpResponse({ body: { items, totalCount: items.length, page: 1, pageSize: 50 } }));
       return /\/(centers|villages|projects|products)$/.test(req.url) ? of(new HttpResponse({ body: [] })) : NEVER;
@@ -54,8 +55,14 @@ describe('LoanCollectionsPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([[false], [true]])('its documents go to a file for who reads «الحركات» only: %s', async (reads) => {
+    items = [collection('1', false)];
+    if (reads) held = [...held, FinancePermissions.Transactions.View];
+    expect((await open(1118)).el.querySelector('tr[data-row-id="1"] [role="checkbox"]') !== null).toBe(reads);
+  });
+
   const open = async (room: number) => {
-    const width = (th: Element) => WIDTHS[th.textContent!.trim()];
+    const width = (th: Element) => WIDTHS[th.textContent!.trim()] ?? 44; // the ticks
     vi.stubGlobal('innerWidth', 1440);
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => room);
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {

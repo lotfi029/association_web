@@ -42,6 +42,8 @@
     [rows]="rows()"
     [rowId]="rowId"
     [cellText]="cellText"
+    [selectable]="canViewTransactions()"
+    [(selectedIds)]="selected"
     [page]="paging.page()"
     [pageSize]="paging.pageSize()"
     [totalCount]="total()"
@@ -49,6 +51,7 @@
     [fitting]="paging.fitting()"
     (pageChanged)="paging.changed($event)"
   >
+    <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="collections-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
     <ng-template amsCellTemplate="number" let-row>
       @if (canViewTransactions()) {
         <a [routerLink]="['/finance/transactions']" [queryParams]="{ open: row.transactionId }" data-testid="collection-doc"><span dir="ltr">{{ row.number }}</span></a>

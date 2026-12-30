@@ -8,11 +8,12 @@
 //
 // It writes KPROOF- data that is never deleted, so it runs only on this computer against a database named twice:
 //   scripts/kproof/stack/stack.sh walk <web checkout> inv-export        (in association_api)
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { must } from './api.mjs';
+import { exportWalk, SCREENS, visible } from './exportlib.mjs';
 import { createFamily, familyHead } from './famlib.mjs';
 import { refusal } from './invlib.mjs';
-import { failedCalls, latinWords, launch, login, Proof, settled, visit } from './login.mjs';
+import { launch, login, Proof, settled, visit } from './login.mjs';
 
 const why = refusal();
 if (why) {
@@ -22,9 +23,9 @@ if (why) {
 
 const shots = process.argv[2]?.startsWith('--') ? null : process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
-const SCREENS = { desktop: { viewport: { width: 1440, height: 900 } }, phone: { viewport: { width: 390, height: 844 }, touch: true } };
 const PEOPLE = [{ role: 'InventoryManager', sheet: true }, { role: 'Storekeeper', sheet: false }];
 const proof = new Proof('inv-export');
+const { clean, walkList } = exportWalk(proof, shots);
 const RUN = Date.now().toString(36).toUpperCase();
 const admin = (method, path, body) => must('Admin', method, path, body);
 const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -75,28 +76,6 @@ async function seed() {
   ];
 }
 
-const visible = (locator) => locator.filter({ visible: true }).first();
-const named = (scope, name) => visible(scope.getByRole('button', { name }));
-
-async function clean(s, label) {
-  const failed = failedCalls(s.net);
-  proof.check(`${label}: no failed call`, failed.length === 0, failed.join(', '));
-  const latin = await latinWords(s.page);
-  proof.check(`${label}: Arabic only`, latin.length === 0, latin.join(', '));
-  const wide = await s.page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
-  proof.check(`${label}: nothing scrolls sideways`, wide[0] <= wide[1], wide.join('/'));
-  await proof.step(s, label);
-  if (shots) await s.page.screenshot({ path: `${shots}/inv-export-${label.replace(/[^A-Za-z-]+/g, '-')}.png` });
-}
-
-/** Presses «تصدير» on the page or in a window, then `format`; what was asked and the first bytes of the file that came. */
-async function exported(within, testId, format) {
-  const page = within.page?.() ?? within;
-  await visible(within.locator(`[data-testid="${testId}"]`)).click();
-  const [request, download] = await Promise.all([page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/export')), page.waitForEvent('download'), named(within, format).click()]);
-  return { body: request.postDataJSON(), name: download.suggestedFilename(), bytes: readFileSync(await download.path()).subarray(0, 4).toString('latin1') };
-}
-
 async function walk(browser, { role, sheet }, screen, lists) {
   const s = await login(browser, role, SCREENS[screen]);
   const { page } = s;
@@ -119,49 +98,7 @@ async function walk(browser, { role, sheet }, screen, lists) {
   const [box, shown] = [await bar.boundingBox(), await visible(page.locator('.ams-list__rows')).boundingBox()];
   proof.check(`${at}: the bar with «تصدير» stays in sight when the last row is ticked`, box.y >= shown.y - 1 && box.y + box.height <= shown.y + shown.height + 1, JSON.stringify({ box, shown }));
 
-  for (const { list, path, ready, ids, menu, one, next } of lists) {
-    const label = `${at} ${list}`;
-    await visit(page, path);
-    await settled(page);
-    if (ready) {
-      await named(page, new RegExp(`^${ready}`)).click();
-      await settled(page);
-    }
-    for (const id of ids) {
-      await visible(page.locator(`[data-row-id="${id}"] [role="checkbox"]`)).click({ timeout: 8000 }).catch(async (error) => {
-        if (shots) await page.screenshot({ path: `${shots}/inv-export-missing.png` });
-        throw new Error(`${label}: no tick box on ${id} at ${page.url()}`, { cause: error });
-      });
-    }
-    await clean(s, `${label} chosen`);
-    const pdf = await exported(page, menu, /^بي دي إف/);
-    proof.check(`${label}: one PDF of both, in the order they were chosen`, pdf.bytes === '%PDF' && JSON.stringify(pdf.body) === JSON.stringify({ ids, format: 'pdf' }), JSON.stringify(pdf));
-    await settled(page);
-    if (sheet) {
-      const xlsx = await exported(page, menu, /^إكسل/);
-      proof.check(`${label}: one sheet of both`, xlsx.bytes.startsWith('PK') && xlsx.name.endsWith('.xlsx'), JSON.stringify(xlsx));
-      await settled(page);
-    } else {
-      await visible(page.locator(`[data-testid="${menu}"]`)).click();
-      proof.check(`${label}: «إكسل» is not offered`, (await page.getByRole('button', { name: /^إكسل/ }).count()) === 0);
-      await page.keyboard.press('Escape');
-    }
-    await named(page, new RegExp(`^${next}`)).click();
-    await settled(page);
-    proof.check(`${label}: another list drops the choice`, (await page.locator('.ams-table-shell__selbar').count()) === 0);
-
-    const url = new URL(path, 'http://x');
-    url.searchParams.set('open', ids[0]);
-    await visit(page, url.pathname + url.search);
-    const win = visible(page.getByRole('dialog'));
-    await win.waitFor();
-    await settled(page);
-    await clean(s, `${label} window`);
-    const single = await exported(win, one, /^بي دي إف/);
-    proof.check(`${label}: its window gives the draft itself`, single.bytes === '%PDF' && single.body.ids.join() === ids[0], JSON.stringify(single));
-    await settled(page);
-    await clean(s, `${label} done`);
-  }
+  for (const list of lists) await walkList(s, at, { ...list, sheet });
   await s.context.close();
 }
 

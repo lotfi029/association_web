@@ -311,9 +311,15 @@ describe('TransactionsPage', () => {
     expect(ticks().map((t) => t.getAttribute('aria-checked'))).toEqual(['false', 'false']);
   });
 
-  it('without a permission to move there is nothing to choose', async () => {
-    denied = ['Finance.Transactions.Create', 'Finance.Funds.Manage'];
-    expect((await open()).el.querySelector('tbody [role="checkbox"]')).toBeNull();
+  it('chosen rows go to one file, also for who may not move them; the sheet asks for its permission', async () => {
+    denied = ['Finance.Transactions.Create', 'Finance.Funds.Manage', 'Finance.Reports.Export'];
+    const { el, settle } = await open();
+    [...el.querySelectorAll<HTMLElement>('tbody [role="checkbox"]')].forEach((t) => t.click());
+    await settle();
+    expect(el.querySelector('[data-testid="tx-bulk-fund"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-testid="tx-export"] button, button[data-testid="tx-export"]')!.click();
+    await settle();
+    expect([...el.querySelectorAll('[data-action-id]')].map((b) => b.getAttribute('data-action-id'))).toEqual(['pdf']);
   });
 
   it('has the three buttons for a user who may create', async () => {

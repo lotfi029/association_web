@@ -1,12 +1,14 @@
 import { PagingQuery } from '@core/paging/paging-query';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPager } from '@ui/pager/pager';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import type { ReconciliationKind, ReconciliationPage, ReconciliationSummary } from '@data/finance/models/reconciliation.model';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
@@ -60,7 +62,7 @@ interface AccountOptionRow {
  */
 @Component({
   selector: 'app-reconciliations-page',
-  imports: [AmsSavedViews, AmsButton, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
+  imports: [AmsSavedViews, AmsButton, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPager, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
   templateUrl: './reconciliations-page.html',
   styleUrls: ['../shared/finance.scss', './reconciliations.scss'],
 })
@@ -158,6 +160,10 @@ export class ReconciliationsPage {
     { id: 'matched', label: 'بلا فرق', query: 'result=Matched' },
   ];
   protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'facc', 'reconciliations'));
+  /** EXP-F: «تصدير» of the ticked rows; another page or filter starts the choice again. */
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.currentQuery(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('reconciliations');
+
   protected readonly currentQuery = computed(() =>
     normalizeViewQuery(new URLSearchParams({ accountId: this.accountFilter(), status: this.statusFilter(), result: this.resultFilter() }).toString()),
   );

@@ -10,7 +10,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
-import { injectDocumentsExport } from '@data/inventory/documents-export';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import type { PurchaseOrderFilters, PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { injectMayStartOrder } from '@data/kitchen/purchase-order-start';

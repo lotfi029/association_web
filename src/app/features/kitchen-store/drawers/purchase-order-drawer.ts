@@ -28,7 +28,7 @@ import {
   SuppliersPermissions,
 } from '@core/permissions/permissions';
 import { fundCheck } from '@data/finance/fund-check';
-import { injectDocumentsExport } from '@data/inventory/documents-export';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { DocumentSummary } from '@data/inventory/models/document.model';
 import type { ResolvableUom } from '@data/inventory/models/item.model';

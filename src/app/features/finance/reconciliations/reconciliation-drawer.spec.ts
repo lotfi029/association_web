@@ -2,7 +2,7 @@ import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse, provideHttpC
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, delay, of, throwError } from 'rxjs';
+import { NEVER, Observable, delay, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
@@ -64,6 +64,7 @@ class FakeApi {
   checks: Check[] = [];
   funds: unknown[] = [];
   calls: string[] = [];
+  exported: unknown = null;
   /** The next call that ends with this fails once. */
   failOnce: string | null = null;
 
@@ -99,6 +100,10 @@ class FakeApi {
     if (this.failOnce && req.method !== 'GET' && req.url.endsWith(this.failOnce)) {
       this.failOnce = null;
       return this.refuse(500, 'Server.Error');
+    }
+    if (req.url === `${API}/export`) {
+      this.exported = req.body;
+      return NEVER;
     }
     if (req.url === '/api/finance/funds') return ok(this.funds);
     if (!req.url.startsWith(API)) return ok([]);
@@ -518,6 +523,16 @@ describe('ReconciliationDrawer: a count and a bank check in one window', () => {
     expect(api.checks).toHaveLength(1);
     expect(api.checks[0]).toMatchObject({ status: 'Draft', counted: 400 });
     expect(w.text('check-started')).toContain('جرد مفتوح');
+  });
+
+  it('goes to a file in any state, once there is something saved', async () => {
+    const w = await show({ start: count });
+    expect(w.by('check-export')).toBeNull();
+    api.open({ counted: 400, status: 'Cancelled' });
+    await w.reopen({ id: 'r1' });
+    w.el.querySelector<HTMLButtonElement>('[data-action-id="pdf"]')!.click();
+    await w.settle();
+    expect(api.exported).toEqual({ ids: ['r1'], format: 'pdf' });
   });
 
   it('without the permission an open check is read only', async () => {

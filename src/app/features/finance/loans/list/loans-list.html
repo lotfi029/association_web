@@ -65,6 +65,8 @@
     [rows]="rows()"
     [rowId]="rowId"
     [cellText]="cellText"
+    [selectable]="true"
+    [(selectedIds)]="selected"
     [page]="paging.page()"
     [pageSize]="paging.pageSize()"
     [totalCount]="total()"
@@ -73,6 +75,7 @@
     (pageChanged)="paging.changed($event)"
     (rowClicked)="open($event)"
   >
+    <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="loans-export" [items]="toFile.items()" [disabled]="toFile.busy()" (selected)="toFile.run(selected(), $event)" />
     <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
     <ng-template amsCellTemplate="nid" let-row><span dir="ltr">{{ row.nationalId }}</span></ng-template>
     <ng-template amsCellTemplate="status" let-row>

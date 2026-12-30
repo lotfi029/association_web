@@ -1,3 +1,9 @@
+.ntf__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
 .ntf__day {
   container-type: inline-size;
 }

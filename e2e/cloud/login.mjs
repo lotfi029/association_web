@@ -74,6 +74,8 @@ export const ROLES = {
   // of them, and who may open none.
   FinsetCategories: 'kproof.finsetcategories@local',
   FinsetNone: 'kproof.finsetnone@local',
+  // Nobody the notification center has anything for (no role, one grant HR.Departments.View) - created by e2e/cloud/ntf.mjs.
+  NtfNone: 'kproof.ntfnone@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

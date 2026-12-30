@@ -4,19 +4,21 @@
 //   2. A notification opens its items, each with «شراء», which opens an order already filled for that item and writes nothing.
 //   3. One of the two back over its limit: «بقي 1 من 2». Both: «تم».
 //   4. Reading it is the person's own.
-//   5. «تحديد الكل كمقروء» empties the bell. A person who has none is told so.
+//   5. «تحديد الكل كمقروء» empties the bell. A person who has none, whatever the others were told of, is told so.
 //   6. Loans (association_docs#294), told in the morning: a late one says «متأخر»; «إرجاع», «تمديد» and «تحديد موعد» open the loan at that
 //      form, over its own window, and write nothing until the form is sent.
 //   7. An API that does not say the bell is open: today's bell, and nothing is asked.
 // The morning comes when the day the loans were told on is moved back in the stack's database (as ntf-morning.mjs of the API does).
-// Data: one KPROOF-NTF warehouse, unit and group (reused), and two new items each run (never deleted, BR-007); back over the limit at the end.
+// It holds on a stack where other proofs left notifications of any module, for anybody but the person of 5.
+// Data: one KPROOF-NTF warehouse, unit and group (reused), one employee with no role (reused), and two new items each run (never deleted,
+// BR-007); back over the limit at the end.
 //   node e2e/cloud/ntf.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { API_DIR, must, tokenFor } from './api.mjs';
+import { API_DIR, client, must, tokenFor } from './api.mjs';
 import { createFamily, familyHead } from './famlib.mjs';
-import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, todaysBell, visit } from './login.mjs';
+import { failedCalls, latinWords, launch, login, Proof, readUntil, ROLES, settled, todaysBell, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -101,14 +103,32 @@ async function lend({ store, group }) {
   return { late: loans.slice(0, 2), open: loans.slice(2) };
 }
 
+/** A person with no role and one permission that no kind asks for: nothing is ever told to them. Created once. */
+async function nobody() {
+  const [email, nationalId, admin] = [ROLES.NtfNone, '29001010199961', await tokenFor('Admin')];
+  let person = await client.findEmployee(admin, { email, nationalId });
+  if (!person) {
+    const departmentId = list(await must('Admin', 'GET', '/api/departments')).find((d) => d.isActive).id;
+    await must('Admin', 'POST', '/api/employees', { firstNameAr: 'KPROOF-NTF', lastNameAr: 'بلا إشعارات', nationalId, departmentId, hireDate: '2026-01-01', notes: 'KPROOF-NTF', email });
+    person = await client.findEmployee(admin, { email, nationalId });
+  }
+  await client.ensureUserLogin(admin, person.id, person.userName ?? 'kproof.ntfnone', { grant: !person.hasSystemAccess });
+  const { permissions } = await must('Admin', 'GET', `/api/employees/${person.id}/permissions/map`);
+  const permission = 'HR.Departments.View';
+  if (permissions.find((p) => p.permission === permission)?.overrideState !== 'Granted') await must('Admin', 'POST', `/api/employees/${person.id}/permissions/grant`, { permission, reason: 'KPROOF-NTF', expiresAt: null });
+}
+
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const bell = (page) => page.locator('[data-testid="bell"] button');
-const mark = async (page) => ((await page.locator('[data-testid="bell-number"]').count()) ? (await page.locator('[data-testid="bell-number"]').innerText()).trim() : '');
+/** In one read: a number that goes away between two would leave the second waiting for it. */
+const mark = async (page) => ((await page.locator('[data-testid="bell-number"]').allInnerTexts())[0] ?? '').trim();
 const says = (n) => (n === 0 ? '' : n > 99 ? '99+' : String(n));
 const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
 const loansWindow = (page) => page.getByRole('dialog', { name: 'الإعارات', exact: true });
 const oneWindow = (page) => page.getByRole('dialog', { name: 'الأصناف', exact: true });
 const rowIn = (page, id) => listWindow(page).locator(`[data-notification="${id}"]`);
+/** What the list calls each module: a person with several has a filter for each. */
+const MODULES = { sponsorships: 'الكفالات', families: 'الأسر', inventory: 'المخزون', kitchen: 'المطبخ', finance: 'الحسابات', employees: 'الموظفون', me: 'لي' };
 const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/ntf-${s.role}-${name}.png` }) : null);
 
@@ -160,7 +180,8 @@ async function person(browser, role, d, id, options, phone) {
   proof.check(`${role}: under «اليوم»`, spaces(await listWindow(page).locator('[data-testid="notification-day"]').first().innerText()) === `اليوم، ${today.split('-').reverse().join('/')}`);
   proof.check(`${role}: its button is ${phone ? 'not shown on a phone' : 'beside it'}`, (await row.getByRole('button', { name: /^شراء/ }).filter({ visible: true }).count()) === (phone ? 0 : 1));
   const chips = (await listWindow(page).locator('[data-testid="notification-filters"] button').allInnerTexts()).map(spaces);
-  proof.check(`${role}: the three first filters`, JSON.stringify(chips) === JSON.stringify(['الكل', `غير مقروء (${unread})`, 'تنتظر إجراء']), chips.join(' | '));
+  const { modules } = await must(role, 'GET', '/api/notifications');
+  proof.check(`${role}: the three first filters, and one for each module when there are several`, JSON.stringify(chips) === JSON.stringify(['الكل', `غير مقروء (${unread})`, 'تنتظر إجراء', ...(modules.length > 1 ? modules.map((m) => MODULES[m]) : [])]), chips.join(' | '));
   if (phone) {
     const small = await listWindow(page).locator('button').filter({ visible: true }).evaluateAll((els) => els.filter((e) => !e.classList.contains('ams-opener') && e.getBoundingClientRect().height < 44).map((e) => e.getAttribute('aria-label') ?? e.textContent.trim()));
     proof.check(`${role}: every target is at least 44px`, small.length === 0, small.join(' | '));
@@ -234,11 +255,13 @@ try {
   await proof.until('Storekeeper: «تحديد الكل كمقروء» empties the bell', async () => (await mark(keeper.page)) === '' && (await all.isDisabled()), () => mark(keeper.page));
   await keeper.page.keyboard.press('Escape');
 
-  const cook = await login(browser, 'Cook');
-  await openList(cook.page);
-  proof.check('Cook: has none, and is told so', spaces(await listWindow(cook.page).innerText()).includes('لا إشعارات لك الآن ما يحتاج إليك سيظهر هنا.'), spaces(await listWindow(cook.page).innerText()));
-  await shot(cook, 'empty');
-  await proof.step(cook, 'no notifications');
+  await nobody();
+  const none = await login(browser, 'NtfNone');
+  await openList(none.page);
+  proof.check('NtfNone: has none, and is told so', spaces(await listWindow(none.page).innerText()).includes('لا إشعارات لك الآن ما يحتاج إليك سيظهر هنا.'), spaces(await listWindow(none.page).innerText()));
+  proof.check('NtfNone: and the bell has no number', (await mark(none.page)) === '' && (await bell(none.page).getAttribute('aria-label')) === 'الإشعارات', await bell(none.page).getAttribute('aria-label'));
+  await shot(none, 'empty');
+  await proof.step(none, 'no notifications');
 
   const { late, open } = await lend(d);
   const loans = await login(browser, 'Storekeeper');
@@ -261,7 +284,7 @@ try {
   proof.check('not open for the person: today\'s bell', ((await bell(before.page).getAttribute('aria-label')) ?? '').startsWith('التنبيهات'));
   proof.check('and no notification is asked for', !before.net.some((c) => c.path.startsWith('/api/notifications')));
 
-  for (const s of [admin, keeper, cook, loans, before]) {
+  for (const s of [admin, keeper, none, loans, before]) {
     const failed = failedCalls(s.net);
     proof.check(`${s.role}: no failed call`, failed.length === 0, JSON.stringify(failed));
     await s.context.close();

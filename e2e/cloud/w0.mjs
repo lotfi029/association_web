@@ -1,7 +1,7 @@
 // W0 live proof (docs/WEB-CHAIN-PLAN.md §3 W0.8): each of the 8 roles (+ the Kitchen-only accountant) logs in through
 // the real /login; for each: the nav equals the app's IA for that role's permissions (D1, design v2: `core/nav/ia.ts`
 // replaced prototype v3.5's `MODS`), the landing route is «الرئيسية» (N2), every nav page — and every tab it shows —
-// opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission catalog is 166, the R1 supplier lookup
+// opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission catalog is 167, the R1 supplier lookup
 // resolves names for a Kitchen role, the HR regression pages render, and the N5 responsive sweep passes.
 import { collectNav, expectedNav, hubTabs, launch, log, login, openOverrides, Proof, tabSel, tokenClaims, visit } from './login.mjs';
 import { api } from './api.mjs';
@@ -53,8 +53,8 @@ try {
       await openOverrides(s.page);
       const catalog = await api('Admin', 'GET', '/api/permissions/catalog');
       const total = catalog.data?.length;
-      // The catalog is pinned: 166 (CLAUDE.md, the four count files).
-      proof.check('Admin: the permission catalog is 166', total === 166, `${total}`);
+      // The catalog is pinned: 167 (CLAUDE.md, the four count files).
+      proof.check('Admin: the permission catalog is 167', total === 167, `${total}`);
       await proof.step(s, 'the exceptions of an employee');
 
       // HR regression + N5 sweep on the three HR pages and a finance placeholder. /employees names its table.

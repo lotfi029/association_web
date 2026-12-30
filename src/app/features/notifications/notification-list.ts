@@ -16,6 +16,7 @@ import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { addDays, cairoDateOf, cairoTimeOf, formatDateOnly, todayCairo } from '@util/date';
 import { NOTIFICATION_MODULES } from './notification-modules';
+import { NotificationSettingsWindow } from './settings/notification-settings';
 
 const PAGE_SIZE = 20;
 type Show = 'all' | 'unread' | 'waiting';
@@ -33,7 +34,7 @@ interface ShownRow {
  * opens then is `notifications-window.ts`. */
 @Component({
   selector: 'app-notification-list',
-  imports: [AmsButton, AmsDrawer, AmsEmpty, AmsFilterChips, AmsIcon, AmsLoadError, AmsLoading, AmsOpener, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsEmpty, AmsFilterChips, AmsIcon, AmsLoadError, AmsLoading, AmsOpener, AmsPill, NotificationSettingsWindow],
   templateUrl: './notification-list.html',
   styleUrl: './notification-list.scss',
   host: { style: 'display: contents' },
@@ -58,6 +59,8 @@ export class NotificationListWindow {
   private pages = 0;
   private reading = Subscription.EMPTY;
   protected readonly marking = signal(false);
+  /** «إعدادات الإشعارات» is open over the list. */
+  protected readonly settings = signal(false);
 
   protected readonly filtered = computed(() => this.show() !== 'all' || this.module() !== null);
   protected readonly empty = computed(() => this.rows().length === 0);

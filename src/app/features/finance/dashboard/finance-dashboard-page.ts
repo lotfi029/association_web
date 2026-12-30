@@ -68,7 +68,7 @@ type ListState = 'loading' | 'failed' | 'none' | 'rows';
  *   of every fund in the person's scope, by the kind of account they are on (`FundBalances` on the API), as the total line of
  *   «الصناديق». The accounts list gives an account's whole balance, so its sum would hold the money of a fund the person may
  *   not see when two funds share an account. The header fund narrows the pages behind and not these figures, which then say so.
- * - In the band: the cash box not counted for 7 days and the bank account not checked for 30 (`accountsToCheck`), the oldest
+ * - In the band: the cash box not counted for 7 days and the bank account not checked for the days of the setting (`accountsToCheck`), the oldest
  *   by name, each with its button (`Finance.Reconciliation.Prepare`); and the quick buttons, «قبض» / «صرف» / «تحويل»
  *   (`…Transactions.Create`) and «تحصيل قسط» (`…Loans.Collect` with the loan fund in scope).
  * - A fund whose whole balance is below zero, with its window (`Finance.Funds.View`).

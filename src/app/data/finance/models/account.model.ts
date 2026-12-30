@@ -24,6 +24,8 @@ export interface AccountSummary {
   readonly pendingOut?: number | null;
   /** «الخزينة الرئيسية»: the cash box collections start on; one for the association. */
   readonly isMain?: boolean;
+  /** The setting: how many days an account may go without a check. */
+  readonly checkAfterDays?: number;
 }
 
 /** One fund's money on an account; `fundId` null: the funds outside the caller's scope, together. */

@@ -86,10 +86,10 @@ describe('LoansNowPage', () => {
     return { el, row, order, press, settle };
   };
 
-  it('holds the late, the due within 7 days and the waiting, the most late first', async () => {
+  it('holds the late, the due soon and the waiting, the most late first', async () => {
     const { order, el } = await open();
     expect(order()).toEqual(['LN_3', 'LN_2', 'LN_1', 'LN_5', 'LN_6']);
-    expect([...el.querySelectorAll('[data-view]')].map((v) => v.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['الكل 5', 'متأخر 2', 'خلال 7 أيام 1', 'ينتظر الصرف أو التفعيل 2']);
+    expect([...el.querySelectorAll('[data-view]')].map((v) => v.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['الكل 5', 'متأخر 2', 'مستحق قريبًا 1', 'ينتظر الصرف أو التفعيل 2']);
   });
 
   it('each row has its own button', async () => {

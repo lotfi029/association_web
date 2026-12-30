@@ -274,17 +274,29 @@ export async function latinWords(page, root = 'body', { allow = [] } = {}) {
 
 /** Each signed-in page → its /api/ calls still on their way, and when one last began or ended. */
 const calls = new WeakMap();
-function watchCalls(page) {
+export function watchCalls(page) {
   const state = { open: new Set(), at: Date.now() };
   calls.set(page, state);
+  // The page asked for next. The old one still sends calls until it arrives, and nothing ever says that those ended
+  // (association_docs#167): what is on its way is dropped when the page is left and again when the new one is there.
+  let next = null;
   page.on('request', (r) => {
-    // The page is left: what it asked for is dropped with it.
-    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) state.open.clear();
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) {
+      next = r;
+      state.open.clear();
+    }
     if (!new URL(r.url()).pathname.startsWith('/api/')) return;
     state.open.add(r);
     state.at = Date.now();
   });
+  // Also told of a change of the address inside one page, which drops nothing.
+  page.on('framenavigated', (frame) => {
+    if (!next || frame !== page.mainFrame()) return;
+    next = null;
+    state.open.clear();
+  });
   for (const over of ['requestfinished', 'requestfailed']) page.on(over, (r) => state.open.delete(r) && (state.at = Date.now()));
+  page.on('requestfailed', (r) => r === next && (next = null));
 }
 
 /**

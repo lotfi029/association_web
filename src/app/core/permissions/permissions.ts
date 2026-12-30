@@ -1,5 +1,5 @@
 /**
- * The 166 permission strings the API checks (association_docs#224, #225: − Finance.Entries.View / Create / Free, − Finance.PartyAccounts.Move, − Beneficiaries.SponsorOrders.ChargeAssociation; RR roles redesign: + Beneficiaries.Settings.Manage, Inventory.Settings.Manage, Finance.Settings.Manage; Needs journey: + Beneficiaries.Needs.ViewMoney; NWF N1: + Inventory.Beneficiaries.Needs.Delete; RAP: − Finance.Assets.View / Manage / Dispose / Depreciate, − Finance.Payroll.View / Post; PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 167 permission strings the API checks (association_docs#296: + Notifications.Settings.Manage; association_docs#224, #225: − Finance.Entries.View / Create / Free, − Finance.PartyAccounts.Move, − Beneficiaries.SponsorOrders.ChargeAssociation; RR roles redesign: + Beneficiaries.Settings.Manage, Inventory.Settings.Manage, Finance.Settings.Manage; Needs journey: + Beneficiaries.Needs.ViewMoney; NWF N1: + Inventory.Beneficiaries.Needs.Delete; RAP: − Finance.Assets.View / Manage / Dispose / Depreciate, − Finance.Payroll.View / Post; PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -416,6 +416,14 @@ export const FinancePermissions = {
   // RAP (2026-12): the Assets and Payroll groups (6 permissions) left with fixed assets and payroll posting.
 } as const;
 
+/** Mirrors `Notifications.Contracts/NotificationsPermissions.cs`. */
+export const NotificationsPermissions = {
+  /** «المواعيد للجميع»: the days of the notifications, for everyone. «مدير النظام» only. */
+  Settings: {
+    Manage: 'Notifications.Settings.Manage',
+  },
+} as const;
+
 /** Flattened union of every permission string, for the decoded-token type (the API catalog is 168 since NOAPP (− 10 Approve); 185 since PNK (− 4
  * Kitchens, − 2 Seasons, − 5 deletes, + 2 Settings); before: 198 since FIX-I3's
  * Identity.Audit.View; 194 since KST (− 3 kitchen staff permissions); 197 since HR-REDESIGN, which
@@ -435,4 +443,5 @@ export type Permission =
       [K in keyof typeof BeneficiariesPermissions]: (typeof BeneficiariesPermissions)[K][keyof (typeof BeneficiariesPermissions)[K]];
     }[keyof typeof BeneficiariesPermissions]
   | { [K in keyof typeof KitchenPermissions]: (typeof KitchenPermissions)[K][keyof (typeof KitchenPermissions)[K]] }[keyof typeof KitchenPermissions]
-  | { [K in keyof typeof FinancePermissions]: (typeof FinancePermissions)[K][keyof (typeof FinancePermissions)[K]] }[keyof typeof FinancePermissions];
+  | { [K in keyof typeof FinancePermissions]: (typeof FinancePermissions)[K][keyof (typeof FinancePermissions)[K]] }[keyof typeof FinancePermissions]
+  | (typeof NotificationsPermissions.Settings)[keyof typeof NotificationsPermissions.Settings];

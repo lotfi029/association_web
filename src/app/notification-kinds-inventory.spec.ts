@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryPermissions } from '@core/permissions/permissions';
-import { allowedActions } from '@data/notifications/notification.model';
+import { allowedActions, allowedInforms } from '@data/notifications/notification.model';
 import { itemsWorld } from '@features/inventory/items/item.fixture';
 import { inventoryNotificationKinds } from './notification-kinds-inventory';
 
@@ -15,7 +15,7 @@ describe('inventoryNotificationKinds', () => {
   function kind(number: number, held: readonly string[]) {
     TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }]), ...itemsWorld().providers(held)] });
     const kind = TestBed.runInInjectionContext(inventoryNotificationKinds)[number];
-    return { page: kind.pageLabel, buttons: allowedActions(kind) };
+    return { page: kind.pageLabel, buttons: allowedActions(kind), informs: allowedInforms(kind) };
   }
 
   it.each([
@@ -27,6 +27,15 @@ describe('inventoryNotificationKinds', () => {
     expect([shown.page, shown.buttons.map((b) => b.label)]).toEqual([page, [label]]);
     shown.buttons[0].open('r1', () => undefined);
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(address));
+  });
+
+  it('kind 18, of «الإعارات», only informs: it opens the loan as it is, with no button', async () => {
+    const { page, buttons, informs } = kind(18, [Lending.View, Lending.Manage]);
+    expect([page, buttons]).toEqual(['الإعارات', []]);
+    informs!.open('r1', () => undefined);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/inventory/lending?open=r1'));
+    TestBed.resetTestingModule();
+    expect(kind(18, [Lending.Manage]).informs).toBeNull(); // the page would refuse them
   });
 
   it.each([

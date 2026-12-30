@@ -89,5 +89,11 @@ export function inventoryNotificationKinds(): NotificationKinds {
       pageLabel: 'التكهين',
       actions: [goTo('تكهين', [Retirement.Request], '/inventory/lending', (open) => ({ tab: 'retirement', open, do: 'retire' }))],
     },
+    // A person who holds a loan died, or left the family: it only informs, and opens the loan.
+    18: {
+      pageLabel: 'الإعارات',
+      actions: [],
+      informs: { allowed: () => permissions.has(Lending.View), open: (open) => void router.navigate(['/inventory/lending'], { queryParams: { open } }) },
+    },
   };
 }

@@ -4,8 +4,9 @@ import { toObservable } from '@angular/core/rxjs-interop';
 import { type Params, Router } from '@angular/router';
 import { filter, firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PURCHASE_ORDER_READ } from '@core/nav/record-pages';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, type Permission } from '@core/permissions/permissions';
 import { receiptOfOrder } from '@data/inventory/order-step';
 import { StockReportsApiService } from '@data/inventory/stock-reports-api.service';
 import type { NotificationAction, NotificationKinds } from '@data/notifications/notification.model';
@@ -51,10 +52,10 @@ export function inventoryNotificationKinds(): NotificationKinds {
     open: (open) => void router.navigate(['/inventory/lending'], { queryParams: { open, do: form } }),
   });
 
-  /** A button that only goes to the page where it is done. */
-  const goTo = (label: string, needs: readonly string[], path: string, query: (id: string) => Params): NotificationAction => ({
+  /** A button that only goes to the page where it is done: `needs` are all of them, `reads` any one. */
+  const goTo = (label: string, needs: readonly string[], path: string, query: (id: string) => Params, reads: readonly Permission[] = []): NotificationAction => ({
     label,
-    allowed: () => needs.every((p) => permissions.has(p)),
+    allowed: () => needs.every((p) => permissions.has(p)) && (!reads.length || permissions.hasAny(reads)),
     open: (id) => void router.navigate([path], { queryParams: query(id) }),
   });
 
@@ -82,8 +83,8 @@ export function inventoryNotificationKinds(): NotificationKinds {
     13: { pageLabel: 'الإعارات', actions: [loanForm('return', 'إرجاع'), loanForm('period', 'تمديد')] },
     // An open loan that needs follow-up.
     14: { pageLabel: 'الإعارات', actions: [loanForm('return', 'إرجاع'), loanForm('period', 'تحديد موعد')] },
-    // An order whose goods are due, or late: the receipt filled with what is left of it, as «استلام» of its page.
-    15: { pageLabel: 'أوامر الشراء', actions: [goTo('استلام', [StockEntries.Create], '/inventory/documents/new', receiptOfOrder)] },
+    // An order whose goods are due, or late: the receipt filled with what is left of it, as «استلام» of its page. The receipt reads the order.
+    15: { pageLabel: 'أوامر الشراء', actions: [goTo('استلام', [StockEntries.Create], '/inventory/documents/new', receiptOfOrder, PURCHASE_ORDER_READ)] },
     // A request to take devices out for good.
     17: {
       pageLabel: 'التكهين',

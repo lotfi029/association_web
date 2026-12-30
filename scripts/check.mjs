@@ -17,11 +17,13 @@ await runChecks({
     { name: 'resources', run: bash('resource-gate.sh') },
     { name: 'design system', run: bash('ds-gate.sh') },
     { name: 'the design-system gate itself', run: ['node', '--test', 'scripts/ds-gate.test.mjs'] },
+    { name: 'the pages and exceptions of the browser check', run: ['node', '--test', 'e2e/cloud/rules/lists.test.mjs'] },
     { name: 'design-system page', run: node('ds-page-gate.mjs') },
     { name: 'removed inventory routes', run: node('inv3-route-gate.mjs') },
     { name: 'removed kitchen routes', run: node('kv2-route-gate.mjs') },
     { name: 'need lines', run: node('nwf-route-gate.mjs') },
     { name: 'secrets', run: bash('secret-grep.sh', '--ci') },
+    { name: 'the worktree commands', run: ['node', '--test', 'scripts/worktree.test.mjs'] },
     { name: 'this command', run: ['node', '--test', 'scripts/lib/run-checks.test.mjs'] },
   ],
   heavy: [

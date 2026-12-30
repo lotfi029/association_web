@@ -80,9 +80,13 @@ export class RolePermissions implements OnInit {
 
   // ─── what the role has, and what was changed ──────────────────────────────────────────
   private readonly stored = computed<ReadonlySet<string>>(() => new Set(this.role().permissions));
-  /** The set as changed here; null while nothing was touched. */
-  private readonly draft = signal<ReadonlySet<string> | null>(null);
-  private readonly given = computed(() => this.draft() ?? this.stored());
+  /** What was given and taken away here; null while nothing was touched. Never the whole set: when the role is read again with
+   * someone else's change in it, that change stays under these. */
+  private readonly draft = signal<{ readonly added: ReadonlySet<string>; readonly removed: ReadonlySet<string> } | null>(null);
+  private readonly given = computed<ReadonlySet<string>>(() => {
+    const [stored, draft] = [this.stored(), this.draft()];
+    return draft ? new Set([...[...stored].filter((p) => !draft.removed.has(p)), ...draft.added]) : stored;
+  });
   private readonly allowed = computed(() => allowedBy(this.given(), this.catalog()));
   protected readonly changes = computed(() => comparePermissions(this.stored(), this.given(), this.catalog()));
   readonly changeCount = computed(() => this.changes().added.length + this.changes().removed.length);
@@ -201,11 +205,16 @@ export class RolePermissions implements OnInit {
     const next = new Set(this.given());
     if (given) next.delete(entry.permission);
     else next.add(entry.permission);
-    this.draft.set(next);
+    this.changeTo(next);
   }
 
   protected applyAll(bulk: Bulk): void {
-    this.draft.set(bulk.next);
+    this.changeTo(bulk.next);
+  }
+
+  private changeTo(next: ReadonlySet<string>): void {
+    const stored = this.stored();
+    this.draft.set({ added: new Set([...next].filter((p) => !stored.has(p))), removed: new Set([...stored].filter((p) => !next.has(p))) });
   }
 
   protected undo(): void {
@@ -256,11 +265,17 @@ export class RolePermissions implements OnInit {
 
   /** The API takes the whole set, never what changed. */
   protected async save(): Promise<void> {
+    // The role may have been read again since the question was asked.
+    const barrier = this.barrier();
+    if (barrier) {
+      this.refusal.set(barrier);
+      return;
+    }
     const given = [...this.given()];
-    const { id } = this.role();
+    const role = this.role();
     this.saving.set(true);
     this.refusal.set(null);
-    const refusal = await this.writer.send(this.api.setPermissions(id, given), { roleId: id, given }, { done: 'حفظ الصلاحيات تم', said: 'حُفظت صلاحيات الدور.' });
+    const refusal = await this.writer.send(this.api.setPermissions(role, given), { roleId: role.id, given }, { done: 'حفظ الصلاحيات تم', said: 'حُفظت صلاحيات الدور.' });
     if (this.writer.gone) return;
     this.saving.set(false);
     if (refusal) {

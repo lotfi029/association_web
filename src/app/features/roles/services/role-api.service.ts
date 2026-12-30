@@ -1,11 +1,19 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, type HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { map } from 'rxjs';
 import type {
   CreateRoleBody,
   RoleDetail,
   RoleSummary,
   UpdateRoleBody,
 } from '../models/role.model';
+
+/** A role in the state that a change of it is made on; on any other the API refuses the change (`Role.Stale`). */
+export type RoleState = Pick<RoleDetail, 'id' | 'version'>;
+
+const madeOn = ({ version }: RoleState) => ({ headers: { 'If-Match': `"${version}"` }, observe: 'response' as const });
+/** The version a change left the role in, opaque; null when the answer does not say. */
+const newVersion = map((r: HttpResponse<void>) => r.headers.get('ETag')?.replace(/^W\//, '').replace(/^"|"$/g, '') || null);
 
 /**
  * H4 — `/api/roles/*` (`Identity.Roles.*`) and `/api/employees/{id}/roles*`
@@ -30,8 +38,8 @@ export class RoleApiService {
     return this.http.post<{ id: string }>('/api/roles', body);
   }
 
-  update(roleId: string, body: UpdateRoleBody) {
-    return this.http.put<void>(`/api/roles/${roleId}`, body);
+  update(role: RoleState, body: UpdateRoleBody) {
+    return this.http.put<void>(`/api/roles/${role.id}`, body, madeOn(role)).pipe(newVersion);
   }
 
   remove(roleId: string) {
@@ -39,12 +47,12 @@ export class RoleApiService {
   }
 
   /** Full replace — send the role's complete desired permission set, not a delta. */
-  setPermissions(roleId: string, permissions: readonly string[]) {
-    return this.http.put<void>(`/api/roles/${roleId}/permissions`, { permissions });
+  setPermissions(role: RoleState, permissions: readonly string[]) {
+    return this.http.put<void>(`/api/roles/${role.id}/permissions`, { permissions }, madeOn(role)).pipe(newVersion);
   }
 
   /** Gives a default role the permissions of its definition again; `Identity.Roles.AssignPermissions`. */
-  restoreDefaults(roleId: string) {
-    return this.http.post<void>(`/api/roles/${roleId}/restore-defaults`, null);
+  restoreDefaults(role: RoleState) {
+    return this.http.post<void>(`/api/roles/${role.id}/restore-defaults`, null, madeOn(role)).pipe(newVersion);
   }
 }

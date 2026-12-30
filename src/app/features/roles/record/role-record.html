@@ -81,9 +81,7 @@
 </ams-drawer>
 
 @if (role(); as r) {
-  @if (change(); as c) {
-    <app-role-restore [role]="r" [change]="c" [memberCount]="members.value()?.length ?? null" (restored)="restored()" />
-  }
+  <app-role-restore [role]="r" [change]="change()" [memberCount]="members.value()?.length ?? null" (restored)="restored()" />
   <app-role-delete [role]="r" [memberCount]="members.value()?.length ?? null" (deleted)="closed.emit()" />
 }
 

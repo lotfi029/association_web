@@ -233,6 +233,8 @@ async function editRole(s, name, facts) {
   const look = lookAt(pg, name);
   const dialog = (title) => pg.getByRole('dialog', { name: title, exact: true });
   const read = () => must(ADMIN, 'GET', `/api/roles/${facts.role.id}`);
+  /** Presses a button that changes the role, and gives the version that the change names. */
+  const madeOn = async (button) => (await Promise.all([pg.waitForRequest((r) => ['PUT', 'POST'].includes(r.method()) && r.url().includes(`/api/roles/${facts.role.id}/`)), button.click()]))[0].headers()['if-match'];
   const role = await read();
   const has = new Set(role.effectivePermissions);
   const kitchen = facts.catalog.filter((p) => p.permission.startsWith('Kitchen.'));
@@ -258,7 +260,7 @@ async function editRole(s, name, facts) {
     const lists = await Promise.all(['added', 'removed'].map((k) => sure.locator(`[data-testid="role-save-${k}"] li`).allInnerTexts()));
     check('the question names what is added and what is removed', lists[0].length === 1 && lists[0][0].includes(added.labelAr) && lists[1].length === 1 && lists[1][0].includes(removed.labelAr), lists.flat().join(' | '));
     await look('the question before the save', { allow: [role.name] });
-    await sure.getByRole('button', { name: 'حفظ الصلاحيات', exact: true }).click();
+    const first = await madeOn(sure.getByRole('button', { name: 'حفظ الصلاحيات', exact: true }));
     await sure.waitFor({ state: 'detached' });
     await pg.locator('[data-testid="role-changed"]').waitFor();
     const changed = await read();
@@ -269,9 +271,10 @@ async function editRole(s, name, facts) {
     const restore = dialog('استعادة الصلاحيات الافتراضية');
     await restore.waitFor();
     await look('«استعادة الصلاحيات الافتراضية»', { allow: [role.name] });
-    await restore.getByRole('button', { name: 'استعادة', exact: true }).click();
+    const second = await madeOn(restore.getByRole('button', { name: 'استعادة', exact: true }));
     await restore.waitFor({ state: 'detached' });
     await settled(pg);
+    check('two changes from one open page, each on the role as it was then', first === `"${role.version}"` && second === `"${changed.version}"` && first !== second, `${first} then ${second}`);
     const back = await read();
     check('and is restored to its definition (= the API)', back.matchesDefault === true && sorted(back.permissions) === sorted(back.defaultPermissions) && (await pg.locator('[data-testid="role-changed"]').count()) === 0, `${back.matchesDefault}`);
   } finally {

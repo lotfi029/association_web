@@ -14,7 +14,7 @@ import { RolePage } from '../page/role-page';
 
 type Role = RoleDetail & RoleSummary;
 const role = (over: Partial<Role>): Role => ({
-  id: 'r0', name: 'Role', nameAr: null, description: null, isSystemRole: false, area: null, isDefault: false, matchesDefault: null, defaultPermissions: null, memberCount: 0, permissionCount: 0, permissions: [], effectivePermissions: [], ...over,
+  id: 'r0', version: '0', name: 'Role', nameAr: null, description: null, isSystemRole: false, area: null, isDefault: false, matchesDefault: null, defaultPermissions: null, memberCount: 0, permissionCount: 0, permissions: [], effectivePermissions: [], ...over,
 });
 const standard = { isDefault: true, matchesDefault: true };
 const ACCOUNTANT = role({
@@ -24,7 +24,7 @@ const ACCOUNTANT = role({
 const OWN = role({ id: 'r-own', name: 'Volunteers', nameAr: 'منسق المتطوعين', description: 'متابعة المتطوعين' });
 const ADMIN_ROLE = role({ id: 'r-admin', name: 'Admin', nameAr: 'مدير النظام', area: 'System', isSystemRole: true, ...standard, memberCount: 1 });
 /** What the API makes of the new role: nothing in it yet. */
-const NEW = role({ id: 'r-new', name: 'JuniorAccountant', nameAr: 'محاسب مساعد' });
+const NEW = role({ id: 'r-new', version: 'new-1', name: 'JuniorAccountant', nameAr: 'محاسب مساعد' });
 const ROLES = [ACCOUNTANT, OWN, ADMIN_ROLE];
 const CATALOG = [{ permission: 'Finance.Loans.View', module: 'Finance', entity: 'Loans', action: 'View', labelAr: 'عرض القروض', isDangerous: false, impliedBy: null }];
 const MEMBER: RoleMember = { employeeId: 'e1', employeeNumber: 'EMP_0004', firstNameAr: 'منى', lastNameAr: 'السيد', employmentStatus: 'Active', hasSystemAccess: true, departmentNameAr: 'الحسابات', mayOpen: true };
@@ -210,6 +210,8 @@ describe('«دور جديد»', () => {
     await answer(create, { id: 'r-new' });
     const permissions = sent('PUT', '/api/roles/r-new/permissions');
     expect(permissions.request.body).toEqual({ permissions: ['Finance.Funds.Manage', 'Finance.Loans.View'] });
+    // It names the state of the new role, like every save.
+    expect(permissions.request.headers.get('If-Match')).toBe('"new-1"');
     expect(url()).toBe('/roles');
     await answer(permissions, null);
     expect(url()).toBe('/roles/r-new');
@@ -440,6 +442,43 @@ describe.each([
     expect(field('اسم الدور').value).toBe('محاسب أول');
     expect(title()).toBe('تعديل الاسم والوصف');
     expect(inWindow ? says() : heading()).toContain('محاسب رئيسي');
+  });
+
+  it('a role that someone else changed meanwhile: it says so in the server\'s words, keeps what was typed, and is sent again on the role as it is now', async () => {
+    const { press, type, sent, refuse, alert, field, server, title } = await open(`${at}r-acc`);
+    const stale = 'تغيّر هذا الدور بعد أن فتحته، فلم يُحفظ شيء. راجعه كما هو الآن ثم أعد المحاولة.';
+    await press('تعديل الاسم والوصف');
+    await type('اسم الدور', 'محاسب أول');
+    await press('حفظ الدور');
+    const update = sent('PUT', '/api/roles/r-acc');
+    expect(update.request.headers.get('If-Match')).toBe('"0"');
+    server.roles = [{ ...ACCOUNTANT, version: 'theirs', description: 'وصف كتبه غيري' }, OWN, ADMIN_ROLE];
+    await refuse(update, stale, 'Role.Stale');
+    expect(alert()).toBe(stale);
+    expect(title()).toBe('تعديل الاسم والوصف');
+    // The description was not typed here, so the other person's stands and is not undone.
+    expect([field('اسم الدور').value, field('الوصف').value]).toEqual(['محاسب أول', 'وصف كتبه غيري']);
+    await press('حفظ الدور');
+    const again = sent('PUT', '/api/roles/r-acc');
+    expect(again.request.headers.get('If-Match')).toBe('"theirs"');
+    expect(again.request.body).toEqual({ name: 'Accountant', nameAr: 'محاسب أول', description: 'وصف كتبه غيري' });
+  });
+
+  it('a second edit names the version the first one made, and starts from its words, also when the role can not be read again', async () => {
+    const { press, type, sent, field, server, settle } = await open(`${at}r-acc`);
+    await press('تعديل الاسم والوصف');
+    await type('اسم الدور', 'محاسب أول');
+    await press('حفظ الدور');
+    server.roleFails = 'الخادم مشغول الآن.';
+    sent('PUT', '/api/roles/r-acc').flush(null, { headers: { ETag: '"mine"' } });
+    await settle();
+    await press('تعديل الاسم والوصف');
+    expect(field('اسم الدور').value).toBe('محاسب أول');
+    await type('الوصف', 'وصف جديد');
+    await press('حفظ الدور');
+    const second = sent('PUT', '/api/roles/r-acc');
+    expect(second.request.headers.get('If-Match')).toBe('"mine"');
+    expect(second.request.body).toEqual({ name: 'Accountant', nameAr: 'محاسب أول', description: 'وصف جديد' });
   });
 
   it('a deletion with no answer may be done: it says so, and a role that is gone by then says that', async () => {

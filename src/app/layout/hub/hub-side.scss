@@ -8,12 +8,6 @@
   border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
   overflow: hidden;
-  position: sticky;
-  top: calc(var(--topbar-h) + var(--s4));
-
-  @include bp.bp-narrow {
-    position: static;
-  }
 }
 
 .hside__search {
@@ -50,12 +44,6 @@
   display: flex;
   flex-direction: column;
   padding: var(--s2);
-  max-height: calc(100dvh - var(--topbar-h) - 140px);
-  overflow-y: auto;
-
-  @include bp.bp-narrow {
-    max-height: none;
-  }
 }
 
 .hside__group {
@@ -120,7 +108,6 @@
 
   .hside__list {
     gap: var(--s1);
-    max-height: none;
     padding: 0;
   }
 
@@ -131,16 +118,10 @@
 
 // ─── on a page frame: whole, or behind one button. It never scrolls beside the content. ──────────────────────────────────
 .hside--framed {
-  position: static;
   width: 300px;
 
   &.hside--short {
     width: 216px;
-  }
-
-  .hside__list {
-    max-height: none;
-    overflow: visible;
   }
 }
 

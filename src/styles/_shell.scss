@@ -229,27 +229,37 @@
   overflow-anchor: none;
 }
 
-// The shell grid: sidebar | (topbar / content).
+// The shell grid: sidebar | (topbar / content). It is always exactly as tall as the window, and the window never scrolls: the page on
+// screen has a frame (`_frame.scss`), and its content scrolls inside that.
 .app-shell {
   display: flex;
-  min-height: 100dvh;
+  height: 100dvh;
   background: var(--bg);
 }
 
 .app-shell__main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: clip;
 }
 
 .app-shell__content {
+  flex: 1;
   padding: var(--s6);
   display: flex;
   flex-direction: column;
   gap: var(--s5);
   width: 100%;
   min-width: 0;
+  min-height: 0;
+
+  // No frame yet (the code of a tab still loads), or none at all («غير موجود»): what is longer than the window can still be reached.
+  &:not(:has(.ams-frame)) {
+    overflow: hidden auto;
+  }
 
   @include bp.bp-narrow {
     padding: var(--s5) var(--s4);

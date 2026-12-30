@@ -75,8 +75,8 @@ describe('DetailPage (SFW)', () => {
     expect(fixture.componentInstance.mayLeave()).toBe(leaves);
   });
 
-  it('on a page frame: the title is in its top, the record in its content, and the record still answers for leaving', async () => {
-    const { fixture, http, el } = setup({ frame: true, drawer: () => Promise.resolve(StubDrawer) }, ['Inventory.Suppliers.View']);
+  it('is on a page frame: the title is in its top, the record in its content, and the record still answers for leaving', async () => {
+    const { fixture, http, el } = setup({ drawer: () => Promise.resolve(StubDrawer) }, ['Inventory.Suppliers.View']);
     http.expectOne('/api/list').flush({ nameAr: 'مورد الخضار' });
     await flushTicks(fixture);
     expect(el.querySelector('.ams-frame__top [data-testid="detail-page"] h1')?.textContent).toBe('مورد');

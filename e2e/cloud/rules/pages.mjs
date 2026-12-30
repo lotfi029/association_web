@@ -118,7 +118,7 @@ const WINDOWS = ['record', 'long', 'create', 'centre', 'wizard', 'side-wizard', 
 const opens = (kind) => `[data-testid="ds-open-${kind}"] button`;
 const catalogue = { path: '/design-system', states: ['normal'], mayScroll: true };
 
-/** The catalogue of the shared parts and each kind of window it opens: always checked, never on the not-moved list. */
+/** The catalogue of the shared parts and each kind of window it opens. */
 export const DESIGN_SYSTEM = [
   { id: 'design-system', ...catalogue },
   ...WINDOWS.map((kind) => ({ id: `design-system.${kind}`, ...catalogue, press: opens(kind) })),

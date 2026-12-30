@@ -33,7 +33,7 @@ const CATALOG: readonly PermissionCatalogEntry[] = [
 ];
 /** Two of the four finance permissions (one given, one it brings), one of the two of HR. */
 const FINANCE: RoleDetail = {
-  id: 'r-fin', name: 'FinanceManager', nameAr: 'مدير مالي', description: null, isSystemRole: false, area: 'Finance', isDefault: true, matchesDefault: true, defaultPermissions: ['Finance.Funds.Manage', 'HR.Employees.View'],
+  id: 'r-fin', version: '0', name: 'FinanceManager', nameAr: 'مدير مالي', description: null, isSystemRole: false, area: 'Finance', isDefault: true, matchesDefault: true, defaultPermissions: ['Finance.Funds.Manage', 'HR.Employees.View'],
   permissions: ['Finance.Funds.Manage', 'HR.Employees.View'],
   effectivePermissions: ['Finance.Funds.Manage', 'Finance.Funds.View', 'HR.Employees.View'],
 };
@@ -139,6 +139,12 @@ async function open({ held = ADMIN, role = FINANCE, members = [member('e1'), mem
     answer: (label: string) => press(label, window_()!),
     lines: (id: string) => all(`[data-testid="${id}"] li`).map(clean),
     sent: (): TestRequest => http.expectOne((r) => r.method === 'PUT'),
+    /** Saves what was changed, up to the answer of the server. */
+    save: async (): Promise<TestRequest> => {
+      await press('حفظ الصلاحيات');
+      await press('حفظ الصلاحيات', window_()!);
+      return http.expectOne((r) => r.method === 'PUT');
+    },
     body: (r: TestRequest): string[] => [...(r.request.body as { permissions: string[] }).permissions].sort(),
     /** The server keeps the new set: the next read answers with it. */
     keep: (next: RoleDetail) => (stored = next),
@@ -442,6 +448,78 @@ describe('a role\'s permissions: saving', () => {
     await press('إلغاء الكل في الحسابات');
     await pickModule('الأدوار والإعدادات');
     expect(says('إسناد الصلاحيات لدور').given).toBe(true);
+  });
+});
+
+describe('a role\'s permissions: a role that someone else changed meanwhile', () => {
+  const STALE = 'تغيّر هذا الدور بعد أن فتحته، فلم يُحفظ شيء. راجعه كما هو الآن ثم أعد المحاولة.';
+  /** Someone else gave «تعديل موظف» after the page was opened. */
+  const THEIRS: RoleDetail = {
+    ...FINANCE, version: 'theirs', matchesDefault: false,
+    permissions: [...FINANCE.permissions, 'HR.Employees.Update'],
+    effectivePermissions: [...FINANCE.effectivePermissions, 'HR.Employees.Update'],
+  };
+
+  it('a refused save says so in the server\'s words, and the changes stand on the role as it is now', async () => {
+    const { tick, save, keep, settle, dialogText, lines, answer, says, pickModule, bar } = await open();
+    await tick('عرض القروض');
+    await tick('إدارة الصناديق');
+    const refused = await save();
+    keep(THEIRS);
+    refused.flush({ title: 'Role.Stale', status: 409, detail: STALE }, { status: 409, statusText: 'x' });
+    await settle();
+    expect(dialogText()).toContain(STALE);
+    // Only what was changed here: what the other person gave is neither added nor taken away.
+    expect(lines('role-save-added')).toEqual(['عرض القروض']);
+    expect(lines('role-save-removed')).toEqual(['إدارة الصناديق', 'عرض الصناديق']);
+    await answer('رجوع');
+    expect(bar()).toContain('3 تغييرات لم تُحفظ');
+    expect(says('عرض القروض').given).toBe(true);
+    expect(says('إدارة الصناديق').given).toBe(false);
+    await pickModule('الموارد البشرية');
+    expect(says('تعديل موظف')).toEqual({ text: 'تعديل موظف', given: true, free: true });
+  });
+
+  it('saving again names the role as it is now, and gives what the other person gave too', async () => {
+    const { tick, save, keep, settle, answer, sent, body, bar, dialog } = await open();
+    await tick('عرض القروض');
+    const refused = await save();
+    keep(THEIRS);
+    refused.flush({ title: 'Role.Stale', status: 409, detail: STALE }, { status: 409, statusText: 'x' });
+    await settle();
+    await answer('حفظ الصلاحيات');
+    const again = sent();
+    expect(again.request.headers.get('If-Match')).toBe('"theirs"');
+    expect(body(again)).toEqual(['Finance.Funds.Manage', 'Finance.Loans.View', 'HR.Employees.Update', 'HR.Employees.View']);
+    again.flush(null, { headers: { ETag: '"both"' } });
+    await settle();
+    expect(bar()).toBe('');
+    expect(dialog()).toBeNull();
+  });
+
+  it('what the other person gave may be more than who saves holds: saving again says why, and is not sent', async () => {
+    const { tick, save, keep, settle, answer, dialogText, http } = await open({ held: [...EDITOR, 'Finance.Funds.Manage', 'Finance.Loans.View', 'HR.Employees.View'] });
+    await tick('عرض القروض');
+    const refused = await save();
+    keep(THEIRS);
+    refused.flush({ title: 'Role.Stale', status: 409, detail: STALE }, { status: 409, statusText: 'x' });
+    await settle();
+    await answer('حفظ الصلاحيات');
+    http.expectNone((r) => r.method === 'PUT');
+    expect(dialogText()).toContain('لا يمكنك حفظ هذا الدور: فيه صلاحيات لا تملكها أنت.');
+  });
+
+  it('each save names the state it was made on, and the next one the state the last one made', async () => {
+    const { tick, save, settle, refuseReads } = await open();
+    await tick('عرض القروض');
+    const first = await save();
+    expect(first.request.headers.get('If-Match')).toBe('"0"');
+    // Only the answer of the save says the new version: the read after it fails.
+    refuseReads(500);
+    first.flush(null, { headers: { ETag: 'W/"7f1c-b"' } });
+    await settle();
+    await tick('إعدام قرض');
+    expect((await save()).request.headers.get('If-Match')).toBe('"7f1c-b"');
   });
 });
 

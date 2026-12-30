@@ -1,15 +1,15 @@
 // The check is tested itself: a small page that keeps every rule must pass, and the same page with one thing broken must fail for
-// that rule. Then the lists are given what they must refuse.
+// that rule. Then a page made today must be checked in full, and the exceptions are given what they must refuse.
 import { join } from 'node:path';
 import * as catalog from '../../../src/app/core/permissions/permissions.ts';
 import { context, newPage, open, thrown } from './browser.mjs';
-import { exceptionFaults, judge, listFaults } from './lists.mjs';
+import { exceptionFaults, judge } from './lists.mjs';
 import { inPage, RULE_NAMES } from './measure.mjs';
-import { DESIGN_SYSTEM } from './pages.mjs';
-import { measure, SIZES, windowOf } from './run.mjs';
+import { DESIGN_SYSTEM, menuPages } from './pages.mjs';
+import { measure, opensWindows, SIZES, statesOf, windowOf } from './run.mjs';
 import { letterReader } from './letters.mjs';
 import * as frame from './scrolling.mjs';
-import { everyPermission, serve } from './server.mjs';
+import { everyPermission, READER, serve, STATES } from './server.mjs';
 
 const PAGE = { id: 'sample', path: '/' };
 const [DESKTOP, TABLET, PHONE] = [SIZES[1], SIZES[4], SIZES[5]];
@@ -249,32 +249,24 @@ async function appTest(browser, { root, shapes, script }) {
   }
 }
 
-/** The lists refuse what they must, and let through what they may. */
-function listsTest() {
-  const known = new Set(['a', 'b', 'c']);
+/** A new page is checked from its first day, and the exceptions refuse what they must and let through what they may. Needs no browser. */
+export function listsTest() {
   const fault = { page: 'a', rule: 'heights', part: 'x', size: 390 };
-  const why = 'For a good reason';
-  const e = { page: 'a', rule: 'heights', part: 'x', reason: why };
-  const of = (list, base) => listFaults(list, known, base).length;
-  const judged = (notMoved, exceptions, f = fault) => judge([f], notMoved, exceptions, known);
+  const e = { page: 'a', rule: 'heights', part: 'x', reason: 'For a good reason' };
+  const { reason: _, ...unexplained } = e;
+  const judged = (exceptions) => judge([fault], exceptions, new Set(['a', 'b']));
+  const [made] = menuPages([{ id: 'new', path: '/new', tabParam: 'tab', tabs: [{ id: 'first' }] }]);
   const wanted = {
-    'a list that got shorter passes': of(['a'], { list: ['a', 'b'] }) === 0,
-    'a page added to the list fails': of(['a', 'b', 'c'], { list: ['a', 'b'] }) === 1,
-    'one page put in the place of another fails': of(['a', 'c'], { list: ['a', 'b'] }) === 1,
-    'a screen that went to another page keeps its place': listFaults(['a', 'c'], known, { list: ['a', 'old'] }, { c: 'old' }).length === 0,
-    'a new id for a page that is still there fails': listFaults(['a', 'c'], known, { list: ['a', 'b'] }, { c: 'b' }).length === 1,
-    'a new id for a page that had moved to the rules fails': listFaults(['a', 'c'], known, { list: ['a'] }, { c: 'old' }).length === 1,
-    'a listed page that is not in the menu fails': of(['a', 'gone'], { list: ['a', 'gone'] }) === 1,
-    'a page listed twice fails': of(['a', 'a'], { list: ['a'] }) === 1,
-    'a base that cannot be read fails': of(['a'], { problem: 'no base' }) === 1,
-    'an exception with no reason fails': exceptionFaults([{ ...e, reason: '' }], ['heights']).length === 1,
+    'a page made today is opened': made.id === 'new.first' && made.path === '/new?tab=first',
+    'a page made today is opened in every state, and as a reader': [...STATES, READER].every((state) => statesOf(made).includes(state)),
+    'a page made today has its windows opened': opensWindows(made),
+    'a fault of any page fails': judged([]).failing.length === 1,
+    'an exception with no reason fails': [{ ...e, reason: '' }, { ...e, reason: '          .' }, unexplained].every((x) => exceptionFaults([x], ['heights']).length === 1),
     'an exception with a reason passes': exceptionFaults([e], ['heights']).length === 0,
-    'a fault of a page off the list fails': judged([], []).failing.length === 1,
-    'a fault of a page on the list is counted': judged(['a'], []).counted.length === 1,
-    'an exception excuses its fault': judged([], [e]).excused.length === 1,
-    'an exception does not excuse another size': judged([], [{ ...e, sizes: [768] }]).failing.length === 1,
-    'an exception does not excuse another page': judged([], [{ ...e, page: 'b' }]).failing.length === 1,
-    'an exception that excuses nothing is named': judged([], [{ ...e, part: 'y' }]).unused.length === 1,
+    'an exception excuses its fault': judged([e]).excused.length === 1,
+    'an exception does not excuse another size': judged([{ ...e, sizes: [768] }]).failing.length === 1,
+    'an exception does not excuse another page': judged([{ ...e, page: 'b' }]).failing.length === 1,
+    'an exception that excuses nothing is named': judged([{ ...e, part: 'y' }]).unused.length === 1,
   };
   return { tried: Object.keys(wanted).length, faults: Object.entries(wanted).filter(([, ok]) => !ok).map(([name]) => `the lists: ${name}: it does not`) };
 }

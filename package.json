@@ -8,7 +8,9 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "worktree:make": "node scripts/worktree-make.mjs",
+    "worktree:remove": "node scripts/worktree-remove.mjs"
   },
   "private": true,
   "packageManager": "npm@11.17.0",

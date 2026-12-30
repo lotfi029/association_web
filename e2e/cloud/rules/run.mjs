@@ -36,14 +36,18 @@ export async function measure(page, w, readLetters) {
   return [...letters, ...found.faults, ...(w.menus ? await page.evaluate((x) => window.__menus(x), w) : [])];
 }
 
-/** `moved(id)`: a page that has moved is also opened as a reader, and its windows are opened. `{ faults, broken, unknown, opened, windows }`. `broken`: what the made-up answers did to a page, a fault of this check and not of the
+/** The states a page is opened in: every one, and as a reader, unless it names its own. */
+export const statesOf = (p) => (p.signedIn === false ? ['signed-out'] : (p.states ?? [...STATES, READER]));
+/** With too much data the windows and tabs of a page are opened too. */
+export const opensWindows = (p) => p.signedIn !== false && !p.press && !p.mayScroll && !p.becomes && !p.section;
+
+/** `{ faults, broken, unknown, opened, windows }`. `broken`: what the made-up answers did to a page, a fault of this check and not of the
  * page. `picture(fault)` says whether a fault is worth a picture. */
-export async function run({ browser, root, shapes, pages, out, picture = () => false, moved = () => false }) {
+export async function run({ browser, root, shapes, pages, out, picture = () => false }) {
   const permissions = everyPermission(catalog);
   const app = { root: join(root, 'dist/association_web/browser'), shapes, permissions };
   const script = inPage(frame.READY ? { scrolling: frame.scrolling } : {});
-  // A page that has not moved is only counted: with a normal day and with too much. The day it moves it is seen in every state.
-  const isIn = (p, state) => (p.signedIn === false ? ['signed-out'] : (p.states ?? (moved(p.id) ? [...STATES, READER] : ['normal', 'much']))).includes(state);
+  const isIn = (p, state) => statesOf(p).includes(state);
   const [servers, contexts] = [{}, {}];
   for (const state of [...STATES, READER, 'signed-out']) {
     if (!pages.some((p) => isIn(p, state))) continue;
@@ -98,7 +102,7 @@ export async function run({ browser, root, shapes, pages, out, picture = () => f
       if (p.narrow && size.width > 560) rested = (await narrow(page)) && rested;
       await note(page, p, state, size, await measure(page, { ...windowOf(p, size), menus: !['loading', 'failed', READER].includes(state) }, readLetters));
     }
-    const opens = state === 'much' && moved(p.id) && p.signedIn !== false && !p.press && !p.mayScroll && !p.becomes && !p.section;
+    const opens = state === 'much' && opensWindows(p);
     if (opens) {
       const names = await openWindows(page, p, servers[state].url, WINDOW_SIZES, async (name, size) => {
         const on = { ...p, id: `${p.id}.${name}` };

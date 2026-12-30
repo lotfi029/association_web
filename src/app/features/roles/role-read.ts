@@ -32,11 +32,14 @@ export function readRole(roleId: () => string | null, catalog: () => readonly Pe
     computation: ({ id, read, gone }, last) => read ?? (!gone && last?.source.id === id ? last.value : null),
   }).asReadonly();
 
-  inject(RoleWrites).onEach(({ roleId: changed, given, deleted }) => {
+  inject(RoleWrites).onEach(({ roleId: changed, given, named, deleted, version }) => {
     if (changed === null || changed !== roleId() || (deleted && leaving())) return;
     const now = role();
     // As it was saved at once; the read after it brings what the API makes of it.
-    if (now && given) detail.value.set(withPermissions(now, given === 'default' ? (now.defaultPermissions ?? []) : given, catalog() ?? []));
+    if (now && (given || named)) {
+      const saved = given ? withPermissions(now, given === 'default' ? (now.defaultPermissions ?? []) : given, catalog() ?? []) : now;
+      detail.value.set({ ...saved, ...named, version: version ?? now.version });
+    }
     detail.reload();
   });
 

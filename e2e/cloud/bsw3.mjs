@@ -176,10 +176,10 @@ try {
 
   const thumbButton = tab.locator('.att__thumb button').first();
   await thumbButton.click();
-  const lightbox = im.page.getByTestId('att-lightbox');
+  const lightbox = im.page.getByTestId('att-lightbox').getByTestId('drawer-window');
   await lightbox.waitFor();
-  await lightbox.locator('.att-lightbox__stage img').waitFor();
-  const lbSrc = await lightbox.locator('.att-lightbox__stage img').getAttribute('src');
+  await lightbox.locator('.att-picture img').waitFor();
+  const lbSrc = await lightbox.locator('.att-picture img').getAttribute('src');
   const focusInside = await lightbox.evaluate((el) => el.contains(document.activeElement));
   const named = await lightbox.evaluate((el) => document.getElementById(el.getAttribute('aria-labelledby'))?.textContent);
   proof.check('lightbox: a modal dialog named by the title, focus inside, the cached blob reused', (await lightbox.getAttribute('aria-modal')) === 'true' && named === `KPROOF-صورة الهوية ${tag}` && focusInside && lbSrc === src, `named «${named}», focus inside ${focusInside}, same blob ${lbSrc === src}`);

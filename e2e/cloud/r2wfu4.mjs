@@ -12,7 +12,7 @@
 //   4. «تعديل البيانات الافتتاحية» after the collection → 409 → «سُجّل عليه تحصيل أو إعفاء — لا يمكن التعديل».
 //   5. A concurrent existing loan for the same borrower (Admin) → «تفعيل القرض» on its page → Active.
 import { must } from './api.mjs';
-import { launch, log, login, Proof, visit } from './login.mjs';
+import { launch, log, login, Proof, readUntil, visit } from './login.mjs';
 import { COLLECT_SAVE, field, fillTerms, fundedAccount, LOAN_MAIN, loanMenu, loansListMenu, loansListMenuItems, loanWorld, NEW_LOAN, nid, pickBorrower, pressNewLoan, today } from './r2lib.mjs';
 
 const proof = new Proof('r2wfu4');
@@ -121,12 +121,18 @@ try {
   await proof.step(fm, 'existing loan › activated');
 
   await visit(page, `/finance/loans?tab=loans`);
-  await field(page, '.filters', 'بحث', nid1);
+  await page.getByRole('searchbox', { name: 'بحث', exact: true }).fill(nid1);
   // Wait for the filtered row, not a fixed pause: exactly one row, this loan's, with the badge.
-  const listRow = page.locator('[data-testid="loans-table"] [data-testid="row-opening"]');
-  await page.locator('[data-testid="loans-table"]', { hasText: created.number }).waitFor({ timeout: 15000 });
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="loans-table"] [data-testid="row-opening"]').length === 1, null, { timeout: 15000 }).catch(() => undefined);
-  proof.check('the list row reads «قرض قائم»', (await listRow.count()) === 1, `badges ${await listRow.count()}`);
+  const rows = () =>
+    page.locator('[data-testid="loans-table"] [data-row-id]').evaluateAll((els) =>
+      els.map((e) => ({ id: e.getAttribute('data-row-id'), badges: [...e.querySelectorAll('[data-testid="row-opening"]')].map((b) => b.textContent.trim()).join() })),
+    );
+  const found = await readUntil(rows, (r) => r.length === 1 && r[0].id === created.id, 15000);
+  proof.check(
+    'the search leaves one row, this loan, and it reads «قرض قائم»',
+    found.length === 1 && found[0].id === created.id && found[0].badges === 'قرض قائم',
+    `${found.length} rows, badges ${found.map((r) => r.badges).join(' | ')}`,
+  );
   await proof.step(fm, 'loans list › قرض قائم');
 
   await visit(page, `/finance/loans/${created.id}`);

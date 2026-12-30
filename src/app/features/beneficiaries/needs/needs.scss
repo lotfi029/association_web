@@ -146,12 +146,18 @@
   // Its own line under the button, in the window's footer and beside the page's main button.
   display: block;
   flex-basis: 100%;
+  max-width: 20rem; // a long one takes more lines: on one line it would push the buttons under the page's title
   color: var(--text-3);
   font-size: var(--fs-sm);
+
+  .need-foot & {
+    max-width: none;
+  }
 
   // Over the button where that is fixed above the bottom bar.
   @include bp.bp-narrow {
     order: -1;
+    max-width: none;
   }
 
   &--danger {

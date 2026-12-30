@@ -18,6 +18,8 @@ describe('need-words', () => {
   it('names the button and the confirmation by the count', () => {
     expect(executeAllLabel(2)).toBe('تنفيذ الاثنين معًا');
     expect(executeAllLabel(3)).toBe('تنفيذ الثلاثة معًا');
+    expect(executeAllLabel(200, 250)).toBe('تنفيذ أول 200 من 250 معًا');
+    expect(executeAllLabel(null)).toBe('تنفيذ الجاهز معًا');
     expect(executeManyTitle(2)).toBe('تنفيذ احتياجين');
     expect(executeManyTitle(3)).toBe('تنفيذ ثلاثة احتياجات');
   });

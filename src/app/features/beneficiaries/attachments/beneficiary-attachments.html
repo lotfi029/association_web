@@ -93,33 +93,25 @@
 </section>
 
 @if (lightboxItem(); as item) {
-  <div class="ams-scrim att-lightbox" role="dialog" aria-modal="true" [attr.aria-labelledby]="lightboxTitleId" (keydown)="onLightboxKey($event)" data-testid="att-lightbox">
-    <div class="att-lightbox__box" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-      <div class="att-lightbox__head">
-        <h2 [id]="lightboxTitleId">{{ item.title }}</h2>
-        <span class="num att__meta" dir="ltr">{{ (lightboxIndex() ?? 0) + 1 }} / {{ images().length }}</span>
-        <ams-button variant="ghost" [icon]="true" (click)="closeLightbox()" aria-label="إغلاق">
-          <ams-icon name="x" [size]="16" />
-        </ams-button>
-      </div>
-      <div class="att-lightbox__stage">
-        @if (lightboxUrl(); as url) {
-          <img [src]="url" [alt]="item.title" />
-        } @else if (lightboxError(); as msg) {
-          <p class="att__error" role="alert">{{ msg }}</p>
-        } @else {
-          <span class="att__skeleton att__skeleton--big" aria-hidden="true"></span>
-        }
-      </div>
-      <div class="att-lightbox__actions">
-        <ams-button variant="secondary" [disabled]="images().length < 2" (click)="step(-1)">السابق</ams-button>
-        <ams-button variant="secondary" [disabled]="images().length < 2" (click)="step(1)">التالي</ams-button>
-        <ams-button variant="secondary" [disabled]="downloadingId() === item.id" (click)="download(item)">
-          <ams-icon name="download" [size]="14" /> تنزيل
-        </ams-button>
-      </div>
+  <ams-drawer sizeKey="family-picture" [open]="true" [title]="item.title" [band]="true" [tallOnPhone]="true" (closed)="closeLightbox()" (keydown)="onLightboxKey($event)" data-testid="att-lightbox">
+    <div amsDrawerSub class="att__meta"><span class="num" dir="ltr" data-testid="att-picture-count">{{ (lightboxIndex() ?? 0) + 1 }} / {{ images().length }}</span></div>
+    <div class="att-picture">
+      @if (lightboxUrl(); as url) {
+        <img [src]="url" [alt]="item.title" />
+      } @else if (lightboxError(); as msg) {
+        <p class="att__error" role="alert">{{ msg }}</p>
+      } @else {
+        <span class="att__skeleton att__skeleton--big" aria-hidden="true"></span>
+      }
     </div>
-  </div>
+    <ng-container amsDrawerFoot>
+      <ams-button variant="secondary" [disabled]="images().length < 2" (click)="step(-1)">السابق</ams-button>
+      <ams-button variant="secondary" [disabled]="images().length < 2" (click)="step(1)">التالي</ams-button>
+      <ams-button variant="secondary" [disabled]="downloadingId() === item.id" (click)="download(item)">
+        <ams-icon name="download" [size]="14" /> تنزيل
+      </ams-button>
+    </ng-container>
+  </ams-drawer>
 }
 
 <ams-confirm-dialog

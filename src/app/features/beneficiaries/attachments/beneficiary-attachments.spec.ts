@@ -161,3 +161,97 @@ describe('BeneficiaryAttachments thumbnails (BS-W7)', () => {
     expect(pending()).toEqual([]);
   });
 });
+
+/** Ticket 314: the picture of an attachment opens in the shared side window (`ams-drawer`), like every window of the group. */
+describe('BeneficiaryAttachments picture window', () => {
+  beforeEach(() => {
+    let created = 0;
+    URL.createObjectURL = vi.fn(() => `blob:picture-${++created}`);
+    URL.revokeObjectURL = vi.fn();
+    const focusable = (el: HTMLElement) => !(el as HTMLButtonElement).disabled && (el.tabIndex >= 0 || el instanceof HTMLButtonElement);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PermissionService, useValue: { has: () => false } },
+        {
+          provide: InteractivityChecker,
+          useValue: { isFocusable: focusable, isTabbable: focusable, isVisible: () => true, isDisabled: (el: HTMLElement) => !!(el as HTMLButtonElement).disabled },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    document.body.innerHTML = '';
+  });
+
+  const win = () => document.querySelector<HTMLElement>('[data-testid="drawer-window"]');
+
+  /** Three loaded pictures; the one at `index` is pressed as a person does (the button has the focus). */
+  async function openPicture(index: number) {
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(BeneficiaryAttachments);
+    document.body.append(fixture.nativeElement);
+    fixture.componentRef.setInput('familyId', BEN);
+    await settle(fixture);
+    http.expectOne(LIST_URL).flush([image(1), image(2), image(3)]);
+    await settle(fixture);
+    for (const req of http.match((r) => isContent(r.url))) req.flush(new Blob(['png']));
+    await settle(fixture);
+    const thumb = fixture.nativeElement.querySelectorAll('.att__thumb button')[index] as HTMLButtonElement;
+    thumb.focus();
+    thumb.click();
+    await settle(fixture);
+    return { fixture, thumb };
+  }
+
+  it('pressing a picture opens the shared side window, and no window made by hand', async () => {
+    await openPicture(0);
+    expect(win()?.querySelector('img')?.getAttribute('alt')).toBe('صورة 1');
+    expect(document.querySelector('.att-lightbox')).toBeNull();
+    expect(document.querySelectorAll('[role="dialog"]').length).toBe(1);
+  });
+
+  it('says which picture it is, and goes to the next and the previous by its buttons and by the arrows', async () => {
+    const { fixture } = await openPicture(0);
+    const shown = () => [
+      win()?.querySelector('h2')?.textContent?.trim(),
+      win()?.querySelector('[data-testid="att-picture-count"]')?.textContent?.trim(),
+      win()?.querySelector('img')?.getAttribute('alt'),
+    ];
+    const press = async (name: string) => {
+      [...(win()?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === name)?.click();
+      await settle(fixture);
+    };
+    const key = async (name: string) => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+      await settle(fixture);
+    };
+    expect(shown()).toEqual(['صورة 1', '1 / 3', 'صورة 1']);
+    await press('التالي');
+    expect(shown()).toEqual(['صورة 2', '2 / 3', 'صورة 2']);
+    await press('السابق');
+    expect(shown()).toEqual(['صورة 1', '1 / 3', 'صورة 1']);
+    // Right to left: the next picture is on the left. Before the first comes the last.
+    await key('ArrowLeft');
+    expect(shown()).toEqual(['صورة 2', '2 / 3', 'صورة 2']);
+    await key('ArrowRight');
+    await key('ArrowRight');
+    expect(shown()).toEqual(['صورة 3', '3 / 3', 'صورة 3']);
+    // On the window's edge the arrows change its size, not the picture.
+    win()?.querySelector<HTMLElement>('[data-testid="drawer-grip"]')?.focus();
+    await key('ArrowLeft');
+    expect(shown()).toEqual(['صورة 3', '3 / 3', 'صورة 3']);
+  });
+
+  it('Escape closes it, and the focus is on the picture that opened it again', async () => {
+    const { fixture, thumb } = await openPicture(1);
+    expect(win()?.contains(document.activeElement)).toBe(true);
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle(fixture);
+    expect(win()).toBeNull();
+    expect(document.activeElement).toBe(thumb);
+  });
+});

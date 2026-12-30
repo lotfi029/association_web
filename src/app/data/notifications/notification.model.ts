@@ -8,7 +8,7 @@ export interface NotificationRow {
   readonly lineAr: string;
   readonly sentAtUtc: string;
   readonly isUnread: boolean;
-  /** «تم»: nothing waits in it any more. Never unread. */
+  /** «تم»: nothing waits in it any more. Never unread. One that only informs never is. */
   readonly isDone: boolean;
   /** «متأخر»: the day of what it was sent with has passed, and something in it still waits. */
   readonly isLate: boolean;
@@ -28,7 +28,7 @@ export interface NotificationRecord {
   readonly nameAr: string;
 }
 
-/** One notification with the records that still wait. */
+/** One notification with the records that still wait, or, when it only informs, all of them. */
 export interface NotificationDetail {
   readonly id: string;
   readonly kind: number;
@@ -53,13 +53,17 @@ export interface NotificationKindDays {
   readonly days: number;
 }
 
-/** A button of a record. */
-export interface NotificationAction {
-  readonly label: string;
-  /** The caller may do it: the button is gated like the calls behind it. */
+/** What opens for a record. */
+export interface NotificationOpening {
+  /** The caller may do it, or read it: it is gated like the calls behind it. */
   readonly allowed: () => boolean;
-  /** Opens the window of the action for one record. `changed` runs after what is done there. */
+  /** Opens the window or the page for one record. `changed` runs after what is done there. */
   readonly open: (recordId: string, changed: () => void) => void;
+}
+
+/** A button of a record. */
+export interface NotificationAction extends NotificationOpening {
+  readonly label: string;
 }
 
 /** What the notifications of one kind are about, and what can be done with a record. A kind this app does not know yet (an API
@@ -69,7 +73,13 @@ export interface NotificationKind {
   readonly pageLabel: string;
   /** The first is the main one: the button of the row, and what opens for a notification of one record. A record shows them all. */
   readonly actions: readonly NotificationAction[];
+  /** A kind that only informs has this and no `actions`: its record opens from its row, or by its name where several are listed, and no
+   * button is shown. */
+  readonly informs?: NotificationOpening;
 }
+
 /** The actions of a kind that this person may do. */
 export const allowedActions = (kind: NotificationKind | null | undefined): readonly NotificationAction[] => kind?.actions.filter((a) => a.allowed()) ?? [];
+/** What the name of a record opens in a kind that only informs, for this person; null in the other kinds. */
+export const allowedInforms = (kind: NotificationKind | null | undefined): NotificationOpening | null => (kind?.informs?.allowed() ? kind.informs : null);
 export type NotificationKinds = Readonly<Record<number, NotificationKind>>;

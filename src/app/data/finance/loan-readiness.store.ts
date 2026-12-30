@@ -45,6 +45,9 @@ export class LoanReadinessStore {
     return 'ok';
   });
 
+  /** A read is under way, the first or a refresh. `state` says the last answer meanwhile, a failed one too: what acts once on it waits. */
+  readonly reading = computed<boolean>(() => this.readiness.isLoading());
+
   /** The smallest active funding-type amount, or null with no active type (or before the read). */
   readonly minProductAmount = computed<number | null>(() => {
     const list = this.products.status() !== 'loading' && this.products.hasValue() ? this.products.value() : [];

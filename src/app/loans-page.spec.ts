@@ -149,6 +149,24 @@ describe('the loans page', () => {
         expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=loans');
       });
 
+      it.each([
+        ['could not be read', null],
+        ['said "no access"', { ...READY, inScope: false }],
+      ] as const)('opened after an earlier answer that %s, waits for the new one', async (_, earlier) => {
+        await open([VIEW, COLLECT, MANAGE, SETUP], '/finance/loans?tab=loans', 'loans-more');
+        if (earlier) await answer(earlier);
+        else TestBed.inject(HttpTestingController).expectOne(`${LOANS}/readiness`).flush(null, { status: 500, statusText: 'x' });
+        await answer();
+        await harness.navigateByUrl('/finance/loans');
+        await settle();
+        await answer(earlier ?? { ...READY, inScope: false });
+        await harness.navigateByUrl(`/finance/loans?tab=loans&${query}`);
+        await settle();
+        expect(titles()).toEqual([]);
+        await answer();
+        expect(titles()).toEqual([expect.stringContaining(title)]);
+      });
+
       it('opens nothing when that could not be read, and the page says so', async () => {
         await visit();
         TestBed.inject(HttpTestingController).expectOne(`${LOANS}/readiness`).flush(null, { status: 500, statusText: 'x' });

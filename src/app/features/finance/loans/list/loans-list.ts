@@ -286,7 +286,8 @@ export class LoansListPage {
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
     const kind = query.get('kind');
     // As the page's own buttons: only where loans can be made. Where they cannot, the page says why (`blocked`, `readinessError`).
-    const known = (): boolean => this.readiness.state() !== 'loading';
+    // The page has just asked again: an earlier answer does not count.
+    const known = (): boolean => !this.readiness.reading();
     const ok = (): boolean => this.readiness.state() === 'ok';
     if (kind === 'collect')
       openOnNewParam(

@@ -48,10 +48,11 @@ try {
   const detail = await get(`/api/finance/loans/${active.id}`);
   diff('GET /loans/{id}', detail, 'LoanDetail');
   diff('GET /loans/{id} schedule[0]', detail.schedule[0], 'LoanInstallmentItem');
-  // a loan with payments and one with contacts (r2w2 and r2w5 make both)
+  // a loan with payments and one with contacts: r2w2 and r2w5 make both. The list is by number, the oldest first, and whole without
+  // `page`; theirs are the newest, so it is read from its end.
   let paid = null;
   let contacted = null;
-  for (const l of await get('/api/finance/loans?page=0&pageSize=60')) {
+  for (const l of (await get('/api/finance/loans')).toReversed()) {
     const d = await get(`/api/finance/loans/${l.id}`);
     if (!paid && d.payments.length) paid = d;
     if (!contacted && d.contacts.length) contacted = d;

@@ -227,3 +227,7 @@ export async function ensureLoansReader() {
 /** `LoansNoFund`: may read the loans and the funds, and is on no fund's access list. */
 export const ensureLoansNoFund = () =>
   ensurePerson({ userName: 'kproof.loansnofund', nationalId: '29001010199955', firstNameAr: 'KPROOF-R2W5', lastNameAr: 'قارئ بلا صندوق', permissions: ['Finance.Loans.View', 'Finance.Funds.View'], proof: 'r2w5' });
+
+/** `LoansNoAccess`: may read the loans but not the funds, and is on no fund's access list. */
+export const ensureLoansNoAccess = () =>
+  ensurePerson({ userName: 'kproof.loansnoaccess', nationalId: '29001010199944', firstNameAr: 'KPROOF-R2W5', lastNameAr: 'قارئ خارج الصندوق', permissions: ['Finance.Loans.View'], proof: 'r2w5' });

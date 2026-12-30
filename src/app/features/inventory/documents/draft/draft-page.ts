@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, type ParamMap, Router } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
@@ -7,6 +7,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { DocumentsApiService } from '@data/inventory/documents-api.service';
 import type { DocType, DocumentHeaderInput } from '@data/inventory/models/document.model';
+import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
@@ -116,6 +117,7 @@ export class DraftPage implements AsksBeforeLeaving {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
+  private readonly scope = inject(ScopeStore);
   private readonly question = viewChild(AmsLeaveConfirm);
 
   /** Null on `/new`. */
@@ -134,9 +136,19 @@ export class DraftPage implements AsksBeforeLeaving {
   protected readonly hint = computed(() => (this.id() || this.store.isReturn() ? '' : DOC_META[this.store.type()].hint));
   protected readonly list = computed(() => ({ tab: DOC_TABS[this.store.type()] }));
 
+  /** The reader's warehouses are in, or their read failed and the fields say so. It stays so while they are read again: a new
+   * document starts once. */
+  private readonly warehousesSettled = linkedSignal<boolean, boolean>({
+    source: this.scope.warehouseScopeSettled,
+    computation: (now, before) => now || (before?.value ?? false),
+  });
+
   constructor() {
+    this.scope.ensureWarehouseScopeLoaded();
     effect(() => {
       const id = this.id();
+      // A new document takes the warehouse chosen at the top as it starts; a saved one and a return have their own.
+      if (!id && !this.returnOf && !this.warehousesSettled()) return;
       untracked(() => void this.read(id));
     });
   }

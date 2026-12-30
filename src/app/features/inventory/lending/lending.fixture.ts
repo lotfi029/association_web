@@ -3,7 +3,7 @@ import type { Provider, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { isObservable, map, NEVER, Observable, of, throwError } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import type { LendingDetail, LendingItemDetail, LendingSummary } from '@data/inventory/models/lending.model';
@@ -44,7 +44,7 @@ export class Rows {
   constructor(readonly rows: readonly unknown[], readonly total: number) {}
 }
 
-/** A lending screen over its own services, router and HTTP client; only the wire is faked. */
+/** A lending screen over its own services, router and HTTP client; only the wire is faked. `mine`: the person's warehouses, or their answer held back. */
 export async function openScreen(screen: Type<unknown>, options: { readonly held?: readonly string[]; readonly query?: string; readonly answer: Answer; readonly path?: string; readonly providers?: readonly Provider[]; readonly mine?: object }) {
   window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
   const held = options.held ?? [View, Manage];
@@ -52,6 +52,7 @@ export async function openScreen(screen: Type<unknown>, options: { readonly held
   const handle = (req: HttpRequest<unknown>): Observable<HttpResponse<unknown>> => {
     calls.push(req);
     if (req.url === '/api/inventory/warehouses/mine') {
+      if (isObservable(options.mine)) return options.mine.pipe(map((body) => new HttpResponse({ body })));
       const warehouse = { id: 'w1', code: null, nameAr: 'المخزن الرئيسي', isActive: true, canOperate: true, isKitchenStore: false };
       return of(new HttpResponse({ body: options.mine ?? { hasAll: false, canOperateAll: false, warehouses: [warehouse, { ...warehouse, id: 'w2', nameAr: 'مخزن الفرع' }] } }));
     }

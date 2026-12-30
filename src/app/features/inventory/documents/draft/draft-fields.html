@@ -47,19 +47,20 @@
         [options]="warehouseOptions()"
         [error]="missing.sourceWarehouseId ?? null"
         [value]="h.sourceWarehouseId ?? ''"
-        (valueChange)="store.patch({ sourceWarehouseId: $event || null })"
+        (valueChange)="setWarehouse({ sourceWarehouseId: $event || null }, warehouseOptions().length)"
       />
     }
     @if (store.fields().target) {
+      @let targets = store.type() === 'StockTransfer' ? targetOptions() : warehouseOptions();
       <ams-field
         [label]="store.type() === 'StockTransfer' ? 'إلى مخزن' : 'المخزن'"
         kind="select"
         data-testid="draft-target"
         [disabled]="store.onOrder()"
-        [options]="store.type() === 'StockTransfer' ? targetOptions() : warehouseOptions()"
+        [options]="targets"
         [error]="missing.targetWarehouseId ?? null"
         [value]="h.targetWarehouseId ?? ''"
-        (valueChange)="store.patch({ targetWarehouseId: $event || null })"
+        (valueChange)="setWarehouse({ targetWarehouseId: $event || null }, targets.length)"
       />
     }
     @if (store.type() === 'PurchaseReceipt' && !store.isReturn()) {

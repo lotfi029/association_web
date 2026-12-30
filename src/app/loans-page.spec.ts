@@ -124,5 +124,39 @@ describe('the loans page', () => {
       await answer();
       expect(titles()).toEqual([]);
     });
+
+    // association_docs#324: they open a window only when the page's own button would.
+    describe.each([
+      ['new=1', 'قرض جديد'],
+      ['new=1&mode=opening', 'قرض قائم'],
+      ['new=1&kind=collect', 'تحصيل قسط'],
+    ] as const)('?tab=loans&%s, before the page knows that loans can be made', (query, title) => {
+      const visit = () => open([VIEW, COLLECT, MANAGE, SETUP], `/finance/loans?tab=loans&${query}`, 'loans-more');
+
+      it('waits, then opens its window once', async () => {
+        await visit();
+        expect(titles()).toEqual([]);
+        await answer();
+        expect(titles()).toEqual([expect.stringContaining(title)]);
+        expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=loans');
+      });
+
+      it('opens nothing for who has no access to the loan fund, and the page says so', async () => {
+        await visit();
+        await answer({ ...READY, inScope: false });
+        expect(titles()).toEqual([]);
+        expect(words(page.byId('no-loan-access'))).toContain('ليس لديك وصول إلى صندوق القرض الحسن');
+        expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=loans');
+      });
+
+      it('opens nothing when that could not be read, and the page says so', async () => {
+        await visit();
+        TestBed.inject(HttpTestingController).expectOne(`${LOANS}/readiness`).flush(null, { status: 500, statusText: 'x' });
+        await answer();
+        expect(titles()).toEqual([]);
+        expect(words(page.byId('loan-readiness-error'))).toBe('تعذّر التحقق من إعداد القروض');
+        expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=loans');
+      });
+    });
   });
 });

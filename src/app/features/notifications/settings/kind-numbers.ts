@@ -1,10 +1,13 @@
 import { Injectable, inject } from '@angular/core';
 import { BehaviorSubject, Observable, defer, filter, finalize, forkJoin, map, switchMap, take, tap } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, NotificationsPermissions } from '@core/permissions/permissions';
+import { FinancePermissions, InventoryPermissions, KitchenPermissions, NotificationsPermissions } from '@core/permissions/permissions';
+import { FinanceSettingsApiService } from '@data/finance/finance-settings-api.service';
+import { FINANCE_SETTING_KEYS } from '@data/finance/models/finance-setting.model';
 import { IdentitySettingsApiService } from '@data/identity/identity-settings-api.service';
 import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
 import { INVENTORY_SETTING_KEYS } from '@data/inventory/models/inventory.model';
+import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
 
 /** The number a kind follows, as «المواعيد للجميع» shows it. */
@@ -13,6 +16,8 @@ export interface KindNumber {
   readonly value: number;
   readonly least: number;
   readonly most: number;
+  /** It counts hours; every other counts days. */
+  readonly inHours?: boolean;
 }
 
 /** Where some of the numbers live, and are changed. */
@@ -29,6 +34,15 @@ const LENDING = [
   { kind: 14, key: INVENTORY_SETTING_KEYS.LendingOpenFollowUpDays, least: 1, most: 3650 },
 ] as const;
 
+/** The kitchen's numbers (association_docs#300, #301): the same limits as on its settings page. */
+const KITCHEN = [
+  { kind: 19, key: 'mealsExpiringHours', least: 1, most: 168, inHours: true },
+  { kind: 21, key: 'lineShortDays', least: 1, most: 365 },
+  { kind: 23, key: 'lineFinishDays', least: 1, most: 365 },
+  { kind: 25, key: 'draftOrderDays', least: 1, most: 365 },
+] as const;
+
+const ACCOUNT_NOT_CHECKED = 32;
 const ENDING_EXCEPTION = 37;
 
 /** The numbers of the kinds (association_docs#296), each read and changed where it lives. A module that keeps a number of its own is one more
@@ -38,6 +52,8 @@ export class KindNumbers {
   private readonly permissions = inject(PermissionService);
   private readonly center = inject(NotificationsApiService);
   private readonly inventory = inject(InventorySettingsApiService);
+  private readonly kitchen = inject(KitchenProductionApiService);
+  private readonly finance = inject(FinanceSettingsApiService);
   private readonly identity = inject(IdentitySettingsApiService);
   /** The saves that are not answered yet. */
   private readonly pending = new BehaviorSubject(0);
@@ -60,6 +76,32 @@ export class KindNumbers {
           ),
         ),
       save: (kind, value) => this.inventory.update(LENDING.find((n) => n.kind === kind)!.key, String(value)),
+    },
+    {
+      allowed: () => this.permissions.has(KitchenPermissions.Settings.View) && this.permissions.has(KitchenPermissions.Settings.Update),
+      read: () =>
+        this.kitchen.settings().pipe(
+          map((settings) =>
+            KITCHEN.flatMap(({ key, ...number }) => {
+              const value = settings[key];
+              return value === undefined ? [] : [{ ...number, value }];
+            }),
+          ),
+        ),
+      // A null leaves the warehouse as it is, and so does every number that is left out.
+      save: (kind, value) => this.kitchen.updateSettings({ defaultWarehouseId: null, [KITCHEN.find((n) => n.kind === kind)!.key]: value }).pipe(map(() => undefined)),
+    },
+    {
+      allowed: () => this.permissions.has(FinancePermissions.Settings.Manage),
+      read: () =>
+        this.finance.list().pipe(
+          map((settings) =>
+            settings
+              .filter((s) => s.key === FINANCE_SETTING_KEYS.AccountsCheckAfterDays)
+              .map((s) => ({ kind: ACCOUNT_NOT_CHECKED, value: Number(s.value), least: 1, most: 365 })),
+          ),
+        ),
+      save: (_, days) => this.finance.update(FINANCE_SETTING_KEYS.AccountsCheckAfterDays, String(days)),
     },
     {
       allowed: () => true,

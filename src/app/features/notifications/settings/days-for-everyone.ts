@@ -10,12 +10,12 @@ import { kindGroups } from './kind-groups';
 import { KindNumbers, type KindNumber } from './kind-numbers';
 import { KIND_WORDS } from './notification-words';
 
-/** «المواعيد للجميع»: how many days each kind follows, for every user. A number is saved when its field is left, or on Enter. */
+/** «المواعيد للجميع»: how many days each kind follows (or hours, where the row says so), for every user. A number is saved when its field is left, or on Enter. */
 @Component({
   selector: 'app-notification-days',
   imports: [AmsField, AmsIcon, AmsLoadError, AmsLoading],
   template: `
-    <p class="ns__note">هذه الأيام تسري على كل المستخدمين.</p>
+    <p class="ns__note">هذه المواعيد تسري على كل المستخدمين.</p>
     @if (numbers.error()) {
       <ams-load-error message="تعذّر تحميل المواعيد." (retried)="numbers.reload()" />
     } @else if (!numbers.hasValue()) {
@@ -37,7 +37,7 @@ import { KIND_WORDS } from './notification-words';
                 <span class="ns__number">
                   <ams-field
                     kind="number"
-                    [aria-label]="words[row.kind].name + '، بالأيام'"
+                    [aria-label]="words[row.kind].name + (row.inHours ? '، بالساعات' : '، بالأيام')"
                     [minValue]="row.least"
                     [maxValue]="row.most"
                     [step]="1"

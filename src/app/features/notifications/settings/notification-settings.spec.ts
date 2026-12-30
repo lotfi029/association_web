@@ -12,6 +12,8 @@ const KINDS = '/api/notifications/kinds';
 const DAYS = '/api/notifications/days';
 const LENDING = '/api/inventory/settings';
 const EXCEPTIONS = '/api/settings/exception-notice';
+const KITCHEN = '/api/kitchen/settings';
+const FINANCE = '/api/finance/settings';
 
 const kind = (n: number, module: string, number: number | null = null, isOn = true): MyNotificationKind => ({ kind: n, module, isOn, number });
 const setting = (key: string, value: string) => ({ key, value, category: 'Lending', description: null });
@@ -69,13 +71,14 @@ describe('NotificationSettingsWindow', () => {
       at(n).querySelector('input')!.dispatchEvent(new Event('focusout', { bubbles: true }));
       await render();
     };
+    const label = (n: number) => at(n).querySelector('input')!.getAttribute('aria-label');
     const tabs = () => [...el.querySelectorAll('[role="tab"]')].map(words);
     const tab = async (label: string) => {
       [...el.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => words(t) === label)!.click();
       await render();
     };
     const toasts = () => TestBed.inject(ToastBus).messages().map((m) => m.text);
-    return { fixture, el, render, answer, shown, turn, write, leave, tabs, tab, toasts };
+    return { fixture, el, render, answer, shown, turn, write, leave, label, tabs, tab, toasts };
   }
 
   /** The three places the days live in, as an API nobody changed answers. */
@@ -163,8 +166,8 @@ describe('NotificationSettingsWindow', () => {
     ]);
   });
 
-  it('asks nothing of the inventory for a person who may not change its settings', async () => {
-    held = ['Notifications.Settings.Manage'];
+  it('asks nothing of a module for a person who may not change its settings', async () => {
+    held = ['Notifications.Settings.Manage', 'Kitchen.Settings.View'];
     const w = await open();
     await w.answer('GET', KINDS, []);
     await w.tab('المواعيد للجميع');
@@ -195,6 +198,71 @@ describe('NotificationSettingsWindow', () => {
     expect(await w.answer('PUT', EXCEPTIONS, null)).toEqual({ days: 1 });
     expect(w.shown().at(-1)).toBe('استثناء صلاحية ينتهي قريبًا | قبل النهاية بيوم واحد | 1');
     expect(w.toasts()).toEqual(['حُفظ', 'حُفظ', 'حُفظ', 'حُفظ']);
+  });
+
+  it('shows the hours and the days that the kitchen keeps, and saves each alone in its settings', async () => {
+    held = ['Notifications.Settings.Manage', 'Kitchen.Settings.View', 'Kitchen.Settings.Update'];
+    const w = await open();
+    await w.answer('GET', KINDS, []);
+    await w.tab('المواعيد للجميع');
+    await w.answer('GET', DAYS, []);
+    await w.answer('GET', EXCEPTIONS, { days: 7 });
+    await w.answer('GET', KITCHEN, { defaultWarehouseId: 'w1', defaultWarehouseNameAr: 'مخزن', mealsExpiringHours: 24, draftOrderDays: 3, lineShortDays: 3, lineFinishDays: 1 });
+    expect(w.shown().slice(0, 5)).toEqual([
+      '# المطبخ',
+      'وجبات تنتهي صلاحيتها | قبلها بـ 24 ساعة | 24',
+      'بند إنتاج تنقصه مواد | قبل موعده بـ 3 أيام | 3',
+      'بند إنتاج لم يُنهَ | بعد يوم واحد | 1',
+      'أمر شراء للمطبخ ينتظر التأكيد | بعد 3 أيام | 3',
+    ]);
+    expect([19, 21, 23, 25].map((n) => w.label(n))).toEqual([
+      'وجبات تنتهي صلاحيتها، بالساعات', 'بند إنتاج تنقصه مواد، بالأيام', 'بند إنتاج لم يُنهَ، بالأيام', 'أمر شراء للمطبخ ينتظر التأكيد، بالأيام',
+    ]);
+    await w.write(19, '169');
+    await w.leave(19);
+    expect(w.shown()[1]).toBe('وجبات تنتهي صلاحيتها | قبلها بـ 24 ساعة | اكتب رقمًا من 1 إلى 168. | 169');
+    for (const [n, value, sent] of [
+      [19, '2', { mealsExpiringHours: 2 }],
+      [21, '5', { lineShortDays: 5 }],
+      [23, '365', { lineFinishDays: 365 }],
+      [25, '11', { draftOrderDays: 11 }],
+    ] as const) {
+      await w.write(n, value);
+      await w.leave(n);
+      expect(await w.answer('PUT', KITCHEN, {})).toEqual({ defaultWarehouseId: null, ...sent });
+    }
+    expect(w.shown()[1]).toBe('وجبات تنتهي صلاحيتها | قبلها بساعتين | 2');
+  });
+
+  it('shows the days that the finance keeps, and saves them in its settings', async () => {
+    held = ['Notifications.Settings.Manage', 'Finance.Settings.Manage'];
+    const w = await open();
+    await w.answer('GET', KINDS, []);
+    await w.tab('المواعيد للجميع');
+    await w.answer('GET', DAYS, []);
+    await w.answer('GET', EXCEPTIONS, { days: 7 });
+    await w.answer('GET', FINANCE, [setting('Finance.AttachmentMaxMb', '10'), setting('Finance.Accounts.CheckAfterDays', '30')]);
+    expect(w.shown().slice(0, 2)).toEqual(['# الحسابات', 'حساب لم يُراجَع | بعد 30 يومًا | 30']);
+    expect(w.label(32)).toBe('حساب لم يُراجَع، بالأيام');
+    await w.write(32, '366');
+    await w.leave(32);
+    expect(w.shown()[1]).toBe('حساب لم يُراجَع | بعد 30 يومًا | اكتب رقمًا من 1 إلى 365. | 366');
+    await w.write(32, '45');
+    await w.leave(32);
+    expect(await w.answer('PUT', `${FINANCE}/Finance.Accounts.CheckAfterDays`, null)).toEqual({ value: '45' });
+    expect(w.shown()[1]).toBe('حساب لم يُراجَع | بعد 45 يومًا | 45');
+  });
+
+  it('has no row for a number that an older API does not send', async () => {
+    held = ['Notifications.Settings.Manage', 'Kitchen.Settings.View', 'Kitchen.Settings.Update', 'Finance.Settings.Manage'];
+    const w = await open();
+    await w.answer('GET', KINDS, []);
+    await w.tab('المواعيد للجميع');
+    await w.answer('GET', DAYS, [{ kind: 1, days: 3 }]);
+    await w.answer('GET', EXCEPTIONS, { days: 7 });
+    await w.answer('GET', KITCHEN, { defaultWarehouseId: null, defaultWarehouseNameAr: null });
+    await w.answer('GET', FINANCE, [setting('Finance.AttachmentMaxMb', '10')]);
+    expect(w.shown()).toHaveLength(4);
   });
 
   it('sends no number outside the limits of its kind, and says them under it', async () => {

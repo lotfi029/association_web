@@ -76,11 +76,7 @@ export class BuyStep implements LineStep {
           if (draft && result.appended) this.store.itemsSentTo(draft.id, result.lines.reduce((sum, l) => sum + l.quantity, draft.orderedQuantity));
           this.store.buying.set(false);
         },
-        reread: () => {
-          if (!this.store.shows(sent, known)) return false;
-          this.store.buying.set(false);
-          return true;
-        },
+        reread: () => this.store.shows(sent, known),
       },
     );
   }

@@ -333,7 +333,7 @@ export class NewLine {
       // With this page gone no window holds the number, so nothing says that trying again is safe.
       const why = noAnswer(e) && !this.gone ? SAFE_TO_REPEAT : this.wordsOf(e);
       const done = purchase.purchaseOrderId ? 'طلب المواد أُضيف إلى أمر الشراء' : 'أمر الشراء أُنشئ';
-      return { lineId: id, missing: `أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${why}`, joining: null, purchase: { once, sent, done } };
+      return { lineId: id, missing: `أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${why}`, joining: null, purchase: { once, sent, done, lost: noAnswer(e) } };
     }
   }
 

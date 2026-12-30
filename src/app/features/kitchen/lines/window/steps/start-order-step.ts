@@ -6,6 +6,9 @@ import { LineOrders } from '../line-orders';
 import { LineState } from '../line-state';
 import { LINE_STEP, LineStore, type LineStep } from '../line-store';
 
+/** What an order can be only after it was confirmed. */
+const CONFIRMED: readonly string[] = ['InProgress', 'PartiallyReceived', 'Received'];
+
 @Component({
   selector: 'app-kitchen-start-order-step',
   imports: [AmsLoadError, LineOrders, LineState],
@@ -32,6 +35,10 @@ export class StartOrderStep implements LineStep {
   });
 
   async run(): Promise<void> {
-    await this.store.act(() => this.api.send(this.store.now().order!.id), 'تأكَّد أمر الشراء.', 'أمر الشراء تأكَّد');
+    const { id } = this.store.now().order!;
+    await this.store.act(() => this.api.send(id), 'تأكَّد أمر الشراء.', 'أمر الشراء تأكَّد', {
+      plain: `confirm ${id}`,
+      reread: () => !!this.store.detail()?.materialRequests.some((r) => r.purchaseOrderId === id && CONFIRMED.includes(r.purchaseOrderStatus ?? '')),
+    });
   }
 }

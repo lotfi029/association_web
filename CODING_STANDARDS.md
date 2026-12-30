@@ -19,8 +19,8 @@ The connection can drop after the API did the work. These rules bind every call 
      when the request was sent, and it carries exactly what was sent.
 3. **Keep a message about one step through other actions, until that step is settled.**
    - Why: another action says nothing about the lost step, and without the message nobody goes back to it.
-   - Compare: `RowEdits` keeps a sentence for each row, and `LineStore` watches each lost step by itself (`lostSteps`, `settle`).
-     Do not copy the line's one shared sentence (`LineStore.failure`): the next action still clears it.
+   - Compare: `RowEdits` keeps a sentence for each row, and `LineStore` watches each lost step by itself (`lostSteps`, `settle`)
+     and keeps a sentence for each (`sentences`). `LineStore.failure` is only for a refusal: the next action clears it.
 4. **Say that an answer was lost also after the window was closed.**
    - Why: the person left believing that it was done.
    - Compare: the toast in `LineStore.sayLost`, in `sendReceipt` (`purchase-order-drawer.ts`) and in `save` of

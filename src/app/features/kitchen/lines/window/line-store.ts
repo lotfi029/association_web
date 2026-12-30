@@ -38,24 +38,41 @@ export interface LineStep {
 export const LINE_STEP = new InjectionToken<LineStep>('LINE_STEP');
 
 /** What a step does on screen once its call is over. It runs only while the line it was made for is still there. */
-export interface AfterAct<T> {
+interface StepCall<T> {
   readonly done?: (answer: T) => void;
   /** The call was refused, or its answer was lost. */
   readonly refused?: () => void;
   /** Its answer was lost, and the line has been read again since: true when the line shows that this very request was made, and
-   * what was sent then must not stay ready to send. Asked again after each read until then. Only a step with a number has it. */
-  readonly reread?: () => boolean;
-  /** The step whose one-time number it is sent with: pressing again is safe while the line still holds that number. */
-  readonly once?: OnceId;
+   * what was sent then must not stay ready to send. Asked again after each read until then. */
+  readonly reread: () => boolean;
 }
+/** `once` is the step whose one-time number it is sent with: pressing again is safe while the line still holds that number.
+ * `plain` is a step that has none. */
+export type AfterAct<T> = StepCall<T> & ({ readonly once: OnceId; readonly plain?: undefined } | { readonly plain: PlainId; readonly once?: undefined });
 
 /** The steps the API does once for each number; every order received has its own. */
 export type OnceId = 'buy' | 'extra' | 'other-cost' | 'meals-out' | 'meals-back' | 'leftover' | `receive ${string}`;
+/** The steps that carry no number; every order confirmed is a step of its own. */
+export type PlainId = 'activate' | 'start' | 'finish' | 'cancel' | `confirm ${string}`;
+type StepId = OnceId | PlainId;
+/** These are said in their own row (`RowEdits`), and on the line only when it cannot be read and the row is gone. */
+const IN_ROWS: readonly StepId[] = ['extra', 'other-cost'];
 
 /** A step whose answer was lost. */
 interface LostStep {
   readonly made: () => boolean;
   readonly done: string;
+  /** As it was sent, when it carried a number. */
+  readonly sent: NumberedStep | null;
+}
+/** What the line says about one step. */
+interface StepSentence {
+  readonly id: StepId;
+  readonly sentence: string;
+  /** Its answer is still not known: other actions leave the sentence. Else the next action takes it away. */
+  readonly open: boolean;
+  /** Another one each time, so that the same words said again are announced again. */
+  readonly key: number;
 }
 /** A step as it is sent, with its number. */
 export interface NumberedStep {
@@ -82,9 +99,9 @@ export interface LineArrival {
   readonly missing: string | null;
   /** The draft order its items were sent to join. */
   readonly joining: { readonly orderId: string; readonly total: number } | null;
-  /** The purchase that did not go through, or whose answer was lost: its number, for the line's own purchase to go on with, what
-   * was sent, and what may have happened. */
-  readonly purchase: { readonly once: RequestKey; readonly sent: SentPurchase; readonly done: string } | null;
+  /** The purchase that did not go through, or whose answer was lost (`lost`): its number, for the line's own purchase to go on
+   * with, what was sent, and what may have happened. */
+  readonly purchase: { readonly once: RequestKey; readonly sent: SentPurchase; readonly done: string; readonly lost: boolean } | null;
 }
 
 export type LineMenuId = 'purchase' | 'edit' | 'extra' | 'other-cost' | 'meals-out' | 'meals-back' | 'print' | 'cancel' | 'delete';
@@ -127,6 +144,7 @@ export class LineStore {
     this.editing.set(false);
     this.buying.set(false);
     this.moving.set(null);
+    this.nextAction();
     this.failure.set(brought?.missing ?? null);
     this.asking.set(null);
     if (opened) this.startNumbers(brought);
@@ -149,15 +167,16 @@ export class LineStore {
     for (const key of this.numbers.values()) key.renew();
     this.sentRows.set({});
     this.lostSteps.set(new Map());
-    this.lost = null;
+    this.said.set([]);
     if (!arrival) return;
     this.arrived = arrival;
     const { purchase, missing } = arrival;
     if (!purchase) return;
-    const { once, sent, done } = purchase;
+    const { once, sent, done, lost } = purchase;
     this.numbers.set('buy', once);
-    this.lost = missing ? { id: 'buy', sentence: missing } : null;
-    this.watch('buy', { made: () => this.shows(sent, new Set()), done });
+    this.failure.set(null);
+    if (missing) this.say('buy', missing, lost);
+    this.watch('buy', { made: () => this.shows(sent, new Set()), done, sent: { id: 'buy', number: once.number } });
   }
 
   /** The line shows a purchase that was sent. Items added to a draft are waited for there, as after an answer. */
@@ -168,8 +187,8 @@ export class LineStore {
   }
 
   /** The steps whose answer was lost, each watched by itself until a read shows that it was made, or it is sent again. */
-  private readonly lostSteps = signal<ReadonlyMap<OnceId, LostStep>>(new Map());
-  private watch(id: OnceId, step: LostStep | null): void {
+  private readonly lostSteps = signal<ReadonlyMap<StepId, LostStep>>(new Map());
+  private watch(id: StepId, step: LostStep | null): void {
     this.lostSteps.update((all) => {
       const next = new Map(all);
       if (step) next.set(id, step);
@@ -180,14 +199,18 @@ export class LineStore {
   /** The last step that a read showed to be made: its part starts over. */
   readonly made = signal<{ readonly id: OnceId } | null>(null);
   /** Once the line shows that a step was made, its number is spent: the next press is a step of its own. */
-  private settle(id: OnceId, { made, done }: LostStep): void {
+  private settle(id: StepId, { made, done, sent }: LostStep): void {
     if (!made()) return;
     this.watch(id, null);
-    this.once(id).renew();
-    this.made.set({ id });
-    if (this.sayDone(id, done)) return;
+    // Closed and opened again meanwhile, the line holds another number, and what is typed now is for that one.
+    if (this.holds(sent)) {
+      this.once(sent.id).renew();
+      if (sent.id === 'buy') this.buying.set(false);
+      this.made.set({ id: sent.id });
+    }
+    this.unsay(id);
     // Another sentence has the line, or another tab hides it.
-    if (this.failure() === null && this.tab() === 'now') this.sayOf(id, wasDone(done));
+    if (this.failure() === null && !this.sentences().length && this.tab() === 'now') this.say(id, wasDone(done), false);
     else this.toast.show(wasDone(done), 'info');
   }
 
@@ -345,7 +368,7 @@ export class LineStore {
   /** The shell's part of moving to a tab: the address. */
   tabMoved: (tab: string) => void = () => undefined;
   goTo(tab: string): void {
-    this.failure.set(null);
+    this.nextAction();
     this.asking.set(null);
     this.asked.set(tab);
     this.tabMoved(tab);
@@ -361,14 +384,30 @@ export class LineStore {
   readonly settling = computed(() => this.busy() || this.read.isLoading() || this.needs.isLoading() || this.orderRead.isLoading());
   /** The step wants one confirmation, in place: until it is given or taken back, the main button says this. */
   readonly asking = linkedSignal<string, string | null>({ source: () => this.now().step, computation: () => null });
-  /** The server's sentence for the last refused action, or what may have happened when its answer was lost. */
+  /** The server's sentence for the last refused action. */
   readonly failure = signal<string | null>(null);
-  /** The last sentence said about a lost answer, and the step it is about: it stays through the reads that follow, until the
-   * next action. */
-  private lost: { readonly id: OnceId | null; readonly sentence: string } | null = null;
-  private sayOf(id: OnceId | null, sentence: string): void {
-    this.lost = { id, sentence };
-    this.failure.set(sentence);
+  /** What is said about each step whose answer was lost, beside `failure`: it stays through other actions until its own step is
+   * answered, or a read shows that it was made. */
+  private readonly said = signal<readonly StepSentence[]>([]);
+  readonly allSentences = this.said.asReadonly();
+  /** Without those that a row says itself. */
+  readonly sentences = computed(() => this.said().filter((s) => !IN_ROWS.includes(s.id)));
+  private saidSoFar = 0;
+  private say(id: StepId, sentence: string, open: boolean): void {
+    const key = ++this.saidSoFar;
+    this.said.update((all) => [...all.filter((s) => s.id !== id), { id, sentence, open, key }]);
+  }
+  /** The step was answered: the line says nothing about it any more. */
+  unsay(id: StepId): void {
+    this.said.update((all) => (all.some((s) => s.id === id) ? all.filter((s) => s.id !== id) : all));
+  }
+  /** Another action begins: what was said goes, but not about a step whose answer is still not known. */
+  nextAction(): void {
+    this.failure.set(null);
+    this.dropSettled();
+  }
+  private dropSettled(): void {
+    this.said.update((all) => (all.every((s) => s.open) ? all : all.filter((s) => s.open)));
   }
   /** The line still holds the number the step was sent with: it was not closed and opened again meanwhile. */
   holds(step: NumberedStep | null): step is NumberedStep {
@@ -376,23 +415,17 @@ export class LineStore {
   }
   /** `done` is what may have happened («البند فُعّل»). Said on the line, or as a toast when it was left or its tab is not the
    * one open; true when the line is still on screen. Pressing again is safe only while the line `holds` the step's number. */
-  sayLost(done: string, here: () => boolean, step: NumberedStep | null): boolean {
+  sayLost(id: StepId, done: string, here: () => boolean, step: NumberedStep | null): boolean {
     const onScreen = here() && !this.destroyed.destroyed;
     const safe = this.holds(step);
-    if (onScreen) this.sayOf(step?.id ?? null, safe ? SAFE_TO_REPEAT : mayBeDone(done));
+    if (onScreen) this.say(id, safe ? SAFE_TO_REPEAT : mayBeDone(done), true);
     if (!onScreen || (!safe && this.tab() !== 'now')) this.toast.show(mayBeDone(done), 'danger');
     return onScreen;
-  }
-  /** What was lost is seen to be done: the line no longer asks to press again. False when it says something else by now. */
-  sayDone(id: OnceId, done: string): boolean {
-    const own = this.lost?.id === id && this.failure() === this.lost.sentence;
-    if (own) this.sayOf(id, wasDone(done));
-    return own;
   }
   /** Grows each time a step refuses its own rows, so «الآن» brings the reason into view. */
   readonly refusals = signal(0);
   refusedHere(): void {
-    this.failure.set(null);
+    this.nextAction();
     this.refusals.update((n) => n + 1);
   }
 
@@ -402,42 +435,44 @@ export class LineStore {
   }
   runStep(): void {
     if (this.settling()) return;
-    if (this.failure() === this.lost?.sentence) this.failure.set(null);
+    this.dropSettled();
     void this.step()?.run();
   }
 
   /** Makes the call, then reads the line again. A refusal shows where `failure` is shown. With no answer the call may have
    * been made: `lost` says what may have happened (`mayBeDone`), and the line is read again to show it. It is read again too
-   * when the API says that the step was saved before. */
+   * when the API says that the step was saved before. Any answer takes the place of what was said about the step before. */
   async act<T>(
     call: () => Observable<T>,
     success: string | ((answer: T) => string),
     lost: string,
-    after: AfterAct<T> = {},
+    after: AfterAct<T>,
   ): Promise<void> {
     const { once, reread } = after;
+    const id = after.once ?? after.plain;
     const step = once ? { id: once, number: this.once(once).number } : null;
     await this.calls.run(async (here) => {
-      this.failure.set(null);
+      this.nextAction();
       try {
         const answer = await firstValueFrom(call(), { defaultValue: null as T });
         this.toast.show(typeof success === 'string' ? success : success(answer), 'success');
         if (!here()) return;
-        if (once) this.watch(once, null);
+        this.watch(id, null);
+        this.unsay(id);
         after.done?.(answer);
         this.reload();
       } catch (e) {
         if (noAnswer(e)) {
-          if (!this.sayLost(lost, here, step)) return;
-          if (once && reread && this.holds(step)) this.watch(once, { made: reread, done: lost });
+          if (!this.sayLost(id, lost, here, step)) return;
+          this.watch(id, { made: reread, done: lost, sent: step });
           this.reload();
         } else {
           if (!here()) return;
+          this.unsay(id);
           this.failure.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.');
-          if (savedBefore(e)) {
-            if (once) this.watch(once, null);
-            this.reload();
-          }
+          // A number that is kept is still watched: it is spent if a read shows the first request after all.
+          if (!once || savedBefore(e)) this.watch(id, null);
+          if (savedBefore(e)) this.reload();
           // The server said no: someone else may have started or received the order.
           else if (e instanceof HttpErrorResponse) this.orderRead.reload();
         }

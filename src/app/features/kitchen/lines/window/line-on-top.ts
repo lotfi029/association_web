@@ -37,6 +37,9 @@ export class LineOnTop {
   /** «الآن» says how it went: cancelled, or the server's refusal. */
   protected cancel(reason: string): void {
     this.store.goTo('now');
-    void this.store.act(() => this.api.cancelLine(this.store.id()!, { reason }), 'أُلغي البند.', 'البند أُلغي');
+    void this.store.act(() => this.api.cancelLine(this.store.id()!, { reason }), 'أُلغي البند.', 'البند أُلغي', {
+      plain: 'cancel',
+      reread: () => this.store.status() === 'Cancelled',
+    });
   }
 }

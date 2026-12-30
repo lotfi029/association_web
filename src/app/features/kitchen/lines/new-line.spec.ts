@@ -411,6 +411,21 @@ describe('NewLine: a new line that buys what it lacks', () => {
         expect(numbers()[3]).not.toBe(sent[0]);
       });
 
+      it.each([
+        ['lost', SAFE, [`أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${SAFE}`]],
+        ['refused', 'المورد موقوف.', []],
+      ])('what is said of a purchase that was %s, after another tab', async (how, why, then) => {
+        await open(COOK, { toBuy: 3.9, refuse: how === 'refused' ? { [`POST ${BUY}`]: why } : {} });
+        if (how === 'lost') lost = [`POST ${BUY}`];
+        await buyAll();
+        expect(alerts()).toEqual([`أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${why}`]);
+        for (const tab of ['materials', 'now']) {
+          (page.all(`[data-inner-tab-id="${tab}"]`)[0] as HTMLElement).click();
+          await settle();
+        }
+        expect(alerts()).toEqual(then);
+      });
+
       it('is kept after a refusal', async () => {
         await open(COOK, { toBuy: 3.9, refuse: { [`POST ${BUY}`]: 'المورد موقوف.' } });
         await buyAll();

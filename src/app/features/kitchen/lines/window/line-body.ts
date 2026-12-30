@@ -19,6 +19,9 @@ import { NowTab } from './now-tab';
       @if (store.failure(); as sentence) {
         <p class="error" role="alert">{{ sentence }}</p>
       }
+      @for (s of store.allSentences(); track s.key) {
+        <p class="error" role="alert">{{ s.sentence }}</p>
+      }
       <ams-load-error [message]="message" (retried)="store.reload()" />
     } @else if (!store.card()) {
       <ams-loading />

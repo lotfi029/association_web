@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { type Observable, map } from 'rxjs';
 import { totalCount } from '@util/server-paging';
-import type { NotificationDetail, NotificationList } from './notification.model';
+import type { MyNotificationKind, NotificationDetail, NotificationKindDays, NotificationList } from './notification.model';
 
 const NOTIFICATIONS = '/api/notifications';
 
@@ -42,5 +42,25 @@ export class NotificationsApiService {
 
   markAllRead(): Observable<void> {
     return this.http.put<void>(`${NOTIFICATIONS}/read`, null);
+  }
+
+  /** The kinds the caller can receive now, in the order of the owner's list. */
+  myKinds(): Observable<readonly MyNotificationKind[]> {
+    return this.http.get<readonly MyNotificationKind[]>(`${NOTIFICATIONS}/kinds`);
+  }
+
+  /** For the caller alone. */
+  turn(kind: number, isOn: boolean): Observable<void> {
+    return this.http.put<void>(`${NOTIFICATIONS}/kinds/${kind}`, { isOn });
+  }
+
+  /** `Notifications.Settings.Manage`. */
+  days(): Observable<readonly NotificationKindDays[]> {
+    return this.http.get<readonly NotificationKindDays[]>(`${NOTIFICATIONS}/days`);
+  }
+
+  /** `Notifications.Settings.Manage`: for everyone, from the next check. */
+  setDays(kind: number, days: number): Observable<void> {
+    return this.http.put<void>(`${NOTIFICATIONS}/days/${kind}`, { days });
   }
 }

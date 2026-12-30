@@ -96,6 +96,8 @@ export function answerer({ reads, defs, dates }, amount) {
   };
 
   const number = (name, i, owner) => {
+    // A person's own kinds, and the days for everyone: each row is a kind of its own.
+    if (name === 'kind' && (owner === 'MyNotificationKind' || owner === 'NotificationKindDays')) return i + 1;
     if (name === 'kind' && owner.startsWith('Notification')) return LOW_STOCK;
     if (/year/i.test(name)) return 2026;
     if (/^month$|MonthNumber$/i.test(name)) return 6;

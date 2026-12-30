@@ -272,6 +272,9 @@ export interface FamilyNextNeed {
   readonly kind: 'Issue' | 'Lending' | 'Finance' | string;
   readonly turn: 'Now' | 'Step' | 'Other' | string;
   readonly waitsFor: 'Stock' | 'Finance' | 'Data' | null;
+  /** Why it waits, as the need's own read says it (`NeedDto`). Absent from an API older than association_docs#316. */
+  readonly tags?: readonly ('Incomplete' | 'Available' | 'Unavailable' | 'Buying' | 'AwaitingCompletion')[] | null;
+  readonly missing?: readonly string[] | null;
 }
 
 /** FC A2: a family's standard address. */

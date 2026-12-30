@@ -3,9 +3,11 @@
 //   1. LoansOfficer registers a new borrower + loan and pays it out with one press, «تسجيل وصرف»: the document is posted in the
 //      one request (NOAPP), the loan is Active at once, its window opens, and its page shows 12 installments.
 //   2. A second loan for the same borrower → «قرض متزامن», which only marks it: no text promises a manager's approval;
-//      «حفظ بلا صرف» with no account → a Draft → paid out from the loan page → Active at once.
+//      «حفظ بلا صرف» with no account → the loan waits (PayoutPending) with one Draft «صرف» (association_docs#154) → that
+//      same document is posted from the loan page → Active at once.
 //   3. A national ID that belongs to an existing (inactive) borrower → 409 → the window switches to that borrower.
 //   4. Two create buttons and no menu «جديد»; «قرض قائم» is in «المزيد» of «القروض» for Loans.Setup (R2W-FU4); cancel: a Draft loan cancelled with a reason → «ملغي».
+//      The new loan's window leaves its loan waiting, not a Draft, so the API registers this one; loanwin cancels both kinds.
 import { must } from './api.mjs';
 import { launch, log, login, plainText, Proof, visit } from './login.mjs';
 import { approvalWords, field, fillTerms, fundedAccount, loanMenu, loansListMenuItems, loanWorld, money, NEW_LOAN, newMenus, newTag, nid, pickBorrower, pressNewLoan, toasts } from './r2lib.mjs';
@@ -79,11 +81,17 @@ try {
   proof.check('the second loan is saved like any other: «صرف القرض» is next, and no «موافقة المدير»', (await buttonText(lo.page, 'loan-main')) === 'صرف القرض' && !second.includes('موافقة المدير') && !second.includes('تنتظر اعتمادك'), '');
   await noApprovalWords(lo.page, WINDOW, 'the concurrent loan');
   await proof.step(lo, 'new loan › concurrent saved');
-  const loan2 = (await must('FinanceManager', 'GET', `/api/finance/loans?borrowerId=${loan1.borrowerId}&lifecycle=Draft&page=0&pageSize=5`))[0];
-  proof.check('the API: Draft, isConcurrent', loan2?.status === 'Draft' && loan2.isConcurrent, `${loan2?.status} ${loan2?.isConcurrent}`);
+  const both = await must('FinanceManager', 'GET', `/api/finance/loans?search=${encodeURIComponent(nid1)}&page=0&pageSize=5`);
+  const loan2 = both.find((l) => l.id !== loan1.id);
+  proof.check('the API: registered once, isConcurrent, and it waits for its payout', both.length === 2 && loan2?.status === 'PayoutPending' && loan2.isConcurrent === true, `${both.length} loans, ${loan2?.status} ${loan2?.isConcurrent}`);
+  // A payout document carries the loan's number as its reference.
+  const payouts = (await must('FinanceManager', 'GET', `/api/finance/transactions?search=${loan2.number}&type=Expense&page=1&pageSize=20`)).items;
+  proof.check('… with one «صرف» document, a Draft', payouts.length === 1 && payouts[0].status === 'Draft' && payouts[0].id === loan2.payoutTransactionId, payouts.map((d) => `${d.number} ${d.status}`).join(' | '));
 
   await visit(fm.page, `/finance/loans/${loan2.id}`);
   proof.check('FinanceManager: the borrower\'s other loan as a chip', (await fm.page.locator('[data-testid="other-loans"] a').count()) >= 1, '');
+  const waits = plainText(await fm.page.locator('[data-testid="loan-box"]').innerText());
+  proof.check('the loan page says its document waits for the account, and promises no approval', waits.includes('ينتظر اختيار الحساب') && waits.includes(payouts[0].number) && !(await fm.page.locator(LOAN_PAGE).innerText()).includes('موافقة المدير'), waits);
   const openText = await buttonText(fm.page, 'loan-main');
   proof.check('the loan page offers «صرف القرض» and nothing to activate', openText === 'صرف القرض' && (await fm.page.locator('[data-testid="loan-main"]').getAttribute('data-main')) === 'payout', openText);
   await fm.page.click('[data-testid="loan-main"]');
@@ -95,7 +103,7 @@ try {
   await fm.page.waitForSelector('[data-testid="loan-payout-form"]', { state: 'detached' });
   const toast2 = await toasts(fm.page);
   const paid2 = await must('FinanceManager', 'GET', `/api/finance/loans/${loan2.id}`);
-  proof.check('the concurrent loan paid out from its page → Active at once', paid2.loan.status === 'Active' && !!paid2.loan.payoutTransactionId, paid2.loan.status);
+  proof.check('the concurrent loan paid out from its page → Active at once, with the document that waited', paid2.loan.status === 'Active' && paid2.loan.payoutTransactionId === payouts[0].id, `${paid2.loan.status} ${paid2.payoutNumber}`);
   proof.check('its toast names the posted document', plainText(toast2).includes(`صُرف القرض ورُحّل المستند ${paid2.payoutNumber}`), toast2);
   await proof.until('the page follows: «نشط», and no «صرف القرض» any more', async () => (await fm.page.locator('[data-testid="loan-lifecycle"]').innerText()).trim() === 'نشط' && (await buttonText(fm.page, 'loan-main')) === 'تحصيل قسط');
   await noApprovalWords(fm.page, LOAN_PAGE, 'loan page › paid out');

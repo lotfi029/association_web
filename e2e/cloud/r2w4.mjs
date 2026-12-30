@@ -1,13 +1,13 @@
 // R2W4 live proof (Finance rev. 2: the collect dialog G4-B), through the real /login as the LoansOfficer, on its own
-// KPROOF-R2W4 loan (12,000 / 10 % / 12 → 900 installments, paid out through the API). A-3 is absent, so there is no
-// collections tab (r2-baseline); the dashboard worklist opener lands with the dashboard (R2W5).
-//   1. From a loans-list row: 900 → «✔ سليم» → «تحصيل» posts it at once (NOAPP): Approved, the remaining falls by 900
-//      (toast «حُصّل المبلغ ورُحّل المستند INC_…»).
+// KPROOF-R2W4 loan (12,000 / 10 % / 12 → 900 installments, paid out through the API).
+//   1. From a loans-list row, found by the loan's number in the list's own search: 900 → «✔ سليم» → «تحصيل» posts it
+//      at once (NOAPP): Approved, the remaining falls by 900 (toast «حُصّل المبلغ ورُحّل المستند INC_…»).
 //   2. 1,200 → the warn chip + what it covers, one line for each installment (= the API preview) → posted at once, with needsReview.
 //   3. 99,999 → «حفظ» disabled, the remaining in the message. A future date → disabled.
-//   4. The page action «تحصيل قسط» with the borrower picker, searched by phone; the loan page's «تحصيل».
+//   4. The list's button «تحصيل قسط» opens the borrower picker, and so does its address (`?new=1&kind=collect`), where the
+//      borrower is searched by phone. (The loan page's «تحصيل قسط» is in 2 and 3.)
 import { must } from './api.mjs';
-import { launch, log, login, plainText, Proof, visit } from './login.mjs';
+import { launch, log, login, plainText, Proof, readUntil, visit } from './login.mjs';
 import { approvalWords, COLLECT_SAVE, covered, field, fundedAccount, LOAN_MAIN, loanWorld, money, newTag, payOut, registerLoan, toasts, today } from './r2lib.mjs';
 
 const proof = new Proof('r2w4');
@@ -36,10 +36,11 @@ try {
   const lo = await login(browser, 'LoansOfficer');
   // ─── 1. from a list row: 900 → ✔ سليم → saved ────────────────────────────────────────────────────────────
   await visit(lo.page, '/finance/loans?tab=loans');
-  await field(lo.page, '.filters', 'بحث', number);
-  await lo.page.waitForTimeout(900);
-  await lo.page.waitForLoadState('networkidle');
-  await lo.page.click('[data-testid="row-collect"]');
+  await lo.page.getByRole('searchbox', { name: 'بحث', exact: true }).fill(number);
+  const rowIds = () => lo.page.locator('[data-testid="loans-table"] [data-row-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-row-id')));
+  const found = await readUntil(rowIds, (ids) => ids.length === 1 && ids[0] === loan, 15000);
+  proof.check('the search by its number leaves one row, this loan', found.length === 1 && found[0] === loan, `${found.length} rows`);
+  await lo.page.click(`[data-testid="loans-table"] [data-row-id="${loan}"] [data-testid="row-collect"] button`);
   await lo.page.waitForSelector(`${DLG} [data-testid="collect-preview"]`);
   await field(lo.page, DLG, 'أين وُضع المبلغ؟', account);
   await setAmount(lo.page, 900);
@@ -110,7 +111,14 @@ try {
   await proof.sweep(lo, 'r2w4-collect-dialog');
   await lo.page.getByRole('button', { name: 'إلغاء', exact: true }).last().click();
 
-  // ─── 4. the page action with the borrower picker (by phone) ─────────────────────────────────────────
+  // ─── 4. the list's «تحصيل قسط» with the borrower picker (by phone) ──────────────────────────────────
+  await visit(lo.page, '/finance/loans?tab=loans');
+  await lo.page.click('[data-testid="loans-collect"] button');
+  await lo.page.waitForSelector('[data-testid="collect-picker"]');
+  await proof.step(lo, 'loans › «تحصيل قسط» › picker');
+  await lo.page.keyboard.press('Escape');
+  await lo.page.waitForSelector(DLG, { state: 'detached' });
+  // Its address still opens it.
   await visit(lo.page, '/finance/loans?tab=loans&new=1&kind=collect');
   await lo.page.waitForSelector('[data-testid="collect-picker"]');
   await field(lo.page, '[data-testid="collect-picker"]', 'الرقم القومي أو الاسم أو التليفون', phone);
@@ -122,7 +130,7 @@ try {
   await hit.click();
   await lo.page.waitForSelector(`${DLG} [data-testid="collect-preview"]`);
   proof.check('picking the borrower loads its active loan into the form', (await lo.page.locator(`${WINDOW} h2`).innerText()).includes(`KPROOF-مستفيد ${TAG}`), '');
-  await proof.step(lo, 'page action «تحصيل قسط» › picker by phone');
+  await proof.step(lo, '«تحصيل قسط» › picker by phone');
   await lo.context.close();
 } catch (e) {
   proof.fail(`crash: ${e?.stack ?? e}`);

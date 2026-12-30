@@ -1,8 +1,8 @@
 // The waiting work's live proof (association_docs#72, #82): the menu, the bell and the cards of «الرئيسية» count the same
 // work, as Admin and as the storekeeper, through the real /login.
 //   1. The bell's total = the sum of the menu's pages = the sum of its modules = the count on «الرئيسية» = the sum on its
-//      cards. A card shows two kinds of work at most: the kinds behind «الكل (n)» are the bell's lines no card shows, and
-//      there must be exactly n of them.
+//      cards. A card shows two kinds of work at most, one where the window has no room for two: the kinds behind «الكل (n)»
+//      are the bell's lines no card has in sight, and there must be exactly n of them.
 //   2. A count the role may not read is never requested (and nothing answers 403).
 //   3. Each line of the bell opens the page and tab it names.
 //   4. The bell's list and the collapsed menu's list close on Escape and on a click outside; focus goes back to the button.
@@ -41,11 +41,12 @@ const totals = (page) =>
     const sum = (selector) => [...document.querySelectorAll(selector)].reduce((n, e) => n + Number(e.textContent.trim()), 0);
     return { bell: sum('.tb__pop-count'), pages: sum('.sb__sub .sb__badge'), modules: sum('[data-mod-id] .sb__badge'), home: sum('[data-nav-id="home"] .sb__badge') };
   });
-/** The sum on the cards: their rows, and the kinds of work behind «الكل», which only the bell counts one by one. */
+/** The sum on the cards: their rows in sight (the frame hides those the window has no room for, `ams-page-frame`), and the kinds
+ * of work behind «الكل», which only the bell counts one by one. */
 const cardsTotal = (page) =>
   page.evaluate(() => {
     const number = (e) => Number(e.textContent.replace(/,/g, '').trim());
-    const rows = [...document.querySelectorAll('[data-home-card] [data-work]')].map((a) => [a.getAttribute('data-work'), number(a.querySelector('.num'))]);
+    const rows = [...document.querySelectorAll('[data-home-card] [data-work]')].filter((a) => a.checkVisibility()).map((a) => [a.getAttribute('data-work'), number(a.querySelector('.num'))]);
     const bell = [...document.querySelectorAll('[data-bell-key]')].map((a) => [a.getAttribute('data-bell-key'), number(a.querySelector('.tb__pop-count'))]);
     const behind = bell.filter(([key]) => !rows.some(([shown]) => shown === key));
     const more = [...document.querySelectorAll('[data-testid="home-card-all"]')].reduce((n, e) => n + Number(e.textContent.match(/\((\d+)\)/)[1]), 0);
@@ -75,7 +76,7 @@ async function checkCounts(s) {
   const { cards, rows, behind, more } = await cardsTotal(page);
   const t = { ...(await totals(page)), cards };
   proof.check(`${role}: the bell, the pages, the modules, «الرئيسية» and its cards add up to the same number`, t.bell > 0 && new Set(Object.values(t)).size === 1, JSON.stringify(t));
-  proof.check(`${role}: «الكل» counts exactly the kinds of work no card shows`, rows > 0 && behind === more, `${rows} rows, ${behind} not shown, «الكل» says ${more}`);
+  proof.check(`${role}: «الكل» counts exactly the kinds of work no card shows`, rows > 0 && behind === more, `${rows} rows in sight, ${behind} not shown, «الكل» says ${more}`);
   const name = await page.locator('[data-testid="bell"] button').getAttribute('aria-label');
   proof.check(`${role}: the bell says its total`, t.bell ? name.includes(String(t.bell)) : name === 'التنبيهات', name);
   const held = new Set((await tokenClaims(page)).permissions);

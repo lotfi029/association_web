@@ -26,6 +26,7 @@ import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
@@ -44,6 +45,9 @@ import { NeedReturn } from './need-return';
 import { canCancel, canEditAll, needState } from './need-rules';
 import { NeedUndo } from './need-undo';
 
+/** Every action but the main one; `need-<id>` is its button's test id in the window. */
+type OtherAction = 'buy' | 'undo-open' | 'edit' | 'cancel' | 'delete';
+
 /**
  * NWF (05 `need-window`): the need's side window (SFW drawer, `?open=<needId>`). The header band: the status, priority and
  * live tags; the family name as the title; «احتياج · <type> · <number> · لـ <person>». Then the facts card (item or
@@ -55,14 +59,14 @@ import { NeedUndo } from './need-undo';
  * the number chip «لـ <person>», then the pills), the stock card (free per warehouse, open orders), «المستندات» (every
  * document made from it, each with «فتح المستند» when the caller may read it), «تنفيذ» / «شراء» gated like their routes
  * («تنفيذ» disabled with its reason, e.g. the `missing[]` fields), and «فتح كصفحة كاملة» (`/beneficiaries/needs/<id>`).
- * On that page (`inPage`) it is the need's details page: `ams-record-top` with the buttons, the steps, then the effect of «تنفيذ» in
+ * On that page (`inPage`) it is the need's details page: `ams-record-top` with the main button and «المزيد», the steps, then the effect of «تنفيذ» in
  * place (no second window), the data and documents, and beside them the stock or balances and the family's other needs.
  */
 @Component({
   selector: 'app-need-window',
-  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsFundNote, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsReasonDialog, AmsRecordTop, AmsStockLevels, NeedPressWindow, NeedRelated, NeedReturn, NeedUndo, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsFundNote, AmsLoadError, AmsLoading, AmsMenuButton, AmsOpener, AmsPill, AmsReasonDialog, AmsRecordTop, AmsStockLevels, NeedPressWindow, NeedRelated, NeedReturn, NeedUndo, NgTemplateOutlet, RouterLink],
   template: `
-    <!-- The need's one main button, then the others: together in the window's footer, each in its place at the page's top. -->
+    <!-- The need's one main button. The others stand beside it in the window's footer, and in «المزيد» at the page's top. -->
     <ng-template #mainAction let-n>
       @if (waitingDocument(n); as doc) {
         <ams-button variant="primary" (click)="openWaiting(doc)" data-testid="need-finish-doc">إكمال المستند</ams-button>
@@ -94,23 +98,6 @@ import { NeedUndo } from './need-undo';
         <small class="need-why need-why--danger" role="alert" data-testid="need-press-refused">{{ r }}</small>
       }
     </ng-template>
-    <ng-template #otherActions let-n>
-      @if (pressBuy(n)) {
-        <ams-button variant="secondary" [disabled]="press.busy()" (click)="runPress(n, 'buy')" data-testid="need-buy">شراء</ams-button>
-      }
-      @if (finished(n) === 'undo') {
-        <ams-button variant="secondary" (click)="undo.open(n)" data-testid="need-undo-open">عكس</ams-button>
-      }
-      @if (canUpdate()) {
-        <ams-button variant="secondary" (click)="editRequested.emit(n)" data-testid="need-edit">{{ editAll(n) ? 'تعديل' : 'تعديل الملاحظات' }}</ams-button>
-        @if (cancellable(n)) {
-          <ams-button variant="secondary" (click)="cancelOpen.set(true)" data-testid="need-cancel">إلغاء الاحتياج</ams-button>
-        }
-      }
-      @if (canDelete()) {
-        <span class="need-danger"><ams-button variant="danger" (click)="askDelete(n)" data-testid="need-delete">حذف</ams-button></span>
-      }
-    </ng-template>
     @if (inPage()) {
       <ams-record-top [heading]="need()?.familyNameAr ?? ''" [headingLink]="familyLink()" backLabel="الاحتياجات" backLink="/beneficiaries/needs" [attr.data-testid]="need() ? 'need-pagehead' : null">
         @if (need()) {
@@ -126,8 +113,8 @@ import { NeedUndo } from './need-undo';
         @if (need(); as n) {
           <ng-container recordMain [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: n }" />
         }
-        @if (need(); as n) {
-          <ng-container recordActions [ngTemplateOutlet]="otherActions" [ngTemplateOutletContext]="{ $implicit: n }" />
+        @if (menu().length) {
+          <ams-menu-button recordActions label="المزيد" icon="menu" variant="secondary" testId="need-more" [items]="menu()" (selected)="choose($event)" />
         }
       </ams-record-top>
     }
@@ -288,14 +275,20 @@ import { NeedUndo } from './need-undo';
       @if (!inPage() && need(); as n) {
         <div amsDrawerFoot class="need-foot">
           <ng-container [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: n }" />
-          <ng-container [ngTemplateOutlet]="otherActions" [ngTemplateOutletContext]="{ $implicit: n }" />
+          @for (a of others(); track a.id) {
+            @if (a.id === 'delete') {
+              <span class="need-danger"><ams-button variant="danger" (click)="choose(a.id)" data-testid="need-delete">{{ a.label }}</ams-button></span>
+            } @else {
+              <ams-button variant="secondary" [disabled]="a.disabled" (click)="choose(a.id)" [attr.data-testid]="'need-' + a.id">{{ a.label }}</ams-button>
+            }
+          }
           <span class="need-close"><ams-button variant="secondary" (click)="closed.emit()" data-testid="need-close">إغلاق</ams-button></span>
         </div>
       }
     </ams-drawer>
 
     <app-need-press-window />
-    <app-need-undo #undo (done)="reread()" />
+    <app-need-undo (done)="reread()" />
     <app-need-return #taking (done)="reread()" />
 
     <ams-reason-dialog
@@ -428,8 +421,6 @@ export class NeedWindow {
   protected readonly canDelete = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Needs.Delete));
   protected readonly canSeeDocs = computed(() => this.permissions.has(BeneficiariesPermissions.Attachments.View));
   protected readonly canManageDocs = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Attachments.Manage));
-  protected editAll = canEditAll;
-  protected cancellable = canCancel;
 
   protected fmtMoney(v: number | null): string {
     return money(v);
@@ -484,6 +475,39 @@ export class NeedWindow {
   protected blocked(n: NeedDto): string | null {
     return canExecute(n, this.has) ? null : executeBlocked(n, this.has);
   }
+  // ─── every action but the main one: the window's buttons, and «المزيد» on the page ─────────────────────────────
+  protected readonly others = computed<readonly { readonly id: OtherAction; readonly label: string; readonly disabled: boolean }[]>(() => {
+    const n = this.need();
+    if (!n) return [];
+    const all: readonly { id: OtherAction; label: string; on: boolean; disabled: boolean }[] = [
+      { id: 'buy', label: 'شراء', on: this.pressBuy(n), disabled: this.press.busy() },
+      { id: 'undo-open', label: 'عكس', on: this.finished(n) === 'undo', disabled: false },
+      { id: 'edit', label: canEditAll(n) ? 'تعديل' : 'تعديل الملاحظات', on: this.canUpdate(), disabled: false },
+      { id: 'cancel', label: 'إلغاء الاحتياج', on: this.canUpdate() && canCancel(n), disabled: false },
+      { id: 'delete', label: 'حذف', on: this.canDelete(), disabled: false },
+    ];
+    return all.filter((a) => a.on);
+  });
+  protected readonly menu = computed<readonly MenuItem[]>(() => this.others().map(({ id, label, disabled }) => ({ id, label, disabled, path: null, query: null })));
+  private readonly undo = viewChild.required(NeedUndo);
+
+  protected choose(id: string): void {
+    const n = this.need();
+    if (!n) return;
+    switch (id as OtherAction) {
+      case 'buy':
+        return void this.runPress(n, 'buy');
+      case 'undo-open':
+        return void this.undo().open(n);
+      case 'edit':
+        return this.editRequested.emit(n);
+      case 'cancel':
+        return this.cancelOpen.set(true);
+      case 'delete':
+        return this.askDelete(n);
+    }
+  }
+
   // ─── the need's page: the effect in place, and how far the need went ───────────────────────────────────────────
   protected readonly plan = viewChild<NeedPressWindow>('plan');
   protected showsPlan(n: NeedDto): boolean {

@@ -60,7 +60,8 @@ async function lend(fam) {
   return made[0].id;
 }
 
-/** A sponsorship with a fund of its own, one month paid by its sponsor and paid out to the family. */
+/** A sponsorship with a pocket of its own, one month paid by its sponsor and paid out to the family. An account never opens on a
+ * pocket (only its sponsors' money enters one), so the cash box is the general fund's. */
 async function sponsor(fam) {
   const today = lib.today();
   const monthly = lib.sql1('select "Id" from spn."DurationTypes" where "Unit" = 3 and "Every" = 1 and "IsActive" limit 1');
@@ -75,7 +76,7 @@ async function sponsor(fam) {
   const detail = await admin('GET', `/api/spn/sponsorships/${id}`);
   const fundId = detail.sponsorship?.fundId ?? detail.fundId;
   await lib.waitFor(() => lib.sql1(`select 1 from fin."Funds" where "Id"='${fundId}' and "IsActive"`), 'the fund of the sponsorship');
-  const accountId = await fin.createAccount(await tokenFor('Admin'), { nameAr: `${TAG} خزينة`, fundId });
+  const accountId = await fin.createAccount(await tokenFor('Admin'), { nameAr: `${TAG} خزينة`, fundId: fin.FUND.general() });
   const needId = (await admin('POST', `/api/spn/families/${fam}/needs`, {
     need: { beneficiaryId: null, titleAr: `${TAG} مصروف`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly, dueDate: today, endDate: null, itemId: null, warehouseId: null, priceSource: 'Manual', notes: null },
     cost: { quantity: null, unitPrice: null, amount: 300 }, cashAlternative: null,
@@ -88,7 +89,7 @@ async function sponsor(fam) {
   const due = (await admin('GET', `/api/spn/due?sponsorshipId=${id}`)).rows.find((r) => r.needId === needId);
   if (!due) throw new Error('the sponsorship has nothing due');
   const order = (await admin('POST', '/api/spn/orders', { sponsorshipId: id, kind: 'Cash', rows: [{ assignmentId: due.assignmentId, day: due.day }], notes: TAG })).id;
-  await admin('POST', `/api/spn/orders/${order}/execute`, { choice: 'Own', reason: null, accountId });
+  await admin('POST', `/api/spn/orders/${order}/execute`, { accountId });
   return id;
 }
 
@@ -119,8 +120,12 @@ const step = async (name, run) => {
     proof.check(name, false, String(e).split('\n')[0]);
   }
 };
-const rowsOf = (page) => page.locator('app-family-aid-all-tab tbody tr');
-const idsOf = (page) => rowsOf(page).evaluateAll((els) => els.map((e) => e.dataset.id));
+/** A row of the table, a card on a phone: both carry the row's kind and id. */
+const ROW = 'app-family-aid-all-tab [data-row-id]';
+const keyOf = (r) => `${r.kind}:${r.id}`;
+const rowsOf = (page) => page.locator(ROW);
+const rowOf = (page, r) => page.locator(`app-family-aid-all-tab [data-row-id="${keyOf(r)}"]`);
+const keysOf = (page) => rowsOf(page).evaluateAll((els) => els.map((e) => e.dataset.rowId));
 const open = async (page, fam, query = '') => {
   await visit(page, `/beneficiaries/${fam}/aid${query}`);
   await page.getByTestId('aid-all').waitFor({ timeout: 15000 });
@@ -139,11 +144,11 @@ async function walk(device, viewport) {
     return (got[0] === 'الكل' && got[1] === 20 && got[2]) || got;
   });
   await step(at('the rows are the API\'s, in its order'), async () => {
-    const ids = await idsOf(page);
-    return ids.join() === all.slice(0, 20).map((r) => r.id).join() || ids;
+    const keys = await keysOf(page);
+    return keys.join() === all.slice(0, 20).map(keyOf).join() || keys;
   });
   await step(at('the distribution: its item, «توزيع», «صُرف», and a link to its document'), async () => {
-    const row = page.locator(`tr[data-id="${dst.id}"]`);
+    const row = rowOf(page, { kind: 'Distribution', id: dst.id });
     const text = plainText(await row.innerText());
     return (['سرير', 'توزيع', 'صُرف'].every((t) => text.includes(t)) && (await row.locator('a').getAttribute('href')) === `/inventory/documents/${dst.id}`) || text;
   });
@@ -159,9 +164,9 @@ async function walk(device, viewport) {
   await step(at('the second page holds the API\'s other rows, in its order, and the address keeps it'), async () => {
     await page.getByRole('button', { name: 'الصفحة التالية' }).click();
     await page.waitForURL(/page=2/);
-    await page.waitForFunction((n) => document.querySelectorAll('app-family-aid-all-tab tbody tr').length === n, all.length - 20);
-    const ids = await idsOf(page);
-    return ids.join() === all.slice(20).map((r) => r.id).join() || ids;
+    await page.waitForFunction(([row, n]) => document.querySelectorAll(row).length === n, [ROW, all.length - 20]);
+    const keys = await keysOf(page);
+    return keys.join() === all.slice(20).map(keyOf).join() || keys;
   });
   for (const [segment, tab] of [['needs', 'app-family-needs-tab'], ['sponsorships', 'app-beneficiary-sponsorships'], ['distributions', 'app-family-distributions-tab'], ['lendings', 'app-family-lendings-tab'], ['aid', 'app-family-aid-all-tab']]) {
     await step(at(`«${segment}» opens its kind at its own address, on page one`), async () => {
@@ -172,9 +177,9 @@ async function walk(device, viewport) {
     });
   }
   await step(at('a need opens on its own page'), async () => {
-    const id = all.find((r) => r.kind === 'Need').id;
-    await page.locator(`tr[data-id="${id}"] a`).click();
-    await page.waitForURL(`**/beneficiaries/needs/${id}`);
+    const first = all.find((r) => r.kind === 'Need');
+    await rowOf(page, first).locator('a').click();
+    await page.waitForURL(`**/beneficiaries/needs/${first.id}`);
     await page.getByTestId('need-pagehead').waitFor({ state: 'attached', timeout: 10000 });
     return true;
   });
@@ -182,8 +187,8 @@ async function walk(device, viewport) {
   await open(page, full, '?pageSize=50');
   for (const { what, word, href, row } of KINDS) {
     await step(at(`${what} is a row that links to its record`), async () => {
-      const tr = page.locator(`tr[data-id="${row.id}"]`);
-      const got = [plainText(await tr.innerText()).includes(word), await tr.locator('a').getAttribute('href', { timeout: 10000 })];
+      const shown = rowOf(page, row);
+      const got = [plainText(await shown.innerText()).includes(word), await shown.locator('a').getAttribute('href', { timeout: 10000 })];
       return (got[0] && got[1] === href) || got;
     });
   }
@@ -213,8 +218,8 @@ async function reader() {
     await rowsOf(page).first().waitFor();
     const text = plainText(await page.getByTestId('aid-all').innerText());
     const refused = session.net.filter((c) => c.status === 403).map((c) => c.path);
-    const want = all.filter((r) => (r.kind === 'Need' && r.id !== ill.id) || r.kind === 'Lending').map((r) => r.id);
-    const seen = [(await idsOf(page)).join() === want.join(), text.includes('دواء'), await page.locator(`tr[data-id="${lentRow?.id}"] a`).count(), refused];
+    const want = all.filter((r) => (r.kind === 'Need' && r.id !== ill.id) || r.kind === 'Lending').map(keyOf);
+    const seen = [(await keysOf(page)).join() === want.join(), text.includes('دواء'), await rowOf(page, lentRow).locator('a').count(), refused];
     return (seen[0] && !seen[1] && seen[2] === 0 && !refused.length) || seen;
   });
   if (shots) await page.screenshot({ path: `${shots}/reader-tablet.png`, fullPage: true });

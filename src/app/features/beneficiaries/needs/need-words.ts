@@ -26,8 +26,11 @@ export function needsSummary(ready: number, lacking: number): string {
   return parts.length ? `${parts.join('، و')}.` : 'لا شيء ينتظرك الآن.';
 }
 
-/** The first group's button: every ready need in one confirmation. */
-export function executeAllLabel(n: number): string {
+/** The first group's button: the `n` needs it sends, out of the `ready` ones (more than one press takes). Null = how many is
+ *  not known yet, so no number is said. */
+export function executeAllLabel(n: number | null, ready: number | null = n): string {
+  if (n === null) return 'تنفيذ الجاهز معًا';
+  if (ready !== null && ready > n) return `تنفيذ أول ${n} من ${ready} معًا`;
   if (n === 2) return 'تنفيذ الاثنين معًا';
   return n <= 10 ? `تنفيذ ال${word(n)} معًا` : `تنفيذ الكل معًا (${n})`;
 }

@@ -68,6 +68,12 @@ async function openOne(s, role, kind, title) {
   await visit(page, '/home');
   await openList(page);
   const row = listWindow(page).locator(`[data-notification="${id}"]`);
+  // One's own password is one matter all day: in a second run of the day its notification is an earlier one.
+  while (!(await row.count())) {
+    const shown = await listWindow(page).locator('[data-notification]').count();
+    await listWindow(page).locator('[data-testid="notifications-more"] button').click();
+    await readUntil(() => listWindow(page).locator('[data-notification]').count(), (n) => n > shown, 20000);
+  }
   const text = spaces(await row.innerText());
   proof.check(`${kind}: its row says «${title}»`, text.startsWith(title), text);
   await row.locator('[data-testid="notification-open"]').click();

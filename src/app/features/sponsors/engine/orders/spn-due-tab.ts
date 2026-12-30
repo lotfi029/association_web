@@ -1,11 +1,11 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { drawerParam } from '@core/router/drawer-param';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnDueList, SpnDueRow } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
@@ -290,9 +290,8 @@ export class SpnDueTab {
 
   /** `?order=<sponsorship>` opens the order of all that is due for it, ready to be made and not sent (a notification does,
    * association_docs#299); then the address no longer asks for it, so a reload does not open it again. */
-  private readonly route = inject(ActivatedRoute);
-  private readonly address = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
-  private readonly ordering = computed(() => (this.now() ? null : this.address().get('order')));
+  private readonly asked = drawerParam('order');
+  private readonly ordering = computed(() => (this.now() ? null : this.asked.id()));
 
   constructor() {
     effect(() => {
@@ -316,7 +315,7 @@ export class SpnDueTab {
 
   /** `null`: the list was not read, and the page says so. */
   private orderAll(rows: readonly SpnDueRow[] | null): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { order: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.asked.close();
     if (!rows || !this.canPrepare()) return;
     const [first] = rows;
     if (!first) {

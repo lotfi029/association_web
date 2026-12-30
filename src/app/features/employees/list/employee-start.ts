@@ -1,7 +1,5 @@
-import { inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
-import { map } from 'rxjs';
+import { computed } from '@angular/core';
+import { drawerParam } from '@core/router/drawer-param';
 
 /** Where the window of a person opens past «الملف». */
 export interface EmployeeStart {
@@ -26,11 +24,12 @@ export interface EmployeeStartParam {
 
 /** Reads `do` on the current page. Call it in an injection context. */
 export function employeeStartParam(): EmployeeStartParam {
-  const route = inject(ActivatedRoute);
-  const router = inject(Router);
-  const read = (value: string | null): EmployeeStart | null => (value && Object.hasOwn(STARTS, value) ? STARTS[value] : null);
+  const asked = drawerParam('do');
   return {
-    start: toSignal(route.queryParamMap.pipe(map((p) => read(p.get('do')))), { initialValue: read(route.snapshot.queryParamMap.get('do')) }),
-    taken: () => void router.navigate([], { relativeTo: route, queryParams: { do: null }, queryParamsHandling: 'merge', replaceUrl: true }),
+    start: computed(() => {
+      const value = asked.id();
+      return value && Object.hasOwn(STARTS, value) ? STARTS[value] : null;
+    }),
+    taken: () => asked.close(),
   };
 }

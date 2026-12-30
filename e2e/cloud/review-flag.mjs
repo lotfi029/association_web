@@ -75,7 +75,7 @@ async function openFlaggedCollections(page, number) {
   await visit(page, '/finance/loans?tab=collections');
   await page.locator('[data-view="review"]').click();
   await settled(page);
-  await page.locator('.filters input[placeholder^="الاسم أو الرقم القومي"]').fill(number);
+  await page.getByRole('searchbox', { name: 'بحث', exact: true }).fill(number);
   await settled(page);
 }
 

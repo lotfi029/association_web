@@ -121,7 +121,7 @@ const COLUMNS: readonly TableColumn[] = [
         }
       </div>
     </ams-dialog>
-    <app-lending-window [lendingId]="open.id()" [tab]="open.tab()" [refusal]="refusal()" (tabChange)="open.moveTo($event)" (closed)="open.close()" (changed)="saved.set(null); reload()" />
+    <app-lending-window [lendingId]="open.id()" [tab]="open.tab()" [step]="open.step()" (stepOpened)="open.stepOpened()" [refusal]="refusal()" (tabChange)="open.moveTo($event)" (closed)="open.close()" (changed)="saved.set(null); reload()" />
     <app-lending-create [(open)]="wizardOpen" [preset]="preset" (created)="onCreated($event)" />
   `,
   styleUrl: './lending-list.scss',

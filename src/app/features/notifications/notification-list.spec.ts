@@ -12,7 +12,7 @@ import { NotificationListWindow } from './notification-list';
 const LIST = '/api/notifications';
 
 const row = (id: string, titleAr: string, over: Partial<NotificationRow> = {}): NotificationRow => ({
-  id, kind: 11, module: 'inventory', titleAr, lineAr: 'أرز، زيت، سكر', sentAtUtc: '2026-12-30T07:15:00Z', isUnread: false, isDone: false, total: 3, remaining: 3, ...over,
+  id, kind: 11, module: 'inventory', titleAr, lineAr: 'أرز، زيت، سكر', sentAtUtc: '2026-12-30T07:15:00Z', isUnread: false, isDone: false, isLate: false, total: 3, remaining: 3, ...over,
 });
 const UNREAD = row('n1', '3 أصناف تحت حد الطلب', { isUnread: true });
 const READ = row('n2', 'صنفان تحت حد الطلب', { sentAtUtc: '2026-12-29T09:05:00Z', lineAr: 'بقي 1 من 2', total: 2, remaining: 1 });
@@ -32,7 +32,7 @@ describe('NotificationListWindow', () => {
     });
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(NotificationListWindow);
-    fixture.componentRef.setInput('kinds', { 11: { pageLabel: 'الأصناف', action: 'شراء', allowed: mayBuy, open: () => undefined } });
+    fixture.componentRef.setInput('kinds', { 11: { pageLabel: 'الأصناف', actions: [{ label: 'شراء', allowed: mayBuy, open: () => undefined }] } });
     const picked: string[] = [];
     fixture.componentInstance.picked.subscribe((n) => picked.push(n.id));
     const el: HTMLElement = fixture.nativeElement;
@@ -91,6 +91,14 @@ describe('NotificationListWindow', () => {
       'صنف تحت حد الطلب سكر تم 00:30',
     ]);
     expect(says()).toEqual(['3 أصناف تحت حد الطلب، غير مقروء', 'صنفان تحت حد الطلب، مقروء', 'صنف تحت حد الطلب، تم']);
+  });
+
+  it('one whose day has passed is marked «متأخر», to the eye and to a screen reader', () => {
+    const { el, answer, rows, says } = open();
+    answer([row('n4', 'تأخر إرجاع إعارتين', { kind: 13, isLate: true, isUnread: true, lineAr: 'أسرة أحمد، أسرة سعيد', total: 2, remaining: 2 }), READ]);
+    expect(rows()[0]).toBe('تأخر إرجاع إعارتين أسرة أحمد، أسرة سعيد متأخر 09:15');
+    expect(says()).toEqual(['تأخر إرجاع إعارتين، متأخر، غير مقروء', 'صنفان تحت حد الطلب، مقروء']);
+    expect([...el.querySelectorAll('.is-late')].map((r) => r.getAttribute('data-notification'))).toEqual(['n4']);
   });
 
   it('a row and its button both open the notification', () => {

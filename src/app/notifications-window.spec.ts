@@ -6,6 +6,7 @@ import { throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TokenStore } from '@core/auth/token-store';
 import { NotificationNumber } from '@core/notifications/notification-number';
+import { InventoryPermissions } from '@core/permissions/permissions';
 import type { NotificationsWindow } from '@core/notifications/notifications-window';
 import type { NotificationDetail, NotificationRow } from '@data/notifications/notification.model';
 import { itemsWorld, type ItemsWorld, MANAGER, STOREKEEPER, VIEW, ok, refuse, screen, words } from '@features/inventory/items/item.fixture';
@@ -17,6 +18,7 @@ import { ToastBus } from '@util/toast-bus';
 import { notificationsWindow } from './notifications-window';
 
 const N = '/api/notifications';
+const { Lending } = InventoryPermissions;
 
 /** From the bell to the window of the action: the real windows over the app root; only the wire is faked. */
 describe('notificationsWindow', () => {
@@ -27,7 +29,7 @@ describe('notificationsWindow', () => {
 
   const row = (over: Partial<NotificationRow> = {}): NotificationRow => ({
     id: 'n1', kind: 11, module: 'inventory', titleAr: '3 أصناف تحت حد الطلب', lineAr: 'أرز مصري، زيت طعام، كرسي', sentAtUtc: '2026-12-30T07:15:00Z',
-    isUnread: true, isDone: false, total: 3, remaining: 3, ...over,
+    isUnread: true, isDone: false, isLate: false, total: 3, remaining: 3, ...over,
   });
   const sent = (method: string, url: string) => world.calls.filter((c) => c.method === method && c.url === url).length;
 
@@ -193,6 +195,54 @@ describe('notificationsWindow', () => {
     await pick();
     await until(() => expect(records()).not.toBeNull());
     expect(toasts()).toEqual([]);
+  });
+
+  describe('a loan', () => {
+    const LOANS = [{ recordId: 'loan1', nameAr: 'أسرة أحمد' }, { recordId: 'loan2', nameAr: 'أسرة سعيد' }];
+    const late = (records = LOANS): void => {
+      rows = [row({ kind: 13, titleAr: 'تأخر إرجاع إعارتين', isLate: true, total: records.length, remaining: records.length })];
+      detail = { id: 'n1', kind: 13, module: 'inventory', titleAr: 'تأخر إرجاع إعارتين', total: records.length, records };
+    };
+    const url = () => TestBed.inject(Router).url;
+
+    it('several have «إرجاع» and «تمديد» each, and a button goes to the loan at that form', async () => {
+      late();
+      start([Lending.View, Lending.Manage]);
+      await pick();
+      await until(() => expect(records()).not.toBeNull());
+      expect(words(records()!.querySelector('h2'))).toBe('الإعارات');
+      expect([...records()!.querySelectorAll('[data-record]')].map(words)).toEqual(['أسرة أحمدإرجاعتمديد', 'أسرة سعيدإرجاعتمديد']);
+      press(records()!, 'تمديد', 1);
+      await until(() => expect(url()).toBe('/inventory/lending?open=loan2&do=period'));
+      expect(records()).toBeNull();
+    });
+
+    it('an open one has «إرجاع» and «تحديد موعد»', async () => {
+      late();
+      detail = { ...detail, kind: 14, titleAr: 'إعارتان مفتوحتان بانتظار المتابعة' };
+      start([Lending.View, Lending.Manage]);
+      await pick();
+      await until(() => expect(records()).not.toBeNull());
+      expect([...records()!.querySelectorAll('[data-record]')].map(words)).toEqual(['أسرة أحمدإرجاعتحديد موعد', 'أسرة سعيدإرجاعتحديد موعد']);
+      press(records()!, 'تحديد موعد');
+      await until(() => expect(url()).toBe('/inventory/lending?open=loan1&do=period'));
+    });
+
+    it('one alone goes straight to «إرجاع»', async () => {
+      late(LOANS.slice(0, 1));
+      start([Lending.View, Lending.Manage]);
+      await pick();
+      await until(() => expect(url()).toBe('/inventory/lending?open=loan1&do=return'));
+      expect(list()).toBeNull();
+    });
+
+    it('who may only read loans sees the families without buttons', async () => {
+      late(LOANS.slice(0, 1));
+      start([Lending.View]);
+      await pick();
+      await until(() => expect(records()).not.toBeNull());
+      expect([...records()!.querySelectorAll('[data-record]')].map(words)).toEqual(['أسرة أحمد']);
+    });
   });
 
   it('leaving the page closes it', async () => {

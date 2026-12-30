@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { NotificationNumber } from '@core/notifications/notification-number';
-import type { NotificationKinds, NotificationRow } from '@data/notifications/notification.model';
+import { allowedActions, type NotificationKinds, type NotificationRow } from '@data/notifications/notification.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
@@ -165,13 +165,12 @@ export class NotificationListWindow {
   }
 
   private shown(row: NotificationRow): ShownRow {
-    const kind = this.kinds()[row.kind];
     return {
       row,
       icon: NOTIFICATION_MODULES[row.module]?.icon ?? 'bell',
       time: cairoTimeOf(row.sentAtUtc),
-      says: `${row.titleAr}، ${row.isDone ? 'تم' : row.isUnread ? 'غير مقروء' : 'مقروء'}`,
-      action: kind && !row.isDone && kind.allowed() ? kind.action : null,
+      says: `${row.titleAr}${row.isLate ? '، متأخر' : ''}، ${row.isDone ? 'تم' : row.isUnread ? 'غير مقروء' : 'مقروء'}`,
+      action: row.isDone ? null : (allowedActions(this.kinds()[row.kind])[0]?.label ?? null),
     };
   }
 }

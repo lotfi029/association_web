@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { NotificationNumber } from '@core/notifications/notification-number';
 import type { NotificationsWindow } from '@core/notifications/notifications-window';
-import type { NotificationRow } from '@data/notifications/notification.model';
+import { allowedActions, type NotificationRow } from '@data/notifications/notification.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
 import type { NotificationListWindow } from '@features/notifications/notification-list';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
@@ -33,14 +33,15 @@ export function notificationsWindow(): NotificationsWindow {
     // Lost, it only stays unread.
     if (isUnread) api.markRead(id).subscribe({ next: () => number.ask(), error: () => undefined });
     const kind = kinds[detail.kind] ?? null;
-    if (detail.total === 1 && detail.records.length === 1 && kind?.allowed()) {
+    const [main] = allowedActions(kind);
+    if (detail.total === 1 && detail.records.length === 1 && main) {
       host.close();
-      kind.open(detail.records[0].recordId, changed);
+      main.open(detail.records[0].recordId, changed);
       return;
     }
     const { instance } = host.show(NotificationRecordsWindow, { detail, kind });
     instance.closed.subscribe(() => host.close());
-    instance.acted.subscribe((recordId) => kind?.open(recordId, changed));
+    instance.acted.subscribe(({ recordId, action }) => action.open(recordId, changed));
   };
 
   const open = async (): Promise<void> => {

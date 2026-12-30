@@ -1,11 +1,11 @@
 import { Component, computed, effect, inject, input, linkedSignal, output, untracked } from '@angular/core';
 import { NotificationNumber } from '@core/notifications/notification-number';
-import type { NotificationDetail, NotificationKind } from '@data/notifications/notification.model';
+import { allowedActions, type NotificationAction, type NotificationDetail, type NotificationKind } from '@data/notifications/notification.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 
-/** One notification with the records that still wait, each with its button (association_docs#293). It is read again each time the
+/** One notification with the records that still wait, each with its buttons (association_docs#293). It is read again each time the
  * number of the bell is, so what is finished meanwhile leaves it. */
 @Component({
   selector: 'app-notification-records',
@@ -24,8 +24,12 @@ import { AmsDrawer } from '@ui/drawer/drawer';
         @for (r of now().records; track r.recordId) {
           <li [attr.data-record]="r.recordId">
             <strong>{{ r.nameAr }}</strong>
-            @if (action(); as kind) {
-              <ams-button variant="primary" [aria-label]="kind.action + ': ' + r.nameAr" (click)="acted.emit(r.recordId)">{{ kind.action }}</ams-button>
+            @if (actions().length) {
+              <span class="ntf-one__actions">
+                @for (a of actions(); track a.label; let first = $first) {
+                  <ams-button [variant]="first ? 'primary' : 'secondary'" [aria-label]="a.label + ': ' + r.nameAr" (click)="acted.emit({ recordId: r.recordId, action: a })">{{ a.label }}</ams-button>
+                }
+              </span>
             }
           </li>
         } @empty {
@@ -39,6 +43,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
     .ntf-one__lead p { margin: 0; color: var(--text-2); }
     .ntf-one { margin: 0; padding: 0; list-style: none; }
     .ntf-one li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 60px; padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
+    .ntf-one__actions { display: flex; flex: none; gap: var(--s2); }
     .ntf-one strong { min-width: 0; overflow-wrap: anywhere; }
   `,
   host: { style: 'display: contents' },
@@ -51,12 +56,12 @@ export class NotificationRecordsWindow {
   readonly detail = input.required<NotificationDetail>();
   /** Null for a kind this app does not know. */
   readonly kind = input<NotificationKind | null>(null);
-  /** The button of this record was pressed. */
-  readonly acted = output<string>();
+  /** A button of a record was pressed. */
+  readonly acted = output<{ readonly recordId: string; readonly action: NotificationAction }>();
   readonly closed = output<void>();
 
   protected readonly now = linkedSignal(() => this.detail());
-  protected readonly action = computed(() => (this.kind()?.allowed() ? this.kind() : null));
+  protected readonly actions = computed(() => allowedActions(this.kind()));
   protected readonly left = computed(() => {
     const { total, records } = this.now();
     return records.length > 0 && records.length < total ? `بقي ${records.length} من ${total}` : null;

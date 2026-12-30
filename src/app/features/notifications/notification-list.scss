@@ -47,6 +47,8 @@
     .ntf__tile { background: var(--surface); }
   }
 
+  &.is-late .ntf__tile { background: var(--danger-bg); color: var(--danger); }
+
   &.is-done {
     .ntf__tile, .ntf__title { color: var(--text-3); }
     .ntf__tile { background: var(--muted); }

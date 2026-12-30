@@ -86,6 +86,37 @@ describe('LendingNowTab', () => {
     expect(go.mock.calls.map(([to]) => to)).toContain(`/inventory/lending/${LATE.id}`);
   });
 
+  describe('an address that names a step', () => {
+    const at = (l: typeof LATE, step: string, held?: readonly string[]) =>
+      openScreen(LendingNowTab, { query: `?open=${l.id}&do=${step}`, held, answer: (req) => (req.url === `${LENDINGS}/${l.id}` ? detail(l) : answer(req)) });
+    const title = ({ dialog, words }: Awaited<ReturnType<typeof at>>) => words(dialog()?.querySelector('h2'));
+
+    it('opens the loan at «إرجاع», once: closing the form leaves the loan, and the address no longer asks for it', async () => {
+      const screen = await at(LATE, 'return');
+      expect(title(screen)).toBe('إرجاع الأجهزة');
+      expect(screen.dialog()!.textContent).toContain('AST_000001');
+      expect(TestBed.inject(Router).url).toBe(`/inventory/lending?open=${LATE.id}`);
+      expect(screen.sent('POST')).toEqual([]);
+      await screen.press('إلغاء', screen.dialog());
+      expect(title(screen)).toBe('أسرة 1');
+    });
+
+    it('at «تمديد», and at «تحديد موعد» for an open loan', async () => {
+      const extend = await at(LATE, 'period');
+      expect(extend.words(extend.dialog())).toContain('تعديل المدة');
+      expect(extend.words(extend.dialog())).toContain('الموعد الجديد');
+      TestBed.resetTestingModule();
+      const date = await at(LONG, 'period');
+      expect([...date.dialog()!.querySelectorAll('button')].map(date.words)).toContain('تحديد الموعد');
+    });
+
+    it('a loan that was finished meanwhile, or a person who may not do it, has the loan alone', async () => {
+      expect(title(await at(loan(1, { status: 'Returned', isOverdue: false }), 'return'))).toBe('أسرة 1');
+      TestBed.resetTestingModule();
+      expect(title(await at(LATE, 'return', [View]))).toBe('أسرة 1');
+    });
+  });
+
   it('who may only read has the rows and the phones, and no button that would be refused', async () => {
     const { el, rows } = await openScreen(LendingNowTab, { held: [View], answer });
     expect(rows()).toHaveLength(3);

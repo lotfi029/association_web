@@ -10,6 +10,8 @@ export interface NotificationRow {
   readonly isUnread: boolean;
   /** «تم»: nothing waits in it any more. Never unread. */
   readonly isDone: boolean;
+  /** «متأخر»: the day of what it was sent with has passed, and something in it still waits. */
+  readonly isLate: boolean;
   /** How many records it was sent with, and how many of them still wait. */
   readonly total: number;
   readonly remaining: number;
@@ -36,15 +38,23 @@ export interface NotificationDetail {
   readonly records: readonly NotificationRecord[];
 }
 
-/** What the notifications of one kind are about, and what the button of a record does. A kind this app does not know yet (an API
- * released before it) is listed and opens with the names alone. */
-export interface NotificationKind {
-  /** The page its records are on: the title of the window that lists them. */
-  readonly pageLabel: string;
-  readonly action: string;
+/** A button of a record. */
+export interface NotificationAction {
+  readonly label: string;
   /** The caller may do it: the button is gated like the calls behind it. */
   readonly allowed: () => boolean;
   /** Opens the window of the action for one record. `changed` runs after what is done there. */
   readonly open: (recordId: string, changed: () => void) => void;
 }
+
+/** What the notifications of one kind are about, and what can be done with a record. A kind this app does not know yet (an API
+ * released before it) is listed and opens with the names alone. */
+export interface NotificationKind {
+  /** The page its records are on: the title of the window that lists them. */
+  readonly pageLabel: string;
+  /** The first is the main one: the button of the row, and what opens for a notification of one record. A record shows them all. */
+  readonly actions: readonly NotificationAction[];
+}
+/** The actions of a kind that this person may do. */
+export const allowedActions = (kind: NotificationKind | null | undefined): readonly NotificationAction[] => kind?.actions.filter((a) => a.allowed()) ?? [];
 export type NotificationKinds = Readonly<Record<number, NotificationKind>>;

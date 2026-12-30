@@ -96,7 +96,7 @@ const COLUMNS: readonly TableColumn[] = [
         <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="total()" [fitSize]="paging.fitSize()" [fitting]="paging.fitting()" (pageChanged)="paging.changed($event)" />
       </ams-list-frame>
     </ams-page-frame>
-    <app-lending-window [lendingId]="open.id()" [tab]="open.tab()" (tabChange)="open.moveTo($event)" (closed)="open.close()" (changed)="reload()" />
+    <app-lending-window [lendingId]="open.id()" [tab]="open.tab()" [step]="open.step()" (stepOpened)="open.stepOpened()" (tabChange)="open.moveTo($event)" (closed)="open.close()" (changed)="reload()" />
     <app-lending-steps #forms (done)="reload()" />
     <app-lending-reconcile [(open)]="reconcileOpen" />
   `,

@@ -5,11 +5,17 @@
 //   3. One of the two back over its limit: «بقي 1 من 2». Both: «تم».
 //   4. Reading it is the person's own.
 //   5. «تحديد الكل كمقروء» empties the bell. A person who has none is told so.
-//   6. An API that does not say the bell is open: today's bell, and nothing is asked.
+//   6. Loans (association_docs#294), told in the morning: a late one says «متأخر»; «إرجاع», «تمديد» and «تحديد موعد» open the loan at that
+//      form, over its own window, and write nothing until the form is sent.
+//   7. An API that does not say the bell is open: today's bell, and nothing is asked.
+// The morning comes when the day the loans were told on is moved back in the stack's database (as ntf-morning.mjs of the API does).
 // Data: one KPROOF-NTF warehouse, unit and group (reused), and two new items each run (never deleted, BR-007); back over the limit at the end.
 //   node e2e/cloud/ntf.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { must, tokenFor } from './api.mjs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { API_DIR, must, tokenFor } from './api.mjs';
+import { createFamily, familyHead } from './famlib.mjs';
 import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, todaysBell, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -57,7 +63,7 @@ async function seed() {
   }
   await document('purchase-receipts', store.id, items.map((i) => [i.id, { qty: 20, rate: 1 }]), { receiptKind: 'Purchase', supplierId: vendor });
   for (const i of items) await must('Admin', 'PUT', `/api/inventory/items/${i.id}/reorder-levels`, { warehouseId: store.id, minQty: 10 });
-  return { store, items };
+  return { store, group, items };
 }
 /** One count sets the stock of each item. */
 const count = ({ store }, rows) => document('stock-adjustments', store.id, rows.map(([i, countedQty]) => [i.id, { countedQty }]), { reason: 'KPROOF-NTF جرد' });
@@ -65,11 +71,42 @@ const told = (role, { items }) =>
   readUntil(async () => list(await must(role, 'GET', '/api/notifications?pageSize=50')).find((n) => n.kind === 11 && items.some((i) => n.lineAr.includes(i.nameAr))), Boolean, 40000);
 const rowOf = async (role, id) => list(await must(role, 'GET', '/api/notifications?pageSize=50')).find((n) => n.id === id);
 
+/** Two late loans and two open ones, each with a family of its own, told in one morning. */
+async function lend({ store, group }) {
+  const { psqlText } = await import(pathToFileURL(join(API_DIR, 'scripts', 'lib', 'psql.mjs')).href);
+  const sql = (q) => psqlText(['-U', 'postgres', '-d', process.env.AMS_KPROOF_DB ?? 'ams_modular', '-At', '-v', 'ON_ERROR_STOP=1', '-c', q]).trim();
+  const morning = async () => {
+    sql('update ntf."Mornings" set "ToldOn" = "ToldOn" - 1 where "Kind" in (13, 14)');
+    await readUntil(async () => sql(`select count(*) from ntf."Mornings" where "Kind" in (13, 14) and "ToldOn" = date '${today}'`), (n) => n === '2', 40000);
+  };
+  const day = (n) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10);
+  const socialStatusId = await same('/api/social-statuses', { nameAr: 'KPROOF-NTF حالة' });
+  const caseTypeIds = [await same('/api/case-types', { nameAr: 'KPROOF-NTF نوع' })];
+  const piece = await same('/api/inventory/uoms', { nameAr: 'KPROOF-NTF قطعة', symbol: null, allowsFractions: false });
+  const bed = (await must('Admin', 'POST', '/api/inventory/items', { code: null, nameAr: `KPROOF-NTF سرير ${run}`, itemGroupId: group, stockUomId: piece, isTemplate: false, attributeIds: null, description: null })).id;
+  await must('Admin', 'PUT', `/api/inventory/items/${bed}/lendable`, { isLendable: true, defaultLoanDays: 30 });
+  await morning(); // what was there before
+  const loans = [];
+  for (const [name, due] of [['أسرة أولى', day(-5)], ['أسرة ثانية', day(-5)], ['أسرة ثالثة', null], ['أسرة رابعة', null]]) {
+    const nameAr = `KPROOF-NTF ${name} ${run}`;
+    const { id: familyId } = await createFamily((m, path, body) => must('Admin', m, path, body), { fullNameAr: nameAr, socialStatusId, caseTypeIds, head: familyHead(nameAr) });
+    const { id } = await must('Admin', 'POST', '/api/inventory/lendings/opening', {
+      familyId, beneficiaryId: null, warehouseId: store.id, productId: bed, supplierId: null, count: 1, serialNumbers: null, condition: 'Good', unitValue: null,
+      purpose: 'KPROOF-NTF', periodType: due ? 'Fixed' : 'Open', lentOn: day(-200), expectedReturnDate: due, receiverName: 'KPROOF-NTF مستلم',
+      receiverNationalId: null, receiverPhone: null, notes: null,
+    });
+    loans.push({ id, nameAr });
+  }
+  await morning();
+  return { late: loans.slice(0, 2), open: loans.slice(2) };
+}
+
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const bell = (page) => page.locator('[data-testid="bell"] button');
 const mark = async (page) => ((await page.locator('[data-testid="bell-number"]').count()) ? (await page.locator('[data-testid="bell-number"]').innerText()).trim() : '');
 const says = (n) => (n === 0 ? '' : n > 99 ? '99+' : String(n));
 const listWindow = (page) => page.getByRole('dialog', { name: 'الإشعارات', exact: true });
+const loansWindow = (page) => page.getByRole('dialog', { name: 'الإعارات', exact: true });
 const oneWindow = (page) => page.getByRole('dialog', { name: 'الأصناف', exact: true });
 const rowIn = (page, id) => listWindow(page).locator(`[data-notification="${id}"]`);
 const spaces = (text) => text.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
@@ -79,6 +116,28 @@ async function openList(page) {
   await bell(page).click();
   await listWindow(page).locator('[data-notification], .ams-empty').first().waitFor({ timeout: 20000 });
   await settled(page);
+}
+
+/** Opens the notification of these loans and presses a button of one of them: its window opens at that form, and nothing is sent. */
+async function loanStep(s, loans, loan, button, form, name) {
+  const { page, net } = s;
+  await visit(page, '/home');
+  await openList(page);
+  await listWindow(page).locator('[data-notification]', { hasText: loans[0].nameAr }).locator('[data-testid="notification-open"]').click();
+  const record = loansWindow(page).locator(`[data-record="${loan.id}"]`);
+  await record.waitFor({ timeout: 20000 });
+  const names = spaces(await loansWindow(page).innerText());
+  proof.check(`«${button}»: the window names the families, never the device`, loans.every((l) => names.includes(l.nameAr)) && !names.includes('سرير'), names);
+  const sent = net.length;
+  await record.getByRole('button', { name: button }).click();
+  const at = page.getByRole('dialog', { name: form });
+  await proof.until(`«${button}» opens the loan at «${form}»`, async () => (await at.count()) === 1, () => page.url());
+  await proof.until('and the address keeps the loan alone', () => page.url().includes(`open=${loan.id}`) && !page.url().includes('do='), () => page.url());
+  await settled(page);
+  await shot(s, name);
+  proof.check('and nothing is sent', !net.slice(sent).some((c) => c.method !== 'GET' && c.path.startsWith('/api/inventory')));
+  await at.getByRole('button', { name: 'إلغاء' }).click();
+  await proof.until('closing the form leaves the loan', async () => (await page.getByRole('dialog', { name: loan.nameAr }).count()) === 1, () => page.url());
 }
 
 async function person(browser, role, d, id, options, phone) {
@@ -181,13 +240,28 @@ try {
   await shot(cook, 'empty');
   await proof.step(cook, 'no notifications');
 
+  const { late, open } = await lend(d);
+  const loans = await login(browser, 'Storekeeper');
+  await visit(loans.page, '/home');
+  await openList(loans.page);
+  const lateRow = listWindow(loans.page).locator('[data-notification]', { hasText: late[0].nameAr });
+  const lateText = spaces(await lateRow.innerText());
+  proof.check('two late loans: one notification, «متأخر»', lateText.startsWith('تأخر إرجاع إعارتين') && lateText.includes(late[1].nameAr) && lateText.includes('متأخر') && lateText.includes('إرجاع'), lateText);
+  const openText = spaces(await listWindow(loans.page).locator('[data-notification]', { hasText: open[0].nameAr }).innerText());
+  proof.check('two open loans: another, not late', openText.startsWith('إعارتان مفتوحتان') && openText.includes(open[1].nameAr) && !openText.includes('متأخر'), openText);
+  await shot(loans, 'late');
+  await proof.step(loans, 'the list with loans');
+  await loanStep(loans, late, late[0], 'إرجاع', 'إرجاع الأجهزة', 'return');
+  await loanStep(loans, late, late[1], 'تمديد', 'تعديل المدة', 'extend');
+  await loanStep(loans, open, open[0], 'تحديد موعد', 'تعديل المدة', 'date');
+
   todaysBell();
   const before = await login(browser, 'Storekeeper');
   await visit(before.page, '/home');
   proof.check('not open for the person: today\'s bell', ((await bell(before.page).getAttribute('aria-label')) ?? '').startsWith('التنبيهات'));
   proof.check('and no notification is asked for', !before.net.some((c) => c.path.startsWith('/api/notifications')));
 
-  for (const s of [admin, keeper, cook, before]) {
+  for (const s of [admin, keeper, cook, loans, before]) {
     const failed = failedCalls(s.net);
     proof.check(`${s.role}: no failed call`, failed.length === 0, JSON.stringify(failed));
     await s.context.close();

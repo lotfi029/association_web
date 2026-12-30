@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -24,7 +24,7 @@ import { telHref, waHref } from '@util/phone';
 import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import type { LendingTab } from './lending-address';
-import { dueText, rowSteps } from './lending-now';
+import { dueText, type LendingStep, rowSteps } from './lending-now';
 import { lendingStatusVariant } from './lending-shared';
 import { type LendingForm, LendingSteps } from './lending-steps';
 
@@ -269,6 +269,9 @@ export class LendingWindow {
   readonly tab = input<LendingTab>('now');
   /** Why the step that led here was not finished (a new loan that was kept as a draft). */
   readonly refusal = input<string | null>(null);
+  /** The form to open it at, once it is read, if the loan still takes it from this person. */
+  readonly step = input<LendingStep | null>(null);
+  readonly stepOpened = output<void>();
   readonly tabChange = output<string>();
   readonly closed = output<void>();
   /** Something was done here: the list reads itself again. */
@@ -343,7 +346,19 @@ export class LendingWindow {
   /** Why a paper could not be made; said only on the loan it is about. */
   protected readonly error = signal<string | null>(null);
 
+  private readonly forms = viewChild.required(LendingSteps);
+
   constructor() {
+    effect(() => {
+      const step = this.step();
+      const loan = this.loan();
+      if (!step || loan?.id !== this.lendingId()) return;
+      untracked(() => {
+        const { main, period } = this.steps();
+        if (main?.form === step || period?.form === step) void this.forms().start(step, loan.id);
+        this.stepOpened.emit();
+      });
+    });
     effect(() => {
       this.lendingId();
       this.error.set(null);

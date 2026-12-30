@@ -17,7 +17,7 @@
           <h3 class="ntf__day-name" data-testid="notification-day">{{ day.label }}</h3>
           <ul>
             @for (n of day.rows; track n.row.id) {
-              <li class="ntf__row" [class.is-unread]="n.row.isUnread" [class.is-done]="n.row.isDone" [attr.data-notification]="n.row.id">
+              <li class="ntf__row" [class.is-unread]="n.row.isUnread" [class.is-done]="n.row.isDone" [class.is-late]="n.row.isLate" [attr.data-notification]="n.row.id">
                 <span class="ntf__tile" aria-hidden="true"><ams-icon [name]="n.icon" [size]="20" /></span>
                 <span class="ntf__text">
                   <ams-opener look="line" [wholeRow]="true" [aria-label]="n.says" testId="notification-open" (click)="picked.emit(n.row)">
@@ -34,6 +34,8 @@
                 }
                 @if (n.row.isDone) {
                   <ams-pill variant="success">تم</ams-pill>
+                } @else if (n.row.isLate) {
+                  <ams-pill variant="danger">متأخر</ams-pill>
                 }
                 <span class="ntf__time num" dir="ltr">{{ n.time }}</span>
               </li>

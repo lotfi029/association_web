@@ -67,7 +67,7 @@ import { AmsReceiveRows, type ReceiveEntry, type ReceiveRow } from '@ui/receive-
 import { AmsStatusFlow, docStatusPill, type DocStatusInfo } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
-import { DRAFT_LATE, draftIsLate, orderIsLate } from '@data/inventory/order-step';
+import { DRAFT_LATE, draftIsLate, orderIsLate, receiptOfOrder } from '@data/inventory/order-step';
 import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
 import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { storeProductPicker, uomOptions } from './store-product-search';
@@ -210,7 +210,7 @@ export class PurchaseOrderDrawer {
   /** association_docs#241: said on the inventory's side; the kitchen's window is as it was. */
   protected readonly late = computed(() => {
     const d = this.detail.value();
-    return !!d && !this.inKitchen() && orderIsLate(d, todayCairo());
+    return !!d && !this.inKitchen() && orderIsLate(d);
   });
   protected readonly DRAFT_LATE = DRAFT_LATE;
   /** Said beside the date, in the colour of what waits for the person; red is for an order the supplier is late with. */
@@ -725,7 +725,7 @@ export class PurchaseOrderDrawer {
     const d = this.detail.value();
     if (!d) return;
     void this.router.navigate(['/inventory/documents/new'], {
-      queryParams: { type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId: d.id },
+      queryParams: receiptOfOrder(d.id),
     });
   }
 

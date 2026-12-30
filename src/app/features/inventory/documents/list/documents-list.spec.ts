@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { DocumentSummary } from '@data/inventory/models/document.model';
+import type { DocAction, DocumentSummary } from '@data/inventory/models/document.model';
 import { BRANCH, DOC_ID, FAMILY, OIL, KEEPER, MAIN, MANAGER, VENDOR, VIEW, detail, documentProviders, effect, oil, reader, screen, summary, words } from '../document.fixture';
 import { DocumentsListPage } from './documents-list';
 
@@ -147,6 +147,32 @@ describe('DocumentsListPage: the stock documents', () => {
       await page.press('استلام');
       await inWindow(detail({ id: 'way', docType: 'StockTransfer', status: 'InTransit', targetWarehouseId: BRANCH }, { twoStep: true, allowedActions: ['receive'], lines: [oil()] }), 'way');
       expect(page.byId('doc-receive-dialog')).not.toBeNull();
+    });
+
+    describe('an address that asks to receive (a notification\'s)', () => {
+      const way = (allowedActions: readonly DocAction[]) =>
+        detail({ id: 'way', docType: 'StockTransfer', status: 'InTransit', targetWarehouseId: BRANCH }, { twoStep: true, allowedActions, lines: [oil()] });
+
+      it('opens the transfer at its receipt, once: the address no longer asks, so only another press opens it again', async () => {
+        await open(KEEPER, '?open=way&do=receive');
+        await inWindow(way(['receive']), 'way');
+        expect(page.byId('doc-receive-dialog')).not.toBeNull();
+        expect(url()).toBe('/inventory/documents?open=way');
+        await page.press('إلغاء');
+        expect(page.byId('doc-receive-dialog')).toBeNull();
+        await harness.navigateByUrl('/inventory/documents?open=way&do=receive'); // the same notification again
+        await settle();
+        expect(page.byId('doc-receive-dialog')).not.toBeNull();
+        expect(url()).toBe('/inventory/documents?open=way');
+        http.expectNone((r) => r.method === 'POST');
+      });
+
+      it('one that was received meanwhile, or is not this person\'s to receive, opens alone', async () => {
+        await open(KEEPER, '?open=way&do=receive');
+        await inWindow(way([]), 'way');
+        expect(page.byId('doc-receive-dialog')).toBeNull();
+        expect(url()).toBe('/inventory/documents?open=way');
+      });
     });
 
     it('«إكمال البيانات» opens the form of the draft', async () => {

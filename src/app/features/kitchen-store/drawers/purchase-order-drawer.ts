@@ -28,6 +28,7 @@ import {
   SuppliersPermissions,
 } from '@core/permissions/permissions';
 import { fundCheck } from '@data/finance/fund-check';
+import { injectDocumentsExport } from '@data/inventory/documents-export';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { DocumentSummary } from '@data/inventory/models/document.model';
 import type { ResolvableUom } from '@data/inventory/models/item.model';
@@ -54,11 +55,12 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { injectMayStartOrder, kitchenRaised } from '@data/kitchen/purchase-order-start';
 import { PurchaseReceipts } from '@data/kitchen/purchase-receipts';
-import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
+import { AMS_DRAWER_PAGE, AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField } from '@ui/field/field';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
 import { AmsLoadError } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsPrintPage } from '@ui/print-page/print-page';
@@ -112,6 +114,7 @@ const RECEIVED = 'الاستلام سُجّل';
     AmsField,
     AmsFundNote,
     AmsLoadError,
+    AmsMenuButton,
     AmsNeedChips,
     AmsPill,
     AmsPrintPage,
@@ -135,6 +138,8 @@ export class PurchaseOrderDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+  /** On the order's own page a phone fixes the buttons over the bottom bar. */
+  protected readonly onPage = inject(AMS_DRAWER_PAGE, { optional: true }) !== null;
   /** SFW «فتح كصفحة»: each side opens its own page - the inventory side with the invpo guard, the kitchen side with
    * the kitchen permissions the PO read accepts (`KITCHEN_PO_PAGE_READ`, the same list as the route's guard). */
   protected readonly pageLink = computed(() => {
@@ -729,6 +734,7 @@ export class PurchaseOrderDrawer {
     });
   }
 
+  protected readonly exporting = injectDocumentsExport('purchase-orders', true);
   protected print(): void {
     window.print();
   }

@@ -182,7 +182,7 @@
   justify-content: space-between;
   gap: var(--s2) var(--s4);
 
-  h2 {
+  :is(h1, h2) {
     font-size: var(--fs-page);
     line-height: 1.4;
 

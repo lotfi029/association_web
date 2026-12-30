@@ -12,6 +12,11 @@
   padding: var(--s2) var(--s4);
   border-top: 1px solid var(--border);
   background: var(--surface);
+
+  // A menu opened from it may reach over the module bar: it is not left under that one.
+  &:has([aria-expanded='true']) {
+    z-index: var(--z-pop);
+  }
 }
 
 @mixin fixed-on-phone($slot, $pad-host: true) {

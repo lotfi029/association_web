@@ -21,6 +21,7 @@
   @for (a of others(); track a) {
     <ams-button variant="secondary" [attr.data-testid]="'doc-' + a" [disabled]="busy()" (click)="act(d, a)">{{ label(d, a) }}</ams-button>
   }
+  <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="doc-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([d.header.id], $event)" />
   @for (a of dangers(); track a; let first = $first) {
     <span [class.last]="first"><ams-button variant="danger" [attr.data-testid]="'doc-' + a" [disabled]="busy()" (click)="act(d, a)">{{ label(d, a) }}</ams-button></span>
   }

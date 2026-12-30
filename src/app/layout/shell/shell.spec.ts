@@ -394,13 +394,13 @@ describe('app-shell: the inventory menu', () => {
     };
   };
 
-  it('«أمين المخزن» lands on «المستندات»: six pages, without «نظرة عامة», and the reports', () => {
-    expect(menu(STOREKEEPER)).toEqual({ pages: ['docs', 'invpo', 'lend', 'items', 'sups', 'invsetup'], module: '/inventory/documents', reports: true });
+  it('«أمين المخزن» lands on «المستندات»: seven pages, without «نظرة عامة», and the reports', () => {
+    expect(menu(STOREKEEPER)).toEqual({ pages: ['docs', 'ledger', 'invpo', 'lend', 'items', 'sups', 'invsetup'], module: '/inventory/documents', reports: true });
   });
 
-  it('«مدير المخزون» has the seven and lands on «نظرة عامة»', () => {
+  it('«مدير المخزون» has the eight and lands on «نظرة عامة»', () => {
     expect(menu([...STOREKEEPER, 'Inventory.Dashboard.View', 'Inventory.Settings.Manage'])).toEqual({
-      pages: ['invov', 'docs', 'invpo', 'lend', 'items', 'sups', 'invsetup'],
+      pages: ['invov', 'docs', 'ledger', 'invpo', 'lend', 'items', 'sups', 'invsetup'],
       module: '/inventory',
       reports: true,
     });
@@ -413,6 +413,8 @@ describe('app-shell: the inventory menu', () => {
     ['Inventory.Retirement.Request', ['lend']],
     ['Inventory.Settings.Manage', ['invsetup']],
     ['Inventory.Units.View', ['invsetup']],
+    ['Inventory.Reports.View', ['ledger']],
+    ['Inventory.Transactions.View', ['ledger']],
     ['Inventory.Stock.View', []],
   ])('a holder of %s only sees %j', (permission, pages) => {
     expect(menu([permission]).pages).toEqual(pages);

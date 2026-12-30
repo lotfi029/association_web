@@ -21,7 +21,11 @@
 <!-- On a page frame the name, the buttons and the filters stay; what the report is scrolls with its rows. -->
 @if (frame && !underTitle()) {
   <div class="rshell__top">
-    <h2>{{ v.title }}</h2>
+    @if (asPage()) {
+      <h1>{{ v.title }}</h1>
+    } @else {
+      <h2>{{ v.title }}</h2>
+    }
     <ng-container [ngTemplateOutlet]="ends" />
   </div>
 }
@@ -177,7 +181,7 @@
     <ams-empty [message]="error() ?? 'حدث خطأ أثناء تحميل التقرير.'" />
   </div>
 } @else if (status() === 'ready') {
-  <ams-print-page [title]="v.title" [subtitle]="printLine()">
+  <ams-print-page [report]="true" [title]="v.title" [subtitle]="printLine()">
     <div class="rshell__view" data-testid="report-view" [attr.data-report-view]="v.key">
       @if (!figuresStay()) {
         <ng-container [ngTemplateOutlet]="figures" />

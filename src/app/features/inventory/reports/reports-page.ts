@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
@@ -81,6 +81,8 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
       [moduleId]="category.id"
       [moduleLabel]="category.label"
       [icon]="category.icon"
+      [embedded]="!!fixed()"
+      [asPage]="!!fixed()"
       [canExport]="permissions.has(InventoryPermissions.Reports.Export)"
       [exporting]="exporting()"
       [exportProgress]="exportProgress()"
@@ -111,6 +113,11 @@ export class InventoryReportsPage {
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly category = reportCategory('inventory');
 
+  /** A page of the menu that is one report: its key, whatever the address names. */
+  readonly fixed = input<string | null>(null);
+  /** That page's own line, in place of the report's description. */
+  readonly about = input<string | null>(null);
+
   private readonly paramMap = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
@@ -118,7 +125,7 @@ export class InventoryReportsPage {
     initialValue: this.route.snapshot.queryParamMap,
   });
   /** Hosted by the Reports hub (`/reports?m=inventory&r=<key>`); `:key` is the pre-v2 `/inventory/reports/:key` form. */
-  protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'stock-balance');
+  protected readonly reportKey = computed(() => this.fixed() ?? this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'stock-balance');
   protected readonly report = computed(() => findInventoryReport(this.reportKey()));
 
   /** The columns this person is sent (association_docs#249): the rows, the paper, the file and the sort all go by them. */
@@ -338,7 +345,7 @@ export class InventoryReportsPage {
     return {
       key: def?.key ?? this.reportKey(),
       title: def?.label ?? 'التقارير',
-      description: def?.description ?? '',
+      description: this.about() ?? def?.description ?? '',
       filters: this.filterVms(),
       metrics: this.metrics(),
       hasMetrics: !!def?.metrics,

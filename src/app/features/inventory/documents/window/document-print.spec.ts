@@ -7,7 +7,7 @@ import type { DocumentDetail } from '@data/inventory/models/document.model';
 import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AMS_PRINT_LETTERHEAD } from '@ui/print-page/print-letterhead';
-import { BRANCH, CHAIR, DOC_URL, FAMILY, KEEPER, MAIN, MANAGER, VENDOR, VIEW, detail, documentProviders, effect, line, oil, reader, screen, words } from '../document.fixture';
+import { BRANCH, CHAIR, DOC_ID, DOC_URL, FAMILY, KEEPER, MAIN, MANAGER, VENDOR, VIEW, detail, documentProviders, effect, line, oil, reader, screen, words } from '../document.fixture';
 import { DocumentWindow } from './document-window';
 
 describe('Printing a stock document', () => {
@@ -234,5 +234,12 @@ describe('Printing a stock document', () => {
       expect(papers[0]).toContain('سعاد علي');
       expect(page.byId('doc-error')).toBeNull();
     });
+  });
+
+  it.each(['Draft', 'Submitted', 'InTransit', 'Cancelled'] as const)('a document that is %s can be exported from its window', async (status) => {
+    await open(KEEPER, detail({ status }));
+    await page.press('تصدير');
+    await page.press('بي دي إف');
+    expect(http.expectOne('/api/inventory/documents/export').request.body).toEqual({ ids: [DOC_ID], format: 'pdf' });
   });
 });

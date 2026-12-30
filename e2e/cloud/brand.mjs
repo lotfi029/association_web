@@ -101,8 +101,9 @@ try {
   await adm.page.locator('.ams-print__head').waitFor({ state: 'attached' });
   await proof.step(adm, 'open a report', { expectUrl: '/reports' });
   await adm.page.emulateMedia({ media: 'print' });
-  const head = await imgState(adm.page, '.ams-print__head .ams-print__logo');
-  proof.check('print: letterhead logo loaded, 64px high', head.loaded && head.visible && head.h === 64, JSON.stringify(head));
+  // Only a document has the logo in its letterhead (`r2w2.mjs` looks at one); a report has it as the watermark.
+  proof.check('print: no logo in the letterhead of a report', (await adm.page.locator('.ams-print__head .ams-print__logo').count()) === 0);
+  proof.check('print: the logo is the watermark of a report', await adm.page.locator('.ams-print__sheet svg').isVisible());
   const org = plainText(await adm.page.locator('.ams-print__org').innerText()).trim();
   const saved = (await (await adm.page.request.get(`${WEB_URL}/api/organization/sign-in`)).json()).name;
   proof.check('print: the letterhead has the association\'s saved name, «… رواد للأعمال الخيرية»', org === saved && org.includes('رواد للأعمال الخيرية'), org);

@@ -28,12 +28,21 @@
   font-size: var(--fs-sm);
   color: var(--accent-fg);
   font-weight: 500;
+  // In a list the bar is inside the part that scrolls: it stays in sight, over the column titles, whichever row is ticked.
+  position: sticky;
+  top: 0;
+  z-index: 3;
 
   &-actions {
     margin-inline-start: auto;
     display: flex;
     gap: var(--s2);
   }
+}
+
+// The titles of such a list stop under the bar: a button, its padding and the line.
+.ams-table-list:has(> .ams-table-shell__selbar) thead th {
+  top: calc(var(--ctl-h-auto) + 2 * var(--s3) + 1px);
 }
 
 // Over cards on a wide window the button of the columns stands beside them: a line of its own would take the room of a row.
@@ -289,13 +298,22 @@ tfoot td {
   justify-content: center;
   cursor: pointer;
 
-  // W3's 44px hit area is only needed on the card, where padding is otherwise tight; the header
-  // and row sites already sit inside a fixed 48px `.ams-table-tick` cell, so the box centers
-  // directly with no extra margin trick.
-  &--card {
+  // W3's 44px hit area, which takes no more room than the box itself: always on the card, and in the
+  // table where a finger is used.
+  @mixin for-a-finger {
     width: var(--ctl-h-touch);
     height: var(--ctl-h-touch);
     margin: calc(var(--s1) * -3.5);
+  }
+
+  &--card {
+    @include for-a-finger;
+  }
+
+  @include bp.bp-narrow {
+    .ams-table-tick > & {
+      @include for-a-finger;
+    }
   }
 }
 

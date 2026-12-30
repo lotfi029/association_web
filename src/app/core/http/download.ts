@@ -22,6 +22,12 @@ export async function downloadFile(
   saveBlob(response.body ?? new Blob([]), name);
 }
 
+/** A file made from what is sent: the ids of the chosen documents do not fit an address. */
+export async function downloadPosted(http: HttpClient, url: string, body: unknown, fallbackName: string): Promise<void> {
+  const response: HttpResponse<Blob> = await firstValueFrom(http.post(url, body, { observe: 'response', responseType: 'blob' }));
+  saveBlob(response.body ?? new Blob([]), fileNameFrom(response.headers.get('Content-Disposition')) ?? fallbackName);
+}
+
 /** The file name in a `Content-Disposition` header: `filename*=UTF-8''<percent-encoded>` wins over `filename=`. */
 export function fileNameFrom(header: string | null): string | null {
   if (!header) return null;
@@ -69,13 +75,6 @@ export async function downloadXlsxFromCsv(
   csv: string,
   options: XlsxExportInfo & { readonly fileName: string },
 ): Promise<void> {
-  const response: HttpResponse<Blob> = await firstValueFrom(
-    http.post(
-      '/api/exports/xlsx',
-      { title: options.title, fileName: options.fileName, meta: options.meta.slice(0, 20), csv },
-      { observe: 'response', responseType: 'blob' },
-    ),
-  );
-  const name = fileNameFrom(response.headers.get('Content-Disposition')) ?? `${options.fileName}.xlsx`;
-  saveBlob(response.body ?? new Blob([]), name);
+  const body = { title: options.title, fileName: options.fileName, meta: options.meta.slice(0, 20), csv };
+  await downloadPosted(http, '/api/exports/xlsx', body, `${options.fileName}.xlsx`);
 }

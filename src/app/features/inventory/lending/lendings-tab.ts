@@ -1,9 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/inventory/documents-export';
 import type { LendingSummary } from '@data/inventory/models/lending.model';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
@@ -11,6 +12,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsOpener } from '@ui/opener/opener';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
@@ -57,7 +59,7 @@ const COLUMNS: readonly TableColumn[] = [
 @Component({
   selector: 'app-lending-lendings',
   imports: [
-    AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsField, AmsListFrame, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, LendingCreate, LendingWindow,
+    AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsOpener, AmsPageFrame, AmsPager, AmsPill, AmsTable, LendingCreate, LendingWindow,
   ],
   template: `
     <ams-page-frame>
@@ -87,7 +89,8 @@ const COLUMNS: readonly TableColumn[] = [
         @if (familyId()) {
           <p listChosen class="one-family" data-testid="lnd-family-only">إعارات {{ rows()[0]?.familyNameAr ?? 'أسرة واحدة' }} فقط <ams-opener (click)="familyId.set('')">عرض كل الأسر</ams-opener></p>
         }
-        <ams-table label="الإعارات" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="open.show($event.id)">
+        <ams-table label="الإعارات" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [selectable]="true" [(selectedIds)]="selected" (rowClicked)="open.show($event.id)">
+          <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="lnd-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
           <ng-template amsCellTemplate="family" let-row>
             <strong class="ams-row__name" [title]="row.familyNameAr ?? '—'">{{ row.familyNameAr ?? '—' }}</strong>
             <span class="ams-row__sub">
@@ -214,6 +217,10 @@ export class LendingLendingsTab {
     this.lendings.reload();
     this.counts.forEach((c) => c.reload());
   }
+
+  /** The loans chosen for one file: of the rows on screen only. */
+  protected readonly exporting = injectDocumentsExport('lendings');
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.filters(), this.list(), this.status(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
 
   protected readonly rowId = (row: LendingSummary): string => row.id;
   protected readonly cellText = (row: LendingSummary, key: string): string => {

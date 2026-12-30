@@ -737,6 +737,12 @@ describe('ams-report-shell (UIA-R)', () => {
     };
     const whole = { tables: [{ columns: COLUMNS, rows: rows(5) }], loaded: 5, total: 5 };
 
+    it('is on paper as a report: the letterhead has its lines and no logo', () => {
+      const { el } = setup();
+      expect(el.querySelectorAll('.ams-print__side').length).toBe(2);
+      expect(el.querySelector('.ams-print__head img')).toBeNull();
+    });
+
     it('prints what is on screen when that is the whole report, with the filters and the time and no page', async () => {
       const { el, render, button } = setup((h) => h.model.set(vm({ totalCount: 2 })));
       button('طباعة')!.click();

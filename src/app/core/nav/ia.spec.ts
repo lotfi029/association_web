@@ -8,26 +8,43 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 /** D1 (design v2): the IA table — the nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
   it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34; INV3-W2: − حركات المخزون − الجرد − طلبات المطابخ + المستندات = 32; KW0: − الإنتاج − المواد − الوجبات والوصفات + تخطيط الموسم + طلبات الإنتاج + بنود الإنتاج + التوريد والشراء + الوجبات والوصفات + سجل الحذف = 35; J5: + إعداد المخزون = 36; K-R1: kitchen 10 → 6 pages)', () => {
-    expect(IA_PAGES.length).toBe(29); // Ticket 270: + الكفلاء. Ticket 234: − الأرصدة والحركات. + الصناديق (fin). BRD: − قائمة الانتظار − الكفلاء والمتبرعون. NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
+    expect(IA_PAGES.length).toBe(30); // + دفتر حركة المخزون. Ticket 270: + الكفلاء. Ticket 234: − الأرصدة والحركات. + الصناديق (fin). BRD: − قائمة الانتظار − الكفلاء والمتبرعون. NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(29);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(30);
     expect(IA_GROUPS.find((g) => g.id === 'bensup')!.pages.map((p) => p.label)).toEqual(['الأسر', 'الاحتياجات', 'الكفالات', 'الكفلاء', 'الإعدادات']);
-    expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'items', 'sups', 'invsetup']);
+    expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'ledger', 'invpo', 'lend', 'items', 'sups', 'invsetup']);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset']);
   });
 
   const inventoryMenu = (has: (p: string) => boolean) => IA_GROUPS.find((g) => g.id === 'inv')!.pages.filter((p) => pageInMenu(p, has));
 
-  it('ticket 234: the inventory menu is seven pages named after the work; the ids stay, a pin on the server holds them', () => {
+  it('ticket 234: the inventory menu is eight pages (the ledger came back) named after the work; the ids stay, a pin on the server holds them', () => {
     expect(inventoryMenu(() => true).map((p) => [p.id, p.label, p.path])).toEqual([
       ['invov', 'نظرة عامة', '/inventory'],
       ['docs', 'المستندات', '/inventory/documents'],
+      ['ledger', 'دفتر حركة المخزون', '/inventory/ledger'],
       ['invpo', 'أوامر الشراء', '/inventory/purchase-orders'],
       ['lend', 'الإعارة', '/inventory/lending'],
       ['items', 'الأصناف', '/inventory/items'],
       ['sups', 'الموردون', '/suppliers'],
       ['invsetup', 'الإعدادات', '/inventory/setup'],
     ]);
+  });
+
+  it('the stock ledger is a page of one tab, in the menu for a holder of either of its two permissions and of no other', () => {
+    const ledger = page('ledger');
+    expect([ledger.title, ledger.tabs.length, ledger.tabs[0].scope]).toEqual(['دفتر حركة المخزون', 1, 'warehouse']);
+    expect(ledger.subtitle).toBe('كل حركة واردة أو صادرة على الأصناف، مع الرصيد بعدها.');
+    const every: string[] = [];
+    const walk = (o: unknown): void => {
+      if (typeof o === 'string') every.push(o);
+      else if (o && typeof o === 'object') Object.values(o).forEach(walk);
+    };
+    walk({ ...catalogModule });
+    const openers = [...new Set(every)].filter((p) => inventoryMenu(holder(p)).some((x) => x.id === 'ledger'));
+    expect(openers.sort()).toEqual(['Inventory.Reports.View', 'Inventory.Transactions.View']);
+    expect(inventoryMenu(holder()).map((p) => p.id)).toEqual([]);
+    expect(pageForPath('/inventory/ledger')?.id).toBe('ledger');
   });
 
   it('ticket 234: «الإعدادات» holds all the setup, each section by the guard it had; «الأصناف» and «الموردون» are one list each', () => {

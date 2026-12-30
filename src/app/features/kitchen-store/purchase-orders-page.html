@@ -30,10 +30,11 @@
     <ams-facet-chips listChosen [groups]="chosenGroups()" [selected]="chosenSelection()" (selectedChange)="keepChosen($event)" />
   }
 
-  <ams-table label="أوامر الشراء" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+  <ams-table label="أوامر الشراء" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [selectable]="true" [(selectedIds)]="selected" (rowClicked)="drawer.open($event.id)">
+    <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="orders-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
     <ng-template amsCellTemplate="supplier" let-row>
       <strong class="ams-row__name" [title]="cellText(row, 'supplier')">{{ cellText(row, 'supplier') }}</strong>
-      <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi> · {{ writtenOn(row) }}</span>
+      <span class="ams-row__sub ams-row__sub--whole"><bdi dir="ltr">{{ row.number }}</bdi> · {{ writtenOn(row) }}</span>
     </ng-template>
     <ng-template amsCellTemplate="items" let-row>
       <span class="ams-cell">{{ cellText(row, 'items') }}</span>

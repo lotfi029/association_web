@@ -8,6 +8,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, qty } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { DocumentsApiService, type VersionedResult } from '@data/inventory/documents-api.service';
+import { injectDocumentsExport } from '@data/inventory/documents-export';
 import type { DocAction, DocumentCreated, DocumentDetail, DocumentLine } from '@data/inventory/models/document.model';
 import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -15,6 +16,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
@@ -51,7 +53,7 @@ interface Note {
 @Component({
   selector: 'app-document-window',
   imports: [
-    AmsButton, AmsConfirmDialog, AmsDrawer, AmsLoadError, AmsLoading, AmsNeedChips, AmsPill, AmsReasonDialog, AmsRecordTop, AmsTableCards, DocumentAttachments,
+    AmsButton, AmsConfirmDialog, AmsDrawer, AmsLoadError, AmsLoading, AmsMenuButton, AmsNeedChips, AmsPill, AmsReasonDialog, AmsRecordTop, AmsTableCards, DocumentAttachments,
     DocumentEffect, DocumentSheet, NgTemplateOutlet, RouterLink, TransferReceive,
   ],
   templateUrl: './document-window.html',
@@ -151,6 +153,7 @@ export class DocumentWindow {
   protected readonly isFinished = computed(() => this.d()?.header.status === 'Submitted');
   protected readonly others = computed(() => (['edit', 'return'] as const).filter((a) => this.actions().has(a) && this.main()?.action !== a));
   protected readonly dangers = computed(() => (['cancel', 'delete'] as const).filter((a) => this.actions().has(a)));
+  protected readonly exporting = injectDocumentsExport('documents', true);
   protected label(d: DocumentDetail, action: DocAction): string {
     return actionLabel(action, d.header);
   }

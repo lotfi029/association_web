@@ -8,12 +8,14 @@ import { withParsedBlobError } from '@core/http/blob-error';
 import { recordPageLink } from '@core/nav/record-pages';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, InventoryPermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/inventory/documents-export';
 import { LendingApiService, openBlob } from '@data/inventory/lending-api.service';
 import type { PeriodType } from '@data/inventory/models/lending.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
@@ -44,7 +46,7 @@ const TABS: readonly { readonly id: LendingTab; readonly label: string }[] = [
  */
 @Component({
   selector: 'app-lending-window',
-  imports: [AmsButton, AmsDrawer, AmsLoadError, AmsLoading, AmsNeedChips, AmsPill, AmsRecordTop, AmsTableCards, LendingSteps, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsLoadError, AmsLoading, AmsMenuButton, AmsNeedChips, AmsPill, AmsRecordTop, AmsTableCards, LendingSteps, NgTemplateOutlet, RouterLink],
   template: `
     <ng-template #status let-l>
       <ams-pill [variant]="variant(l.status)">{{ enumLabel('lendingStatus', l.status) }}</ams-pill>
@@ -62,6 +64,7 @@ const TABS: readonly { readonly id: LendingTab; readonly label: string }[] = [
       @if (l.status !== 'Cancelled') {
         <ams-button (click)="print('/api/inventory/lendings/' + l.id + '/pledge.pdf', 'إقرار-' + l.number + '.pdf')" data-testid="lnd-print-pledge">طباعة الإقرار</ams-button>
       }
+      <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="lnd-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([l.id], $event)" />
       @if (steps().cancel) {
         <ams-button variant="danger" (click)="forms.start('cancel', l.id)" data-testid="lnd-cancel">إلغاء المسودة</ams-button>
       }
@@ -304,6 +307,7 @@ export class LendingWindow {
     const [back, period] = l ? rowSteps(l, this.canManage()).map(({ step, label }) => ({ form: step, label })) : [];
     return { main: draft ? { form: 'handover', label: 'تسليم' } : (back ?? null), period: period ?? null, cancel: draft };
   });
+  protected readonly exporting = injectDocumentsExport('lendings', true);
   protected onDone(): void {
     this.detail.reload();
     if (this.tab() === 'log') this.history.reload();

@@ -127,6 +127,8 @@ export class AmsReportShell {
   readonly exportError = input<string | null>(null);
   /** Hosted inside another page - no reports-hub breadcrumb. */
   readonly embedded = input(false);
+  /** The report is a page of its own on a page frame: its title is the page's `h1`. */
+  readonly asPage = input(false);
   /** FRD: the line under the description saying what the figures read («من الحركات المُرحّلة فقط»); none when null. */
   readonly basis = input<string | null>(null);
   /** A paged report's whole rows, for the paper; without it «طباعة» prints the page on screen and says which it is. */

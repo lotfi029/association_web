@@ -1,8 +1,10 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import type { LoanFundSummary } from '@data/finance/models/loan.model';
 import { AmsDateRange } from '@ui/field/date-range';
-import { safeValue } from '../../shared/finance-errors';
+import { AmsLoadError } from '@ui/load-state/load-state';
+import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
 /**
@@ -13,7 +15,7 @@ import { safeHttpResource } from '@util/safe-resource';
  */
 @Component({
   selector: 'app-loan-fund-summary',
-  imports: [AmsDateRange],
+  imports: [AmsDateRange, AmsLoadError],
   template: `
     @if (withDates()) {
       <div class="filters">
@@ -49,6 +51,8 @@ import { safeHttpResource } from '@util/safe-resource';
           }
         </ul>
       }
+    } @else if (error(); as msg) {
+      <ams-load-error [message]="msg" hint="" (retried)="resource.reload()" />
     } @else if (resource.isLoading()) {
       <div class="loading">جارٍ التحميل…</div>
     }
@@ -71,6 +75,7 @@ import { safeHttpResource } from '@util/safe-resource';
   `,
 })
 export class LoanFundSummaryView {
+  private readonly errorDisplay = inject(ErrorDisplayService);
   protected readonly money = money;
   /** Show the from / to pickers (the report); the summary shows the API's default period. */
   readonly withDates = input(false);
@@ -83,4 +88,8 @@ export class LoanFundSummaryView {
     return { url: '/api/finance/loans/fund-summary', params };
   });
   protected readonly summary = computed(() => safeValue(this.resource) ?? null);
+  protected readonly error = computed(() => {
+    const e = this.resource.error();
+    return e ? financeErrorMessage(e, this.errorDisplay) : null;
+  });
 }

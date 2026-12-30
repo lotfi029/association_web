@@ -8,12 +8,11 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { LoanSummaryWindow } from './loan-summary-window';
 
-const FUNDS = '/api/finance/funds';
+const READINESS = '/api/finance/loans/readiness';
 const DASHBOARD = '/api/finance/loans/dashboard';
 const FUND_FIGURES = '/api/finance/loans/fund-summary';
-const fund = (kind: string) => ({ id: `f-${kind}`, code: kind, nameAr: `صندوق ${kind}`, kind, isActive: true, parentFundId: null, balance: 0 });
 
-/** «ملخص القروض» over its own fund scope, router and HTTP client; only the wire is faked. No other page has read the funds. */
+/** «ملخص القروض» over its own readiness store, router and HTTP client; only the wire is faked. No page has refreshed the readiness. */
 describe('LoanSummaryWindow', () => {
   let held: readonly string[];
 
@@ -46,62 +45,91 @@ describe('LoanSummaryWindow', () => {
     await go(query);
     const el = harness.routeNativeElement!;
     const tabs = () => [...el.querySelectorAll('[data-inner-tab-id]')].map((t) => t.getAttribute('data-inner-tab-id'));
-    /** Answers the one read of the funds that waits. */
-    const answerFunds = async (...kinds: string[]) => {
-      http.expectOne(FUNDS).flush(kinds.map(fund));
-      await settle();
-    };
     const selected = () => el.querySelector('[data-inner-tab-id][aria-selected="true"]')?.getAttribute('data-inner-tab-id') ?? null;
     /** How many reads of `url` were made since the last look; they stay unanswered. */
     const asked = (url: string) => http.match((r) => r.url === url).length;
-    const failFunds = async () => {
-      http.expectOne(FUNDS).flush(null, { status: 500, statusText: 'Server Error' });
+    /** Answers the page's one question: is there an active loan fund, and is this person on its list? */
+    const answerReadiness = async (inScope: boolean, loanFundId: string | null = 'f-Loan') => {
+      http.expectOne(READINESS).flush({ loanFundId, inScope, activeAccounts: 0, availableBalance: null, largestAccountAvailable: null, activeProducts: 1, centersWithActiveVillage: 1, activeProjects: 1 });
       await settle();
     };
-    return { go, tabs, selected, asked, answerFunds, failFunds };
+    const failReadiness = async () => {
+      http.expectOne(READINESS).flush(null, { status: 500, statusText: 'Server Error' });
+      await settle();
+    };
+    const refuseFigures = async (detail: string) => {
+      http.expectOne(FUND_FIGURES).flush({ type: 'about:blank', title: 'Loan.FundMissing', status: 409, detail }, { status: 409, statusText: 'Conflict' });
+      await settle();
+    };
+    /** What a failed read shows, and its one button. */
+    const failure = () => el.querySelector('ams-load-error strong')?.textContent.trim() ?? null;
+    const retry = async () => {
+      el.querySelector<HTMLButtonElement>('[data-testid="load-retry"] button')!.click();
+      await settle();
+    };
+    return { go, tabs, selected, asked, answerReadiness, failReadiness, refuseFigures, failure, retry };
   };
 
-  it('opened by a link, reads the funds itself and then has «صندوق القرض» for who has the loan fund', async () => {
-    const { tabs, answerFunds } = await open('?summary=center');
-    await answerFunds('General', 'Loan');
-    expect(tabs()).toEqual(['center', 'village', 'project', 'fund']);
+  it('a link to «صندوق القرض» for who may not read the funds and is not on its list: no tab, the first one, and no call for its figures', async () => {
+    held = [FinancePermissions.Loans.View];
+    const { tabs, selected, asked, answerReadiness } = await open('?summary=fund');
+    await answerReadiness(false);
+    expect([tabs(), selected(), asked(FUND_FIGURES)]).toEqual([['center', 'village', 'project'], 'center', 0]);
   });
 
-  it('a link to «صندوق القرض» opens it once the funds are known to hold the loan fund, and only then asks for its figures', async () => {
-    const { selected, asked, answerFunds } = await open('?summary=fund');
+  it('opened by a link, has «صندوق القرض» once it is known that the person is on the list of the loan fund, and reads no list of funds', async () => {
+    const { tabs, asked, answerReadiness } = await open('?summary=center');
+    expect(tabs()).toEqual(['center', 'village', 'project']);
+    await answerReadiness(true);
+    expect([tabs(), asked('/api/finance/funds')]).toEqual([['center', 'village', 'project', 'fund'], 0]);
+  });
+
+  it('a link to «صندوق القرض» waits for that answer: it opens the tab then, and only then asks for its figures', async () => {
+    const { selected, asked, answerReadiness } = await open('?summary=fund');
     expect([selected(), asked(FUND_FIGURES)]).toEqual(['center', 0]);
-    await answerFunds('Loan');
+    await answerReadiness(true);
     expect([selected(), asked(FUND_FIGURES)]).toEqual(['fund', 1]);
   });
 
-  it('a link to it for who has no loan fund: the first tab, no fourth one and no call for its figures, before and after the funds are read', async () => {
-    const { tabs, selected, asked, answerFunds } = await open('?summary=fund');
-    expect([tabs(), selected(), asked(FUND_FIGURES)]).toEqual([['center', 'village', 'project'], 'center', 0]);
-    await answerFunds('General');
+  it('with no active loan fund: no tab and no call for its figures', async () => {
+    const { tabs, selected, asked, answerReadiness } = await open('?summary=fund');
+    await answerReadiness(false, null);
     expect([tabs(), selected(), asked(FUND_FIGURES)]).toEqual([['center', 'village', 'project'], 'center', 0]);
   });
 
-  it('who may not read the funds has the tab at once, and the funds are not asked for', async () => {
-    held = [FinancePermissions.Loans.View];
-    const { tabs, selected, asked } = await open('?summary=fund');
-    expect([tabs(), selected()]).toEqual([['center', 'village', 'project', 'fund'], 'fund']);
-    expect([asked(FUND_FIGURES), asked(FUNDS)]).toEqual([1, 0]);
+  it('a failed read never says "no access": the tab is there, and asks for its figures', async () => {
+    const { tabs, selected, asked, failReadiness } = await open('?summary=fund');
+    await failReadiness();
+    expect([tabs(), selected(), asked(FUND_FIGURES)]).toEqual([['center', 'village', 'project', 'fund'], 'fund', 1]);
   });
 
-  it('closed, it asks for nothing; the funds are read when it opens', async () => {
-    const { go, asked } = await open('');
-    expect([asked(FUNDS), asked(DASHBOARD)]).toEqual([0, 0]);
+  it('closed, it asks for nothing of its own; opening it and changing its tab never read the access again', async () => {
+    const { go, asked, answerReadiness } = await open('');
+    await answerReadiness(true);
+    expect([asked(DASHBOARD), asked(FUND_FIGURES)]).toEqual([0, 0]);
     await go('?summary=center');
-    expect([asked(FUNDS), asked(DASHBOARD)]).toEqual([1, 1]);
+    expect(asked(DASHBOARD)).toBe(1);
+    await go('?summary=village');
+    expect(asked(READINESS)).toBe(0);
   });
 
-  it('after a failed read of the funds, a change of tab does not read them again; opening the window anew does', async () => {
-    const { go, selected, asked, failFunds } = await open('?summary=center');
-    await failFunds();
-    await go('?summary=fund');
-    expect([selected(), asked(FUNDS)]).toEqual(['fund', 0]);
+  it('reads the figures once for each opening: neither the move to «صندوق القرض» nor another tab reads them again', async () => {
+    const { go, asked, answerReadiness } = await open('?summary=fund');
+    await answerReadiness(true);
+    expect(asked(DASHBOARD)).toBe(1);
+    await go('?summary=village');
+    expect(asked(DASHBOARD)).toBe(0);
     await go('');
     await go('?summary=center');
-    expect(asked(FUNDS)).toBe(1);
+    expect(asked(DASHBOARD)).toBe(1);
+  });
+
+  it('«صندوق القرض» whose read fails says why, in the words of the server, and can be asked again', async () => {
+    const { asked, answerReadiness, refuseFigures, failure, retry } = await open('?summary=fund');
+    await answerReadiness(true);
+    await refuseFigures('لا يوجد صندوق قرض حسن نشط.');
+    expect(failure()).toBe('لا يوجد صندوق قرض حسن نشط.');
+    await retry();
+    expect(asked(FUND_FIGURES)).toBe(1);
   });
 });

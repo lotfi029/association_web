@@ -1,9 +1,9 @@
-import { Component, computed, effect, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { drawerParam } from '@core/router/drawer-param';
+import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import type { LoanDashboard, LoanGroupRow } from '@data/finance/models/loan.model';
-import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
@@ -50,19 +50,16 @@ export class LoanSummaryWindow {
   protected readonly param = drawerParam('summary');
   protected readonly money = money;
   protected readonly percent = percent;
-  private readonly fundScope = inject(FundScopeStore);
-  /** The loan fund's own tab is for a person who has that fund. */
-  protected readonly tabs = computed(() => (this.fundScope.ready() && !this.fundScope.lacks('Loan') ? TABS : TABS.filter((t) => t.id !== 'fund')));
-
-  private readonly isOpen = computed(() => this.param.id() !== null);
-
-  constructor() {
-    // The shell reads the funds only for a tab scoped to a fund, and the loans tabs are not. `isOpen`, not the tab: after a failed
-    // read, a change of tab must not read again and take «صندوق القرض» away meanwhile.
-    effect(() => {
-      if (this.isOpen()) this.fundScope.ensureLoaded();
-    });
-  }
+  private readonly readiness = inject(LoanReadinessStore);
+  /**
+   * «صندوق القرض» is for who is on the loan fund's list: the page's own read (`LoanReadinessStore`), which the page refreshes, asks
+   * what `fund-summary` checks. A failed read never says "no access" (C-5), so the tab stays and shows the API's own answer. While the
+   * loan fund is stopped the page is closed and there is no tab; its figures stay in the reports.
+   */
+  protected readonly tabs = computed(() => {
+    const state = this.readiness.state();
+    return state === 'ok' || state === 'error' ? TABS : TABS.filter((t) => t.id !== 'fund');
+  });
 
   readonly centerId = input<string | null>(null);
   readonly villageId = input<string | null>(null);
@@ -72,8 +69,10 @@ export class LoanSummaryWindow {
     return asked === null ? null : (this.tabs().find((t) => t.id === asked)?.id ?? TABS[0].id);
   });
 
+  private readonly isOpen = computed(() => this.param.id() !== null);
+  /** One read for each opening, centre and village: the figures are the same on every tab. */
   protected readonly dashboard = safeHttpResource<LoanDashboard>(() => {
-    if (this.tab() === null) return undefined;
+    if (!this.isOpen()) return undefined;
     const params: Record<string, string> = {};
     const center = this.centerId();
     const village = this.villageId();

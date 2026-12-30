@@ -1,5 +1,6 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -286,6 +287,47 @@ export class SpnDueTab {
       default: return '';
     }
   };
+
+  /** `?order=<sponsorship>` opens the order of all that is due for it, ready to be made and not sent (a notification does,
+   * association_docs#299); then the address no longer asks for it, so a reload does not open it again. */
+  private readonly route = inject(ActivatedRoute);
+  private readonly address = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
+  private readonly ordering = computed(() => (this.now() ? null : this.address().get('order')));
+
+  constructor() {
+    effect(() => {
+      const id = this.ordering();
+      if (!id) return;
+      untracked(() => {
+        this.sponsorshipId.set(id);
+        this.sponsorshipLabel.set(null);
+        this.from.set('');
+        this.to.set(this.today);
+        this.kind.set('');
+      });
+    });
+    effect(() => {
+      const id = this.ordering();
+      if (!id || this.sponsorshipId() !== id || this.due.isLoading()) return;
+      const rows = this.due.value()?.rows;
+      if (rows || this.due.error()) untracked(() => this.orderAll(rows ?? null));
+    });
+  }
+
+  /** `null`: the list was not read, and the page says so. */
+  private orderAll(rows: readonly SpnDueRow[] | null): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { order: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    if (!rows || !this.canPrepare()) return;
+    const [first] = rows;
+    if (!first) {
+      this.toast.show('لا مستحق لهذه الكفالة بلا أمر صرف الآن.');
+      return;
+    }
+    this.sponsorshipLabel.set(`${first.sponsorshipNumber} — ${first.sponsorshipNameAr}`);
+    // One order is of one kind; what is left keeps its place in the list.
+    this.selected.set(new Map(rows.filter((r) => r.kind === first.kind).map((r) => [keyOf(r), r])));
+    this.openOrder();
+  }
 
   /** Re-reads the due list (the host calls it after a change made elsewhere on its page). */
   reload(): void {

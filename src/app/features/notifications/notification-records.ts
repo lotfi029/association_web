@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, linkedSignal, output, untracked } from '@angular/core';
+import { sessionNeutral } from '@core/http/session-neutral';
 import { NotificationNumber } from '@core/notifications/notification-number';
 import { allowedActions, allowedInforms, type NotificationDetail, type NotificationKind, type NotificationOpening } from '@data/notifications/notification.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
@@ -81,8 +82,8 @@ export class NotificationRecordsWindow {
     const opened = this.number.answers();
     effect((onCleanup) => {
       if (this.number.answers() === opened) return;
-      // One that fails changes nothing on screen; the next answer asks again.
-      const reading = this.api.get(untracked(this.detail).id).subscribe({ next: (now) => this.now.set(now), error: () => undefined });
+      // The page asks by itself. One that fails changes nothing on screen; the next answer asks again.
+      const reading = this.api.get(untracked(this.detail).id, sessionNeutral()).subscribe({ next: (now) => this.now.set(now), error: () => undefined });
       onCleanup(() => reading.unsubscribe());
     });
   }

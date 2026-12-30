@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TokenStore } from '@core/auth/token-store';
+import { SESSION_NEUTRAL } from '@core/http/session-neutral';
 import { NotificationNumber } from '@core/notifications/notification-number';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import type { NotificationsWindow } from '@core/notifications/notifications-window';
@@ -174,6 +175,8 @@ describe('notificationsWindow', () => {
     TestBed.inject(NotificationNumber).ask();
     await until(() => expect([...records()!.querySelectorAll('[data-record]')].map(words)).toEqual(['زيت طعامشراء', 'كرسي متحرك كبيرشراء']));
     expect(words(records())).toContain('بقي 2 من 3');
+    // The person asked for the first read, and the page for the second: only the second is no use of the session.
+    expect(world.calls.filter((c) => c.method === 'GET' && c.url === `${N}/n1`).map((c) => c.context.get(SESSION_NEUTRAL))).toEqual([false, true]);
   });
 
   it('one that is no longer the person\'s says so in the server\'s words, and the list is read again', async () => {

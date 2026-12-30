@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { drawerParam } from '@core/router/drawer-param';
@@ -53,6 +53,16 @@ export class LoanSummaryWindow {
   private readonly fundScope = inject(FundScopeStore);
   /** The loan fund's own tab is for a person who has that fund. */
   protected readonly tabs = computed(() => (this.fundScope.ready() && !this.fundScope.lacks('Loan') ? TABS : TABS.filter((t) => t.id !== 'fund')));
+
+  private readonly isOpen = computed(() => this.param.id() !== null);
+
+  constructor() {
+    // The shell reads the funds only for a tab scoped to a fund, and the loans tabs are not. `isOpen`, not the tab: after a failed
+    // read, a change of tab must not read again and take «صندوق القرض» away meanwhile.
+    effect(() => {
+      if (this.isOpen()) this.fundScope.ensureLoaded();
+    });
+  }
 
   readonly centerId = input<string | null>(null);
   readonly villageId = input<string | null>(null);

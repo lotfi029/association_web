@@ -6,6 +6,7 @@ import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 let dialogIds = 0;
@@ -75,6 +76,7 @@ export class AmsDialog {
   private focusedFor = false;
 
   constructor() {
+    useTypedWork(() => this.open() && this.dirty());
     useFocusReturn(() => this.open() && !this.side); // the side window returns focus itself
     // First focus once per opening: the first field, or «إلغاء» on a danger dialog.
     afterRenderEffect(() => {

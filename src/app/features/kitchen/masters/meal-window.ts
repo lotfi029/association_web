@@ -18,6 +18,7 @@ import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { enumLabel } from '@util/enum-labels';
 import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
@@ -276,6 +277,7 @@ export class MealWindow {
   });
 
   constructor() {
+    useTypedWork(() => !this.gone && this.unsaved());
     // Another meal: nothing typed or refused in the one before follows it.
     effect(() => {
       this.mealId();

@@ -16,11 +16,14 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  event.waitUntil(showApp());
+  event.waitUntil(showApp(event.notification.data?.notificationId ?? 'list'));
 });
 
-/** The window of the app that was used last comes forward; with none open, the app opens. */
-async function showApp() {
+/** The window of the app that was used last comes forward, and is told what to open; with none open, the app opens on it. The page reads both
+ * in src/app/core/notifications/push-click.ts, and there it is asked first about anything unsaved. */
+async function showApp(notification) {
   const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  await (open ? open.focus() : self.clients.openWindow('/'));
+  if (!open) return self.clients.openWindow(`/home?notification=${encodeURIComponent(notification)}`);
+  open.postMessage({ notification });
+  return open.focus();
 }

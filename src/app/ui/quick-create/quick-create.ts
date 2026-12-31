@@ -3,6 +3,7 @@ import { afterNextRender, Component, computed, effect, ElementRef, inject, Injec
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-placement';
 
 /**
@@ -222,6 +223,7 @@ export class AmsQuickCreate {
   private readonly injector = inject(Injector);
 
   constructor() {
+    useTypedWork(() => this.open() && this.dirty());
     // Every opening starts quick, or detailed when the caller asks (an edit shows every field). Set on the opening
     // itself: a value bound while the window was closed would otherwise be wiped by the reset.
     effect(() => {

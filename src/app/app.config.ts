@@ -15,6 +15,7 @@ import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { RECORD_WINDOW } from '@core/nav/record-window';
 import { notificationNumberInterceptor } from '@core/notifications/notification-number';
+import { PushClick } from '@core/notifications/push-click';
 import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 
 import { routes } from './app.routes';
@@ -30,6 +31,8 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withRouterConfig({ canceledNavigationResolution: 'computed' })),
     // FetchBackend is v22's default (G3); withXhr() would be the opt-in, not used here.
     provideHttpClient(withInterceptors([authInterceptor, badgeInvalidationInterceptor, notificationNumberInterceptor])),
+    // A press on a push: before the first route is matched, and before the session is asked for, so that no press is missed.
+    provideAppInitializer(() => void inject(PushClick)),
     // SEC-3: the access token lives in memory only - a reload or a new tab asks the HttpOnly cookie for one before the
     // first route is matched (a failure just leaves the tab signed out).
     provideAppInitializer(() => inject(RefreshCoordinator).restore()),

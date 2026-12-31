@@ -6,6 +6,7 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { BorrowersApiService } from '@data/finance/borrowers-api.service';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import type { BorrowerDetail, BorrowerItem } from '@data/finance/models/loan-setup.model';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { isNationalId, nationalIdMessage } from '@util/national-id';
 import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
@@ -138,6 +139,7 @@ export class BorrowerEdit {
   }
 
   constructor() {
+    useTypedWork(() => this.changed());
     effect(() => {
       const id = this.borrowerId();
       untracked(() => {

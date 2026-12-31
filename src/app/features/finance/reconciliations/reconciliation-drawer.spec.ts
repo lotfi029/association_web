@@ -8,6 +8,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { addDays, dateInputText, todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
+import { TypedWork } from '@ui/overlay/typed-work';
 import { type CheckAccount, type CheckStart, ReconciliationDrawer } from './reconciliation-drawer';
 
 const API = '/api/finance/reconciliations';
@@ -345,6 +346,7 @@ describe('ReconciliationDrawer: a count and a bank check in one window', () => {
     await w.close();
     expect(w.host.closes).toBe(0);
     expect(w.by('dialog-discard')).not.toBeNull();
+    expect(TestBed.inject(TypedWork).any()).toBe(true);
     await w.press('dialog-cancel');
     expect(w.host.closes).toBe(1);
     expect(api.calls).toEqual([]);

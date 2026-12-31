@@ -6,6 +6,7 @@ import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 let reasonDialogIds = 0;
@@ -86,6 +87,7 @@ export class AmsReasonDialog {
   private readonly overlay = useOverlay(() => this.open() && !this.side, 'reason-dialog');
 
   constructor() {
+    useTypedWork(() => this.open() && this.text().trim() !== '');
     useFocusReturn(() => this.open() && !this.side); // CW-6 / C-3
   }
 

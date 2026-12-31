@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { ToastBus } from '@util/toast-bus';
+import { TypedWork } from '@ui/overlay/typed-work';
 import { RolesListPage } from '../list/roles-list';
 import type { RoleDetail, RoleMember, RoleSummary } from '../models/role.model';
 import { RolePage } from '../page/role-page';
@@ -679,6 +680,7 @@ describe('the edit inside a role\'s side window', () => {
     };
     await press('تعديل الاسم والوصف');
     await type('اسم الدور', 'محاسب أول');
+    expect(TestBed.inject(TypedWork).any()).toBe(true);
     await leave();
     expect(title()).toBe('تغييرات لم تُحفظ');
     await press('متابعة التعديل');

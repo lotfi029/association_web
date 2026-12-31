@@ -12,6 +12,7 @@ import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.serv
 import { FundsApiService } from '@data/finance/funds-api.service';
 import type { FinanceEmployeeLookupItem } from '@data/finance/models/finance-lookup.model';
 import type { FundAccessItem, FundChange, FundDocument, FundModule, FundSummary } from '@data/finance/models/fund.model';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { enumLabel } from '@util/enum-labels';
 import { totalCount } from '@util/server-paging';
 import { pocketsOf } from '@util/fund-tree';
@@ -191,6 +192,7 @@ export class FundDrawer {
   }
 
   constructor() {
+    useTypedWork(() => this.dirty());
     effect(() => {
       this.fundId();
       untracked(() => {

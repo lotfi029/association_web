@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { TypedWork } from '@ui/overlay/typed-work';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { refusal, screen, words } from '../meals-out/hand-out.fixture';
 import {
@@ -249,6 +250,7 @@ describe('the meal: its window and its page', () => {
   it('leaving with something typed asks first: the page, and another version', async () => {
     await openDraft();
     await page.type(qty(0), '0.1');
+    expect(TestBed.inject(TypedWork).any()).toBe(true);
     await page.press('النسخة 2 (الحالية)');
     expect(words(page.byId('confirm-window'))).toContain('تغييرات لم تُحفظ');
     await page.press('متابعة التعديل');

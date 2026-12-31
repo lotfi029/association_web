@@ -40,14 +40,14 @@ export function pushBrowser({ permission = 'default' as NotificationPermission, 
     },
   };
   const registration = { pushManager };
-  const serviceWorker = {
+  const serviceWorker = Object.assign(new EventTarget(), {
     ready: Promise.resolve(registration),
     getRegistration: async () => registration,
     register: async (url: string) => {
       calls.push(`script ${url}`);
       return registration;
     },
-  };
+  });
   vi.stubGlobal('Notification', {
     get permission() {
       return state.permission;
@@ -59,5 +59,7 @@ export function pushBrowser({ permission = 'default' as NotificationPermission, 
   });
   vi.stubGlobal('PushManager', class {});
   Object.defineProperty(navigator, 'serviceWorker', { value: serviceWorker, configurable: true });
-  return { state, calls, restore: () => Reflect.deleteProperty(navigator, 'serviceWorker') };
+  /** What the script tells the open page (`public/push-sw.js`): a push was pressed. */
+  const tell = (data: unknown) => serviceWorker.dispatchEvent(new MessageEvent('message', { data }));
+  return { state, calls, tell, restore: () => Reflect.deleteProperty(navigator, 'serviceWorker') };
 }

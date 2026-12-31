@@ -20,6 +20,7 @@ import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 /** One step of the wizard. `review` = the read-only summary step (shown last, «قبل الحفظ»); `optional` = «اختياري». */
@@ -138,6 +139,7 @@ export class AmsFormWizard {
   private focusPending: 'first' | 'error' | null = null;
 
   constructor() {
+    useTypedWork(() => this.open() && this.dirty());
     useFocusReturn(() => this.open() && !this.side);
     // A fresh state per opening; focus after every step change (the first field, or the first error).
     afterRenderEffect(() => {

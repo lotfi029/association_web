@@ -18,6 +18,7 @@ import type { CashCountLineInput, ReconciliationCandidate, ReconciliationDetail,
 import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import type { FinanceSettingItem } from '@data/finance/models/finance-setting.model';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { enumLabel } from '@util/enum-labels';
 import { PICK_PROGRAM, needsProgram } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
@@ -316,6 +317,7 @@ export class ReconciliationDrawer {
   });
 
   constructor() {
+    useTypedWork(() => this.isOpen() && (this.unsaved() || this.unkept()));
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     this.funds.ensureLoaded();
     // Another check, or a new one: nothing typed for the last one stays.

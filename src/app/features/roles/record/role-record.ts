@@ -5,6 +5,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { roleLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { RoleDelete } from '../form/role-delete';
@@ -81,6 +82,10 @@ export class RoleRecord {
   private readonly leave = viewChild.required(AmsLeaveConfirm);
   private mayLeave(): boolean | Promise<boolean> {
     return this.leave().mayLeave({ saving: this.roleForm()?.busy() ?? false, changed: this.roleForm()?.dirty() ?? false });
+  }
+
+  constructor() {
+    useTypedWork(() => this.roleForm()?.dirty() ?? false);
   }
 
   protected async leaveEdit(): Promise<void> {

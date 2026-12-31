@@ -7,7 +7,8 @@
 //   4. The settings window: a kind off and on, the days for «مدير النظام» alone. Closing it gives the focus back to the gear, closing the list
 //      to the bell.
 //   5. Web push: «تفعيل» in the list brings the trial push through the API and the false push server to the browser's script, which shows it; a
-//      press on it brings the app forward, or opens it. The sign-out button pauses the device, and signing in again has it on without a
+//      press on it brings the app forward on the list. A press on a notification opens it (association_docs#310): in the window that is open,
+//      in a new one, and after the sign-in for who is signed out; one that is finished says «تم». The sign-out button pauses the device, and signing in again has it on without a
 //      question. The switch in the settings turns it off (`pushlib.mjs`).
 //   6. The newest that waits of every kind the person has (on a phone, of every module) opens what it is about.
 // Everywhere: Arabic only, no id, nothing beside the screen, no refused call. It is meant for a stack where the other proofs of the center
@@ -82,12 +83,13 @@ async function receive(role, d) {
   sql(`update inv."StockDocuments" set "CreatedAtUtc" = now() - interval '3 days' where "Id" = '${draft.id}'`);
   await morning(DRAFT);
   const news = (kind) => readUntil(async () => (await mine(role)).find((n) => n.kind === kind && !had.has(n.id)), Boolean, 40000);
-  if (!(await news(DRAFT))) throw new Error(`${role}: not told of the draft`);
+  const waits = await news(DRAFT);
+  if (!waits) throw new Error(`${role}: not told of the draft`);
   const transfer = await document('stock-transfers', { sourceWarehouseId: d.main, targetWarehouseId: d.branch }, d.item, { qty: 3 });
   await must('Admin', 'POST', `/api/inventory/stock-transfers/${transfer}/dispatch`, {});
   const told = await news(TRANSFER);
   if (!told) throw new Error(`${role}: not told of the transfer`);
-  return { id: transfer, told: told.id };
+  return { id: transfer, told: told.id, waits };
 }
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -259,6 +261,24 @@ async function served() {
   proof.check('a missing manifest is not found', missing.status === 404 && !/<app-root/.test(await missing.text()), String(missing.status));
 }
 
+/** What a press on a push opened: the notification's records, or the page or window of its one record. */
+async function opensDraft(s, name) {
+  const { page, who } = s;
+  const records = page.locator('[data-testid="notification-window"]');
+  await proof.until(`${who}: ${name}`, async () => (await records.locator('[data-record]').count()) > 0 || new URL(page.url()).pathname !== '/home', () => page.url());
+  await settled(page);
+  const guids = await visibleGuids(page);
+  proof.check(`${who}: ${name}: no id`, guids.length === 0 && !page.url().includes('notification='), `${guids.join(' ')} ${page.url()}`);
+}
+/** A press on what the device shows while no window of the app is open: it opens at the address the script gives. */
+async function pressWithNoWindow(s, device, id) {
+  const { page, who } = s;
+  await page.goto('about:blank');
+  const opened = await device.click();
+  proof.check(`${who}: with no window open, a press opens the app on that notification`, opened.join() === `open /home?notification=${id}`, opened.join());
+  await page.goto(`${WEB_URL}${opened[0].slice('open '.length)}`);
+}
+
 /** From «تفعيل» to the push on the screen, and the press on it. */
 async function push(s, hand, phone, { device, transfer }) {
   const { page, role, who } = s;
@@ -284,17 +304,29 @@ async function push(s, hand, phone, { device, transfer }) {
   proof.check(`${who}: the same one again takes its place`, isShown(await device.shown()), JSON.stringify(await device.shown()));
   proof.check(`${who}: a press on it brings the open window forward`, (await device.click()).join() === 'focus /home');
   proof.check(`${who}: and takes it off the screen`, (await device.shown()).length === 0);
+  await listWindow(page).locator('[data-notification]').first().waitFor({ timeout: 20000 });
+  await settled(page);
+  proof.check(`${who}: on the list, once`, (await listWindow(page).count()) === 1);
   const errors = await device.errors(() => device.deliverEmpty());
   proof.check(`${who}: a push with no message shows nothing and breaks nothing`, errors.length === 0 && (await device.shown()).length === 0, errors.join());
   await device.deliver(JSON.stringify({ title: TITLE, tag: transfer.told, notificationId: transfer.told }));
   const next = await readUntil(device.shown, (all) => all.length);
   proof.check(`${who}: a notification shows with its title alone`, JSON.stringify(next) === JSON.stringify([{ title: TITLE, body: '', tag: transfer.told }]), JSON.stringify(next));
-  await page.goto('about:blank');
-  const opened = await device.click();
-  proof.check(`${who}: with no window open, a press opens the app`, opened.join() === 'open /', opened.join());
+  proof.check(`${who}: a press brings the open window forward`, (await device.click()).join() === 'focus /home');
+  const one = page.locator('[data-testid="notification-window"]');
+  await one.waitFor({ timeout: 20000 });
+  await settled(page);
+  const said = spaces(await one.innerText());
+  proof.check(`${who}: which opens that notification, and it says «تم»`, said.includes(TITLE) && said.includes('تم، ولا شيء ينتظر هنا.') && s.context.pages().length === 1, said);
+  await looks(s, 'a finished notification', phone, 'push-done');
+  await hand.close(one);
 
+  const draft = JSON.stringify({ title: transfer.waits.titleAr, tag: transfer.waits.id, notificationId: transfer.waits.id });
+  await device.deliver(draft);
+  await readUntil(device.shown, (all) => all.length);
   const before = s.net.length;
-  await visit(page, '/home');
+  await pressWithNoWindow(s, device, transfer.waits.id);
+  await opensDraft(s, 'signed in, it opens on the draft');
   const registered = () => s.net.slice(before).filter((c) => c.path.startsWith('/api/notifications/devices/')).map((c) => `${c.method} ${c.status}`);
   await proof.until(`${who}: a page that starts registers the device`, () => registered().join() === 'PUT 200', () => registered().join());
   proof.check(`${who}: the script keeps no copy of the app`, (await page.evaluate(() => caches.keys())).length === 0);
@@ -304,9 +336,18 @@ async function push(s, hand, phone, { device, transfer }) {
     await page.waitForURL('**/login', { timeout: 20000 });
     const sent = s.net.slice(left).filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path.replace(/[0-9a-f-]{36}/, '…')} ${c.status}`);
     proof.check(`${who}: the sign-out button pauses the device, then ends the session`, sent.join() === 'PUT /api/notifications/devices/…/paused 204,POST /api/auth/logout 204', sent.join());
+    await device.deliver(draft);
+    await readUntil(device.shown, (all) => all.length);
+    await pressWithNoWindow(s, device, transfer.waits.id);
+    await page.waitForURL('**/login', { timeout: 20000 });
     await signInOnPage(page, role);
-    await settled(page);
+    await opensDraft(s, 'signed out, it goes on to the draft after the sign-in');
+    // The page that started with nobody signed in asked for a session once, and was refused.
+    const refused = s.net.findIndex((c, i) => i >= left && c.path === '/api/auth/refresh' && c.status === 401);
+    if (refused >= 0) s.net.splice(refused, 1);
   }
+  await visit(page, '/home');
+  proof.check(`${who}: the next start is on «الرئيسية» alone`, new URL(page.url()).pathname === '/home' && (await page.getByRole('dialog').count()) === 0, page.url());
   await openList(s, hand, phone);
   proof.check(`${who}: nothing is offered any more`, (await line.count()) === 0);
   await hand.press(gear(page));

@@ -10,6 +10,10 @@ export interface AsksBeforeLeaving {
  * nothing unsaved, is left at once. */
 export const mayLeavePage = (page: unknown): boolean | Promise<boolean> => (page as Partial<AsksBeforeLeaving> | null)?.mayLeave?.() ?? true;
 
+const given = new WeakSet<object>();
+/** The page was asked, and may be left: the next way out does not ask it again. */
+export const leaveUnasked = (page: object): unknown => given.add(page);
+
 /** The session is over or stopped: nothing typed can be saved any more, and no question may keep the page open. */
 const SESSION_PAGES = /^\/(login|change-password)(?![\w-])/;
 
@@ -18,4 +22,4 @@ const SESSION_PAGES = /^\/(login|change-password)(?![\w-])/;
  * Back) asks the page first. The way out waits for the answer, so «leave» goes where the user was going. Closing the tab
  * or a reload is the browser's own and is not covered.
  */
-export const leaveGuard: CanDeactivateFn<AsksBeforeLeaving> = (page, _route, _state, next) => SESSION_PAGES.test(next.url) || page.mayLeave();
+export const leaveGuard: CanDeactivateFn<AsksBeforeLeaving> = (page, _route, _state, next) => SESSION_PAGES.test(next.url) || given.has(page) || page.mayLeave();

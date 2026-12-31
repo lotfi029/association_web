@@ -14,6 +14,7 @@ import type { LinkedDocument, PaymentMethod, TransactionDetail, TransactionHisto
 import { LoansApiService } from '@data/finance/loans-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -329,6 +330,7 @@ export class TransactionDrawer {
   });
 
   constructor() {
+    useTypedWork(() => this.typed());
     effect(() => {
       this.transactionId();
       untracked(() => {

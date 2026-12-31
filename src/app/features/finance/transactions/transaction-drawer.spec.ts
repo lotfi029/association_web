@@ -9,6 +9,7 @@ import type { TransactionDetail } from '@data/finance/models/transaction.model';
 import { AmsDrawerPage } from '@ui/drawer/drawer-page';
 import { storageKey } from '@ui/drawer/window-size';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { TypedWork } from '@ui/overlay/typed-work';
 import { TransactionDrawer } from './transaction-drawer';
 
 const API = '/api/finance/transactions';
@@ -278,6 +279,7 @@ describe('TransactionDrawer', () => {
     expect(by('drawer-page-link')).not.toBeNull();
     await type('المرجع', 'م-1');
     expect(by('drawer-page-link')).toBeNull();
+    expect(TestBed.inject(TypedWork).any()).toBe(true);
     await leave(way);
     expect([asks(), host.closes]).toEqual([true, 0]);
     await answer('متابعة التعديل');

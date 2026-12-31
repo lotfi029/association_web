@@ -4,11 +4,13 @@ import { formatInstantCairo } from '@core/date/date';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import type { MealBatchSummary, MealWasteSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { enumLabel } from '@util/enum-labels';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { mayOpenBatches, mayOpenHandOuts } from '../shared/kitchen-doors';
@@ -20,7 +22,7 @@ import { WASTE_SOURCE_LABELS, wasteSource } from './meal-batch';
  */
 @Component({
   selector: 'app-meal-waste-window',
-  imports: [AmsButton, AmsDrawer, AmsLoading, KitchenDeleteDialog, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsLoading, KitchenDeleteDialog, RouterLink, AmsMenuButton],
   template: `
     <ams-drawer sizeKey="meal-waste" [open]="!!wasteId()" [title]="title()" [band]="true" [tallOnPhone]="true" (closed)="closed.emit()">
       @if (waste(); as w) {
@@ -70,9 +72,12 @@ import { WASTE_SOURCE_LABELS, wasteSource } from './meal-batch';
           <p class="note">هذا الهدر غير موجود.</p>
         }
       </div>
-      @if (waste() && canDelete) {
+      @if (waste(); as w) {
         <div amsDrawerFoot class="foot">
-          <span class="last"><ams-button variant="danger" (click)="deleteDialog().start()" data-testid="kmx-delete">حذف</ams-button></span>
+          <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="kmx-export-one" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([w.id], $event)" />
+          @if (canDelete) {
+            <span class="last"><ams-button variant="danger" (click)="deleteDialog().start()" data-testid="kmx-delete">حذف</ams-button></span>
+          }
         </div>
       }
     </ams-drawer>
@@ -83,6 +88,9 @@ import { WASTE_SOURCE_LABELS, wasteSource } from './meal-batch';
 export class MealWasteWindow {
   private readonly reference = inject(ReferenceStore);
   private readonly permissions = inject(PermissionService);
+
+  /** EXP-K: this record as one file. */
+  protected readonly exporting = injectDocumentsExport('meal-waste', true);
 
   readonly wasteId = input<string | null>(null);
   readonly waste = input<MealWasteSummary | null>(null);

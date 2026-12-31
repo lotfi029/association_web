@@ -4,7 +4,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { withParsedBlobError } from '@core/http/blob-error';
 import { downloadPosted } from '@core/http/download';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions, FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, FinancePermissions, InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { ToastBus } from '@util/toast-bus';
 
 /** Each list that exports: its address, and the permission of its sheet. */
@@ -21,6 +21,13 @@ const LISTS = {
   'spn-orders': { path: '/api/spn/orders', sheet: BeneficiariesPermissions.Sponsorships.Export },
   'spn-payments': { path: '/api/spn/payments', sheet: BeneficiariesPermissions.Sponsorships.Export },
   'spn-needs': { path: '/api/spn/needs', sheet: BeneficiariesPermissions.Sponsorships.Export },
+  'production-lines': { path: '/api/kitchen/production-lines', sheet: KitchenPermissions.Reports.Export },
+  'material-requests': { path: '/api/kitchen/material-requests', sheet: KitchenPermissions.Reports.Export },
+  'kitchen-transfers': { path: '/api/kitchen/transfers', sheet: KitchenPermissions.Reports.Export },
+  'material-out': { path: '/api/kitchen/material-out', sheet: KitchenPermissions.Reports.Export },
+  'meal-batches': { path: '/api/kitchen/meal-batches', sheet: KitchenPermissions.Reports.Export },
+  'meal-distributions': { path: '/api/kitchen/meal-distributions', sheet: KitchenPermissions.Reports.Export },
+  'meal-waste': { path: '/api/kitchen/meal-waste', sheet: KitchenPermissions.Reports.Export },
 } as const;
 
 export type ExportList = keyof typeof LISTS;

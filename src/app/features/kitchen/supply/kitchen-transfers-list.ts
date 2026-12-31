@@ -10,6 +10,7 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { KitchenTransferItem, ReceivedTransferItem, ReceiveTransferLine } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -21,6 +22,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEntryRow } from '@ui/entry-row/entry-row';
 import { AmsField } from '@ui/field/field';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -57,7 +59,7 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
  */
 @Component({
   selector: 'app-kitchen-kitchen-transfers-list',
-  imports: [RouterLink, AmsDialog, AmsEntryRow, AmsField, AmsListFrame, AmsPagedTable, AmsPill, AmsCellTemplateDirective, AmsTable],
+  imports: [RouterLink, AmsDialog, AmsEntryRow, AmsField, AmsListFrame, AmsMenuButton, AmsPagedTable, AmsPill, AmsCellTemplateDirective, AmsTable],
   template: `
     <ams-list-frame
       heading="الاستلام من المخزن"
@@ -84,6 +86,8 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
         [customizable]="false"
         [columns]="columns"
         [rows]="page().rows"
+        [selectable]="true"
+        [(selectedIds)]="chosen"
         [rowId]="rowId"
         [cellText]="cellText"
         [page]="paging.page()"
@@ -94,6 +98,7 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
         (pageChanged)="paging.changed($event)"
         (rowClicked)="drawer.open($event.documentId)"
       >
+        <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="ktr-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(chosen(), $event)" />
         <ng-template amsCellTemplate="number" let-row><strong class="ams-cell--whole"><bdi dir="ltr">{{ row.number }}</bdi></strong></ng-template>
         <ng-template amsCellTemplate="status" let-row>
           <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
@@ -164,6 +169,11 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
           <ams-table label="الأصناف" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="itemColumns" [rows]="t.lines" [rowId]="itemRowId" [cellText]="itemText" />
         }
       }
+      @if (selected(); as t) {
+        <div amsDialogFooter class="danger">
+          <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="ktr-export-one" [items]="exportingOne.items()" [disabled]="exportingOne.busy()" (selected)="exportingOne.run([t.documentId], $event)" />
+        </div>
+      }
     </ams-dialog>
   `,
   styleUrl: '../store/kw-tabs.scss',
@@ -202,6 +212,10 @@ export class KitchenTransfersList {
     total: () => this.rows().length,
     fit: true,
   });
+  /** What is ticked: it goes with the rows, so another page, search or filter drops it. */
+  protected readonly chosen = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.chip(), this.search(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('kitchen-transfers');
+  protected readonly exportingOne = injectDocumentsExport('kitchen-transfers', true);
   protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => {
     const id = this.drawer.id();

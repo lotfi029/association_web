@@ -21,7 +21,8 @@
       <ams-button listCreate variant="primary" data-testid="kitchen-order-create" (click)="creating.set(true)">أمر شراء جديد</ams-button>
     }
 
-    <ams-table label="أوامر الشراء" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-table label="أوامر الشراء" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [selectable]="true" [(selectedIds)]="chosen" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="kitchen-orders-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(chosen(), $event)" />
       <ng-template amsCellTemplate="supplier" let-row>
         <strong class="ams-row__name" [title]="supplier(row)">{{ supplier(row) }}</strong>
         <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>

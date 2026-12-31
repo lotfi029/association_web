@@ -228,6 +228,13 @@ export async function ensureLoansReader() {
 export const ensureBenReader = () =>
   ensurePerson({ userName: 'kproof.benreader', nationalId: '29001010199977', firstNameAr: 'KPROOF-EXB', lastNameAr: 'قارئ الأسر والكفالات', permissions: ['Inventory.Beneficiaries.View', 'Beneficiaries.Sponsorships.View'], proof: 'ben-export' });
 
+/** `KitReader`: reads every record of the kitchen, with no costs and no permission to export. */
+export const ensureKitReader = () =>
+  ensurePerson({
+    userName: 'kproof.kitreader', nationalId: '29001010199999', firstNameAr: 'KPROOF-EXK', lastNameAr: 'قارئ المطبخ', proof: 'kit-export',
+    permissions: ['Production', 'MaterialRequests', 'Deliveries', 'MaterialReturns', 'MaterialWriteOffs', 'Stock', 'MealDistributions', 'MealWaste'].map((p) => `Kitchen.${p}.View`),
+  });
+
 /** `LoansNoFund`: may read the loans and the funds, and is on no fund's access list. */
 export const ensureLoansNoFund = () =>
   ensurePerson({ userName: 'kproof.loansnofund', nationalId: '29001010199955', firstNameAr: 'KPROOF-R2W5', lastNameAr: 'قارئ بلا صندوق', permissions: ['Finance.Loans.View', 'Finance.Funds.View'], proof: 'r2w5' });

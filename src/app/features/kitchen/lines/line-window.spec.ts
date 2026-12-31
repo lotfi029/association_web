@@ -257,13 +257,13 @@ describe('KitchenLineWindow', () => {
   describe('«المزيد»', () => {
     it('holds every other action the line and the reader allow', async () => {
       await open({});
-      expect(menu()).toEqual(['purchase', 'edit', 'extra', 'other-cost', 'print', 'cancel', 'delete']);
+      expect(menu()).toEqual(['purchase', 'edit', 'extra', 'other-cost', 'print', 'cancel', 'delete', 'pdf']);
       TestBed.resetTestingModule();
       await open({ held: COOK });
-      expect(menu()).toEqual(['purchase', 'edit', 'print']);
+      expect(menu()).toEqual(['purchase', 'edit', 'print', 'pdf']);
       TestBed.resetTestingModule();
       await open({ status: 'Produced', runCount: 1, batch: { remaining: 7, inWarehouse: 2 } });
-      expect(menu()).toEqual(['edit', 'other-cost', 'meals-out', 'meals-back', 'print', 'delete']);
+      expect(menu()).toEqual(['edit', 'other-cost', 'meals-out', 'meals-back', 'print', 'delete', 'pdf']);
     });
 
     it('cancel asks for a reason in its own window on top', async () => {

@@ -357,8 +357,8 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
   it('shows the meal of a named line, its servings and its date, with no id', async () => {
     await open(SEEDED_COOK, MORE);
     await page.press('الكل 9');
-    expect(page.all('thead th').map(words)).toEqual(['البند', 'الحصص', 'الموعد', 'الحالة', 'ما يحتاجه الآن', 'الإجراء']);
-    expect(words(rowOf('l1').querySelector('td, th'))).toContain('أرز بالدجاج');
+    expect(page.all('thead th').map(words)).toEqual(['', 'البند', 'الحصص', 'الموعد', 'الحالة', 'ما يحتاجه الآن', 'الإجراء']);
+    expect(words(rowOf('l1').querySelectorAll('td, th')[1])).toContain('أرز بالدجاج');
     expect(words(rowOf('l7'))).toContain('أُنتج 45');
     expect(words(rowOf('l1'))).not.toContain('أُنتج');
   });

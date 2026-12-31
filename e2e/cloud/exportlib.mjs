@@ -1,4 +1,4 @@
-// The browser walk of «تصدير» in a list and in its window, shared by inv-export.mjs, fin-export.mjs and ben-export.mjs.
+// The browser walk of «تصدير» in a list and in its window, shared by inv-export.mjs, fin-export.mjs, ben-export.mjs and kit-export.mjs.
 import { readFileSync } from 'node:fs';
 import { failedCalls, latinWords, settled, visit } from './login.mjs';
 

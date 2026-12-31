@@ -58,7 +58,7 @@ describe('MaterialOutList: «الصادر»', () => {
     it('joins both reads, newest first, with the kind as a column', async () => {
       await open(COOK);
       expect(numbers()).toEqual(['KMW_000009', 'KRT_000004', 'KMW_000008', 'KMW_000006']);
-      const cells = page.all('[data-row-id]').map((r) => [...r.querySelectorAll('td')].slice(0, 4).map(words));
+      const cells = page.all('[data-row-id]').map((r) => [...r.querySelectorAll('td')].slice(1, 5).map(words));
       expect(cells[0]).toEqual(['طماطمKMW_000009', 'إتلاف', '2.5', 'فاسد']);
       expect(cells[1]).toEqual(['بصلKRT_000004', 'مرتجعإلى المخزن الرئيسي', '4', 'زائد عن الحاجة']);
       expect(cells[2]).toEqual(['بصل وصنف آخرKMW_000008', 'إتلاف', 'صنفان', 'منتهي الصلاحية']);
@@ -152,7 +152,7 @@ describe('MaterialOutList: «الصادر»', () => {
     const sent = () => http.match({ method: 'POST', url: `${WRITE_OFFS}/${DRAFT.id}/confirm` });
     const ASKED = 'تأكيد: إتلاف صنف واحد';
     const main = (): HTMLButtonElement => page.byId('material-out-confirm')!.querySelector('button')!;
-    const steps = (): string[] => page.all('.foot button').map(words);
+    const steps = (): string[] => page.all('.foot ams-button button').map(words);
 
     it('from its window: the first press sends nothing and says what will happen, the second sends', async () => {
       await open(MANAGER, `&open=${DRAFT.id}`);
@@ -325,7 +325,7 @@ describe('MaterialOutList: «الصادر»', () => {
       await open(MANAGER.filter((p) => !p.endsWith('.Delete')), `&open=${BACK.id}`);
       const window = words(page.byId('material-out-window'));
       for (const text of ['النوعمرتجع', 'إلى المخزنالمخزن الرئيسي', 'التحويلST_000031', 'السببزائد عن الحاجة', 'البند مرتجع عام']) expect(window).toContain(text);
-      expect(page.all('.foot button')).toEqual([]);
+      expect(page.all('.foot ams-button button')).toEqual([]);
     });
 
     it('a write-off says why, with its items; a hidden value is «—», never 0', async () => {

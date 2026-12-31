@@ -9,6 +9,7 @@ import { withParsedBlobError } from '@core/http/blob-error';
 import { saveBlob } from '@core/http/download';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealDistributionLineItem, MealDistributionSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -17,6 +18,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsRecordTop } from '@ui/record-top/record-top';
@@ -46,7 +48,7 @@ export interface HandOutRefusal {
  */
 @Component({
   selector: 'app-hand-out-window',
-  imports: [AmsTableCards, AmsButton, AmsDrawer, AmsField, AmsFileDrop, AmsLoadError, AmsLoading, AmsPill, AmsReasonDialog, AmsRecordTop, KitchenDeleteDialog, NgTemplateOutlet],
+  imports: [AmsMenuButton, AmsTableCards, AmsButton, AmsDrawer, AmsField, AmsFileDrop, AmsLoadError, AmsLoading, AmsPill, AmsReasonDialog, AmsRecordTop, KitchenDeleteDialog, NgTemplateOutlet],
   template: `
     <ng-template #status let-d>
       <ams-pill [variant]="pill(d.status).variant">{{ pill(d.status).label }}</ams-pill>
@@ -68,10 +70,11 @@ export interface HandOutRefusal {
         <p class="refusal" role="alert">{{ e }}</p>
       }
     </ng-template>
-    <ng-template #otherActions>
+    <ng-template #otherActions let-d>
       @if (canCancel()) {
         <ams-button variant="secondary" [disabled]="busy()" (click)="cancelOpen.set(true)" data-testid="kmd-cancel">إلغاء الصرف</ams-button>
       }
+      <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="kmd-export-one" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([d.id], $event)" />
       @if (canDelete) {
         <span class="last"><ams-button variant="danger" [disabled]="busy()" (click)="deleteDialog().start()" data-testid="kmd-delete">حذف</ams-button></span>
       }
@@ -88,8 +91,8 @@ export interface HandOutRefusal {
         @if (d(); as d) {
           <ng-container recordMain [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: d }" />
         }
-        @if (d()) {
-          <ng-container recordActions [ngTemplateOutlet]="otherActions" />
+        @if (d(); as d) {
+          <ng-container recordActions [ngTemplateOutlet]="otherActions" [ngTemplateOutletContext]="{ $implicit: d }" />
         }
       </ams-record-top>
     }
@@ -234,7 +237,7 @@ export interface HandOutRefusal {
       @if (!inPage() && d(); as d) {
         <div amsDrawerFoot class="foot">
           <ng-container [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: d }" />
-          <ng-container [ngTemplateOutlet]="otherActions" />
+          <ng-container [ngTemplateOutlet]="otherActions" [ngTemplateOutletContext]="{ $implicit: d }" />
         </div>
       }
     </ams-drawer>
@@ -253,6 +256,9 @@ export class HandOutWindow {
   private readonly reference = inject(ReferenceStore);
   private readonly permissions = inject(PermissionService);
   private readonly destroyed = inject(DestroyRef);
+
+  /** EXP-K: this record as one file. */
+  protected readonly exporting = injectDocumentsExport('meal-distributions', true);
 
   readonly handOutId = input<string | null>(null);
   /** Rendered on the hand-out's own page (inside `amsDrawerPage`). */

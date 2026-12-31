@@ -74,7 +74,7 @@ describe('MealBatchesList: «الوجبات الجاهزة»', () => {
   it('a row says what is left, handed out, wasted and moved to a warehouse', async () => {
     await open(COOK, [GONE, { ...SOON, wasted: 4 }]);
     const ready = page.all('[data-row-id]')[0];
-    expect([...ready.querySelectorAll('td')].slice(1, 4).map(words)).toEqual(['62 من 100', '38', '4']);
+    expect([...ready.querySelectorAll('td')].slice(2, 5).map(words)).toEqual(['62 من 100', '38', '4']);
     await page.press('الكل 2');
     expect(words(page.all('[data-row-id]')[1])).toContain('40 في المخازن');
   });

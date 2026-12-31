@@ -19,7 +19,7 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   const windows = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"]')];
-  const foot = (): string[] => [...windows()[0].querySelectorAll('.ams-drawer__foot button')].map((b) => b.textContent!.trim());
+  const foot = (): string[] => [...windows()[0].querySelectorAll('.ams-drawer__foot button:not([hidden] *)')].map((b) => b.textContent!.trim());
   const alert = (): string | undefined => windows()[0].querySelector('[role="alert"]')?.textContent?.trim();
   const kitchen = (held: readonly string[], over: Record<string, unknown> = {}) => openOrderWindow({ side: 'kitchen', held, order: order(over) });
 
@@ -32,16 +32,16 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
   });
 
   it.each([
-    ['Draft', [MANAGE, RECEIVE], ['تأكيد الأمر', 'طباعة التقرير', 'إلغاء الأمر']],
-    ['InProgress', [MANAGE, RECEIVE], ['استلام', 'طباعة التقرير', 'إلغاء الأمر']],
-    ['PartiallyReceived', [MANAGE, RECEIVE], ['استلام', 'طباعة التقرير', 'إغلاق بما استُلم']],
-    ['Received', [MANAGE, RECEIVE], ['طباعة التقرير']],
-    ['ClosedShort', [MANAGE, RECEIVE], ['طباعة التقرير']],
-    ['Cancelled', [MANAGE, RECEIVE], ['طباعة التقرير']],
+    ['Draft', [MANAGE, RECEIVE], ['تأكيد الأمر', 'طباعة التقرير', 'تصدير', 'إلغاء الأمر']],
+    ['InProgress', [MANAGE, RECEIVE], ['استلام', 'طباعة التقرير', 'تصدير', 'إلغاء الأمر']],
+    ['PartiallyReceived', [MANAGE, RECEIVE], ['استلام', 'طباعة التقرير', 'تصدير', 'إغلاق بما استُلم']],
+    ['Received', [MANAGE, RECEIVE], ['طباعة التقرير', 'تصدير']],
+    ['ClosedShort', [MANAGE, RECEIVE], ['طباعة التقرير', 'تصدير']],
+    ['Cancelled', [MANAGE, RECEIVE], ['طباعة التقرير', 'تصدير']],
     // The cook receives, and neither starts, cancels nor closes an order typed by hand.
-    ['Draft', [RECEIVE, SUBMIT], ['طباعة التقرير']],
-    ['InProgress', [RECEIVE, SUBMIT], ['استلام', 'طباعة التقرير']],
-    ['PartiallyReceived', [RECEIVE, SUBMIT], ['استلام', 'طباعة التقرير']],
+    ['Draft', [RECEIVE, SUBMIT], ['طباعة التقرير', 'تصدير']],
+    ['InProgress', [RECEIVE, SUBMIT], ['استلام', 'طباعة التقرير', 'تصدير']],
+    ['PartiallyReceived', [RECEIVE, SUBMIT], ['استلام', 'طباعة التقرير', 'تصدير']],
   ])('%s for %j offers %j', async (status, held, buttons) => {
     await kitchen(held, { status });
     expect(foot()).toEqual(buttons);
@@ -257,7 +257,7 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
     TestBed.resetTestingModule();
     await kitchen([MANAGE, RECEIVE], { status: 'InProgress', toKitchen: false, source: 'KitchenLine', kitchenRaised: true });
     expect(windows()[0].querySelector('ams-receive-rows')).toBeNull();
-    expect(foot()).toEqual(['طباعة التقرير']);
+    expect(foot()).toEqual(['طباعة التقرير', 'تصدير']);
   });
 
   it.each([

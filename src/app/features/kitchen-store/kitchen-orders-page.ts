@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
@@ -12,6 +12,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { OPEN_PURCHASE_ORDER_STATUSES, type PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
@@ -21,6 +22,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
@@ -74,6 +76,7 @@ const REQUEST_COLUMNS: readonly TableColumn[] = [
     AmsCellTemplateDirective,
     AmsEmpty,
     AmsListFrame,
+    AmsMenuButton,
     AmsPageFrame,
     AmsPager,
     AmsPill,
@@ -117,6 +120,9 @@ export class KitchenOrdersPage {
       .sort((a, b) => b.number.localeCompare(a.number)),
   );
   protected readonly paging = new PagingQuery(() => [this.list(), this.search()], { total: () => this.found().length, fit: true });
+  /** What is ticked: it goes with the rows, so another page, search or filter drops it. */
+  protected readonly chosen = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.list(), this.search(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('purchase-orders');
   protected readonly page = computed(() => clientPage(this.found(), this.paging.page(), this.paging.pageSize()));
   protected readonly emptyTitle = computed(() => (this.search().trim() ? 'لا نتائج لهذا البحث.' : LISTS[this.list()].none));
 

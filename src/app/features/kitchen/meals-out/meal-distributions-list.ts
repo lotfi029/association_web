@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
@@ -11,6 +11,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealDistributionSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -18,6 +19,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
@@ -60,7 +62,7 @@ const MODES: readonly FieldOption[] = ['Beneficiaries', 'Sponsor', 'Bulk'].map((
  */
 @Component({
   selector: 'app-kitchen-meal-distributions-list',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsTable, HandOutCreate, HandOutWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPager, AmsPill, AmsTable, HandOutCreate, HandOutWindow],
   template: `
     <ams-page-frame>
     <ams-list-frame
@@ -86,7 +88,8 @@ const MODES: readonly FieldOption[] = ['Beneficiaries', 'Sponsor', 'Bulk'].map((
       @if (canCreate()) {
         <ams-button listCreate variant="primary" (click)="create().start()" data-testid="kmd-new">صرف وجبات</ams-button>
       }
-      <ams-table label="الصرف" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-table label="الصرف" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [selectable]="true" [(selectedIds)]="chosen" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+        <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="kmd-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(chosen(), $event)" />
         <ng-template amsCellTemplate="who" let-row>
           @let name = who(row);
           <strong class="ams-row__name" [title]="name">{{ name }}</strong>
@@ -155,6 +158,9 @@ export class MealDistributionsList {
   );
   protected readonly empty = computed(() => (this.search() || this.mode() ? 'لا يوجد صرف بهذا البحث.' : this.picked().empty));
   protected readonly paging = new PagingQuery(() => [this.list(), this.mode(), this.search()], { total: () => this.shown().length, fit: true });
+  /** What is ticked: it goes with the rows, so another page, search or filter drops it. */
+  protected readonly chosen = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.list(), this.mode(), this.search(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('meal-distributions');
   protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
 
   constructor() {

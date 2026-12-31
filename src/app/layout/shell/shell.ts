@@ -337,7 +337,11 @@ export class Shell {
     // The phone's menu lies over the page, and so over its question.
     this.drawerOpen.set(false);
     const outlet = this.outlet();
-    if (await mayLeavePage(outlet.isActivated ? outlet.component : null)) await this.signOut();
+    if (!(await mayLeavePage(outlet.isActivated ? outlet.component : null))) return;
+    this.idle.stop();
+    // Only the button says that they leave this device: a session that ends by itself keeps its pushes (association_docs#309).
+    await this.pushDevice.leave();
+    await this.signOut();
   }
 
   /** M9 F3/R4: the scope/reference/badge reset happens here, the one `layout` call site that reaches all three, right

@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, type HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { type Observable, firstValueFrom } from 'rxjs';
+import { type Observable, firstValueFrom, from, switchMap, timeout } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { mayBeDone, noAnswer, wasDone } from '@core/errors/lost-answer';
 import { sessionNeutral } from '@core/http/session-neutral';
@@ -15,6 +15,8 @@ const SCRIPT = '/push-sw.js';
 const NUMBER_KEY = 'ams.push.device';
 
 const CHANGED = 'التغيير حُفظ';
+/** How long someone who signs out waits for the API at most, and then for the browser. */
+const LEAVES_WITHIN_MS = 5000;
 
 export type PushProblem = 'unsupported' | 'blocked' | 'failed';
 
@@ -29,6 +31,8 @@ class Visit {
   readonly busy = signal(false);
   /** The last press on «تفعيل» did not get there. */
   readonly failed = signal(false);
+  /** Settled when no registration is on its way. */
+  registered: Promise<unknown> = Promise.resolve();
   constructor(readonly key: string) {}
 }
 
@@ -77,6 +81,23 @@ export class PushDevice {
   stop(): void {
     this.visit.set(null);
     document.removeEventListener('visibilitychange', this.onVisibility);
+  }
+
+  /** The person leaves by the sign-out button, still signed in: this device gets nothing more for them until they sign in here again. */
+  async leave(): Promise<void> {
+    const [visit, number] = [this.visit(), readJson<string | null>(NUMBER_KEY, null)];
+    this.stop();
+    if (number === null) return;
+    try {
+      // The API was never heard, or has no key now: it is asked nothing.
+      if (!visit) throw new Error('no key');
+      const pause = this.http.put<void>(`${DEVICES}/${number}/paused`, null);
+      // After a registration that is on its way: that one ends a pause.
+      await firstValueFrom(from(visit.registered).pipe(switchMap(() => pause), timeout(LEAVES_WITHIN_MS)));
+    } catch {
+      // The API may still send here. What it sends reaches nobody, and the next sign-in here makes a new address.
+      await firstValueFrom(from(giveUpAddress()).pipe(timeout(LEAVES_WITHIN_MS))).catch(() => undefined);
+    }
   }
 
   /** The person pressed. The browser asks them its own question only here. */
@@ -137,7 +158,13 @@ export class PushDevice {
     await this.register(visit, number, sessionNeutral()).catch(() => visit.isOn.set(false));
   }
 
-  private async register(visit: Visit, number: string, context?: HttpContext): Promise<void> {
+  private register(visit: Visit, number: string, context?: HttpContext): Promise<void> {
+    const registering = this.sendAddress(visit, number, context);
+    visit.registered = registering.catch(() => undefined);
+    return registering;
+  }
+
+  private async sendAddress(visit: Visit, number: string, context?: HttpContext): Promise<void> {
     const { endpoint, keys } = (await addressWith(visit.key)).toJSON();
     const body = { endpoint, p256dh: keys?.['p256dh'], auth: keys?.['auth'] };
     const { isOn } = await this.send(visit, this.http.put<{ readonly isOn: boolean }>(`${DEVICES}/${number}`, body, { context }));
@@ -162,6 +189,12 @@ async function addressWith(key: string): Promise<PushSubscription> {
   if (now && !isOld) return now;
   await now?.unsubscribe();
   return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+}
+
+/** Nothing sent to it is shown from here on, also when the push server cannot be told. */
+async function giveUpAddress(): Promise<void> {
+  const script = await navigator.serviceWorker?.getRegistration(SCRIPT);
+  await (await script?.pushManager.getSubscription())?.unsubscribe();
 }
 
 const base64Url = (bytes: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');

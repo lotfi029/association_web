@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TokenStore } from '@core/auth/token-store';
 import { authInterceptor } from '@core/http/auth.interceptor';
@@ -39,14 +39,14 @@ describe('push on this device', () => {
   async function open(preferences: object = { pushKey: PUSH_KEY }) {
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+        provideRouter([{ path: '**', children: [] }]), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
         { provide: NAV_BADGE_SOURCES, useValue: [] },
         { provide: PermissionService, useValue: { has: () => false, hasAny: () => false, displayName: () => 'سارة', roles: () => [], employeeId: () => 'sara' } },
         { provide: NOTIFICATIONS_WINDOW, useFactory: notificationsWindow },
       ],
     });
     const later = new Date(Date.now() + 15 * 60_000).toISOString();
-    TestBed.inject(TokenStore).set({ accessToken: 'h.e30.s', accessTokenExpiresAt: later, sessionExpiresAt: later, mustChangePassword: false });
+    TestBed.inject(TokenStore).set({ accessToken: 'h.e30.s', accessTokenExpiresAt: later, sessionExpiresAt: new Date(Date.now() + 10 * 3600_000).toISOString(), mustChangePassword: false });
     http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(Shell);
     const render = async () => {
@@ -112,8 +112,16 @@ describe('push on this device', () => {
       http.expectOne('/api/notifications/unread-count').flush({ unread: 0 });
       await render();
     };
+    const button = (text: string) => [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === text)!;
+    const signOut = () => press(fixture.nativeElement as HTMLElement, 'تسجيل الخروج');
+    /** The call that ends the session, once it is sent, and where the person is after it. */
+    const loggedOut = async () => {
+      http.expectOne('/api/auth/logout').flush(null);
+      await render();
+      return TestBed.inject(Router).url;
+    };
     const toasts = () => TestBed.inject(ToastBus).messages().map((m) => m.text);
-    return { fixture, render, press, sent, flush, answer, list, line, says, openList, openSettings, device, turn, pressTurn, comeBack, toasts };
+    return { fixture, render, press, sent, flush, answer, list, line, says, openList, openSettings, device, turn, pressTurn, comeBack, button, signOut, loggedOut, toasts };
   }
 
   beforeEach(() => {
@@ -308,6 +316,96 @@ describe('push on this device', () => {
     const w = await open();
     expect((await w.answer({ isOn: true })).body).toMatchObject({ endpoint: 'https://fcm.googleapis.com/fcm/send/new-key' });
     expect(browser.calls).toEqual(['script /push-sw.js', 'unsubscribe', `subscribe ${PUSH_KEY} true`]);
+  });
+
+  describe('leaving', () => {
+    const PAUSED = /^\/api\/notifications\/devices\/[0-9a-f-]{36}\/paused$/;
+    /** A signed-in person whose device is on. */
+    async function on(preferences?: object) {
+      await turnedOnBefore();
+      const w = await open(preferences);
+      return w;
+    }
+
+    it('the sign-out button pauses the device, then ends the session; the address stays for the next sign-in', async () => {
+      const w = await on();
+      const { url } = await w.answer({ isOn: true });
+      await w.signOut();
+      http.expectNone('/api/auth/logout');
+      const paused = await w.answer(null, 204);
+      expect(paused.url).toBe(`${url}/paused`);
+      expect(paused.url).toMatch(PAUSED);
+      expect(await w.loggedOut()).toBe('/login');
+      expect(browser.calls).not.toContain('unsubscribe');
+    });
+
+    it.each([['cannot be reached', 0], ['refuses', 503]])('the API %s at the button: the browser gives its address up, so nothing more comes here, and the person is out', async (_, status) => {
+      const w = await on();
+      await w.answer({ isOn: true });
+      await w.signOut();
+      const [paused] = w.sent();
+      if (status) paused.flush(null, { status, statusText: 'Refused' });
+      else paused.error(new ProgressEvent('error'));
+      await w.render();
+      expect(browser.state.address).toBeNull();
+      expect(await w.loggedOut()).toBe('/login');
+    });
+
+    it('no answer at the button: after 5 seconds the browser gives its address up, and the person is out', async () => {
+      const w = await on();
+      await w.answer({ isOn: true });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+      try {
+        w.button('تسجيل الخروج').click();
+        await vi.advanceTimersByTimeAsync(4900);
+        expect(w.sent()).toHaveLength(1);
+        http.expectNone('/api/auth/logout');
+        await vi.advanceTimersByTimeAsync(200);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(browser.state.address).toBeNull();
+      expect(await w.loggedOut()).toBe('/login');
+    });
+
+    it.each([['an API that does not know push', {}], ['a server with no key', { pushKey: null }]])('%s: the button asks it nothing about the device, and the person is out', async (_, preferences) => {
+      const w = await on(preferences);
+      await w.signOut();
+      expect(w.sent()).toEqual([]);
+      // The page cannot tell whether that server still sends here.
+      expect(browser.state.address).toBeNull();
+      expect(await w.loggedOut()).toBe('/login');
+    });
+
+    it('the button pressed while the page still registers: the pause goes after it, for a registration ends a pause', async () => {
+      const w = await on();
+      await w.signOut();
+      const [registering, ...early] = w.sent();
+      expect(early).toEqual([]);
+      await w.flush(registering, { isOn: true });
+      expect((await w.answer(null, 204)).url).toMatch(PAUSED);
+      expect(await w.loggedOut()).toBe('/login');
+    });
+
+    it.each([['30 minutes without a move', 30 * 60_000], ['the 10 hours of a session', 10 * 3600_000]])('%s end the session and leave the device on', async (_, after) => {
+      const w = await on();
+      await w.answer({ isOn: true });
+      const now = Date.now();
+      vi.spyOn(Date, 'now').mockReturnValue(now + after);
+      await vi.waitFor(() => http.expectOne('/api/auth/logout').flush(null), { timeout: 3000 });
+      vi.mocked(Date.now).mockRestore();
+      await w.render();
+      expect(w.sent()).toEqual([]);
+      expect(browser.state.address).not.toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/login');
+    });
+
+    it('a device that was never turned on: the button asks nothing about it', async () => {
+      const w = await open();
+      await w.signOut();
+      expect(w.sent()).toEqual([]);
+      expect(await w.loggedOut()).toBe('/login');
+    });
   });
 
   describe('the switch in the settings', () => {

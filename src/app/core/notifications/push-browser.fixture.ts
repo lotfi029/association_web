@@ -42,6 +42,7 @@ export function pushBrowser({ permission = 'default' as NotificationPermission, 
   const registration = { pushManager };
   const serviceWorker = {
     ready: Promise.resolve(registration),
+    getRegistration: async () => registration,
     register: async (url: string) => {
       calls.push(`script ${url}`);
       return registration;

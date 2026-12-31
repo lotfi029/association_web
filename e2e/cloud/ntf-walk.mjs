@@ -7,7 +7,8 @@
 //   4. The settings window: a kind off and on, the days for «مدير النظام» alone. Closing it gives the focus back to the gear, closing the list
 //      to the bell.
 //   5. Web push: «تفعيل» in the list brings the trial push through the API and the false push server to the browser's script, which shows it; a
-//      press on it brings the app forward, or opens it. The switch in the settings turns it off (`pushlib.mjs`).
+//      press on it brings the app forward, or opens it. The sign-out button pauses the device, and signing in again has it on without a
+//      question. The switch in the settings turns it off (`pushlib.mjs`).
 //   6. The newest that waits of every kind the person has (on a phone, of every module) opens what it is about.
 // Everywhere: Arabic only, no id, nothing beside the screen, no refused call. It is meant for a stack where the other proofs of the center
 // already ran, so that 2 and 6 meet every module; it passes on an empty one too.
@@ -16,7 +17,7 @@
 //   node e2e/cloud/ntf-walk.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { draftIssue, must, tokenFor } from './api.mjs';
-import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visibleGuids, visit, WEB_URL } from './login.mjs';
+import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, signInOnPage, visibleGuids, visit, WEB_URL } from './login.mjs';
 import { listWindow, morning, spaces, sql } from './ntflib.mjs';
 import { pushDevice } from './pushlib.mjs';
 
@@ -297,6 +298,15 @@ async function push(s, hand, phone, { device, transfer }) {
   const registered = () => s.net.slice(before).filter((c) => c.path.startsWith('/api/notifications/devices/')).map((c) => `${c.method} ${c.status}`);
   await proof.until(`${who}: a page that starts registers the device`, () => registered().join() === 'PUT 200', () => registered().join());
   proof.check(`${who}: the script keeps no copy of the app`, (await page.evaluate(() => caches.keys())).length === 0);
+  if (!phone) {
+    const left = s.net.length;
+    await hand.press(page.getByRole('button', { name: 'تسجيل الخروج', exact: true }), { back: true });
+    await page.waitForURL('**/login', { timeout: 20000 });
+    const sent = s.net.slice(left).filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path.replace(/[0-9a-f-]{36}/, '…')} ${c.status}`);
+    proof.check(`${who}: the sign-out button pauses the device, then ends the session`, sent.join() === 'PUT /api/notifications/devices/…/paused 204,POST /api/auth/logout 204', sent.join());
+    await signInOnPage(page, role);
+    await settled(page);
+  }
   await openList(s, hand, phone);
   proof.check(`${who}: nothing is offered any more`, (await line.count()) === 0);
   await hand.press(gear(page));

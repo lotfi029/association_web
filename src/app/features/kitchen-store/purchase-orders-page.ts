@@ -39,7 +39,7 @@ import { ToastBus } from '@util/toast-bus';
 import { NewKitchenOrder, type NewOrderResult } from './drawers/new-kitchen-order';
 import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
 import { addressOf, NO_FILTERS, ORDER_STATUSES, type OrderFilters, type OrderList, readFilters, wireOf } from './order-filters';
-import { lateDraftsFirst, orderIsLate, orderStep, type OrderStep } from '@data/inventory/order-step';
+import { lateDraftsFirst, orderIsLate, orderStep, receiptOfOrder, type OrderStep } from '@data/inventory/order-step';
 import { purchaseOrderSourceLabel } from './store-side';
 
 const LISTS: readonly { readonly key: OrderList; readonly label: string; readonly none: string }[] = [
@@ -264,7 +264,7 @@ export class PurchaseOrdersPage {
   }
   /** The receipt's own page, filled with what is left of the order. */
   private receive(o: PurchaseOrderSummary): void {
-    void this.router.navigate(['/inventory/documents/new'], { queryParams: { type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId: o.id } });
+    void this.router.navigate(['/inventory/documents/new'], { queryParams: receiptOfOrder(o.id) });
   }
   private async confirm(o: PurchaseOrderSummary): Promise<void> {
     this.confirming.set(true);

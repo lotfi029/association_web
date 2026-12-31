@@ -5,7 +5,6 @@ import { map } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
-import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
 import { injectDocumentsExport } from '@data/inventory/documents-export';
 import type { DocAction, DocStatus, DocType, DocumentSummary } from '@data/inventory/models/document.model';
@@ -293,28 +292,30 @@ export class DocumentsListPage {
   };
 
   // ─── the document's window ───────────────────────────────────────────────────────────────────────────────────────────
-  private readonly drawer = drawerParam();
   /** `?open=<id>`, or `?open=<type>:<id>` of an old link. */
   protected readonly openId = toSignal(this.route.queryParamMap.pipe(map((q) => q.get('open')?.split(':').at(-1) || null)), {
     initialValue: this.route.snapshot.queryParamMap.get('open')?.split(':').at(-1) || null,
   });
-  /** The transfer whose receipt the list asked for. */
-  protected readonly receiving = signal<string | null>(null);
+  /** `?do=receive`: a transfer opens at its receipt, once (its button here, or a notification). */
+  protected readonly receiving = computed(() => this.query().get('do') === 'receive');
+  private showing(queryParams: { readonly open?: string | null; readonly do: 'receive' | null }): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+  }
 
   protected open(id: string): void {
-    this.receiving.set(null);
-    this.drawer.open(id);
+    this.showing({ open: id, do: null });
+  }
+  protected receiveOpened(): void {
+    this.showing({ do: null });
   }
   protected start(d: DocumentSummary, action: DocAction): void {
     if (action === 'edit') {
       void this.router.navigate(['/inventory/documents', d.id], { queryParams: { edit: '1' } });
       return;
     }
-    this.open(d.id);
-    if (action === 'receive') this.receiving.set(d.id);
+    this.showing({ open: d.id, do: action === 'receive' ? 'receive' : null });
   }
   protected close(): void {
-    this.receiving.set(null);
-    this.drawer.close();
+    this.showing({ open: null, do: null });
   }
 }

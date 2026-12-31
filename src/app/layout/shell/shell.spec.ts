@@ -7,7 +7,9 @@ import { defer, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IA_GROUPS } from '@core/nav/ia';
 import { type IdleEnd, IdleService } from '@core/auth/idle.service';
+import { TokenStore } from '@core/auth/token-store';
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
+import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { leaveGuard } from '@core/router/leave-guard';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
@@ -257,6 +259,111 @@ describe('app-shell: «المثبّتة»', () => {
     const { el, pinned } = openPinned(['docs', 'kprod']);
     expect(el.querySelectorAll('[data-mod-id]').length).toBe(1);
     expect(pinned()).toEqual(['المستندات', 'الإنتاج']);
+  });
+});
+
+/** association_docs#293: until the API says that the new bell is open for the person, the bell is the one of the live counts. */
+describe('app-shell: the bell «الإشعارات»', () => {
+  const PREFERENCES = '/api/employees/me/preferences';
+  const NUMBER = '/api/notifications/unread-count';
+  const NO_PINS = { menuPins: [], createPins: [], reportPins: [] };
+
+  function open() {
+    const opened = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: NAV_BADGE_SOURCES, useValue: [{ key: 'dSa', permission: 'Inventory.StockCounts.View', load: () => of(2) }] },
+        { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, displayName: () => 'سارة', roles: () => [], employeeId: () => 'sara' } },
+        { provide: NOTIFICATIONS_WINDOW, useValue: { open: opened } },
+      ],
+    });
+    const later = new Date(Date.now() + 15 * 60_000).toISOString();
+    TestBed.inject(TokenStore).set({ accessToken: 'h.e30.s', accessTokenExpiresAt: later, sessionExpiresAt: later, mustChangePassword: false });
+    const fixture = TestBed.createComponent(Shell);
+    const el: HTMLElement = fixture.nativeElement;
+    const render = () => {
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    render();
+    const http = TestBed.inject(HttpTestingController);
+    const bell = () => el.querySelector<HTMLButtonElement>('[data-testid="bell"] button')!;
+    /** What a screen reader says, and what stands on the bell. */
+    const says = () => [bell().getAttribute('aria-label'), el.querySelector('[data-testid="bell-number"]')?.textContent?.trim() ?? null];
+    const answer = (preferences: object) => {
+      http.expectOne(PREFERENCES).flush(preferences);
+      render();
+    };
+    const number = (unread: number) => {
+      http.expectOne(NUMBER).flush({ unread });
+      render();
+    };
+    return { fixture, el, http, render, bell, says, answer, number, opened };
+  }
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('an API that does not know it, or says no: the bell of the live counts, and the number is not asked for', () => {
+    for (const preferences of [NO_PINS, { ...NO_PINS, notificationsBell: null }, { ...NO_PINS, notificationsBell: false }]) {
+      const { el, http, says, answer } = open();
+      answer(preferences);
+      expect(says()).toEqual(['التنبيهات — 2 بحاجة إلى إجراء', null]);
+      expect(el.querySelectorAll('[data-bell-key]').length).toBe(1);
+      http.expectNone(NUMBER);
+      TestBed.resetTestingModule();
+      localStorage.clear();
+    }
+  });
+
+  it('open: the live counts leave the bell and stay in the menu, and the bell has the number of the unread', () => {
+    const { el, says, answer, number } = open();
+    answer({ ...NO_PINS, notificationsBell: true });
+    expect(says()).toEqual(['الإشعارات', null]);
+    number(3);
+    expect(says()).toEqual(['الإشعارات، 3 غير مقروء', '3']);
+    expect(el.querySelector('[data-bell-key], .tb__pop')).toBeNull();
+    expect(el.querySelector('[data-nav-id="docs"] .sb__badge')!.textContent).toBe('2');
+  });
+
+  it('says «99+» above 99, and nothing at none', () => {
+    for (const [unread, name, mark] of [[0, 'الإشعارات', null], [99, 'الإشعارات، 99 غير مقروء', '99'], [100, 'الإشعارات، 100 غير مقروء', '99+']] as const) {
+      const { says, answer, number } = open();
+      answer({ ...NO_PINS, notificationsBell: true });
+      number(unread);
+      expect(says()).toEqual([name, mark]);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('opens its window', () => {
+    const { bell, answer, number, opened } = open();
+    answer({ ...NO_PINS, notificationsBell: true });
+    number(1);
+    bell().click();
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a reload it is there at once, before the API answers', () => {
+    const first = open();
+    first.answer({ ...NO_PINS, notificationsBell: true });
+    TestBed.resetTestingModule();
+    const again = open();
+    expect(again.says()[0]).toBe('الإشعارات');
+    again.answer({ ...NO_PINS, notificationsBell: false });
+    expect(again.says()[0]).toBe('التنبيهات — 2 بحاجة إلى إجراء');
+  });
+
+  it('the number is asked no more once the shell is gone', () => {
+    const { fixture, http, answer } = open();
+    answer({ ...NO_PINS, notificationsBell: true });
+    const asked = http.expectOne(NUMBER);
+    fixture.destroy();
+    expect(asked.cancelled).toBe(true);
   });
 });
 

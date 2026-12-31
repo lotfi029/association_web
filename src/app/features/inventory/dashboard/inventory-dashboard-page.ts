@@ -6,6 +6,7 @@ import { IA_PAGES, tabAllowed } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import type { InventoryDashboard } from '@data/inventory/models/dashboard.model';
+import { receiptOfOrder } from '@data/inventory/order-step';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsAttentionList, type AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsCard } from '@ui/card/card';
@@ -114,6 +115,10 @@ export class InventoryDashboardPage {
 
   /** The document open over the page; `receive`: with the receipt of the transfer on top. */
   protected readonly document = signal<{ readonly id: string; readonly receive: boolean } | null>(null);
+  /** Once: a document read again never opens the receipt a second time. */
+  protected receiveOpened(): void {
+    this.document.update((d) => d && { ...d, receive: false });
+  }
   private readonly loans = viewChild.required<LendingSteps>('loans');
   private readonly requests = viewChild.required<RetirementForms>('requests');
 
@@ -125,7 +130,7 @@ export class InventoryDashboardPage {
       case 'return':
         return void this.loans().start('return', start.id);
       case 'receive-order':
-        return void this.router.navigate(['/inventory/documents/new'], { queryParams: { type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId: start.id } });
+        return void this.router.navigate(['/inventory/documents/new'], { queryParams: receiptOfOrder(start.id) });
       case 'open-order':
         return this.orders.open(start.id, { side: 'inventory', changed: () => this.reread() });
       case 'buy':

@@ -14,10 +14,13 @@ import { AMS_PRINT_LETTERHEAD } from '@ui/print-page/print-letterhead';
 import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { RECORD_WINDOW } from '@core/nav/record-window';
+import { notificationNumberInterceptor } from '@core/notifications/notification-number';
+import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 
 import { routes } from './app.routes';
 import { purchaseOrderWindow } from './purchase-order-window';
 import { closeProgram } from './close-program';
+import { notificationsWindow } from './notifications-window';
 import { recordWindow } from './record-window';
 
 export const appConfig: ApplicationConfig = {
@@ -26,7 +29,7 @@ export const appConfig: ApplicationConfig = {
     // 'computed': a Back that `leaveGuard` stops goes forward again; the default would overwrite the list's entry in the history.
     provideRouter(routes, withRouterConfig({ canceledNavigationResolution: 'computed' })),
     // FetchBackend is v22's default (G3); withXhr() would be the opt-in, not used here.
-    provideHttpClient(withInterceptors([authInterceptor, badgeInvalidationInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, badgeInvalidationInterceptor, notificationNumberInterceptor])),
     // SEC-3: the access token lives in memory only - a reload or a new tab asks the HttpOnly cookie for one before the
     // first route is matched (a failure just leaves the tab signed out).
     provideAppInitializer(() => inject(RefreshCoordinator).restore()),
@@ -42,6 +45,8 @@ export const appConfig: ApplicationConfig = {
     { provide: PURCHASE_ORDER_WINDOW, useFactory: purchaseOrderWindow },
     // A report's row opens its record in place; the windows are other features' (boundaries).
     { provide: RECORD_WINDOW, useFactory: recordWindow },
+    // The bell of the shell opens it; what a notification opens belongs to the features (boundaries).
+    { provide: NOTIFICATIONS_WINDOW, useFactory: notificationsWindow },
     { provide: CLOSE_PROGRAM, useFactory: closeProgram },
   ],
 };

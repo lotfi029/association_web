@@ -1,5 +1,6 @@
 import { DestroyRef, effect, inject, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { drawerParam } from './drawer-param';
 
 /**
  * D4 (design v2, «مستند جديد» / InvDocNew): a list whose URL carries `?new=1` opens its own create form once — as its
@@ -35,5 +36,23 @@ export function openOnNewParam(allowed: boolean | (() => boolean), ready: () => 
   inject(DestroyRef).onDestroy(() => {
     done = true;
     clearTimeout(timer);
+  });
+}
+
+/**
+ * A form that an address asks for by a value (`?feed=<fund>`, `?collect=<loan>`): it opens once and the param goes at once, not when
+ * the form closes. A param left in the address opens the form again on a reload, after its work was done.
+ *
+ * Same injection-context rule as `drawerParam`.
+ */
+export function openOnParam(paramName: string, open: (value: string) => void): void {
+  const asked = drawerParam(paramName);
+  effect(() => {
+    const value = asked.id();
+    if (!value) return;
+    untracked(() => {
+      open(value);
+      asked.close();
+    });
   });
 }

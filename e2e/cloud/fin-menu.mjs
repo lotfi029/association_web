@@ -17,7 +17,7 @@ import { mkdirSync } from 'node:fs';
 import { IA_GROUPS, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { LEGACY_RULES, legacyRuleFor } from '../../src/app/core/router/legacy-map.ts';
 import { must } from './api.mjs';
-import { expectedNav, latinWords, launch, log, login, Proof, readUntil, settled, tokenClaims, visit } from './login.mjs';
+import { expectedNav, latinWords, launch, log, login, Proof, readUntil, settled, tokenClaims, visit, todaysBell } from './login.mjs';
 import { loanMenu } from './r2lib.mjs';
 
 const shots = process.argv[2];
@@ -386,6 +386,7 @@ async function phone(browser) {
   await s.context.close();
 }
 
+todaysBell(); // the counts read below are on that bell (association_docs#293)
 const browser = await launch();
 try {
   everyRuleIsMet();

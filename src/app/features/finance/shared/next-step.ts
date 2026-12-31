@@ -1,6 +1,7 @@
 import { addDays } from '@util/date';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { TransactionDetail, TransactionStatus, TransactionType } from '@data/finance/models/transaction.model';
+import { mayCheckAccounts, mayStartCheck } from './may';
 
 /**
  * FRD «الخطوة التالية»: the one action that moves a row forward, or null when there is nothing to do. Pure functions,
@@ -104,18 +105,20 @@ export interface AccountStepRow {
   readonly type: string;
   readonly isActive: boolean;
   readonly lastReconciledOn?: string | null;
+  readonly checkAfterDays?: number;
 }
 
-/** A cash box is counted every week; a bank account is checked every month. */
+/** A cash box is counted every week; a bank account is checked after the days of the finance setting (`checkAfterDays`; these, when an API
+ * released before it does not say). */
 const COUNT_DAYS = 7;
 const BANK_CHECK_DAYS = 30;
 
 /** «تحتاج جردًا أو مطابقة»: never checked; a cash box last counted 7 days ago or more; a bank account last checked more
- * than 30 days ago. `today` is a Cairo date (`YYYY-MM-DD`). */
+ * than the days of the setting ago. `today` is a Cairo date (`YYYY-MM-DD`). */
 export function needsReconciliation(row: AccountStepRow, today: string): boolean {
   if (!row.isActive) return false;
   if (!row.lastReconciledOn) return true;
-  return row.type === 'Cash' ? row.lastReconciledOn <= addDays(today, -COUNT_DAYS) : row.lastReconciledOn < addDays(today, -BANK_CHECK_DAYS);
+  return row.type === 'Cash' ? row.lastReconciledOn <= addDays(today, -COUNT_DAYS) : row.lastReconciledOn < addDays(today, -(row.checkAfterDays ?? BANK_CHECK_DAYS));
 }
 
 /** An account the finance home asks to check (the dashboard's `StaleAccount`). */
@@ -127,7 +130,7 @@ export interface AccountToCheck {
   readonly lastReconciled: string | null;
 }
 
-/** What the finance home lists. The dashboard waits 30 days for every account, so the cash boxes come from the accounts
+/** What the finance home lists. The dashboard waits the days of the setting for every account, so the cash boxes come from the accounts
  * list, by the rule above; without it (no `Finance.Accounts.View`, or not read yet) the dashboard's own rows stay. */
 export function accountsToCheck(
   dashboard: readonly AccountToCheck[],
@@ -148,19 +151,12 @@ export function checkedToday(row: Pick<AccountStepRow, 'type' | 'lastReconciledO
   return row.type === 'Cash' ? 'جُردت اليوم' : 'طوبقت حتى اليوم';
 }
 
-/** Who may count a cash box or check a bank account: it holds every fund's money, so all of them must be open to the caller
- * (403 `Reconciliation.NeedsAllFunds`). */
-export function mayCheckAccounts(has: Has): boolean {
-  return has(FinancePermissions.Reconciliation.Prepare) && has(FinancePermissions.Funds.AllFunds);
-}
-
 /**
- * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`mayCheckAccounts`,
- * and `…View`: the window reads the check it makes); `urgent` when it needs one. An inactive account, or
- * one already checked today, has nothing.
+ * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`mayStartCheck`); `urgent` when it
+ * needs one. An inactive account, or one already checked today, has nothing.
  */
 export function accountNextStep(row: AccountStepRow, has: Has, today: string): (NextStep & { readonly urgent: boolean }) | null {
-  if (!row.isActive || !mayCheckAccounts(has) || !has(FinancePermissions.Reconciliation.View)) return null;
+  if (!row.isActive || !mayStartCheck(has)) return null;
   if (checkedToday(row, today)) return null;
   return {
     label: row.type === 'Cash' ? 'جرد خزينة' : 'مطابقة بنك',

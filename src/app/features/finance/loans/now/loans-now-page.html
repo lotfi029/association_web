@@ -21,7 +21,7 @@
   (retried)="loans.reload()"
   (fitRows)="paging.fitTo($event)"
 >
-  <span listSummary>المتأخر والمستحق خلال 7 أيام، الأكثر تأخرًا أولًا، ثم القروض التي تنتظر الصرف أو التفعيل. الاتصال والواتساب من هاتفك — النظام لا يرسل رسائل.</span>
+  <span listSummary>المتأخر والمستحق قريبًا، الأكثر تأخرًا أولًا، ثم القروض التي تنتظر الصرف أو التفعيل. الاتصال والواتساب من هاتفك — النظام لا يرسل رسائل.</span>
   @if (canManage()) {
     <ams-button listActions variant="secondary" data-testid="now-new-loan" [disabled]="readiness.state() !== 'ok'" [reason]="notReady()" (click)="newLoan()">قرض جديد</ams-button>
   }

@@ -34,6 +34,7 @@ export const ROLES = {
   Accountant: 'kproof.accountant@local',
   KitchenAccountant: 'kproof.kitchenaccountant@local',
   FinanceManager: 'kproof.financemanager@local',
+  BeneficiaryOfficer: 'kproof.beneficiaryofficer@local',
   // R2W0 (Finance rev. 2): the API's `scripts/kproof/users.json` LoansOfficer (Loans.View/Manage/Collect).
   LoansOfficer: 'kproof.loansofficer@local',
   // PTY P6: the dedicated sponsorship-only reader (no role, one grant Beneficiaries.Sponsorships.View) - created by
@@ -73,6 +74,8 @@ export const ROLES = {
   // of them, and who may open none.
   FinsetCategories: 'kproof.finsetcategories@local',
   FinsetNone: 'kproof.finsetnone@local',
+  // Nobody the notification center has anything for (no role, one grant HR.Departments.View) - created by e2e/cloud/ntf.mjs.
+  NtfNone: 'kproof.ntfnone@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -108,10 +111,27 @@ export async function login(browser, role, options) {
   return { ...s, landing: new URL(s.page.url()).pathname };
 }
 
+let bellOfCounts = false;
+/**
+ * association_docs#293: from here on every person of this proof has the bell of the live counts, as with an API that has not opened
+ * «الإشعارات» for them. For the proofs that read a count off the bell, and for as long as that bell exists.
+ */
+export function todaysBell() {
+  bellOfCounts = true;
+}
+
 /** A fresh context at `/login` with nobody signed in, its /api/ calls recorded: `{ context, page, net, role }`, as `login` gives it. */
 export async function openLogin(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false } = {}) {
   const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
   await trackAccessToken(context);
+  if (bellOfCounts) {
+    await context.route('**/api/employees/me/preferences', async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      const response = await route.fetch();
+      if (!response.ok()) return route.fulfill({ response });
+      return route.fulfill({ response, json: { ...(await response.json()), notificationsBell: false } });
+    });
+  }
   const page = await context.newPage();
   watchCalls(page);
   const net = [];

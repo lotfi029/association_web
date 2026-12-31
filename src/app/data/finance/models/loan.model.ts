@@ -18,6 +18,9 @@ export interface LoanFigures {
   readonly firstUnpaid: string | null;
   readonly lastInstallmentDate: string;
   readonly displayStatus: string;
+  /** In the list only: nothing is late, and an installment is due within the days of its notification, or was due and is inside the
+   * grace days. Absent from an API released before it. */
+  readonly dueSoon?: boolean | null;
 }
 
 /** `LoanListItem`; `discountRate` is a fraction (0.1 = 10 %). */

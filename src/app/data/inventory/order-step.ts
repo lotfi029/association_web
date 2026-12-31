@@ -3,10 +3,12 @@ import type { PurchaseOrderStatus, PurchaseOrderSummary } from './models/purchas
 /** Confirmed, and not all of it has arrived: what «تنتظر الاستلام» lists (the API's `awaitingReceipt`). */
 export const awaitsReceipt = (status: PurchaseOrderStatus): boolean => status === 'InProgress' || status === 'PartiallyReceived';
 
-/** association_docs#241: the day the goods are needed by (`today` is Cairo's) has passed while they are still to come. */
-export function orderIsLate(o: Pick<PurchaseOrderSummary, 'status' | 'requestedDeliveryDate'>, today: string): boolean {
-  return awaitsReceipt(o.status) && !!o.requestedDeliveryDate && o.requestedDeliveryDate < today;
-}
+/** association_docs#241, #297: the day the goods are needed by has passed while they are still to come. The API says so, for its
+ * notifications go by the same rule; with one from before it the day decides (`today` is Cairo's). */
+export const orderIsLate = (o: Dated, today: string): boolean => o.isLate ?? (awaitsReceipt(o.status) && !!o.requestedDeliveryDate && o.requestedDeliveryDate < today);
+
+/** The address of the receipt that is filled with what is left of an order (`/inventory/documents/new`). */
+export const receiptOfOrder = (purchaseOrderId: string) => ({ type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId });
 
 /** The owner's decision of 2026-12-29: a draft whose day has passed is not red (red means «call the supplier»); it needs
  * confirming, and says so as what waits for the person does. */
@@ -16,7 +18,7 @@ export function draftIsLate(o: Pick<PurchaseOrderSummary, 'status' | 'requestedD
   return o.status === 'Draft' && !!o.requestedDeliveryDate && o.requestedDeliveryDate < today;
 }
 
-type Dated = Pick<PurchaseOrderSummary, 'status' | 'requestedDeliveryDate'>;
+type Dated = Pick<PurchaseOrderSummary, 'status' | 'requestedDeliveryDate' | 'isLate'>;
 /** Those that are late first, the longest late at the top; the others stay in the server's order. */
 function lateFirst<T extends Dated>(orders: readonly T[], isLate: (o: T) => boolean): readonly T[] {
   const late = orders.filter(isLate).sort((a, b) => a.requestedDeliveryDate!.localeCompare(b.requestedDeliveryDate!));

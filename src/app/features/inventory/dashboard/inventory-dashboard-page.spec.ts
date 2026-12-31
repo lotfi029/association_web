@@ -188,7 +188,7 @@ describe('«المطلوب الآن»', () => {
   it('an order past its date is late: red, at the top of its section, the longest late first', async () => {
     const { rows, late, titles } = await open(MANAGER, {
       [TRANSFERS]: [transfer('t1')],
-      [ORDERS]: orders([purchase('new'), purchase('yesterday', { requestedDeliveryDate: day(-1) }), purchase('today', { requestedDeliveryDate: TODAY }), purchase('old', { requestedDeliveryDate: day(-9) })]),
+      [ORDERS]: orders([purchase('new'), purchase('yesterday', { requestedDeliveryDate: day(-1), isLate: true }), purchase('today', { requestedDeliveryDate: TODAY }), purchase('old', { requestedDeliveryDate: day(-9), isLate: true })]),
     });
     expect(titles()[0]).toBe('أوامر شراء تنتظر الاستلام');
     expect(rows('أوامر شراء تنتظر الاستلام').map((r) => r.match(/مورد [a-z]+/)![0])).toEqual(['مورد old', 'مورد yesterday', 'مورد new']);
@@ -223,6 +223,24 @@ describe('«المطلوب الآن»: the one button of each row', () => {
     });
     await press('استلام', section('تحويلات تنتظر الاستلام'));
     expect(words(dialog())).toMatch(/استلام التحويل.*المستلم من أرز.*تأكيد الاستلام/);
+  });
+
+  it('the receipt of a transfer opens once: closed, it does not come back when the document is read again', async () => {
+    const { press, section, words, el, fill, sent } = await open(MANAGER, {
+      [TRANSFERS]: [transfer('t1')], [`${DOCS}/t1`]: () => documentDetail({ ...transfer('t1'), number: 'ST-1' } as object, { twoStep: true, allowedActions: ['receive', 'cancel'] }), [`${TRANSFERS}/t1/preview`]: effect(),
+      [`${TRANSFERS}/t1/cancel`]: new Refusal(409, 'لا يمكن إلغاء التحويل الآن.'),
+    });
+    const receipt = () => el.querySelector('[data-testid="doc-receive-dialog"]');
+    await press('استلام', section('تحويلات تنتظر الاستلام'));
+    expect(receipt()).not.toBeNull();
+    await press('إلغاء', receipt()!);
+    expect(receipt()).toBeNull();
+    await press('إلغاء المستند');
+    await fill('سبب الإلغاء', 'أُرسل خطأ');
+    await press('إلغاء المستند', el.querySelector('[data-testid="reason-window"]'));
+    expect(sent('POST')).toHaveLength(1);
+    expect(words(el)).toContain('لا يمكن إلغاء التحويل الآن.');
+    expect(receipt()).toBeNull();
   });
 
   it('«إرجاع» of a late loan opens the return of its devices, and the work is read again once it is done', async () => {

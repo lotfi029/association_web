@@ -11,6 +11,7 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnParam } from '@core/router/new-param';
 import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
@@ -65,13 +66,13 @@ const COLUMNS: readonly TableColumn[] = [
 const VIEWS: readonly SavedView[] = [
   { id: 'all', label: 'الكل', query: '' },
   { id: 'late', label: 'متأخر', query: 'show=late' },
-  { id: 'soon', label: 'خلال 7 أيام', query: 'show=soon' },
+  { id: 'soon', label: 'مستحق قريبًا', query: 'show=soon' },
   { id: 'wait', label: 'ينتظر الصرف أو التفعيل', query: 'show=wait' },
 ];
 
 /**
- * «المطلوب الآن» (the loans page's first list, tab `dashboard`): the officer's day. What is late or due within 7 days
- * (choice 14), the most late first, then the loans that wait for their payout or for «تفعيل القرض».
+ * «المطلوب الآن» (the loans page's first list, tab `dashboard`): the officer's day. What is late or due soon (the
+ * days of the notification of installments), the most late first, then the loans that wait for their payout or for «تفعيل القرض».
  *
  * - `GET /api/finance/loans?lifecycle=` (`Finance.Loans.View`), every page of the active and the waiting loans: an
  *   installment due next week may fall in the next month, which `/loans/dashboard` leaves out. The rules are in
@@ -277,5 +278,9 @@ export class LoansNowPage {
   constructor() {
     void this.store.ensureLoaded();
     this.readiness.refresh();
+    // `?collect=<loan>`: its collection window over this list (the notification of an installment opens it).
+    openOnParam('collect', (loanId) => {
+      if (this.canCollect()) this.collect.set({ loanId });
+    });
   }
 }

@@ -6,7 +6,7 @@ import { enumLabel } from './enum-labels';
  * API, for its age. */
 export const PERMISSION_MODULES: readonly { readonly label: string; readonly prefixes: readonly string[] }[] = [
   { label: 'الموارد البشرية', prefixes: ['HR.'] },
-  { label: 'الأدوار والإعدادات', prefixes: ['Identity.', 'Settings.'] },
+  { label: 'الأدوار والإعدادات', prefixes: ['Identity.', 'Settings.', 'Notifications.'] },
   { label: 'الأسر والكفالات', prefixes: ['Inventory.Beneficiaries.', 'Beneficiaries.'] },
   { label: 'المخزون', prefixes: ['Inventory.'] },
   { label: 'المطبخ', prefixes: ['Kitchen.'] },

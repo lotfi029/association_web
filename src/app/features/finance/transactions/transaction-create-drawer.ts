@@ -128,6 +128,15 @@ export class TransactionCreateDrawer {
       this.type();
       untracked(() => this.reset());
     });
+    // Another fund to give to while the form is open: the form follows it, unless it is saved.
+    effect(() => {
+      const toFundId = this.toFundId();
+      untracked(() => {
+        if (!toFundId || this.type() !== 'FundTransfer' || this.document().id()) return;
+        this.blank.update((f) => ({ ...f, toFundId }));
+        this.form.update((f) => ({ ...f, toFundId }));
+      });
+    });
     // What was asked was about the document as it stood.
     effect(() => {
       this.fields();

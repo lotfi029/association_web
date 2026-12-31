@@ -109,8 +109,8 @@ describe('PurchaseOrdersPage on the inventory side', () => {
     await open(KEEPER, {
       address: '/orders?list=all',
       rows: [
-        row('late', 'InProgress', past),
-        row('late2', 'PartiallyReceived', past),
+        row('late', 'InProgress', { ...past, isLate: true }),
+        row('late2', 'PartiallyReceived', { ...past, isLate: true }),
         row('soon', 'InProgress', { requestedDeliveryDate: '2099-01-05' }),
         row('none', 'InProgress'),
         row('done', 'Received', past),

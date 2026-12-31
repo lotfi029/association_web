@@ -1,4 +1,4 @@
-import { Component, computed, effect, ElementRef, inject, signal, viewChild, WritableSignal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, viewChild, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, firstValueFrom, map } from 'rxjs';
@@ -9,6 +9,8 @@ import { TokenStore } from '@core/auth/token-store';
 import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageForPath, pageInMenu, pageLink, resolveTab } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { waitingLink, waitingTotal, waitingUnknown, waitingWork } from '@core/nav/waiting-work';
+import { NotificationNumber } from '@core/notifications/notification-number';
+import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { mayLeavePage } from '@core/router/leave-guard';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
@@ -31,7 +33,7 @@ import { AppTopbar, BellItem } from './app-topbar';
  * (`core/nav/ia.ts`), filtered by the caller's permissions exactly like the pages themselves:
  * - a nav item shows when any of its tabs does (N3);
  * - the waiting work (`core/nav/waiting-work.ts`) gives every count: each page's, each module's, the total on «الرئيسية»
- *   and the lines of the bell (D-3), each with a link to its page;
+ *   and the lines of the bell (D-3), each with a link to its page - unless the person has the bell «الإشعارات»;
  * - the header scope (warehouse / kitchen / fund) is the current tab's, the same stores as before.
  *
  * `layout` may reach `data/reference` for the scope stores (the ESLint carve-out); nothing else here touches data.
@@ -76,6 +78,8 @@ const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'
           [bellLoading]="unknown().loading"
           [bellFailed]="unknown().failed.length > 0"
           (bellRetried)="retryCounts()"
+          [notifications]="notifications()"
+          (notificationsOpened)="openNotifications()"
           (menuToggled)="drawerOpen.set(!drawerOpen())"
         />
         <main class="app-shell__content" id="main">
@@ -248,8 +252,19 @@ export class Shell {
     () => new Map(this.groups().flatMap((g) => (g.id === null ? [] : g.pages.map((page) => [page.id, { page, module: g.label }] as const)))),
   );
 
+  private readonly pinStore = inject(PinStore);
+  private readonly notificationNumber = inject(NotificationNumber);
+  private readonly injector = inject(Injector);
+
+  /** association_docs#293: the bell «الإشعارات», for whom the API has opened it; else null, and the bell has the live counts. */
+  protected readonly notifications = computed(() => (this.pinStore.notificationsBell() ? { unread: this.notificationNumber.unread() } : null));
+
+  protected openNotifications(): void {
+    this.injector.get(NOTIFICATIONS_WINDOW).open();
+  }
+
   /** OP-71: the person's pinned pages, kept on the server. */
-  protected readonly pins = inject(PinStore).list('menuPins', { canOpen: (id) => this.pinnable().has(id), limit: MAX_PINS });
+  protected readonly pins = this.pinStore.list('menuPins', { canOpen: (id) => this.pinnable().has(id), limit: MAX_PINS });
 
   /** «المثبّتة»: two pages with one name («الإعدادات») each say their module. */
   protected readonly pinned = computed<readonly SidebarPageLink[]>(() => {
@@ -277,6 +292,11 @@ export class Shell {
       measure();
       onCleanup(() => observer.disconnect());
     });
+    effect(() => {
+      if (this.pinStore.notificationsBell()) this.notificationNumber.start();
+      else this.notificationNumber.stop();
+    });
+    inject(DestroyRef).onDestroy(() => this.notificationNumber.stop());
     this.idle.start((reason) => void this.endSession(reason));
     // `ensure*Loaded()` is idempotent, so re-running on every scope change only fires the first load of a session.
     effect(() => {

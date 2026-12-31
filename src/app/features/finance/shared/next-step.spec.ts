@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { mayCheckAccounts, accountNextStep, accountsToCheck, checkedToday, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, needsReconciliation, reviewRoute, transactionNextStep, type ReviewRow, type TransactionStepRow } from './next-step';
+import { mayCheckAccounts } from './may';
+import { accountNextStep, accountsToCheck, checkedToday, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, needsReconciliation, reviewRoute, transactionNextStep, type ReviewRow, type TransactionStepRow } from './next-step';
 
 const ALL = () => true;
 const row = (patch: Partial<TransactionStepRow>): TransactionStepRow => ({
@@ -133,6 +134,11 @@ describe('accountNextStep (FRD)', () => {
     // Over the end of a year.
     expect(due('2026-12-28', '2027-01-03')).toBe(false);
     expect(due('2026-12-27', '2027-01-03')).toBe(true);
+  });
+  it('a bank account is due after the days of the setting, 30 when the API does not say', () => {
+    const due = (lastReconciledOn: string, checkAfterDays?: number) => needsReconciliation({ type: 'Bank', isActive: true, lastReconciledOn, checkAfterDays }, today);
+    expect([due('2026-11-19'), due('2026-11-18')]).toEqual([false, true]);
+    expect([due('2026-12-09', 10), due('2026-12-08', 10)]).toEqual([false, true]);
   });
   it('the home takes the cash boxes from the accounts list and the banks from the dashboard', () => {
     const listed = (accountId: string, type: string) => ({ accountId, number: accountId, nameAr: accountId, type, lastReconciled: null });

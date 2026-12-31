@@ -28,10 +28,10 @@ const WAREHOUSES = '/api/inventory/warehouses';
 const CHECK = '/api/inventory/lending/reconcile';
 const ITEMS = '/api/inventory/items';
 
-/** What a new database answers (`InventorySettingsSeeder.cs`, the keys in the order of the API). */
+/** What a new database answers (`InventorySettingsSeeder.cs`, the keys in the order of the API). An API before association_docs#293 also
+ * lists `Inventory.LowStockCheckIntervalMinutes`. */
 const SEEDED = {
   'Inventory.DefaultWarehouseId': '(none)',
-  'Inventory.LowStockCheckIntervalMinutes': '60',
   'Inventory.RequireDistributionProof': 'false',
   'Kitchen.MealCostTarget': '(none)',
   'Lending.DefaultPeriodDays': '90',
@@ -532,15 +532,14 @@ describe('the inventory\'s «الإعدادات»', () => {
       expect(tick('الإقرار الموقّع مطلوب قبل التسليم').checked).toBe(true);
     });
 
-    it('«المخزون» shows the default warehouse by its name, the check of «حد الطلب» and the proof of receipt; the approval limit is gone', async () => {
-      await start(MANAGER, { 'Inventory.DefaultWarehouseId': 'w2' });
+    it('«المخزون» shows the default warehouse by its name and the proof of receipt; the approval limit and the check of «حد الطلب» are gone, also with an API that still has it', async () => {
+      await start(MANAGER, { 'Inventory.DefaultWarehouseId': 'w2', 'Inventory.LowStockCheckIntervalMinutes': '60' });
       const stock = inCard('المخزون');
       const warehouse = stock.field('المخزن الافتراضي للاحتياجات') as unknown as HTMLSelectElement;
       expect([...warehouse.options].map(words)).toEqual(['بدون (الأكثر رصيدًا)', 'المخزن الرئيسي', 'مخزن سنورس']);
       expect(words(warehouse.selectedOptions[0])).toBe('مخزن سنورس');
-      expect(stock.field('فحص حد الطلب كل (دقيقة)').value).toBe('60');
       expect(tick('إثبات الاستلام مطلوب قبل الصرف لأسرة').checked).toBe(false);
-      expect(words(root().querySelector('.hub__panel'))).not.toMatch(/حد اعتماد التسويات|الحد الأدنى|إعداد آخر/);
+      expect(words(root().querySelector('.hub__panel'))).not.toMatch(/حد اعتماد التسويات|الحد الأدنى|إعداد آخر|فحص حد الطلب/);
     });
 
     it('«المطبخ» shows what a meal should cost, and nothing when no target is set', async () => {
@@ -682,8 +681,8 @@ describe('the inventory\'s «الإعدادات»', () => {
 
     it('nothing is asked when nothing was changed', async () => {
       await start();
-      await page.type(inCard('المخزون').field('فحص حد الطلب كل (دقيقة)'), '30');
-      await page.type(inCard('المخزون').field('فحص حد الطلب كل (دقيقة)'), '60');
+      await page.type(inCard('الإعارة').field('المدة المعتادة (يوم)'), '30');
+      await page.type(inCard('الإعارة').field('المدة المعتادة (يوم)'), '90');
       await page.press('الفئات');
       expect(url()).toBe('/inventory/setup?tab=categories');
     });

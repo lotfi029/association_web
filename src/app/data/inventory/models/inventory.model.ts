@@ -55,12 +55,18 @@ export const INVENTORY_SETTING_KEYS = {
   /** The warehouse every need starts with (a warehouse id or `(none)`). */
   DefaultWarehouseId: 'Inventory.DefaultWarehouseId',
   RequireDistributionProof: 'Inventory.RequireDistributionProof',
-  LowStockCheckIntervalMinutes: 'Inventory.LowStockCheckIntervalMinutes',
   LendingDefaultPeriodDays: 'Lending.DefaultPeriodDays',
   LendingDueSoonDays: 'Lending.DueSoonDays',
   LendingOpenFollowUpDays: 'Lending.OpenFollowUpDays',
   LendingPledgeRequired: 'Lending.PledgeRequired',
   /** What a meal should cost (EGP), or `(none)`: the kitchen's home and its summary compare with it. */
   KitchenMealCostTarget: 'Kitchen.MealCostTarget',
+} as const;
+
+/** The bounds the API keeps for the days of lending (`UpdateInventorySetting.cs`), wherever they are changed. */
+export const LENDING_DAYS_BOUNDS = {
+  [INVENTORY_SETTING_KEYS.LendingDefaultPeriodDays]: { min: 1, max: 3650 },
+  [INVENTORY_SETTING_KEYS.LendingDueSoonDays]: { min: 0, max: 365 },
+  [INVENTORY_SETTING_KEYS.LendingOpenFollowUpDays]: { min: 1, max: 3650 },
 } as const;
 

@@ -501,6 +501,11 @@ export class LineStore {
       if (!wanted || !this.line() || this.settling() || (!step && this.now().action)) return;
       untracked(() => {
         this.startWith.set(null);
+        // What is still short is bought also while an order of the line is a draft or on its way, as from «المزيد».
+        if (wanted === 'purchase' && this.canBuy() && this.now().step !== 'buy' && this.toBuy().length) {
+          this.goTo('now');
+          return this.buying.set(true);
+        }
         if (this.main()?.id === wanted && !step?.filled) this.runStep();
       });
     });

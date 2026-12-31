@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, viewChild, WritableSignal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, untracked, viewChild, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, firstValueFrom, map } from 'rxjs';
@@ -10,6 +10,7 @@ import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageForPath, pageInMenu, pageLink,
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { waitingTotal, waitingWork } from '@core/nav/waiting-work';
 import { NotificationNumber } from '@core/notifications/notification-number';
+import { PushDevice } from '@core/notifications/push-device';
 import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { mayLeavePage } from '@core/router/leave-guard';
@@ -237,6 +238,7 @@ export class Shell {
 
   private readonly pinStore = inject(PinStore);
   private readonly notificationNumber = inject(NotificationNumber);
+  private readonly pushDevice = inject(PushDevice);
   private readonly injector = inject(Injector);
 
   /** association_docs#304: null, and no bell, while the API says that the notification center is not open for the person. */
@@ -279,7 +281,14 @@ export class Shell {
       if (this.pinStore.notificationsBell()) this.notificationNumber.start();
       else this.notificationNumber.stop();
     });
-    inject(DestroyRef).onDestroy(() => this.notificationNumber.stop());
+    effect(() => {
+      const key = this.pinStore.pushKey();
+      untracked(() => (key ? this.pushDevice.start(key) : this.pushDevice.stop()));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.notificationNumber.stop();
+      this.pushDevice.stop();
+    });
     this.idle.start((reason) => void this.endSession(reason));
     // `ensure*Loaded()` is idempotent, so re-running on every scope change only fires the first load of a session.
     effect(() => {

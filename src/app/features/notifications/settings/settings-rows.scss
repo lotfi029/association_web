@@ -26,6 +26,9 @@ ul { margin: 0; padding: 0; list-style: none; }
   border-bottom: 1px solid var(--border);
 }
 
+// Alone above the kinds, and apart from what is said of them.
+.ns__row--device { margin-block-end: var(--s4); }
+
 .ns__words { flex: 1; min-width: 0; }
 .ns__name { display: block; color: var(--heading); font-size: var(--fs-body); }
 .ns__when { display: block; color: var(--text-2); font-size: var(--fs-sm); }

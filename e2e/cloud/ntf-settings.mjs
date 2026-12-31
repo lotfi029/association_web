@@ -137,7 +137,9 @@ try {
 
     await field(page, NEED).fill('366');
     await field(page, NEED).press('Tab');
-    proof.check('Admin: a number outside the limits is refused under it', spaces(await row(page, NEED).innerText()).includes('اكتب رقمًا من 1 إلى 365.') && (await daysOf(NEED)) === 11);
+    // The page redraws a moment after the field is left.
+    await proof.until('Admin: a number outside the limits is refused under it', async () => spaces(await row(page, NEED).innerText()).includes('اكتب رقمًا من 1 إلى 365.'), () => row(page, NEED).innerText());
+    proof.check('Admin: and it is not sent', (await daysOf(NEED)) === 11);
     await shot(admin, 'refused');
 
     await settings(page).getByRole('tab', { name: 'ما يصلني' }).click();

@@ -6,16 +6,19 @@
 //   3. Open and act: the row opens the transfer at its receipt, and writes nothing but the mark; «تأكيد الاستلام» there makes it «تم».
 //   4. The settings window: a kind off and on, the days for «مدير النظام» alone. Closing it gives the focus back to the gear, closing the list
 //      to the bell.
-//   5. The newest that waits of every kind the person has (on a phone, of every module) opens what it is about.
+//   5. Web push: «تفعيل» in the list brings the trial push through the API and the false push server to the browser's script, which shows it; a
+//      press on it brings the app forward, or opens it. The switch in the settings turns it off (`pushlib.mjs`).
+//   6. The newest that waits of every kind the person has (on a phone, of every module) opens what it is about.
 // Everywhere: Arabic only, no id, nothing beside the screen, no refused call. It is meant for a stack where the other proofs of the center
-// already ran, so that 2 and 5 meet every module; it passes on an empty one too.
+// already ran, so that 2 and 6 meet every module; it passes on an empty one too.
 // The database is told that the drafts are some days old, and that the morning comes again (`ntflib.mjs`).
 // Data: two KPROOF-NTW warehouses, a unit, a group and a supplier (reused), and an item, a transfer and a draft for each of the four (never deleted, BR-007).
 //   node e2e/cloud/ntf-walk.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { draftIssue, must, tokenFor } from './api.mjs';
-import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visibleGuids, visit } from './login.mjs';
+import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, visibleGuids, visit, WEB_URL } from './login.mjs';
 import { listWindow, morning, spaces, sql } from './ntflib.mjs';
+import { pushDevice } from './pushlib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -247,6 +250,67 @@ async function settingsWindow(s, hand, phone) {
   await proof.until(`${who}: closing the list gives the focus back to the bell`, () => focused(bell(page)));
 }
 
+/** What the web server says about the browser's script; the app has no manifest yet, and its page is not given in the place of one. */
+async function served() {
+  const script = await fetch(`${WEB_URL}/push-sw.js`);
+  proof.check('the script is served, and never from a cache', script.status === 200 && /javascript/.test(script.headers.get('content-type')) && script.headers.get('cache-control') === 'no-cache', `${script.status} ${script.headers.get('content-type')} ${script.headers.get('cache-control')}`);
+  const missing = await fetch(`${WEB_URL}/manifest.webmanifest`);
+  proof.check('a missing manifest is not found', missing.status === 404 && !/<app-root/.test(await missing.text()), String(missing.status));
+}
+
+/** From «تفعيل» to the push on the screen, and the press on it. */
+async function push(s, hand, phone, { device, transfer }) {
+  const { page, role, who } = s;
+  await openList(s, hand, phone);
+  const line = listWindow(page).locator('[data-testid="push-offer"]');
+  proof.check(`${who}: the list offers push`, spaces(await line.innerText()) === 'فعّل الإشعارات على هذا الجهاز لتصلك حتى والنظام مغلق. تفعيل ليس الآن', spaces(await line.innerText()));
+  proof.check(`${who}: nothing is asked of the browser before the press`, (await device.key()) === null);
+  await looks(s, 'the offer of push', phone, 'push-offer');
+  await hand.press(line.getByRole('button', { name: 'تفعيل', exact: true }));
+  await line.waitFor({ state: 'detached', timeout: 20000 });
+  if (!phone) proof.check(`${who}: the focus stays in the list, on the gear`, await focused(gear(page)));
+  proof.check(`${who}: the address is made with the server's key`, (await device.key()) === (await must(role, 'GET', '/api/employees/me/preferences')).pushKey);
+
+  const [trial, ...more] = await device.messages(1);
+  if (!trial) throw new Error(`${who}: the trial push does not come`);
+  proof.check(`${who}: one trial push, with its text alone`, more.length === 0 && JSON.stringify(JSON.parse(trial)) === JSON.stringify({ title: 'الإشعارات تعمل على هذا الجهاز.', tag: 'trial', notificationId: null }), trial);
+  const title = 'الإشعارات تعمل على هذا الجهاز.';
+  const isShown = (all) => JSON.stringify(all) === JSON.stringify([{ title, body: '', tag: 'trial' }]);
+  await device.deliver(trial);
+  proof.check(`${who}: the browser's script shows it`, isShown(await readUntil(device.shown, isShown)), JSON.stringify(await device.shown()));
+  await device.deliver(trial);
+  await page.waitForTimeout(500);
+  proof.check(`${who}: the same one again takes its place`, isShown(await device.shown()), JSON.stringify(await device.shown()));
+  proof.check(`${who}: a press on it brings the open window forward`, (await device.click()).join() === 'focus /home');
+  proof.check(`${who}: and takes it off the screen`, (await device.shown()).length === 0);
+  const errors = await device.errors(() => device.deliverEmpty());
+  proof.check(`${who}: a push with no message shows nothing and breaks nothing`, errors.length === 0 && (await device.shown()).length === 0, errors.join());
+  await device.deliver(JSON.stringify({ title: TITLE, tag: transfer.told, notificationId: transfer.told }));
+  const next = await readUntil(device.shown, (all) => all.length);
+  proof.check(`${who}: a notification shows with its title alone`, JSON.stringify(next) === JSON.stringify([{ title: TITLE, body: '', tag: transfer.told }]), JSON.stringify(next));
+  await page.goto('about:blank');
+  const opened = await device.click();
+  proof.check(`${who}: with no window open, a press opens the app`, opened.join() === 'open /', opened.join());
+
+  const before = s.net.length;
+  await visit(page, '/home');
+  const registered = () => s.net.slice(before).filter((c) => c.path.startsWith('/api/notifications/devices/')).map((c) => `${c.method} ${c.status}`);
+  await proof.until(`${who}: a page that starts registers the device`, () => registered().join() === 'PUT 200', () => registered().join());
+  proof.check(`${who}: the script keeps no copy of the app`, (await page.evaluate(() => caches.keys())).length === 0);
+  await openList(s, hand, phone);
+  proof.check(`${who}: nothing is offered any more`, (await line.count()) === 0);
+  await hand.press(gear(page));
+  const turn = settings(page).getByRole('switch', { name: 'الإشعارات على هذا الجهاز', exact: true });
+  await turn.waitFor({ timeout: 20000 });
+  proof.check(`${who}: the switch is on`, (await turn.getAttribute('aria-checked')) === 'true');
+  await looks(s, 'the switch of this device', phone, 'push-switch');
+  await hand.press(turn, { key: 'Space' });
+  await proof.until(`${who}: and turns it off`, async () => (await turn.getAttribute('aria-checked')) === 'false', () => turn.getAttribute('aria-checked'));
+  proof.check(`${who}: no other push came`, (await device.messages(1)).length === 1);
+  await hand.close(settings(page));
+  await hand.close(listWindow(page));
+}
+
 /** The newest that waits, or informs, of every kind (or module) opens what it is about: a window, a page, or its records and then the first of them. */
 async function everyOne(s, phone) {
   const { page, role, who } = s;
@@ -291,9 +355,10 @@ async function everyOne(s, phone) {
   proof.check(`${who}: opened one of each, their draft too`, opened.some((n) => n.module === 'me'), opened.map((n) => n.kind).join(' '));
 }
 
-const browser = await launch();
+const browser = await launch({ whole: true });
 try {
   const d = await seed();
+  await served();
   for (const role of ['Admin', 'Storekeeper']) {
     await must(role, 'PUT', `/api/notifications/kinds/${LOW_STOCK}`, { isOn: true });
     for (const phone of [false, true]) {
@@ -302,6 +367,7 @@ try {
       s.who = `${role} ${phone ? 'phone' : 'desk'}`;
       const { page } = s;
       const hand = hands(s, phone);
+      const device = await pushDevice(s);
       await visit(page, '/home');
       const n = await unread(role);
       await proof.until(`${s.who}: the bell says its number`, async () => (await page.getByRole('button', { name: called(n), exact: true }).count()) === 1, () => bell(page).getAttribute('aria-label'));
@@ -309,6 +375,7 @@ try {
       await filters(s, hand, phone);
       await act(s, hand, phone, transfer);
       await settingsWindow(s, hand, phone);
+      await push(s, hand, phone, { device, transfer });
       await looks(s, 'the page again', phone, 'home');
       const failed = failedCalls(s.net);
       proof.check(`${s.who}: no refused call`, failed.length === 0, failed.join(' '));

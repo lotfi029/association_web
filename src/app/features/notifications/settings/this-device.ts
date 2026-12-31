@@ -1,0 +1,39 @@
+import { Component, inject } from '@angular/core';
+import { PushDevice } from '@core/notifications/push-device';
+import { AmsSwitch } from '@ui/switch/switch';
+import { PUSH_PROBLEMS } from '../push-words';
+
+/** «الإشعارات على هذا الجهاز» (association_docs#307): web push on this device, on or off for the person. */
+@Component({
+  selector: 'app-push-this-device',
+  imports: [AmsSwitch],
+  template: `
+    @if (device.available()) {
+      <div class="ns__row ns__row--device" data-testid="push-device">
+        <span class="ns__words">
+          <span class="ns__name">الإشعارات على هذا الجهاز</span>
+          <span class="ns__when" role="status">
+            @if (device.problem(); as problem) {
+              <span class="ns__error">{{ problems[problem] }}</span>
+            } @else {
+              تظهر الإشعارات على شاشة هذا الجهاز حتى بعد خروجك التلقائي.
+            }
+          </span>
+        </span>
+        @if (device.problem() !== 'unsupported') {
+          <ams-switch [on]="device.isOn() === true" [busy]="device.busy()" aria-label="الإشعارات على هذا الجهاز" (turned)="turn($event)" />
+        }
+      </div>
+    }
+  `,
+  styleUrl: './settings-rows.scss',
+})
+export class PushThisDevice {
+  protected readonly device = inject(PushDevice);
+
+  protected readonly problems = PUSH_PROBLEMS;
+
+  protected turn(isOn: boolean): void {
+    void (isOn ? this.device.turnOn() : this.device.turnOff());
+  }
+}

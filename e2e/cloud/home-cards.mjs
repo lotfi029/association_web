@@ -1,8 +1,8 @@
 // The module cards and «آخر النشاط» of «الرئيسية», live (association_docs#79), as Admin and as the storekeeper, through the real
 // /login. Read-only: one failure is answered in the browser, nothing is written.
 //   1. A card for each module the role may open, in the approved order, all of one height.
-//   2. The rows are the bell's: a module's two largest, «الكل (n)» for the kinds not in sight (a small window shows one), and the greeting says the
-//      bell's total. Each row opens its page, «الكل» the module's home.
+//   2. The rows are the work that waits by the API's own lists (waitlib.mjs): a module's two largest, «الكل (n)» for the kinds not in sight (a small
+//      window shows one), and the greeting says the total. Each row opens its page, «الكل» the module's home.
 //   3. The figures are the API's; without the permission «—», and the call is not made.
 //   4. «آخر النشاط» is the API's last three, or the plain line.
 //   5. One card failing: «إعادة المحاولة» in that card only; pressing it brings the card back.
@@ -13,13 +13,13 @@ import { mkdirSync } from 'node:fs';
 import { IA_GROUPS, pageAllowed } from '../../src/app/core/nav/ia.ts';
 import { must } from './api.mjs';
 import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+import { greeting, greets, sumOf, waitingRows } from './waitlib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 const proof = new Proof('home-cards');
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const ORDER = ['kit', 'bensup', 'fin', 'inv', 'hr'];
-const NOTHING = 'لا شيء مطلوب منك الآن';
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/home-cards-${s.role}-${name}.png`, fullPage: true }) : null);
 
@@ -60,26 +60,21 @@ const readCards = (page) =>
       text: c.innerText,
     })),
   );
-const readBell = (page) =>
-  page.$$eval('[data-bell-key]', (els) => els.map((e) => ({ key: e.getAttribute('data-bell-key'), count: Number(e.querySelector('.tb__pop-count').textContent.trim()), href: e.getAttribute('href') })));
-const greeting = async (page) => ((await page.locator('[data-testid="home-waiting"]').count()) ? page.locator('[data-testid="home-waiting"]').innerText() : '');
-
-/** The greeting for a total, by its number (one and two are said in words). */
-const saysTotal = (line, n) => (n === 0 ? line === NOTHING : n === 1 ? line.startsWith('أمر واحد') : n === 2 ? line.startsWith('أمران') : line.startsWith(`${n} `));
 
 async function checkWork(s) {
   const { page, role } = s;
   const cards = await readCards(page);
-  const bell = await readBell(page);
-  const kinds = cards.reduce((n, c) => n + c.rows.length + c.more, 0);
-  proof.check(`${role}: the cards hold every kind of work in the bell`, kinds === bell.length, `${kinds} of ${bell.length}`);
-  const known = new Map(bell.map((b) => [b.key, b]));
-  const strange = cards.flatMap((c) => c.rows).filter((r) => known.get(r.key)?.count !== r.count || known.get(r.key)?.href !== r.href);
-  proof.check(`${role}: each row has the bell's count and link`, strange.length === 0, strange.map((r) => r.key).join(', '));
+  const work = await waitingRows(role, (await tokenClaims(page)).permissions);
+  const wrong = cards.filter((c) => c.rows.length + c.more !== work.filter((w) => w.module === c.id).length).map((c) => `${c.id}: ${c.rows.length} + ${c.more}`);
+  const without = work.filter((w) => !cards.some((c) => c.id === w.module)).map((w) => w.key);
+  proof.check(`${role}: the cards hold every kind of work that waits, each in its module`, wrong.length === 0 && without.length === 0, [...wrong, ...without, `${work.length} kinds`].join(', '));
+  const known = new Map(work.map((w) => [w.key, w]));
+  const strange = cards.flatMap((c) => c.rows.filter((r) => known.get(r.key)?.count !== r.count || known.get(r.key).href !== r.href || known.get(r.key).module !== c.id));
+  proof.check(`${role}: each row has the API's count, and the link to its page`, strange.length === 0, strange.map((r) => `${r.key} ${r.count} ${r.href}`).join(', '));
   proof.check(`${role}: two rows at most, the larger first, «الكل» for the others`, cards.every((c) => c.rows.length <= 2 && (c.more === 0 || c.rows.length > 0) && (c.rows.length < 2 || c.rows[0].count >= c.rows[1].count)));
-  const total = bell.reduce((n, b) => n + b.count, 0);
+  const total = sumOf(work);
   const line = await greeting(page);
-  proof.check(`${role}: the greeting says the bell's total`, saysTotal(line, total), `${total}: ${line}`);
+  proof.check(`${role}: the greeting says the total`, greets(line, total), `${total}: ${line}`);
   return cards;
 }
 

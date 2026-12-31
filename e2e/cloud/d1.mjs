@@ -8,7 +8,7 @@
 //   3. N4 — each D-4 feature is reachable for a role holding it: the meal-cost tab, R1 and R2, the old HR kitchen-staff
 //      URL (redirect), the per-employee overrides, the Inventory kitchen-store view and its POs, the catalogue by product,
 //      /design-system.
-//   4. Chrome: the bell (each item links to its tab), Home's greeting and what it offers to add.
+//   4. Chrome: Home's badge is the work that waits by the API (waitlib.mjs), each kind of it on its tab; Home's greeting and what it offers to add.
 //   5. D-5 responsive: 1440 full sidebar, 1024 icon rail, 390 off-canvas drawer from the menu button; no horizontal
 //      scroll at 390/768/1440 on /home and a hub page; axe 0 serious; screenshots at 1440 for the artboard comparison.
 import { must } from './api.mjs';
@@ -16,6 +16,7 @@ import { sql1 } from './crlib.mjs'; // INV3-W: existing KPROOF kitchen data (the
 import {
   axeCheck, collectNav, expectedCreate, expectedNav, hubTabs, launch, legacyUrl, log, login, openOverrides, Proof, tabSel, ROLES, tokenClaims, visit, WEB_URL,
 } from './login.mjs';
+import { sumOf, waitingRows } from './waitlib.mjs';
 import { IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { legacyTarget } from '../../src/app/core/router/legacy-map.ts';
 import { OLD_ROUTES } from '../../src/app/core/router/legacy-routes.fixture.ts';
@@ -99,17 +100,15 @@ try {
       const landed = await visit(s.page, `${partial.path}?${partial.tabParam}=${denied.id}`);
       proof.check(`${role}: ${partial.path}?${partial.tabParam}=${denied.id} (not its tab) → /not-authorized (N3)`, landed.startsWith('/not-authorized'), landed);
     }
-    // the bell: every item opens its page/tab
+    // the work that waits: Home's badge is its sum, and each kind of it has its page and tab
     await visit(s.page, '/home');
-    await s.page.click('[data-testid="bell"]');
-    const bellItems = await s.page.$$eval('[data-bell-key]', (els) => els.map((e) => ({ key: e.getAttribute('data-bell-key'), href: e.getAttribute('href') })));
+    const work = await waitingRows(role, claims.permissions);
     const homeBadge = await s.page.locator('[data-nav-id="home"] .sb__badge').innerText().catch(() => '');
-    const bellSum = (await s.page.$$eval('.tb__pop-count', (els) => els.map((e) => Number(e.textContent)))).reduce((a, b) => a + b, 0);
-    proof.check(`${role}: the bell's counts add up to Home's badge (D-3)`, String(bellSum || '') === homeBadge.trim(), `bell ${bellSum}, home badge «${homeBadge}»`);
-    for (const item of bellItems) {
-      const landed = await visit(s.page, item.href);
+    proof.check(`${role}: Home's badge is the work that waits (D-3)`, String(sumOf(work) || '') === homeBadge.trim(), `by the API ${sumOf(work)}, home badge «${homeBadge}»`);
+    for (const w of work) {
+      const landed = await visit(s.page, w.href);
       const st = await hubState(s.page);
-      proof.check(`${role}: bell «${item.key}» opens its tab`, !!st.page && landed.startsWith(item.href.split('?')[0]), `${item.href} → ${landed} (${st.page}/${st.tab})`);
+      proof.check(`${role}: «${w.key}» has its tab`, st.page === w.page && st.tab === w.tab, `${w.href} → ${landed} (${st.page}/${st.tab})`);
     }
     // axe on /home and the role's first hub page
     await visit(s.page, '/home');
@@ -118,7 +117,7 @@ try {
       await visit(s.page, nav.hrefs[navPages[0]]);
       await proof.axe(s, nav.hrefs[navPages[0]]);
     }
-    table.push({ role, landing: s.landing, navItems: Object.values(nav.items).flat().length, tabs: tabsOpened, r403: t403, bell: bellItems.length });
+    table.push({ role, landing: s.landing, navItems: Object.values(nav.items).flat().length, tabs: tabsOpened, r403: t403, waiting: work.length });
     await s.context.close();
   }
 

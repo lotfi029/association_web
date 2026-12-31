@@ -115,4 +115,4 @@
 </ams-dialog>
 
 <app-draft-window [(open)]="startOpen" [type]="startType()" (done)="made($event)" (kept)="reload()" />
-<app-document-window [documentId]="openId()" [receive]="receiving() !== null && receiving() === openId()" (closed)="close()" (changed)="reload()" (deleted)="close()" />
+<app-document-window [documentId]="openId()" [receive]="receiving()" (receiveOpened)="receiveOpened()" (closed)="close()" (changed)="reload()" (deleted)="close()" />

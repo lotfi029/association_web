@@ -1,21 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { lateDraftsFirst, orderIsLate, orderStep } from './order-step';
+import { lateDraftsFirst, lateOrdersFirst, orderIsLate, orderStep } from './order-step';
 
 const TODAY = '2026-12-29';
 
-describe('orderIsLate: the date the goods are needed by has passed, and they are still to come', () => {
+describe('orderIsLate: the API says it, by the rule its notifications go by', () => {
+  const order = (over: object = {}) => ({ status: 'InProgress', requestedDeliveryDate: '2026-12-28', ...over }) as Parameters<typeof orderIsLate>[0];
+
+  it.each([true, false])('isLate %s: what it says stands, whatever the date', (isLate) => {
+    expect(orderIsLate(order({ isLate, requestedDeliveryDate: null }), TODAY)).toBe(isLate);
+    expect(orderIsLate(order({ isLate }), TODAY)).toBe(isLate);
+  });
+
   it.each([
-    ['InProgress', '2026-12-28', true],
-    ['PartiallyReceived', '2026-12-28', true],
-    ['InProgress', '2026-12-29', false], // its last day is not late
-    ['InProgress', '2026-12-30', false],
-    ['InProgress', null, false],
-    ['Draft', '2026-12-28', false], // the supplier has not been asked yet
-    ['Received', '2026-12-28', false],
-    ['ClosedShort', '2026-12-28', false],
-    ['Cancelled', '2026-12-28', false],
-  ] as const)('%s, needed by %s: %s', (status, requestedDeliveryDate, late) => {
-    expect(orderIsLate({ status, requestedDeliveryDate }, TODAY)).toBe(late);
+    ['its day has passed', order(), true],
+    ['its day has passed and a part of it came', order({ status: 'PartiallyReceived' }), true],
+    ['this is its last day', order({ requestedDeliveryDate: TODAY }), false],
+    ['it has no day', order({ requestedDeliveryDate: null }), false],
+    ['it is still a draft', order({ status: 'Draft' }), false],
+    ['all of it came', order({ status: 'Received' }), false],
+  ])('an API from before it says nothing, and the day decides: %s', (_, o, late) => {
+    expect(orderIsLate(o, TODAY)).toBe(late);
+    expect(lateOrdersFirst([order({ requestedDeliveryDate: null }), o], TODAY)[0]).toEqual(late ? o : order({ requestedDeliveryDate: null }));
   });
 });
 

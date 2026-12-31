@@ -34,6 +34,7 @@ export const ROLES = {
   Accountant: 'kproof.accountant@local',
   KitchenAccountant: 'kproof.kitchenaccountant@local',
   FinanceManager: 'kproof.financemanager@local',
+  BeneficiaryOfficer: 'kproof.beneficiaryofficer@local',
   // R2W0 (Finance rev. 2): the API's `scripts/kproof/users.json` LoansOfficer (Loans.View/Manage/Collect).
   LoansOfficer: 'kproof.loansofficer@local',
   // PTY P6: the dedicated sponsorship-only reader (no role, one grant Beneficiaries.Sponsorships.View) - created by
@@ -73,6 +74,8 @@ export const ROLES = {
   // of them, and who may open none.
   FinsetCategories: 'kproof.finsetcategories@local',
   FinsetNone: 'kproof.finsetnone@local',
+  // Nobody the notification center has anything for (no role, one grant HR.Departments.View) - created by e2e/cloud/ntf.mjs.
+  NtfNone: 'kproof.ntfnone@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -479,25 +482,6 @@ export function atLegacy(oldPath, { requireParams = [] } = {}) {
 }
 
 export { legacyUrl };
-
-/** D1: the badge key each pre-v2 nav item carried (nav.config.ts `badgeKey`). */
-const OLD_NAV_BADGE = {
-  rcv: 'dRcv', dsts: 'dDst', trfs: 'dTrf', adjs: 'dAdj', kreqs: 'openReq', krr: 'pendKrr', ipos: 'openPo',
-  kpos: 'openPo', kdl: 'pendDel', kpo: 'readyPo', kmb: 'expMeals', kmd: 'draftKmd', ftx: 'fRev', fappr: 'fAppr', fspn: 'fOver',
-};
-
-/**
- * D1 (design v2): the count a pre-v2 nav item's badge showed — the per-item sidebar badges became tab chips and the
- * topbar bell (D-3), which lists every non-zero badge the user can see; read from the bell by the old item's key.
- * `null` = no badge (zero, or not the user's to see), as before.
- */
-export async function navBadge(page, oldNavId) {
-  const key = OLD_NAV_BADGE[oldNavId];
-  if (!key) throw new Error(`no badge for nav item ${oldNavId}`);
-  // The bell's list stays in the DOM while closed (hidden) — read it without a click (a drawer's scrim may be up).
-  const el = page.locator(`[data-bell-key="${key}"] .tb__pop-count`);
-  return (await el.count()) ? Number(((await el.textContent()) ?? '').trim()) : null;
-}
 
 /**
  * N5 responsive sweep of the current page at 390 / 768 / 1440: no horizontal page scroll (`scrollWidth <= innerWidth`),

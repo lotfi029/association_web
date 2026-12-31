@@ -423,6 +423,8 @@ export interface MealBatchSummary {
   readonly otherUnitCost: number | null;
   readonly lineNameAr: string | null;
   readonly inWarehouse: number;
+  /** It has servings left and ends within the hours of the kitchen's setting; an older API does not say. */
+  readonly isNearExpiry?: boolean;
 }
 
 /** MealsOut/MealOutContracts.cs */
@@ -1056,7 +1058,23 @@ export interface ProductionExtraSummary {
 export interface ProductionSettings {
   readonly defaultWarehouseId: string | null;
   readonly defaultWarehouseNameAr: string | null;
+  /** A batch is near its end from this many hours before (association_docs#301). An older API sends none of these numbers. */
+  readonly mealsExpiringHours?: number;
+  /** A draft order waits too long after this many days. */
+  readonly draftOrderDays?: number;
+  /** A line short of materials waits for someone from this many days before its planned day (association_docs#300). */
+  readonly lineShortDays?: number;
+  /** A line in production waits to be finished after this many days. */
+  readonly lineFinishDays?: number;
 }
+
+/** The least and the most of each number, as the API checks them (`UpdateProductionSettingsValidator`). */
+export const KITCHEN_NUMBER_BOUNDS = {
+  mealsExpiringHours: { min: 1, max: 168 },
+  draftOrderDays: { min: 1, max: 365 },
+  lineShortDays: { min: 1, max: 365 },
+  lineFinishDays: { min: 1, max: 365 },
+} as const;
 
 /** Production/ProductionContracts.cs */
 export interface UpdateProductionSettingsCommand {
@@ -1066,6 +1084,11 @@ export interface UpdateProductionSettingsCommand {
 /** Production/ProductionContracts.cs */
 export interface UpdateProductionSettingsRequest {
   readonly defaultWarehouseId: string | null;
+  /** What is left out, or null, stays as it is. */
+  readonly mealsExpiringHours?: number | null;
+  readonly draftOrderDays?: number | null;
+  readonly lineShortDays?: number | null;
+  readonly lineFinishDays?: number | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1595,6 +1618,8 @@ export interface KitchenHomeReadyMeals {
   readonly expiredServings: number;
   readonly openDistributions: number;
   readonly warnings: readonly KitchenHomeExpiryWarning[];
+  /** The hours «expiring» counts within; an older API means 24. */
+  readonly expiringHours?: number;
 }
 
 /** Reports/HomeContracts.cs */
@@ -1806,6 +1831,8 @@ export interface KitchenReportMeals {
   readonly movedToWarehouse: number;
   readonly onHand: number;
   readonly expiring: number;
+  /** The hours «expiring» counts within; an older API means 24. */
+  readonly expiringHours?: number;
   readonly expiredNotWrittenOff: number;
   readonly batches: readonly KitchenReportBatch[];
   /** The value of the meals wasted in the period; the wasted materials are `KitchenReportMaterials.wastedValue` (#102). */

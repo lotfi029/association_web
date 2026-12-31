@@ -106,6 +106,14 @@ export const OTHER_PAGES = [
   { id: 'sponsor-new', path: '/sponsors?tab=list', states: ['normal'], press: ['[data-testid="sponsor-create-open"] button', '[data-testid="quick-more"] button', '[data-testid="dialog-save"] button'] },
   // «شراء» of an item under «حد الطلب» (association_docs#242): the order it opens, already filled.
   { id: 'item-buy', path: `/inventory/items/${guid('item', 0)}`, record: true, states: ['normal', 'much'], press: '[data-testid="item-buy"] button' },
+  // «الإشعارات» (association_docs#293): its list, filtered, and what one of them opens.
+  { id: 'notifications', path: '/home', press: '[data-testid="bell"] button' },
+  { id: 'notifications-filtered', path: '/home', states: ['normal'], press: ['[data-testid="bell"] button', '[data-chip="waiting"]', '[data-chip="kitchen"]'] },
+  { id: 'notification', path: '/home', states: ['normal', 'much'], press: ['[data-testid="bell"] button', '[data-testid="notification-open"]'] },
+  // «إعدادات الإشعارات» over the list (association_docs#296): what reaches the person, and the days for everyone.
+  // The bell opens this list only where the made-up session says so, and a reader has no days.
+  { id: 'notification-settings', path: '/home', states: ['normal', 'much', 'reader'], press: ['[data-testid="bell"] button', '[data-testid="notifications-settings"] button'] },
+  { id: 'notification-days', path: '/home', states: ['normal', 'much'], press: ['[data-testid="bell"] button', '[data-testid="notifications-settings"] button', '[data-testid="notification-settings-window"] [data-inner-tab-id="days"]'] },
   // One report of each module: each has a page of its own.
   { id: 'report', path: '/reports?m=inventory&r=stock-balance' },
   { id: 'report-movements', path: '/reports?m=inventory&r=stock-ledger' },

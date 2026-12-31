@@ -1,31 +1,31 @@
-// The waiting work's live proof (association_docs#72, #82): the menu, the bell and the cards of «الرئيسية» count the same
-// work, as Admin and as the storekeeper, through the real /login.
-//   1. The bell's total = the sum of the menu's pages = the sum of its modules = the count on «الرئيسية» = the sum on its
-//      cards. A card shows two kinds of work at most, one where the window has no room for two: the kinds behind «الكل (n)»
-//      are the bell's lines no card has in sight, and there must be exactly n of them.
+// The waiting work's live proof (association_docs#72, #82, #304): the menu and the cards of «الرئيسية» count the work that waits by the API's own
+// lists (waitlib.mjs), as Admin and as the storekeeper, through the real /login. The bell counts notifications: ntf.mjs, ntf-walk.mjs.
+//   1. The API's total = the sum of the menu's pages = the sum of its modules = the count on «الرئيسية» = the number in its greeting = the sum
+//      on its cards. A card shows two kinds of work at most, one where the window has no room for two: there must be exactly as many kinds
+//      behind «الكل (n)» as no card has in sight. Each page of the menu has the count of its own work.
 //   2. A count the role may not read is never requested (and nothing answers 403).
-//   3. Each line of the bell opens the page and tab it names.
-//   4. The bell's list and the collapsed menu's list close on Escape and on a click outside; focus goes back to the button.
+//   3. Each kind of work has its page and tab, and the tab says how much.
+//   4. The collapsed menu's list closes on Escape and on a click outside; focus goes back to its module.
 //   5. Collapsed, a module with waiting work says how much in its name.
-//   6. With nothing waiting (the counts answered as zero in the browser) the bell says so and no count or mark is left;
-//      «الرئيسية» says so too, and so does every card. The cards themselves: home-cards.mjs.
-//   7. HR, who may read none of the counts: the three are empty together, with nothing answered in the browser's place.
+//   6. With nothing waiting (the counts answered as zero in the browser) no count or mark is left in the menu, and «الرئيسية» and every
+//      card say that nothing waits. The cards themselves: home-cards.mjs.
+//   7. HR, who may read none of the counts: the two are empty together, with nothing answered in the browser's place.
 //   8. A phone at 360px: the bottom bar says the menu's module names, whole, at 12px or more, with no sideways scroll; the
-//      bell's lines and the scope's «إعادة المحاولة» are at least 44px.
-//   9. A count that fails (answered 500 in the browser): neither the bell nor «الرئيسية» says that nothing waits, and the bell's
-//      «إعادة المحاولة» brings the count back.
+//      scope's «إعادة المحاولة» is at least 44px.
+//   9. A count that fails (answered 500 in the browser): «الرئيسية» does not say that nothing waits, the module's card says that it failed, and
+//      its «إعادة المحاولة» (at least 44px on a phone) brings the count back.
 // Data: something must wait for the two roles. A role with no draft document gets one KPROOF- internal stock issue, left as a
 // draft (BR-007); otherwise nothing is written.
 //   node e2e/cloud/waiting.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_GROUPS, IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { draftIssue, must } from './api.mjs';
-import { latinWords, launch, log, login, Proof, readUntil, settled, tokenClaims, visit } from './login.mjs';
+import { launch, log, login, Proof, settled, tokenClaims, visit } from './login.mjs';
+import { greeting, greets, menuTotals, sumOf, waitingRows } from './waitlib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 const proof = new Proof('waiting');
-const EMPTY = 'لا شيء مطلوب منك الآن.';
 
 /** Counts read from an address nothing else on «الرئيسية» reads, with the permission each needs. */
 const GUARDED = [
@@ -36,30 +36,12 @@ const GUARDED = [
   ['/api/kitchen/production-lines', 'Kitchen.Production.View'],
 ];
 
-const totals = (page) =>
-  page.evaluate(() => {
-    const sum = (selector) => [...document.querySelectorAll(selector)].reduce((n, e) => n + Number(e.textContent.trim()), 0);
-    return { bell: sum('.tb__pop-count'), pages: sum('.sb__sub .sb__badge'), modules: sum('[data-mod-id] .sb__badge'), home: sum('[data-nav-id="home"] .sb__badge') };
-  });
-/** The sum on the cards: their rows in sight (the frame hides those the window has no room for, `ams-page-frame`), and the kinds
- * of work behind «الكل», which only the bell counts one by one. */
-const cardsTotal = (page) =>
-  page.evaluate(() => {
-    const number = (e) => Number(e.textContent.replace(/,/g, '').trim());
-    const rows = [...document.querySelectorAll('[data-home-card] [data-work]')].filter((a) => a.checkVisibility()).map((a) => [a.getAttribute('data-work'), number(a.querySelector('.num'))]);
-    const bell = [...document.querySelectorAll('[data-bell-key]')].map((a) => [a.getAttribute('data-bell-key'), number(a.querySelector('.tb__pop-count'))]);
-    const behind = bell.filter(([key]) => !rows.some(([shown]) => shown === key));
-    const more = [...document.querySelectorAll('[data-testid="home-card-all"]')].reduce((n, e) => n + Number(e.textContent.match(/\((\d+)\)/)[1]), 0);
-    const sum = (list) => list.reduce((n, [, count]) => n + count, 0);
-    return { cards: sum(rows) + sum(behind), rows: rows.length, behind: behind.length, more };
-  });
-const bellState = (page) =>
-  page.evaluate(() => ({ open: !document.querySelector('.tb__pop').hidden, focused: document.activeElement === document.querySelector('[data-testid="bell"] button') }));
-/** Opens the bell and waits for its list: the list is in the page while it is closed, and reads as empty. */
-const openBell = async (page) => {
-  await page.click('[data-testid="bell"] button');
-  return readUntil(async () => (await bellState(page)).open);
-};
+/** The work on the cards: their rows in sight (the frame hides those the window has no room for, `ams-page-frame`), and how many kinds «الكل» says. */
+const onCards = (page) =>
+  page.evaluate(() => ({
+    rows: [...document.querySelectorAll('[data-home-card] [data-work]')].filter((a) => a.checkVisibility()).map((a) => ({ key: a.getAttribute('data-work'), count: Number(a.querySelector('.num').textContent.replace(/,/g, '').trim()) })),
+    more: [...document.querySelectorAll('[data-testid="home-card-all"]')].reduce((n, e) => n + Number(e.textContent.match(/\((\d+)\)/)[1]), 0),
+  }));
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/waiting-${s.role}-${name}.png` }) : null);
 
 /** Something waits for the role: a draft document of its own when there is none it can see. */
@@ -73,52 +55,41 @@ async function seed(role) {
 async function checkCounts(s) {
   const { page, role, net } = s;
   await visit(page, '/home');
-  const { cards, rows, behind, more } = await cardsTotal(page);
-  const t = { ...(await totals(page)), cards };
-  proof.check(`${role}: the bell, the pages, the modules, «الرئيسية» and its cards add up to the same number`, t.bell > 0 && new Set(Object.values(t)).size === 1, JSON.stringify(t));
-  proof.check(`${role}: «الكل» counts exactly the kinds of work no card shows`, rows > 0 && behind === more, `${rows} rows in sight, ${behind} not shown, «الكل» says ${more}`);
-  const name = await page.locator('[data-testid="bell"] button').getAttribute('aria-label');
-  proof.check(`${role}: the bell says its total`, t.bell ? name.includes(String(t.bell)) : name === 'التنبيهات', name);
-  const held = new Set((await tokenClaims(page)).permissions);
+  const { permissions } = await tokenClaims(page);
+  const work = await waitingRows(role, permissions);
+  const { rows, more } = await onCards(page);
+  const behind = work.filter((w) => !rows.some((r) => r.key === w.key));
+  const total = sumOf(work);
+  const t = { ...(await menuTotals(page)), cards: sumOf(rows) + sumOf(behind) };
+  proof.check(`${role}: the pages, the modules, «الرئيسية» and its cards add up to the work that waits`, total > 0 && Object.values(t).every((n) => n === total), `${JSON.stringify(t)}, by the API ${total}`);
+  proof.check(`${role}: and the greeting says it`, greets(await greeting(page), total), await greeting(page));
+  proof.check(`${role}: «الكل» counts exactly the kinds of work no card shows`, rows.length > 0 && behind.length === more, `${rows.length} rows in sight, ${behind.length} not shown, «الكل» says ${more}`);
+  const shown = await page.$$eval('.sb__sub [data-nav-id]', (els) => els.map((e) => [e.getAttribute('data-nav-id'), Number(e.querySelector('.sb__badge')?.textContent ?? 0)]));
+  const wrong = shown.filter(([id, n]) => n !== sumOf(work.filter((w) => w.page === id)));
+  proof.check(`${role}: each page of the menu has the count of its own work`, shown.length > 0 && wrong.length === 0, wrong.map(([id, n]) => `${id} ${n}`).join(', '));
+  await shot(s, 'home');
+  const held = new Set(permissions);
   const asked = GUARDED.filter(([path, permission]) => !held.has(permission) && net.some((c) => c.path.split('?')[0] === path)).map(([path]) => path);
   proof.check(`${role}: no count is asked for without its permission`, asked.length === 0, asked.join(', ') || 'none');
+  return work;
 }
 
-async function checkBell(s) {
+/** Each kind of work on its page and tab. A page with no tabs has the count in the menu alone. */
+async function checkPlaces(s, work) {
   const { page, role } = s;
-  const button = page.locator('[data-testid="bell"] button');
-  const ways = [
-    ['Escape', () => page.keyboard.press('Escape')],
-    ['a click outside', () => page.locator('#home-greeting').click()],
-  ];
-  for (const [way, close] of ways) {
-    proof.check(`${role}: the bell opens its list`, await openBell(page));
-    if (way === 'Escape') {
-      await shot(s, 'bell');
-      await proof.axe(s, 'the bell open');
-      const latin = await latinWords(page, '.tb__pop');
-      proof.check(`${role}: the bell is Arabic only`, latin.length === 0, latin.join(', '));
-    }
-    const first = page.locator('[data-bell-key]').first();
-    if (await first.count()) await first.focus();
-    await close();
-    const after = await readUntil(() => bellState(page), (b) => !b.open && b.focused);
-    proof.check(`${role}: ${way} closes the bell's list, focus back on the bell`, !after.open && after.focused, JSON.stringify(after));
-  }
-  const hrefs = await page.$$eval('[data-bell-key]', (els) => els.map((e) => e.getAttribute('href')));
-  for (const href of hrefs) {
-    await visit(page, '/home');
-    await button.click();
-    await page.locator(`[data-bell-key][href="${href}"]`).click();
-    await page.waitForURL((u) => u.pathname !== '/home', { timeout: 15000 }).catch(() => undefined);
+  for (const w of work) {
+    await visit(page, w.href);
     await page.locator('[data-page-id]').first().waitFor({ timeout: 15000 }).catch(() => undefined);
     await settled(page);
     const url = new URL(page.url());
-    const want = new URL(href, url);
-    const tab = want.searchParams.get('tab');
-    const opened = url.pathname === want.pathname && (!tab || url.searchParams.get('tab') === tab) && (await page.locator('[data-page-id]').count()) > 0;
-    proof.check(`${role}: the bell's line opens ${href}`, opened, url.pathname + url.search);
-    await proof.step(s, `bell → ${href}`);
+    const hub = page.locator(`.hub[data-page-id="${w.page}"][data-tab-id="${w.tab}"]`);
+    proof.check(`${role}: «${w.key}» has its page and tab`, url.pathname === w.href.split('?')[0] && (await hub.count()) === 1, url.pathname + url.search);
+    if (w.strip) {
+      const says = Number((await page.locator(`.hub [role="tab"][data-tab-id="${w.tab}"] .ams-tabs__count`).allInnerTexts())[0] ?? 0);
+      const right = sumOf(work.filter((x) => x.page === w.page && x.tab === w.tab));
+      proof.check(`${role}: and the tab says how much`, says === right, `${says} of ${right}`);
+    }
+    await proof.step(s, `the work «${w.key}»`);
   }
 }
 
@@ -146,7 +117,7 @@ async function checkCollapsed(s) {
     await close();
     const focused = () => mod.evaluate((e) => e === document.activeElement);
     await proof.until(`${role}: collapsed: ${way} closes the list, focus back on its module`, async () => (await focused()) && (await page.getByTestId('sb-flyout').count()) === 0, async () => `focused ${await focused()}`);
-    await page.locator('[data-testid="bell"] button').focus(); // away from the menu before the next round
+    await page.getByTestId('search-open').focus(); // away from the menu before the next round
   }
   await proof.step(s, 'the collapsed menu', { expectUrl: '/home' });
 }
@@ -178,11 +149,8 @@ async function checkNothing(s) {
   const { page, role } = s;
   await nothingWaits(page);
   await visit(page, '/home');
-  const marks = await page.locator('.tb__dot, .sb__badge, .sb__dot, [data-work]').count();
-  await openBell(page);
-  const text = await page.locator('.tb__pop').innerText();
-  const name = await page.locator('[data-testid="bell"] button').getAttribute('aria-label');
-  proof.check(`${role}: nothing waits: the bell says so, with no number or mark anywhere`, text.includes(EMPTY) && name === 'التنبيهات' && marks === 0, `${name}: ${text.replace(/\s+/g, ' ')}; ${marks} marks`);
+  const marks = await page.locator('.sb__badge, .sb__dot, [data-work]').count();
+  proof.check(`${role}: nothing waits: no number or mark anywhere`, marks === 0, `${marks} marks`);
   const home = await page.locator('[data-testid="home-waiting"]').innerText();
   const busy = await page.$$eval('[data-home-card]', (els) => els.filter((e) => !e.innerText.includes('لا شيء مطلوب الآن')).map((e) => e.getAttribute('data-home-card')));
   proof.check(`${role}: nothing waits: «الرئيسية» and every card say so`, home === 'لا شيء مطلوب منك الآن' && busy.length === 0, `${home}; ${busy.join(' ')}`);
@@ -190,26 +158,25 @@ async function checkNothing(s) {
   await proof.step(s, 'nothing waits', { expectUrl: '/home' });
 }
 
-/** One count that cannot be read, in this browser only: the bell and «الرئيسية» say so, and the retry brings it back. */
+/** One count that cannot be read, in this browser only: «الرئيسية» and the module's card say so, and the card's retry brings it back. */
 async function checkFailed(browser, role) {
   const s = await login(browser, role, { viewport: { width: 390, height: 844 }, touch: true });
   const { page } = s;
   const drafts = (url) => url.pathname === '/api/inventory/documents' && url.searchParams.get('status') === 'Draft';
   await page.route(drafts, (route) => route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' }));
   await visit(page, '/home');
-  await openBell(page);
-  const bell = page.locator('.tb__pop');
-  const said = await bell.innerText();
-  const home = await page.locator('[data-testid="home-waiting"]').count();
-  proof.check(`${role}: a count that failed: the bell says so, and nobody says that nothing waits`, said.includes('تعذّر تحميل بعض الأرقام.') && !said.includes(EMPTY) && home === 0, said.replace(/\s+/g, ' '));
-  const small = await page.$$eval('.tb__pop a, .tb__pop button', (els) => els.filter((e) => e.getBoundingClientRect().height < 44).length);
-  proof.check(`${role}: phone: every target of the bell is at least 44px`, small === 0, `${small} lower`);
-  await shot(s, 'bell-failed');
-  await proof.axe(s, 'the bell, a count failed');
+  const card = page.locator('[data-home-card="inv"]');
+  const said = await card.innerText();
+  proof.check(`${role}: a count that failed: its card says so, and nobody says that nothing waits`, said.includes('تعذّر تحميل بعض أرقام هذه الوحدة.') && !said.includes('لا شيء مطلوب') && (await greeting(page)) === '', said.replace(/\s+/g, ' '));
+  const retry = card.locator('[data-testid="load-retry"] button');
+  const { height } = await retry.boundingBox();
+  proof.check(`${role}: phone: «إعادة المحاولة» is at least 44px`, height >= 44, `${height}px`);
+  await shot(s, 'failed');
+  await proof.axe(s, '«الرئيسية», a count failed');
   await page.unroute(drafts);
-  await bell.locator('[data-testid="load-retry"] button').click();
-  await page.locator('[data-bell-key="dDoc"]').waitFor({ timeout: 15000 });
-  await proof.until(`${role}: «إعادة المحاولة» brings the count back, the list still open`, async () => (await bellState(page)).open && !(await bell.innerText()).includes('تعذّر'));
+  await retry.click();
+  const total = sumOf(await waitingRows(role, (await tokenClaims(page)).permissions));
+  await proof.until(`${role}: «إعادة المحاولة» brings the count back`, async () => greets(await greeting(page), total) && !(await card.innerText()).includes('تعذّر'), async () => `${total}: ${await greeting(page)}`);
   await s.context.close();
 }
 
@@ -234,11 +201,9 @@ async function checkNobodyWaits(browser, role) {
   const counted = IA_PAGES.flatMap((p) => p.tabs).filter((t) => t.badgeKeys?.length && tabAllowed(t, (p) => held.has(p)));
   proof.check(`${role}: may read none of the counts`, counted.length === 0, counted.map((t) => t.id).join(' '));
   await visit(page, '/home');
-  const marks = await page.locator('.tb__dot, .sb__badge, .sb__dot, [data-bell-key], [data-work]').count();
-  await openBell(page);
-  const bell = await page.locator('.tb__pop').innerText();
-  const home = await page.locator('[data-testid="home-waiting"]').innerText();
-  proof.check(`${role}: nothing waits: the bell, the menu and «الرئيسية» are empty together`, bell.includes(EMPTY) && marks === 0 && home === 'لا شيء مطلوب منك الآن', `${marks} marks; ${home}`);
+  const marks = await page.locator('.sb__badge, .sb__dot, [data-work]').count();
+  const home = await greeting(page);
+  proof.check(`${role}: nothing waits: the menu and «الرئيسية» are empty together`, marks === 0 && greets(home, 0), `${marks} marks; ${home}`);
   await proof.step(s, 'nothing waits', { expectUrl: '/home' });
   await s.context.close();
 }
@@ -272,8 +237,7 @@ try {
   for (const role of ['Admin', 'Storekeeper']) {
     await seed(role);
     const s = await login(browser, role);
-    await checkCounts(s);
-    await checkBell(s);
+    await checkPlaces(s, await checkCounts(s));
     await checkCollapsed(s);
     await checkNothing(s);
     await s.context.close();

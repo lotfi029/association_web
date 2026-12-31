@@ -110,7 +110,7 @@ async function records() {
 }
 
 // ─── the page ─────────────────────────────────────────────────────────────────────────────────────────────────────
-/** Those on screen: the bell's list is a hidden dialog of every page, and a date field's calendar is its popup, not a window. */
+/** Those on screen; a date field's calendar is its popup, not a window. */
 const CALENDAR = '.ams-date__pop, .ams-range__pop';
 const windows = (page) => page.locator(`[role="dialog"]:not(${CALENDAR})`).filter({ visible: true });
 /** The commands of an open «المزيد». */

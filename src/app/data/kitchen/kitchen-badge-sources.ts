@@ -5,7 +5,7 @@ import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 import { KitchenMealsOutApiService } from './kitchen-meals-out-api.service';
 import { KitchenProductionApiService } from './kitchen-production-api.service';
 
-/** KW0 (KITCHEN-V2-WEB-PLAN §2): the kitchen bell badges, each the same read and permission as its tab. Unscoped (every
+/** KW0 (KITCHEN-V2-WEB-PLAN §2): the kitchen's counts, each the same read and permission as its tab. Unscoped (every
  * kitchen the caller can see). Invalidated by URL in `core/nav/badge-invalidation.interceptor.ts`. */
 export function kitchenBadgeSources(): readonly NavBadgeSource[] {
   const production = inject(KitchenProductionApiService);

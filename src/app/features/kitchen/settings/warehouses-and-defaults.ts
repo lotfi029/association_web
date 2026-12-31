@@ -21,6 +21,7 @@ import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 import { draftOver } from '@util/draft-over';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
+import { FollowUpTimes } from './follow-up-times';
 
 interface Defaults {
   readonly warehouseId: string | null;
@@ -28,12 +29,12 @@ interface Defaults {
 
 /**
  * «المخازن والقيم الافتراضية» (association_docs#101): the warehouses a production line may use, which of them a new line starts
- * with. The default is chosen here only (`PUT /api/kitchen/settings`). Adding a warehouse is a card of its own; each card keeps what was chosen in it, and leaving asks
- * about both. Read with `Kitchen.Settings.View`, changed with `Kitchen.Settings.Update`.
+ * with. The default is chosen here only (`PUT /api/kitchen/settings`). Adding a warehouse and the times (`follow-up-times.ts`) are cards of their own; each card keeps what was
+ * chosen in it, and leaving asks about all. Read with `Kitchen.Settings.View`, changed with `Kitchen.Settings.Update`.
  */
 @Component({
   selector: 'app-kitchen-warehouses-and-defaults',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPageFrame, AmsPill, AmsSettingsCard],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPageFrame, AmsPill, AmsSettingsCard, FollowUpTimes],
   templateUrl: './warehouses-and-defaults.html',
   styleUrl: './warehouses-and-defaults.scss',
 })
@@ -172,10 +173,11 @@ export class WarehousesAndDefaults implements AsksBeforeLeaving {
 
   // ─── leaving ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   private readonly leave = viewChild.required(AmsLeaveConfirm);
+  private readonly times = viewChild(FollowUpTimes);
 
-  /** The route's `leaveGuard` asks here, about both cards. */
+  /** The route's `leaveGuard` asks here, about every card. */
   mayLeave(): boolean | Promise<boolean> {
-    return this.leave().mayLeave({ saving: this.saving() || this.addBusy(), changed: this.edit.changed() || !!this.adding() });
+    return this.leave().mayLeave({ saving: this.saving() || this.addBusy() || !!this.times()?.saving(), changed: this.edit.changed() || !!this.adding() || !!this.times()?.changed() });
   }
 
   private text(e: unknown): string {

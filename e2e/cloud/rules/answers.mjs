@@ -27,6 +27,10 @@ const STATES = ['Draft', 'Submitted', 'Active', 'Approved', 'Completed', 'Cancel
 /** What a line of the stock's movements comes from: a receipt and an issue open their document, a count has none. */
 const VOUCHERS = ['PurchaseReceipt', 'StockIssue', 'StockCount'];
 
+/** The modules of the notifications, and the one kind whose button every reader of the made-up answers may press. */
+const NOTIFICATION_MODULES = ['inventory', 'kitchen', 'finance', 'families', 'sponsorships', 'employees', 'me'];
+const LOW_STOCK = 11;
+
 /** Two names of one kind of record, so that a row's `familyId` is found in the families' list. */
 const SAME = { beneficiary: 'family', product: 'item', uom: 'unit', donor: 'supplier', sponsor: 'supplier', vendor: 'supplier', manager: 'employee' };
 const NOT_A_RECORD = new Set(['api', 'lookup', 'lookups', 'mine', 'inventory', 'finance', 'kitchen', 'spn', 'reports']);
@@ -81,6 +85,7 @@ export function answerer({ reads, defs, dates }, amount) {
     if (/(url|href|path)$/i.test(name)) return '';
     if (/(code|numbers?|no|sku|reference|serial|barcode)$/i.test(name)) return `REC-${String(i + 1).padStart(amount === 'much' ? 9 : 4, '0')}`;
     if (name === 'voucherType') return at(VOUCHERS);
+    if (/^modules?$/.test(name) && owner.startsWith('Notification')) return at(NOTIFICATION_MODULES);
     if (/(status|state|kind|type|mode|source|direction|method|role|module|entity|category)$/i.test(name)) return at(STATES);
     if (/key$/i.test(name)) return `key-${i + 1}`;
     if (isDate.has(name)) return day(i).slice(0, 10);
@@ -90,7 +95,10 @@ export function answerer({ reads, defs, dates }, amount) {
     return at(person ? PEOPLE : THINGS);
   };
 
-  const number = (name, i) => {
+  const number = (name, i, owner) => {
+    // A person's own kinds, and the days for everyone: each row is a kind of its own.
+    if (name === 'kind' && (owner === 'MyNotificationKind' || owner === 'NotificationKindDays')) return i + 1;
+    if (name === 'kind' && owner.startsWith('Notification')) return LOW_STOCK;
     if (/year/i.test(name)) return 2026;
     if (/^month$|MonthNumber$/i.test(name)) return 6;
     if (/percent|rate|ratio|share|pct/i.test(name)) return amount === 'nothing' ? 0 : 60;
@@ -103,12 +111,14 @@ export function answerer({ reads, defs, dates }, amount) {
 
   /** `kind`: the record an `id` belongs to; `main`: the answer's own rows; `within`: the types already open, so that nesting ends. */
   const make = (s, name, i, { owner = '', kind, main = false, within = [], rows }) => {
+    // The bell is there whatever the person has: with nothing at all its list is seen empty.
+    if (name === 'notificationsBell') return true;
     if (s.empty && (amount === 'nothing' || within.length >= DEEPEST)) return null;
     const next = { owner, kind, within, rows };
     switch (s.k) {
       case 'one': return s.of[i % s.of.length];
       case 'boolean': return /active|enabled|allow|can|inScope|valid/i.test(name) ? true : i % 3 === 1;
-      case 'number': return number(name, i);
+      case 'number': return number(name, i, owner);
       case 'string': {
         if (/nationalId$/i.test(name)) return text(name, i, owner);
         if (/^parent.*Id$/.test(name)) return i % 3 === 0 && s.empty ? null : guid(kind, i - (i % 3));

@@ -136,7 +136,7 @@ export class EmployeeRecord {
   /** The tab to open first; an unknown one, or one the reader may not see, is «الملف». */
   readonly startTab = input<string | null>(null);
   /** The step to open as soon as the reader may take it. */
-  readonly startStep = input<'role' | null>(null);
+  readonly startStep = input<'role' | 'reset' | null>(null);
   readonly closed = output<void>();
   /** The person changed, so the list under the window is read again. */
   readonly changed = output<void>();
@@ -239,6 +239,8 @@ export class EmployeeRecord {
     return this.permissions.has(permission) && !this.above();
   }
 
+  protected readonly canReset = computed(() => !!this.person()?.hasSystemAccess && this.mayAccount(HrPermissions.Employees.ResetPassword));
+
   constructor() {
     // Another person: no step, question or refusal of the last one stays.
     effect(() => {
@@ -253,7 +255,8 @@ export class EmployeeRecord {
     });
     // After the one above, which leaves the step of the last person.
     effect(() => {
-      if (this.wantedStep() === 'role' && this.canPickRoles()) untracked(() => this.openStep('role'));
+      const wanted = this.wantedStep();
+      if (wanted && (wanted === 'role' ? this.canPickRoles() : this.canReset())) untracked(() => this.openStep(wanted));
     });
     inject(ExceptionWrites).onEach(() => this.ending.reload());
     effect(() => {
@@ -275,7 +278,7 @@ export class EmployeeRecord {
   private readonly injector = inject(Injector);
   protected readonly step = signal<Step | null>(null);
   /** The step this person was opened for, until it opens or the reader goes elsewhere. */
-  private readonly wantedStep = linkedSignal<string | null, 'role' | null>({
+  private readonly wantedStep = linkedSignal<string | null, 'role' | 'reset' | null>({
     source: () => this.employeeId(),
     computation: () => untracked(() => this.startStep()),
   });

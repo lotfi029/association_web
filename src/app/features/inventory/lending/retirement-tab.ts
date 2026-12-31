@@ -106,7 +106,7 @@ const COLUMNS: readonly TableColumn[] = [
         }
       </div>
     </ams-dialog>
-    <app-retirement-window [requestId]="open.id()" (closed)="open.close()" (changed)="reload()" />
+    <app-retirement-window [requestId]="open.id()" [retire]="open.retires()" (retireOpened)="open.stepOpened()" (closed)="open.close()" (changed)="reload()" />
     <app-retirement-forms #forms (done)="reload()" />
     <app-retirement-create #create (created)="onCreated($event)" />
   `,

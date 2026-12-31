@@ -1,5 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { type ComponentRef, EnvironmentInjector, Injector, type OutputRef, type Type, inject } from '@angular/core';
+import { type ComponentRef, EnvironmentInjector, type OutputRef, type Type, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { Router } from '@angular/router';
@@ -7,9 +6,7 @@ import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import type { RecordRef, RecordWindow } from '@core/nav/record-window';
 import { DocumentsApiService } from '@data/inventory/documents-api.service';
 import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
-import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
-import { ToastBus } from '@util/toast-bus';
-import { windowHost } from './window-host';
+import { sideWindowHost } from './window-host';
 
 /** A record's window that needs its id and nothing else. */
 interface PlainWindow {
@@ -33,15 +30,12 @@ const PLAIN: Readonly<Record<'transaction' | 'account' | 'fund' | 'supplier', { 
 export function recordWindow(): RecordWindow {
   const environmentInjector = inject(EnvironmentInjector);
   const errors = inject(ErrorDisplayService);
-  const toast = inject(ToastBus);
   const router = inject(Router);
   const purchaseOrders = inject(PURCHASE_ORDER_WINDOW);
-  // The windows built on `ams-dialog` open at the side here too.
-  const host = windowHost(Injector.create({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }], parent: environmentInjector }));
+  const host = sideWindowHost();
   const { show, close } = host;
 
-  const fail = (error: unknown) =>
-    toast.show(error instanceof HttpErrorResponse ? errors.messageFor(error) : 'تعذّر فتح السجل.', 'danger');
+  const fail = (error: unknown) => errors.toastFailure(error, 'تعذّر فتح السجل.');
 
   const open = async (ref: RecordRef, changed: () => void): Promise<void> => {
     const left = host.ask();

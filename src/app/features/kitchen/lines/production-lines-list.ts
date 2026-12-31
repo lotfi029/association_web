@@ -169,15 +169,19 @@ const COLUMNS: readonly TableColumn[] = [
 export class ProductionLinesList {
   /** The line open in its window, kept in the address with its tab. */
   protected readonly line = lineAddress();
-  /** The step the row's button asked for; none when only the row was pressed. */
-  protected readonly startWith = signal<LineActionId | null>(null);
+  /** The step a row's button asked for, and its line. An address can open another line over it, which must not run that step. */
+  private readonly asked = signal<{ readonly id: string; readonly action: LineActionId | null } | null>(null);
+  protected readonly startWith = computed(() => {
+    const asked = this.asked();
+    return asked?.id === this.line.id() ? (asked?.action ?? null) : null;
+  });
   protected openRecord(id: string, action: LineActionId | null = null): void {
-    this.startWith.set(action);
+    this.asked.set({ id, action });
     this.line.show(id);
   }
   protected closeRecord(): void {
     this.line.close();
-    this.startWith.set(null);
+    this.asked.set(null);
     this.arrival.set(null);
     this.reread();
   }

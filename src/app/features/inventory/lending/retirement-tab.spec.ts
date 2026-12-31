@@ -1,4 +1,6 @@
 import type { HttpRequest } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { request, requestDetail, REQUESTS, Retire } from './device.fixture';
 import { openScreen, Rows, View, type Answer } from './lending.fixture';
@@ -46,6 +48,29 @@ describe('LendingRetirementTab', () => {
     await settle();
     expect(words(dialog()!.querySelector('h2'))).toBe('سرير طبي، كرسي متحرك ×2');
     expect([...dialog()!.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? words(b))).toContain('فتح كصفحة');
+  });
+
+  describe('an address that asks for «تكهين» (a notification\'s)', () => {
+    const at = (r = WAITS) =>
+      openScreen(LendingRetirementTab, { query: `?tab=retirement&open=${r.id}&do=retire`, held: HELD, answer: (req) => (req.url === `${REQUESTS}/${r.id}` ? requestDetail(r) : answer(req)) });
+    const title = ({ dialog, words }: Awaited<ReturnType<typeof at>>) => words(dialog()?.querySelector('h2'));
+
+    it('opens the request at that form, once, and carries nothing out', async () => {
+      const screen = await at();
+      expect(title(screen)).toBe('تكهين');
+      expect(screen.words(screen.dialog())).toContain('سرير طبي، كرسي متحرك ×2');
+      expect(TestBed.inject(Router).url).toBe(`/inventory/lending?tab=retirement&open=${WAITS.id}`);
+      expect(screen.sent('PUT')).toEqual([]);
+      await screen.press('رجوع', screen.dialog());
+      expect(title(screen)).toBe('سرير طبي، كرسي متحرك ×2');
+    });
+
+    it('one that was carried out meanwhile opens alone', async () => {
+      const screen = await at(DONE);
+      expect(title(screen)).not.toBe('تكهين');
+      expect(screen.dialog()!.textContent).toContain('RTR_000002');
+      expect(TestBed.inject(Router).url).toBe(`/inventory/lending?tab=retirement&open=${DONE.id}`);
+    });
   });
 
   it('the search and «تصفية» narrow the list and its counts', async () => {

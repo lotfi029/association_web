@@ -14,7 +14,7 @@ import { LendingWindow } from './lending-window';
   template: `
     <ams-page-frame>
       <div amsDrawerPage>
-        <app-lending-window [lendingId]="id()" [inPage]="true" [tab]="address.tab()" (tabChange)="address.moveTo($event)" />
+        <app-lending-window [lendingId]="id()" [inPage]="true" [tab]="address.tab()" [step]="address.step()" (stepOpened)="address.stepOpened()" (tabChange)="address.moveTo($event)" />
       </div>
     </ams-page-frame>
   `,

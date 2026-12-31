@@ -1,4 +1,5 @@
-import { checkedToday, mayCheckAccounts, reconciliationResult } from '../shared/next-step';
+import { mayCheckAccounts } from '../shared/may';
+import { checkedToday, reconciliationResult } from '../shared/next-step';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';

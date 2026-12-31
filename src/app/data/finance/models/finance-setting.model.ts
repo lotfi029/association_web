@@ -21,6 +21,7 @@ export const FINANCE_SETTING_KEYS = {
   AttachmentMaxMb: 'Finance.AttachmentMaxMb',
   AttachmentAllowedExtensions: 'Finance.AttachmentAllowedExtensions',
   CashDenominations: 'Finance.CashDenominations',
+  AccountsCheckAfterDays: 'Finance.Accounts.CheckAfterDays',
   // Rev. 2 (D-R2-18; R2W7 — before, these read «إعداد آخر»). RAP (2026-12): Finance.Assets.MinValue is retired (the API
   // no longer returns it).
   LoansDaysToExecution: 'Finance.Loans.DaysToExecution',
@@ -28,6 +29,9 @@ export const FINANCE_SETTING_KEYS = {
   // SPM (plan §2, §4.5): the shown-month switch day, 1-28, default 20.
   SponsorshipsMonthSwitchDay: 'Finance.Sponsorships.MonthSwitchDay',
 } as const;
+
+/** The least and the most of «مهلة الجرد والمطابقة», as the API checks them. */
+export const CHECK_AFTER_DAYS_BOUNDS = { min: 1, max: 365 } as const;
 
 /** The stored form of "no date" (`FinanceSettingKeys.NoDate`): the API refuses a blank value. */
 export const FINANCE_SETTING_NO_DATE = '(none)';

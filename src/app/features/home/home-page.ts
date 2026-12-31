@@ -25,7 +25,7 @@ const ROWS = 3;
 
 /**
  * D2 (design v2, artboard Main; N2, D-9, D-10): «الرئيسية», where every role lands.
- * - The greeting: the token's own name, today's Cairo date and how much work waits, the same total as the bell.
+ * - The greeting: the token's own name, today's Cairo date and how much work waits, the same total as the menu.
  * - «ماذا تريد أن تضيف؟» (`create/home-create`): only the types the person may create; with none, their own pages.
  * - «أكمل ما بدأته» (`drafts/home-drafts`): the person's own drafts, under the buttons.
  * - A card for each module the person may open (`modules/module-card`), its work from `core/nav/waiting-work.ts`.

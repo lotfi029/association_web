@@ -1,7 +1,7 @@
 // The finance menu's pages: live proof, through the real /login.
 //   1. Who sees which row: Admin, FinanceManager, the accountants, the loans officer and the narrowest finance users see exactly
 //      the pages they may open, by name; each row opens with no failed call, no visible id and no Latin word.
-//   2. The menu, the bell and «الرئيسية» count the same work, as each of them.
+//   2. The menu and «الرئيسية» count the work that waits by the API's own lists (waitlib.mjs), as each of them.
 //   3. Every old finance address opens its new place, and with `?open=` its record's window; every finance rule of
 //      legacy-map.ts is met by one of the addresses below. A fund opens in its window and, by «فتح كصفحة», on its page.
 //   4. Every window opens at the side, never centred, and is resizable: the create windows, a confirmation and
@@ -18,6 +18,7 @@ import { IA_GROUPS, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { LEGACY_RULES, legacyRuleFor } from '../../src/app/core/router/legacy-map.ts';
 import { must } from './api.mjs';
 import { expectedNav, latinWords, launch, log, login, Proof, readUntil, settled, tokenClaims, visit } from './login.mjs';
+import { menuTotals, sumOf, waitingRows } from './waitlib.mjs';
 import { loanMenu } from './r2lib.mjs';
 
 const shots = process.argv[2];
@@ -68,12 +69,6 @@ const OLD = [
 const failedSince = (s, from) =>
   s.net.slice(from).filter((c) => c.status >= 400 && !(c.status === 429 && c.path === '/api/auth/refresh')).map((c) => `${c.method} ${c.path} → ${c.status}`);
 
-const totals = (page) =>
-  page.evaluate(() => {
-    const sum = (selector) => [...document.querySelectorAll(selector)].reduce((n, e) => n + Number(e.textContent.trim()), 0);
-    return { bell: sum('.tb__pop-count'), pages: sum('.sb__sub .sb__badge'), modules: sum('[data-mod-id] .sb__badge'), home: sum('[data-nav-id="home"] .sb__badge') };
-  });
-
 // ─── 1 and 2: the rows and the counts ──────────────────────────────────────────────────────────────────────────────
 async function menu(browser, role) {
   let s;
@@ -89,8 +84,9 @@ async function menu(browser, role) {
   const shown = await page.$$eval('[data-group-id="fin"] [data-nav-id]', (els) => els.map((e) => [e.getAttribute('data-nav-id'), e.querySelector('.sb__label')?.textContent.trim()]));
   // The sponsorship view alone opens no finance page since «حسابات الكفلاء والمستفيدين» left the menu (association_docs#223).
   proof.check(`${role}: the finance rows are the pages the person may open`, wanted.length > 0 === (role !== 'PtyReader') && JSON.stringify(shown) === JSON.stringify(wanted), shown.map(([, label]) => label).join('، '));
-  const counts = await totals(page);
-  proof.check(`${role}: the menu, the bell and «الرئيسية» count the same work`, new Set(Object.values(counts)).size === 1, JSON.stringify(counts));
+  const counts = await menuTotals(page);
+  const total = sumOf(await waitingRows(role, permissions));
+  proof.check(`${role}: the menu and «الرئيسية» count the work that waits`, Object.values(counts).every((n) => n === total), `${JSON.stringify(counts)}, by the API ${total}`);
   if (shots) await page.screenshot({ path: `${shots}/fin-menu-${role}.png` });
 
   for (const [id, label] of wanted) {

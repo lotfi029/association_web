@@ -1,5 +1,5 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, computed, inject, linkedSignal, signal, Type, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal, Type, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { debounceTime } from 'rxjs';
@@ -28,6 +28,7 @@ import { EmployeeCreateForm } from '../create/employee-create-form';
 import { employeeNeeds, isLocked, type EmployeeNeed } from '../employee-needs';
 import { EmployeeUnlock } from '../employee-unlock';
 import { EmployeeRecord } from '../record/employee-record';
+import { type EmployeeStart, employeeStartParam } from './employee-start';
 import {
   DepartmentSummary,
   EMPLOYEES_DEFAULT_PAGE_SIZE,
@@ -210,6 +211,13 @@ export class EmployeesListPage {
     // The end of an exception stands in its row.
     inject(ExceptionWrites).onEach(() => this.employees.reload());
 
+    effect(() => {
+      const [id, asked] = [this.opened.id(), this.asked.start()];
+      if (!asked) return;
+      if (id) untracked(() => this.startAt.set({ id, ...asked }));
+      this.asked.taken();
+    });
+
     openOnNewParam(() => this.canCreate(), () => true, () => this.showCreateForm.set(true));
   }
 
@@ -227,9 +235,10 @@ export class EmployeesListPage {
   }
 
   /** The person whose window opens past «الملف»: just added, at «الدخول والأدوار» to go on with the sign-in, picked in the
-   * notice, at «الصلاحيات الخاصة», or opened by the button of what they need. */
-  private readonly startAt = signal<{ readonly id: string; readonly tab: 'access' | 'exceptions'; readonly step?: 'role' } | null>(null);
-  protected readonly start = computed(() => (this.startAt()?.id === this.opened.id() ? this.startAt() : null));
+   * notice, at «الصلاحيات الخاصة», or opened by the button of what they need, here or in a notification. */
+  private readonly startAt = signal<(EmployeeStart & { readonly id: string }) | null>(null);
+  private readonly asked = employeeStartParam();
+  protected readonly start = computed(() => this.asked.start() ?? (this.startAt()?.id === this.opened.id() ? this.startAt() : null));
 
   // ---- «المطلوب الآن»: the first need of each row, with its button ----
   protected readonly unlocking = inject(EmployeeUnlock);

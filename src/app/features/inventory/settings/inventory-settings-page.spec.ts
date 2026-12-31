@@ -6,7 +6,6 @@ describe('settingProblem', () => {
   const problem = (label: string, value: number | null) => settingProblem(SETTING_GROUPS.flatMap((g) => g.fields).find((f) => f.label === label)!, value);
 
   it.each([
-    ['فحص حد الطلب كل (دقيقة)', 0, 10080],
     ['المدة المعتادة (يوم)', 1, 3650],
     ['«قرب الموعد» قبل (يوم)', 0, 365],
     ['«مفتوحة منذ مدة طويلة» بعد (يوم)', 1, 3650],

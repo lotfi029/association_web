@@ -52,7 +52,7 @@ export async function run({ browser, root, shapes, pages, out, picture = () => f
   for (const state of [...STATES, READER, 'signed-out']) {
     if (!pages.some((p) => isIn(p, state))) continue;
     servers[state] = await serve({ ...app, state, permissions: state === READER ? readerOf(permissions) : permissions, signedIn: state !== 'signed-out' });
-    contexts[state] = await context(browser, { hold: state === 'loading' });
+    contexts[state] = await context(browser, { hold: state === 'loading', known: ['loading', 'failed'].includes(state) });
     await contexts[state].addInitScript(script);
   }
   const jobs = Object.keys(servers).flatMap((state) => pages.filter((p) => isIn(p, state)).map((p) => ({ state, p })))

@@ -124,10 +124,10 @@ describe('LoansNowPage', () => {
     return { el, row, order, press, settle };
   };
 
-  it('holds the late, the due within 7 days and the waiting, the most late first', async () => {
+  it('holds the late, the due soon and the waiting, the most late first', async () => {
     const { order, el } = await open();
     expect(order()).toEqual(['LN_3', 'LN_2', 'LN_1', 'LN_5', 'LN_6']);
-    expect([...el.querySelectorAll('[data-view]')].map((v) => v.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['الكل 5', 'متأخر 2', 'خلال 7 أيام 1', 'ينتظر الصرف أو التفعيل 2']);
+    expect([...el.querySelectorAll('[data-view]')].map((v) => v.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['الكل 5', 'متأخر 2', 'مستحق قريبًا 1', 'ينتظر الصرف أو التفعيل 2']);
   });
 
   it('each row has its own button', async () => {
@@ -143,6 +143,26 @@ describe('LoansNowPage', () => {
     await press(el.querySelector('[data-view="late"]'));
     expect(order()).toEqual(['LN_3', 'LN_2']);
     expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=dashboard&center=c1&village=v1&show=late');
+  });
+
+  it('`?collect=` opens the collection of that loan once: with it on screen the address no longer asks for it', async () => {
+    const { el, settle } = await open('?tab=dashboard&show=late&collect=2');
+    const collecting = () => el.querySelector('app-collect-dialog [role="dialog"]');
+    expect(collecting()).not.toBeNull();
+    expect(calls.some((c) => c.url === `${LOANS}/2`)).toBe(true);
+    expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=dashboard&show=late');
+    // The same loan is asked for again, as from another notification.
+    await TestBed.inject(Router).navigateByUrl('/finance/loans?tab=dashboard&collect=3');
+    await settle();
+    expect(calls.some((c) => c.url === `${LOANS}/3`)).toBe(true);
+    expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=dashboard');
+  });
+
+  it('`?collect=` opens nothing for who may not collect', async () => {
+    held = [View];
+    const { el } = await open('?tab=dashboard&collect=2');
+    expect(el.querySelector('app-collect-dialog [role="dialog"]')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/finance/loans?tab=dashboard');
   });
 
   it('a row with a phone calls and writes; one with none says so and offers «تعديل المستفيد»', async () => {

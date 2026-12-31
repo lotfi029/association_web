@@ -11,7 +11,7 @@ process.exit(0);
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { finlib, lib } from './chain.mjs';
-import { navBadge, latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
 const proof = new Proof('w11');
 const browser = await launch();
@@ -25,8 +25,8 @@ const latin = async (session, label) => {
 };
 const R = '/api/finance/reconciliations';
 const onPath = (method, suffix) => (r) => r.request().method() === method && new URL(r.url()).pathname.endsWith(suffix);
-// D1 (design v2): an old nav item's badge, read from the bell (login.mjs `navBadge`).
-const badge = (page, navId) => navBadge(page, navId);
+// The bell these counts were read from is gone (association_docs#304).
+const badge = () => null;
 const OUT = join(import.meta.dirname, 'out');
 /** login() once more when the shared dev server reloaded the page mid-login (another agent's rebuild) or the shared
  * /api/auth rate limit swallowed the click — the proof's own logins stay at three. */

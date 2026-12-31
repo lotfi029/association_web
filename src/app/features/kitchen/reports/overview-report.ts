@@ -18,6 +18,7 @@ import type {
 import type { ReportMetricVm } from '@ui/report-shell/report-view-model';
 import { enumLabel } from '@util/enum-labels';
 import { timeOf } from '@util/sort-rows';
+import { withinHours } from '../shared/expiry-hours';
 import { kitchenPill } from '../shared/kitchen-pill';
 import type { KitchenReportColumnDef, KitchenReportDef, KitchenReportSectionDef } from './report-registry';
 
@@ -319,7 +320,7 @@ const SECTIONS: readonly KitchenReportSectionDef[] = [
     title: 'ما لدينا الآن',
     metrics: (d: Overview) => [
       { label: 'وجبات جاهزة (حصص)', value: number(d.meals.onHand) },
-      { label: 'تنتهي خلال 24 ساعة (حصص)', value: number(d.meals.expiring) },
+      { label: `تنتهي ${withinHours(d.meals.expiringHours)} (حصص)`, value: number(d.meals.expiring) },
       { label: 'منتهية لم تُسجّل هدرًا (حصص)', value: number(d.meals.expiredNotWrittenOff) },
       { label: 'قيمة المخزن الآن', value: money(d.materials.storeValueNow), detail: 'لحظة فتح التقرير، وليست قيمة الفترة' },
       { label: 'بنود مغلقة عليها مواد متبقية', value: number(d.materials.leftoverLines) },

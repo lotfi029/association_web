@@ -16,7 +16,7 @@ const SHOTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 
 mkdirSync(SHOTS, { recursive: true });
 const TAG = `KPROOF-${Date.now().toString(36).toUpperCase()}`;
 const settle = async (page) => { await page.waitForLoadState('networkidle'); await page.waitForTimeout(350); };
-/** The one on screen: the bell's list is a hidden dialog of every page. */
+/** The one on screen. */
 const win = (page) => page.locator('[role="dialog"]').filter({ visible: true }).last();
 
 /** The window is open and holds exactly the given field labels (before «المزيد من التفاصيل»). */

@@ -30,10 +30,10 @@ class ExceptionsStub {
 })
 class ListHost {
   readonly opened = drawerParam();
-  readonly step = signal<'role' | null>(wanted);
+  readonly step = signal<'role' | 'reset' | null>(wanted);
   reads = 0;
 }
-let wanted: 'role' | null = null;
+let wanted: 'role' | 'reset' | null = null;
 
 const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   id: 'e1',
@@ -82,7 +82,7 @@ interface Setup {
   readonly roles?: readonly EmployeeRoleAssignment[];
   readonly ending?: readonly object[];
   readonly catalog?: readonly object[] | null;
-  readonly step?: 'role' | null;
+  readonly step?: 'role' | 'reset' | null;
   readonly fails?: { readonly endingFails?: boolean };
 }
 
@@ -323,6 +323,27 @@ describe('what the person needs now, at the top of their window and page', () =>
 
     it('stays at «الدخول والأدوار» for who may give none', async () => {
       const o = await open({ roles: [], step: 'role', over: { mayManage: false } });
+      expect(o.title()).toBe('أحمد جابر');
+      expect(o.tab()).toBe('الدخول والأدوار');
+    });
+  });
+
+  describe('opened at the reset of the password, by a notification', () => {
+    const RESET = [...HR, 'HR.Employees.ResetPassword'];
+    it('starts at that step and resets nothing by itself; «رجوع» leads to «الدخول والأدوار»', async () => {
+      const o = await open({ held: RESET, step: 'reset' });
+      expect(o.title()).toBe('إعادة تعيين كلمة المرور');
+      o.http.expectNone((r) => r.method !== 'GET');
+      await o.press('رجوع');
+      expect(o.tab()).toBe('الدخول والأدوار');
+    });
+
+    it.each([
+      ['may not reset it', { held: HR }],
+      ['may not manage this person', { held: RESET, over: { mayManage: false } }],
+      ['meets a person whose sign-in was taken away', { held: RESET, over: { hasSystemAccess: false } }],
+    ] satisfies [string, Setup][])('stays at «الدخول والأدوار» for who %s', async (_, setup) => {
+      const o = await open({ ...setup, step: 'reset' });
       expect(o.title()).toBe('أحمد جابر');
       expect(o.tab()).toBe('الدخول والأدوار');
     });

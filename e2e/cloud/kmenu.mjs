@@ -5,13 +5,14 @@
 //      nothing wider than the screen.
 //   2. Every old address and stored link opens its new page, tab and list; the material requests and the transfers have no
 //      tab, and still open by their addresses.
-//   3. The bell, the menu and «الرئيسية» count the same work, as each role.
+//   3. The menu and «الرئيسية» count the work that waits by the API's own lists (waitlib.mjs), as each role.
 //   4. The windows opened by an address or by «تصفية» are the side window (a bottom sheet on a phone), inside the screen. The
 //      records' windows, and what may open on top of one, are kwin.mjs.
 //   node e2e/cloud/kmenu.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_GROUPS, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { expectedNav, hubTabs, latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+import { menuTotals, sumOf, waitingRows } from './waitlib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -67,12 +68,6 @@ const NO_TAB = [
 const DEVICES = { desk: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 const CENTRED = '.ams-dialog, .ams-confirm-dialog, .ams-reason-dialog, .ams-wizard';
 
-const totals = (page) =>
-  page.evaluate(() => {
-    const sum = (selector) => [...document.querySelectorAll(selector)].reduce((n, e) => n + Number(e.textContent.trim()), 0);
-    return { bell: sum('.tb__pop-count'), pages: sum('.sb__sub .sb__badge'), modules: sum('[data-mod-id] .sb__badge'), home: sum('[data-nav-id="home"] .sb__badge') };
-  });
-
 /** An address as a person meets it: what was asked for all came, in Arabic, with the app's dates, inside the screen. */
 async function opens(s, who, path) {
   const from = s.net.length;
@@ -98,9 +93,11 @@ async function menu(browser, role, device) {
   );
   const wanted = (expectedNav(permissions).kit ?? []).map((pageId) => [pageId, KITCHEN.find((p) => p.id === pageId).label]);
   proof.check(`${who}: the kitchen's menu is the pages the role may open`, wanted.length > 0 && JSON.stringify(shown) === JSON.stringify(wanted), JSON.stringify(shown));
-  const all = await totals(page);
-  const t = device === 'phone' ? { bell: all.bell, home: all.home } : all;
-  proof.check(`${who}: the bell, the menu and «الرئيسية» count the same work`, new Set(Object.values(t)).size === 1, JSON.stringify(t));
+  const { pages, modules, home } = await menuTotals(page);
+  const waits = await waitingRows(role, permissions);
+  const inKitchen = sumOf(waits.filter((w) => w.module === 'kit'));
+  const [t, right] = device === 'phone' ? [{ pages, home }, { pages: inKitchen, home: sumOf(waits) }] : [{ pages, modules, home }, { pages: sumOf(waits), modules: sumOf(waits), home: sumOf(waits) }];
+  proof.check(`${who}: the menu and «الرئيسية» count the work that waits`, JSON.stringify(t) === JSON.stringify(right), `${JSON.stringify(t)}, by the API ${JSON.stringify(right)}`);
   if (shots) await page.screenshot({ path: `${shots}/kmenu-${role}-${device}.png` });
 
   for (const [pageId] of wanted) {

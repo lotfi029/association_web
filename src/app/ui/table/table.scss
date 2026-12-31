@@ -18,29 +18,6 @@
   margin-inline-start: auto;
 }
 
-.ams-table-shell__selbar {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  padding: var(--s3) var(--s5);
-  background: var(--accent-bg);
-  border-bottom: 1px solid var(--accent-bd);
-  font-size: var(--fs-sm);
-  color: var(--accent-fg);
-  font-weight: 500;
-  // In a list the bar is inside the part that scrolls: it stays in sight, over the column titles, whichever row is ticked.
-  position: sticky;
-  top: 0;
-  z-index: 3;
-
-  &-actions {
-    margin-inline-start: auto;
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-  }
-}
-
 // The titles of such a list stop under the bar: a button, its padding and the line.
 .ams-table-list:has(> .ams-table-shell__selbar) thead th {
   top: calc(var(--ctl-h-auto) + 2 * var(--s3) + 1px);

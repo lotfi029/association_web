@@ -22,6 +22,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { AmsButton } from '@ui/button/button';
 import { AmsWholeRows } from '@ui/fit-rows/whole-rows';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsSelectionBar } from '@ui/selection-bar/selection-bar';
 import { useFixedPopup } from '@ui/overlay/fixed-popup';
 import { FocusReturn } from '@ui/overlay/focus-return';
 import { Paper } from '@util/paper';
@@ -127,7 +128,7 @@ function otherTextIsCut(table: HTMLElement): boolean {
 
 @Component({
   selector: 'ams-table',
-  imports: [NgTemplateOutlet, AmsButton, AmsIcon, AmsWholeRows],
+  imports: [NgTemplateOutlet, AmsButton, AmsIcon, AmsSelectionBar, AmsWholeRows],
   templateUrl: './table.html',
   styleUrl: './table.scss',
   host: { style: 'display: block' },

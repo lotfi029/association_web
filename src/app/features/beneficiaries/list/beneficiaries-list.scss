@@ -13,6 +13,43 @@
 .c-last {
   width: 16%;
 }
+.c-tick {
+  width: 56px;
+}
+// The room of the box is wider than its cell, which must not end in «…» for it.
+.ams-rows .tick-cell {
+  text-overflow: clip;
+}
+// The room a finger needs, in the room the box takes.
+.tick {
+  display: inline-grid;
+  place-items: center;
+  width: var(--ctl-h-touch);
+  aspect-ratio: 1;
+  margin-inline-start: calc(-1 * var(--s4));
+  cursor: pointer;
+
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}
+// On a card: over its first line, at the end. The name leaves it its room.
+.has-tick {
+  position: relative;
+
+  .tick {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    margin: 0;
+  }
+  .ams-row__name {
+    max-width: calc(100% - var(--s8));
+  }
+}
 .last {
   color: var(--text-2);
 }

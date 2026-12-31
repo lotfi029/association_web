@@ -32,6 +32,7 @@ import { AmsChoiceCards } from '@ui/choice-cards/choice-cards';
 import { AmsFilterChips } from '@ui/filter-chips/filter-chips';
 import { AmsSegmented } from '@ui/segmented/segmented';
 import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { AmsSelectionBar } from '@ui/selection-bar/selection-bar';
 import { AmsSwitch } from '@ui/switch/switch';
 import { AmsCellTemplateDirective, AmsTable, TableColumn, TableSort } from '@ui/table/table';
 import { AmsToast } from '@ui/toast/toast';
@@ -94,6 +95,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsPager,
     AmsPhoneFilters,
     AmsPill,
+    AmsSelectionBar,
     AmsPinButton,
     AmsPrintPage,
     AmsReceiveRows,
@@ -146,6 +148,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
 
     <section class="panel panel--wide" data-testid="ds-table">
       <h2>الجدول والترقيم</h2>
+      <ams-selection-bar [count]="2"><ams-button variant="secondary">تصدير</ams-button></ams-selection-bar>
       <ams-table label="أصناف للتجربة" [interactiveRows]="false" [columns]="columns" [rows]="sorted()" [rowId]="rowId" [cellText]="cellText" [sort]="sort()" (sortChanged)="sortTable($event)">
         <ng-template amsCellTemplate="state" let-row>
           <ams-pill [variant]="row.low ? 'warning' : 'success'">{{ row.low ? 'تحت الحد' : 'متوفر' }}</ams-pill>

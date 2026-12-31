@@ -38,12 +38,7 @@
   </div>
 
   @if (selectable() && selectedIds().size > 0) {
-    <div class="ams-table-shell__selbar">
-      <span>{{ selectedIds().size }} محدد</span>
-      <div class="ams-table-shell__selbar-actions">
-        <ng-content select="[amsTableBulkActions]" />
-      </div>
-    </div>
+    <ams-selection-bar [count]="selectedIds().size"><ng-content select="[amsTableBulkActions]" /></ams-selection-bar>
   }
 
   @if (rows().length === 0) {

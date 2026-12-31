@@ -34,10 +34,18 @@
     </div>
   }
 
+  @if (selected().size) {
+    <ams-selection-bar [count]="selected().size">
+      <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="families-selected-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
+    </ams-selection-bar>
+  }
   @if (narrow()) {
     <ul class="ams-row-cards" data-testid="families-table" [attr.aria-label]="T.households">
       @for (r of rows(); track r.f.id) {
-        <li>
+        <li [attr.data-row-id]="r.f.id" [class.has-tick]="canExport()">
+          @if (canExport()) {
+            <label class="tick"><input type="checkbox" [checked]="selected().has(r.f.id)" (change)="tick(r.f.id, checkedOf($event))" [attr.aria-label]="'اختيار ' + r.f.nameAr" /></label>
+          }
           <ams-opener look="card" (click)="drawer.open(r.f.id)" [testId]="'family-open-' + r.f.familyNumber">
             <b class="ams-row__name">{{ r.f.nameAr }}</b>
             <span class="ams-row__sub">{{ r.people }}، {{ r.place }}</span>
@@ -52,6 +60,9 @@
   } @else {
     <table class="ams-rows" data-testid="families-table" [attr.aria-label]="T.households">
       <colgroup>
+        @if (canExport()) {
+          <col class="c-tick" />
+        }
         <col class="c-who" />
         <col class="c-place" />
         <col class="c-wait" />
@@ -59,6 +70,9 @@
       </colgroup>
       <thead>
         <tr>
+          @if (canExport()) {
+            <th scope="col"><label class="tick"><input type="checkbox" [checked]="allTicked()" (change)="tickAll(checkedOf($event))" aria-label="اختيار الكل" /></label></th>
+          }
           <th scope="col">{{ T.household }}</th>
           <th scope="col">المكان</th>
           <th scope="col">ما تنتظره الآن</th>
@@ -67,7 +81,10 @@
       </thead>
       <tbody>
         @for (r of rows(); track r.f.id) {
-          <tr [class.is-open]="drawer.id() === r.f.id" (click)="drawer.open(r.f.id)">
+          <tr [attr.data-row-id]="r.f.id" [class.is-open]="drawer.id() === r.f.id" (click)="pressed($event, r.f.id)">
+            @if (canExport()) {
+              <td class="tick-cell"><label class="tick"><input type="checkbox" [checked]="selected().has(r.f.id)" (change)="tick(r.f.id, checkedOf($event))" [attr.aria-label]="'اختيار ' + r.f.nameAr" /></label></td>
+            }
             <th scope="row">
               <ams-opener look="name" [hover]="r.f.nameAr" (click)="$event.stopPropagation(); drawer.open(r.f.id)" [testId]="'family-open-' + r.f.familyNumber">{{ r.f.nameAr }}</ams-opener>
               @if (r.f.matchedBeneficiary; as m) {

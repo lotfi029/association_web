@@ -49,6 +49,8 @@ export const ROLES = {
   NwfBen: 'kproof.nwfben@local',
   // The Finance clerk whose money presses wait as Drafts (no role; money needs, Transactions.View + Create, no Submit) - by e2e/cloud/nwf.mjs.
   NwfClerk: 'kproof.nwfclerk@local',
+  // Who reads the families and the sponsorships and exports no sheet (no role, grants only) - created by e2e/cloud/ben-export.mjs.
+  BenReader: 'kproof.benreader@local',
   // The loans reader (no role, one grant Finance.Loans.View, on the loan fund's access list) - created by e2e/cloud/borrower-edit.mjs.
   LoansReader: 'kproof.loansreader@local',
   // Home drafts: two people who may make every kind of draft, and the kitchen's buyer without Inventory.PurchaseOrders.View

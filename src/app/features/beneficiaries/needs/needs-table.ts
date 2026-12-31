@@ -115,6 +115,12 @@ import { byNeedOrder, needState } from './need-rules';
       width: 50%;
       max-width: 0;
     }
+    /* Beside tick boxes a tablet has less room: more of it is for whom, so the number stays whole. */
+    @media (max-width: 900px) {
+      ams-table ::ng-deep .ams-tablewrap .ams-table-tick + :is(th, td):nth-last-child(n + 3) {
+        width: 62%;
+      }
+    }
     .one {
       display: block;
       min-width: 0;

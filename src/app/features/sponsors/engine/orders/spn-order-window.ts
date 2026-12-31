@@ -5,6 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { fundCheck } from '@data/finance/fund-check';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnOrderDetail, SpnOrderLineItem, SpnOrderSummary } from '@data/sponsors/models/spn.model';
@@ -15,6 +16,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
@@ -34,7 +36,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
  */
 @Component({
   selector: 'app-spn-order-window',
-  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsFileDrop, AmsFundNote, AmsLoadError, AmsLoading, AmsOpener, AmsPill, AmsReasonDialog, AmsTable, SpnExecuteWindow, SpnRecipientName],
+  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsFileDrop, AmsFundNote, AmsLoadError, AmsLoading, AmsMenuButton, AmsOpener, AmsPill, AmsReasonDialog, AmsTable, SpnExecuteWindow, SpnRecipientName],
   template: `
     <ams-dialog [(open)]="open" [title]="detail() ? 'أمر الصرف ' + detail()!.order.number : 'أمر الصرف'" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="spn-order-window">
       @if (detail(); as d) {
@@ -88,6 +90,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
           @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
             <ams-button variant="primary" [disabled]="busy()" (click)="d.order.kind === 'Cash' ? executing.set(d.order.id) : run(api.executeOrder(d.order.id), 'نُفّذ الأمر.')" data-testid="spn-order-execute">تنفيذ</ams-button>
           }
+          <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="spn-order-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([d.order.id], $event)" />
           @if (cancellable(d.order) && canPrepare()) {
             <span class="apart"><ams-button variant="danger" [disabled]="busy()" (click)="cancelling.set(true)" data-testid="spn-order-cancel">إلغاء الأمر</ams-button></span>
           }
@@ -136,6 +139,7 @@ export class SpnOrderWindow {
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  protected readonly exporting = injectDocumentsExport('spn-orders', true);
   protected readonly money = money;
   protected readonly label = spnLabel;
   protected readonly statusVariant = orderStatusVariant;

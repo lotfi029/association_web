@@ -151,7 +151,8 @@ export interface WindowSizeOptions {
   readonly sizeKey: () => string;
   readonly initialSize: () => WindowInitialSize;
   readonly canOpenPage: () => boolean;
-  /** BRD: a form opens three quarters high on a phone when nothing is remembered; a record opens at half. */
+  /** BRD: a form, or a record that needs the room, opens three quarters high on a phone when nothing is remembered; any other
+   * window opens at half. */
   readonly tallOnPhone?: () => boolean;
 }
 

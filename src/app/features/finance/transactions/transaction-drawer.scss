@@ -212,4 +212,26 @@
   .tx-note--window {
     display: block;
   }
+
+  // A short phone: the same words in the same letters, closer together, so that the window shows the whole path when it opens
+  // (at three quarters). With the usual spacing the last box fits, over two rows of buttons, from 718px of height.
+  @media (max-height: 720px) {
+    .tx-path {
+      gap: var(--s1);
+      padding-block: var(--s2);
+
+      &__stops {
+        row-gap: 0;
+      }
+
+      // Its drawing leaves room above and below it, so it does not touch the boxes.
+      &__arrow {
+        --ams-icon-size: var(--s3);
+      }
+
+      &__stop {
+        padding-block: calc(var(--s1) / 2);
+      }
+    }
+  }
 }

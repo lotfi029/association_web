@@ -64,7 +64,8 @@ describe('KitchenOrdersPage', () => {
     await settle();
   }
 
-  it('two chosen orders are one file; «إكسل» is for who may export, and another list drops the choice (association_docs#333)', async () => {
+  // association_docs#333
+  it('two chosen orders are one file; «إكسل» is for who may export, and another list drops the choice', async () => {
     await open(MANAGER);
     el().querySelectorAll<HTMLElement>('[data-row-id] [role="checkbox"]').forEach((t, i) => i < 2 && t.click());
     await settle();

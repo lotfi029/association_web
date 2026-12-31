@@ -94,7 +94,6 @@ async function names(s, name) {
     const text = (await button.innerText()).trim();
     await button.click();
     const opened = await page
-      // One on screen: the bell's list is a hidden dialog of every page.
       .waitForFunction(() => [...document.querySelectorAll('[role="dialog"]')].some((d) => d.checkVisibility()) || !document.querySelector('[data-report-view]'), null, { timeout: 15000 })
       .then(() => true, () => false);
     await settled(page);

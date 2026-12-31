@@ -7,16 +7,16 @@
 //   5. «تحديد الكل كمقروء» empties the bell. A person who has none, whatever the others were told of, is told so.
 //   6. Loans (association_docs#294), told in the morning: a late one says «متأخر»; «إرجاع», «تمديد» and «تحديد موعد» open the loan at that
 //      form, over its own window, and write nothing until the form is sent.
-//   7. An API that does not say the bell is open: today's bell, and nothing is asked.
+//   7. A person the center is closed for (an operator turned `Notifications:OpenForAll` off): no bell, nothing is asked, and the menu keeps its counts.
 // The morning comes when the day the loans were told on is moved back in the stack's database (as ntf-morning.mjs of the API does).
 // It holds on a stack where other proofs left notifications of any module, for anybody but the person of 5.
 // Data: one KPROOF-NTF warehouse, unit and group (reused), one employee with no role (reused), and two new items each run (never deleted,
 // BR-007); back over the limit at the end.
 //   node e2e/cloud/ntf.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { client, must, tokenFor } from './api.mjs';
+import { client, draftIssue, must, tokenFor } from './api.mjs';
 import { createFamily, familyHead } from './famlib.mjs';
-import { failedCalls, latinWords, launch, login, Proof, readUntil, ROLES, settled, todaysBell, visit } from './login.mjs';
+import { failedCalls, latinWords, launch, login, openLogin, Proof, readUntil, ROLES, settled, signInOnPage, visit } from './login.mjs';
 import { listWindow, morning, spaces } from './ntflib.mjs';
 
 const shots = process.argv[2];
@@ -158,7 +158,6 @@ async function person(browser, role, d, id, options, phone) {
   const { unread } = await must(role, 'GET', '/api/notifications/unread-count');
   await proof.until(`${role}: the bell counts the unread`, async () => (await mark(page)) === says(unread), () => mark(page));
   proof.check(`${role}: and says it`, (await bell(page).getAttribute('aria-label')) === `الإشعارات، ${unread} غير مقروء`, await bell(page).getAttribute('aria-label'));
-  proof.check(`${role}: today's bell is not there`, (await page.locator('[data-bell-key], .tb__pop').count()) === 0);
 
   await openList(page);
   const box = await listWindow(page).boundingBox();
@@ -212,6 +211,18 @@ async function person(browser, role, d, id, options, phone) {
   return s;
 }
 
+/** Signs in a person whose preferences say what the API says while the center is not open for them. */
+async function closedFor(browser, role) {
+  const s = await openLogin(browser, role);
+  await s.page.route('**/api/employees/me/preferences', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    return response.ok() ? route.fulfill({ response, json: { ...(await response.json()), notificationsBell: false } }) : route.fulfill({ response });
+  });
+  await signInOnPage(s.page, role);
+  return s;
+}
+
 const browser = await launch();
 try {
   const d = await seed();
@@ -229,7 +240,8 @@ try {
   await readUntil(async () => (await rowOf('Admin', id)).remaining === 1, Boolean, 40000);
   await openList(admin.page);
   proof.check('one of two is back: «بقي 1 من 2»', spaces(await rowIn(admin.page, id).innerText()).includes('بقي 1 من 2'), spaces(await rowIn(admin.page, id).innerText()));
-  await admin.page.keyboard.press('Escape');
+  await admin.page.mouse.click(admin.page.viewportSize().width - 20, 400); // the menu, beside the window
+  await proof.until('a click beside the list closes it, focus back on the bell', async () => (await listWindow(admin.page).count()) === 0 && (await bell(admin.page).evaluate((e) => e === document.activeElement)));
   await count(d, [[d.items[1], 15]]);
   await readUntil(async () => (await rowOf('Admin', id)).isDone, Boolean, 40000);
   await openList(admin.page);
@@ -269,13 +281,16 @@ try {
   await loanStep(loans, late, late[1], 'تمديد', 'تعديل المدة', 'extend');
   await loanStep(loans, open, open[0], 'تحديد موعد', 'تعديل المدة', 'date');
 
-  todaysBell();
-  const before = await login(browser, 'Storekeeper');
-  await visit(before.page, '/home');
-  proof.check('not open for the person: today\'s bell', ((await bell(before.page).getAttribute('aria-label')) ?? '').startsWith('التنبيهات'));
-  proof.check('and no notification is asked for', !before.net.some((c) => c.path.startsWith('/api/notifications')));
+  await draftIssue('Storekeeper', 'NTF مغلق', today); // so that something waits, and the menu has a count to keep
+  const closed = await closedFor(browser, 'Storekeeper');
+  await visit(closed.page, '/home');
+  await proof.until('closed for the person: the menu keeps its counts', async () => Number((await closed.page.locator('[data-nav-id="docs"] .sb__badge').allInnerTexts())[0] ?? 0) > 0);
+  proof.check('and there is no bell', (await closed.page.getByTestId('search-open').isVisible()) && (await closed.page.getByTestId('bell').count()) === 0);
+  proof.check('and no notification is asked for', !closed.net.some((c) => c.path.startsWith('/api/notifications')));
+  await shot(closed, 'closed');
+  await proof.axe(closed, 'without the bell');
 
-  for (const s of [admin, keeper, none, loans, before]) {
+  for (const s of [admin, keeper, none, loans, closed]) {
     const failed = failedCalls(s.net);
     proof.check(`${s.role}: no failed call`, failed.length === 0, JSON.stringify(failed));
     await s.context.close();

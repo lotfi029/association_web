@@ -111,11 +111,13 @@ export function answerer({ reads, defs, dates }, amount) {
 
   /** `kind`: the record an `id` belongs to; `main`: the answer's own rows; `within`: the types already open, so that nesting ends. */
   const make = (s, name, i, { owner = '', kind, main = false, within = [], rows }) => {
+    // The bell is there whatever the person has: with nothing at all its list is seen empty.
+    if (name === 'notificationsBell') return true;
     if (s.empty && (amount === 'nothing' || within.length >= DEEPEST)) return null;
     const next = { owner, kind, within, rows };
     switch (s.k) {
       case 'one': return s.of[i % s.of.length];
-      case 'boolean': return /active|enabled|allow|can|inScope|valid|notificationsBell/i.test(name) ? true : i % 3 === 1;
+      case 'boolean': return /active|enabled|allow|can|inScope|valid/i.test(name) ? true : i % 3 === 1;
       case 'number': return number(name, i, owner);
       case 'string': {
         if (/nationalId$/i.test(name)) return text(name, i, owner);

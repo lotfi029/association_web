@@ -1,6 +1,6 @@
 // The browser of the check, and one page of the app opened in it and waited for.
 import { createRequire } from 'node:module';
-import { NOW } from './answers.mjs';
+import { guid, NOW } from './answers.mjs';
 
 // What a computer has must not change what is measured. A CI machine has no mouse, so a part that asks `(hover: none)` grew there;
 // and each system hints letters its own way, which moved them half a pixel. The check always has a mouse and no hinting.
@@ -123,7 +123,8 @@ export async function newPage(context) {
   return page;
 }
 
-export async function context(browser, { hold = false } = {}) {
+/** `known`: the person was here before and had the bell (`PinStore` keeps it), so it is there also while no read is answered. */
+export async function context(browser, { hold = false, known = false } = {}) {
   const c = await browser.newContext({ viewport: { width: 1440, height: 780 }, locale: 'ar-EG', timezoneId: 'Africa/Cairo', reducedMotion: 'reduce' });
   await c.addInitScript(watch, hold);
   await c.addInitScript((now) => {
@@ -134,6 +135,7 @@ export async function context(browser, { hold = false } = {}) {
       static now() { return Real.now() + shift; }
     };
   }, NOW);
+  if (known) await c.addInitScript((who) => localStorage.setItem(`ams.bell.${who}`, 'true'), guid('employee', 0));
   return c;
 }
 

@@ -8,7 +8,7 @@ process.exit(0);
 // UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the visible-GUID check. Document numbers are
 // printed for PROGRESS.
 import { chain, lib } from './chain.mjs';
-import { navBadge, launch, log, login, Proof, visit } from './login.mjs'; // INV3-W: atLegacy went with the produce step
+import { launch, log, login, Proof, visit } from './login.mjs'; // INV3-W: atLegacy went with the produce step
 
 const proof = new Proof('w3');
 const browser = await launch();
@@ -19,8 +19,8 @@ const toastText = async (page, re) => {
   await t.waitFor({ timeout: 8000 });
   return (await t.innerText()).replace(/\s+/g, ' ').trim();
 };
-// D1 (design v2): an old nav item's badge, read from the bell (login.mjs `navBadge`).
-const badge = (page, navId) => navBadge(page, navId);
+// The bell these counts were read from is gone (association_docs#304).
+const badge = () => null;
 /** The header kitchen scope (a KPROOF user is staffed in every fixture kitchen; the fresh one is picked). */
 const pickKitchen = async (page, kitchenId) => {
   await page.locator('#app-shell-kitchen-scope').selectOption(kitchenId);

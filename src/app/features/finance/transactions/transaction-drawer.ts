@@ -8,6 +8,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import type { LinkedDocument, PaymentMethod, TransactionDetail, TransactionHistoryItem } from '@data/finance/models/transaction.model';
 import { LoansApiService } from '@data/finance/loans-api.service';
@@ -17,6 +18,7 @@ import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AMS_DRAWER_PAGE, AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsEffectBox } from '@ui/effect-box/effect-box';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
@@ -72,7 +74,7 @@ const REASON_MAX = 500;
 @Component({
   selector: 'app-transaction-drawer',
   imports: [
-    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsFundOffer, AmsIcon, AmsLeaveConfirm, AmsOpener, AmsPill, AmsReasonDialog, ChangeFundDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
+    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsFundOffer, AmsIcon, AmsLeaveConfirm, AmsMenuButton, AmsOpener, AmsPill, AmsReasonDialog, ChangeFundDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
   templateUrl: './transaction-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss', './transaction-drawer.scss'],
 })
@@ -92,6 +94,7 @@ export class TransactionDrawer {
   protected readonly pageLink = computed(() => (this.typed() ? null : recordPageLink('transaction', this.transactionId(), (p) => this.permissions.has(p))));
   /** INV3-W5: the receipt opens on the inventory document page for a reader of purchase receipts. */
   protected readonly canOpenReceipt = computed(() => this.permissions.has(InventoryPermissions.StockEntries.View));
+  protected readonly exporting = injectDocumentsExport('transactions', true);
   protected readonly money = money;
   protected readonly amountText = amountText;
   protected readonly reasonMax = REASON_MAX;

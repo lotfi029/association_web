@@ -4,10 +4,20 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { withParsedBlobError } from '@core/http/blob-error';
 import { downloadPosted } from '@core/http/download';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions } from '@core/permissions/permissions';
+import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { ToastBus } from '@util/toast-bus';
 
-export type ExportList = 'documents' | 'purchase-orders' | 'lendings';
+/** Each list that exports: its address, and the permission of its sheet. */
+const LISTS = {
+  documents: { path: '/api/inventory/documents', sheet: InventoryPermissions.Reports.Export },
+  'purchase-orders': { path: '/api/inventory/purchase-orders', sheet: InventoryPermissions.Reports.Export },
+  lendings: { path: '/api/inventory/lendings', sheet: InventoryPermissions.Reports.Export },
+  transactions: { path: '/api/finance/transactions', sheet: FinancePermissions.Reports.Export },
+  loans: { path: '/api/finance/loans', sheet: FinancePermissions.Reports.Export },
+  reconciliations: { path: '/api/finance/reconciliations', sheet: FinancePermissions.Reports.Export },
+} as const;
+
+export type ExportList = keyof typeof LISTS;
 
 /** What «تصدير» offers and does, for `ams-menu-button` (its `items` and `selected`). */
 export interface DocumentsExport {
@@ -19,8 +29,8 @@ export interface DocumentsExport {
 
 const item = (id: string, label: string, detail?: string) => ({ id, label, detail, path: null, query: null });
 
-/** EXP-C: one file of the documents chosen in a list, or of the one that is open (`POST /api/inventory/<list>/export`). The PDF is for who
- * reads the list; the sheet asks for `Inventory.Reports.Export` too, so it is not offered without it. `one`: a window has a single document, so nothing is said about many. */
+/** EXP-C: one file of the documents chosen in a list, or of the one that is open (`POST <its list>/export`). The PDF is for who
+ * reads the list; the sheet asks for the module's `Reports.Export` too, so it is not offered without it. `one`: a window has a single document, so nothing is said about many. */
 export function injectDocumentsExport(list: ExportList, one = false): DocumentsExport {
   const http = inject(HttpClient);
   const errors = inject(ErrorDisplayService);
@@ -30,7 +40,7 @@ export function injectDocumentsExport(list: ExportList, one = false): DocumentsE
   return {
     items: computed(() => [
       item('pdf', 'بي دي إف', one ? undefined : 'كل مستند في صفحة جديدة'),
-      ...(permissions.has(InventoryPermissions.Reports.Export) ? [item('xlsx', 'إكسل', one ? undefined : 'سطر لكل مستند')] : []),
+      ...(permissions.has(LISTS[list].sheet) ? [item('xlsx', 'إكسل', one ? undefined : 'سطر لكل مستند')] : []),
     ]),
     busy,
     run: async (ids, format) => {
@@ -39,7 +49,7 @@ export function injectDocumentsExport(list: ExportList, one = false): DocumentsE
       busy.set(true);
       toast.show('جارٍ إعداد الملف…', 'info');
       try {
-        await downloadPosted(http, `/api/inventory/${list}/export`, { ids: chosen, format }, `مستندات.${format}`);
+        await downloadPosted(http, `${LISTS[list].path}/export`, { ids: chosen, format }, `مستندات.${format}`);
       } catch (error: unknown) {
         const readable = await withParsedBlobError(error);
         toast.show(readable instanceof HttpErrorResponse ? errors.refusalFor(readable) : 'تعذّر التصدير.', 'danger');

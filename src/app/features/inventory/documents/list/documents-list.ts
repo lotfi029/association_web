@@ -6,7 +6,7 @@ import { formatDateOnly } from '@core/date/date';
 import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { openOnNewParam } from '@core/router/new-param';
-import { injectDocumentsExport } from '@data/inventory/documents-export';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import type { DocAction, DocStatus, DocType, DocumentSummary } from '@data/inventory/models/document.model';
 import { DOCUMENT_ROUTES } from '@data/inventory/models/document.model';
 import { ReferenceStore } from '@data/reference/reference-store';

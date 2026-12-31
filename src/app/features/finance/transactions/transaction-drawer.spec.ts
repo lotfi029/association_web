@@ -415,6 +415,15 @@ describe('TransactionDrawer', () => {
     expect([by('fund-offer'), host.changes]).toEqual([null, 1]);
   });
 
+  it('goes to a file, a cancelled one too; not while something typed is not saved', async () => {
+    docs = { d1: doc({ status: 'Cancelled' }) };
+    const { el, button, settle } = await open(WindowHost);
+    expect(button('tx-export')?.disabled ?? el.querySelector<HTMLButtonElement>('button[data-testid="tx-export"]')!.disabled).toBe(false);
+    el.querySelector<HTMLButtonElement>('[data-action-id="pdf"]')!.click();
+    await settle();
+    expect(posts().map((c) => [c.url, c.body])).toEqual([[`${API}/export`, { ids: ['d1'], format: 'pdf' }]]);
+  });
+
   it('a reversal says the general fund got its part back', async () => {
     docs = { d1: doc({ type: 'Reversal', linked: [{ id: 't2', number: 'REV_2', type: 'Reversal', amount: 150, fundNameAr: 'صندوق الزكاة', isWhole: false }] } as Partial<TransactionDetail>) };
     expect((await open(WindowHost)).text('tx-rest-from')).toBe('150.00 ج.م. من هذا المبلغ رجعت إلى صندوق الزكاة: REV_2');

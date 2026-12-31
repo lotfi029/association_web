@@ -187,6 +187,7 @@
           @if (asking() === 'close') {
             <ams-button variant="secondary" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">إغلاق</ams-button>
           }
+          <ng-container [ngTemplateOutlet]="toFile" />
           <span class="tx-foot__far">
             <ams-button variant="danger" [disabled]="locked()" data-testid="check-cancel" (click)="cancel()">{{ words().cancel }}</ams-button>
           </span>
@@ -196,13 +197,23 @@
           <ams-button variant="primary" [disabled]="locked()" data-testid="check-post" (click)="post()">ترحيل الفرق</ams-button>
         }
         <ams-button [variant]="showBanner() ? 'primary' : 'secondary'" [disabled]="locked()" data-testid="check-return" (click)="returnToDraft()">إعادة إلى المسودة</ams-button>
+        <ng-container [ngTemplateOutlet]="toFile" />
         <span class="tx-foot__far">
           <ams-button variant="danger" [disabled]="locked()" data-testid="check-cancel" (click)="cancel()">{{ words().cancel }}</ams-button>
         </span>
+      } @else {
+        <ng-container [ngTemplateOutlet]="toFile" />
       }
     </div>
   }
 </ams-drawer>
+
+<!-- The file has what is saved: not while something typed is not. -->
+<ng-template #toFile>
+  @if (d(); as rec) {
+    <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="check-export" [items]="exporting.items()" [disabled]="exporting.busy() || unsaved()" (selected)="exporting.run([rec.id], $event)" />
+  }
+</ng-template>
 
 <!-- What is typed and what comes of it: the same in a new check and in one that is continued. -->
 <ng-template #figures>

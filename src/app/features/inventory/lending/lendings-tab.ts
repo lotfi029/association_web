@@ -4,7 +4,7 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
-import { injectDocumentsExport } from '@data/inventory/documents-export';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import type { LendingSummary } from '@data/inventory/models/lending.model';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';

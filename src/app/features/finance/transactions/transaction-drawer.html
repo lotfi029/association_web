@@ -258,6 +258,7 @@
         <ams-button variant="secondary" [disabled]="busy()" data-testid="tx-change-fund" (click)="changeFund()">تغيير الصندوق</ams-button>
       }
       <ams-button variant="secondary" data-testid="tx-print" (click)="printVoucher()">طباعة</ams-button>
+      <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="tx-export" [items]="exporting.items()" [disabled]="exporting.busy() || dirty()" (selected)="exporting.run([d.id], $event)" />
       @if (reverse(); as r) {
         @if (r.kind === 'blocked') {
           <span class="tx-foot__why" data-testid="tx-reverse-blocked">{{ r.message }}</span>

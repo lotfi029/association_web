@@ -50,7 +50,7 @@
     [rows]="rows()"
     [rowId]="rowId"
     [cellText]="cellText"
-    [selectable]="canChangeFund()"
+    [selectable]="true"
     [(selectedIds)]="selected"
     [page]="paging.page()"
     [pageSize]="paging.pageSize()"
@@ -60,9 +60,12 @@
     (pageChanged)="paging.changed($event)"
     (rowClicked)="openRow($event.id)"
   >
-    <div amsTableBulkActions>
-      <ams-button variant="secondary" data-testid="tx-bulk-fund" (click)="changeFund()">تغيير الصندوق</ams-button>
-    </div>
+    <ng-container amsTableBulkActions>
+      @if (canChangeFund()) {
+        <ams-button variant="secondary" data-testid="tx-bulk-fund" (click)="changeFund()">تغيير الصندوق</ams-button>
+      }
+      <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="tx-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
+    </ng-container>
     <ng-template amsCellTemplate="title" let-row>
       <div>
         <b class="ams-row__name" [title]="title(row)">{{ title(row) }}</b>

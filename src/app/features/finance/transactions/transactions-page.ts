@@ -13,6 +13,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import type { CategoryLookupItem } from '@data/finance/models/finance-lookup.model';
 import type { TransactionPage, TransactionSummary } from '@data/finance/models/transaction.model';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
@@ -30,6 +31,7 @@ import type { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
@@ -105,6 +107,7 @@ interface ChosenFilter {
     AmsDateRange,
     AmsField,
     AmsListFrame,
+    AmsMenuButton,
     AmsPageFrame,
     AmsPagedTable,
     AmsPill,
@@ -397,6 +400,7 @@ export class TransactionsPage {
     source: () => [this.filters(), this.fundId(), this.paging.page(), this.paging.pageSize()],
     computation: () => new Set<string>(),
   });
+  protected readonly exporting = injectDocumentsExport('transactions');
   protected readonly moving = signal<ChangeFundAsk | null>(null);
   protected changeFund(): void {
     const rows = this.rows().filter((r) => this.selected().has(r.id));

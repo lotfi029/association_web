@@ -10,6 +10,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import { ReconciliationsApiService } from '@data/finance/reconciliations-api.service';
 import { DEFAULT_CASH_DENOMINATIONS } from '@data/finance/models/reconciliation.model';
@@ -25,6 +26,7 @@ import { AMS_DRAWER_PAGE, AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsTableCards } from '@ui/table/table-cards';
@@ -86,7 +88,7 @@ interface Figure {
  */
 @Component({
   selector: 'app-reconciliation-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsFundOffer, AmsFundPicker, AmsOpener, AmsPill, AmsReasonDialog, AmsTableCards, CheckTicks, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsFundOffer, AmsFundPicker, AmsMenuButton, AmsOpener, AmsPill, AmsReasonDialog, AmsTableCards, CheckTicks, NgTemplateOutlet, RouterLink],
   templateUrl: './reconciliation-drawer.html',
   styleUrls: ['../shared/finance.scss', './reconciliations.scss'],
 })
@@ -98,6 +100,7 @@ export class ReconciliationDrawer {
   private readonly toast = inject(ToastBus);
   private readonly funds = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
+  protected readonly exporting = injectDocumentsExport('reconciliations', true);
   protected readonly money = money;
   protected readonly number = number;
   protected readonly enumLabel = enumLabel;
@@ -272,7 +275,7 @@ export class ReconciliationDrawer {
   private readonly ticksDirty = signal(false);
   private readonly reasonDirty = signal(false);
   /** What closing an open check saves. */
-  private readonly unsaved = computed(() => this.countDirty() || this.statementDirty() || this.ticksDirty());
+  protected readonly unsaved = computed(() => this.countDirty() || this.statementDirty() || this.ticksDirty());
   /** The API keeps a reason only with the submit. One hidden because there is no difference is not missed. */
   private readonly reasonTyped = computed(() => this.editing() && this.reasonDirty() && this.reason().trim() !== '' && this.difference() !== 0);
   /** What no save on closing keeps: the reason, and the date and the notes of a check not made yet. */

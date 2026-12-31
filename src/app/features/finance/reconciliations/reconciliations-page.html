@@ -34,7 +34,8 @@
     (viewsChanged)="onViewsChanged($event)"
   />
 
-  <ams-table data-testid="reconciliations-table" label="الجرد والمطابقة" [asList]="true" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+  <ams-table data-testid="reconciliations-table" label="الجرد والمطابقة" [asList]="true" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [selectable]="true" [(selectedIds)]="selected" (rowClicked)="drawer.open($event.id)">
+    <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="reconciliations-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
     <ng-template amsCellTemplate="account" let-row>
       <div>
         <b class="ams-row__name" [title]="row.accountNameAr">{{ row.accountNameAr }}</b>

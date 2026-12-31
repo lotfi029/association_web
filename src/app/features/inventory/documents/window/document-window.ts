@@ -8,7 +8,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, qty } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { DocumentsApiService, type VersionedResult } from '@data/inventory/documents-api.service';
-import { injectDocumentsExport } from '@data/inventory/documents-export';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import type { DocAction, DocumentCreated, DocumentDetail, DocumentLine } from '@data/inventory/models/document.model';
 import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { ReferenceStore } from '@data/reference/reference-store';

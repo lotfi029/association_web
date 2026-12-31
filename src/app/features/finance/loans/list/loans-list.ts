@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -8,6 +8,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
@@ -236,6 +237,10 @@ export class LoansListPage {
   ];
   protected readonly openView = computed(() => this.currentQuery() === 'lifecycle=Active');
   protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'floan', 'loans'));
+  /** EXP-F: «تصدير» of the ticked rows; another page or filter starts the choice again. */
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.filters(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly toFile = injectDocumentsExport('loans');
+
   protected readonly currentQuery = computed(() => {
     const f = this.filters();
     return normalizeViewQuery(new URLSearchParams({

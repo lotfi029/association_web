@@ -7,6 +7,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import { LoansApiService } from '@data/finance/loans-api.service';
@@ -79,6 +80,7 @@ export class LoanDrawer {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /** On the loan's page there is no window header: the content says the name. */
   protected readonly onPage = inject(AMS_DRAWER_PAGE, { optional: true }) !== null;
+  protected readonly exporting = injectDocumentsExport('loans', true);
   protected readonly money = money;
   protected readonly percent = percent;
   protected readonly formatDateOnly = formatDateOnly;

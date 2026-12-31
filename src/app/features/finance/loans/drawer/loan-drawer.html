@@ -258,7 +258,7 @@
     <app-loan-sheet [detail]="d" />
   }
 
-  @if (loaded()) {
+  @if (loaded(); as d) {
     <div amsDrawerFoot class="tx-foot" [class.tx-foot--page]="onPage" data-testid="loan-actions">
       @if (error(); as e) {
         <p class="inline-error tx-foot__line" role="alert" data-testid="loan-action-error">
@@ -272,6 +272,7 @@
         @if (main(); as m) {
           <ams-button variant="primary" [disabled]="busy()" data-testid="loan-main" [attr.data-main]="m.action" (click)="pressMain()">{{ m.label }}</ams-button>
         }
+        <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="loan-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([d.loan.id], $event)" />
         <span class="tx-foot__far">
           <ams-menu-button label="المزيد" icon="menu" variant="secondary" testId="loan-more" [disabled]="busy()" [items]="menu()" (selected)="choose($event)" />
         </span>

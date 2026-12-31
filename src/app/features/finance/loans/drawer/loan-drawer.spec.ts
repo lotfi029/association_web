@@ -131,11 +131,13 @@ describe('LoanDrawer', () => {
     expect(root().querySelector('[role="tab"]')).toBeNull();
   });
 
-  it('a reader has no main button, and only prints', async () => {
+  it('a reader has no main button, and only prints or takes the statement as a file', async () => {
     held = (p) => p === P.Loans.View;
     await open();
     expect(byId('loan-main')).toBeNull();
-    expect([...root().querySelectorAll('[data-action-id]')].map((e) => e.getAttribute('data-action-id'))).toEqual(['print']);
+    expect([...root().querySelectorAll('[data-action-id]')].map((e) => e.getAttribute('data-action-id'))).toEqual(['pdf', 'print']);
+    await choose('pdf');
+    expect([posts(), sent]).toEqual([[`POST /api/finance/loans/export`], [{ ids: ['l1'], format: 'pdf' }]]);
   });
 
   it('a waiting payout is posted by «صرف القرض», once, and the loan is read again', async () => {

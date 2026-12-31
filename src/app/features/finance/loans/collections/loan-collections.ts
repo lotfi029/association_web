@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
@@ -6,6 +6,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanCollectionPage, LoanCollectionRow } from '@data/finance/models/loan.model';
@@ -17,6 +18,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
@@ -72,6 +74,7 @@ const COLUMNS: readonly TableColumn[] = [
     AmsButton,
     AmsDialog,
     AmsListFrame,
+    AmsMenuButton,
     AmsPageFrame,
     AmsDateRange,
     AmsField,
@@ -181,6 +184,11 @@ export class LoanCollectionsPage {
     { id: 'review', label: 'تحتاج مراجعة', query: 'needsReview=true' },
   ];
   protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'floan', 'collections'));
+  /** EXP-F: «تصدير» of the ticked rows; another page or filter starts the choice again. */
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.currentQuery(), this.search(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  /** A collection is a document of «الحركات»: its file is for who reads them. */
+  protected readonly exporting = injectDocumentsExport('transactions');
+
   protected readonly currentQuery = computed(() =>
     normalizeViewQuery(new URLSearchParams({
       from: this.from() ?? '', to: this.to() ?? '', status: this.status() ?? '', needsReview: this.needsReview() ? 'true' : '',

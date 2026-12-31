@@ -8,7 +8,7 @@ import { withParsedBlobError } from '@core/http/blob-error';
 import { recordPageLink } from '@core/nav/record-pages';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, InventoryPermissions } from '@core/permissions/permissions';
-import { injectDocumentsExport } from '@data/inventory/documents-export';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { LendingApiService, openBlob } from '@data/inventory/lending-api.service';
 import type { PeriodType } from '@data/inventory/models/lending.model';
 import { ReferenceStore } from '@data/reference/reference-store';

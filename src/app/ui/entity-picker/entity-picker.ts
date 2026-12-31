@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, HostListener, afterRenderEffect, computed, inject, input, model, output, signal } from '@angular/core';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { tellChosen } from '@ui/overlay/typed-work';
 import { AmsIcon } from '@ui/icon/icon';
 
 export interface EntityPickerOption {
@@ -243,6 +244,7 @@ export class AmsEntityPicker {
     this.value.set(option.id);
     this.open.set(false);
     this.query.set('');
+    tellChosen(this.elementRef);
   }
 
   protected clear(): void {
@@ -250,6 +252,7 @@ export class AmsEntityPicker {
     this.query.set('');
     this.open.set(false);
     this.cleared.emit();
+    tellChosen(this.elementRef);
   }
 
   protected onKeydown(event: KeyboardEvent): void {

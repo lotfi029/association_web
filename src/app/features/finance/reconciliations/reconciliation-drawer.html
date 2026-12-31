@@ -1,4 +1,4 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="recon" [open]="isOpen()" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tallOnPhone]="true" (closed)="requestClose()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="recon" [dirty]="unsaved() || unkept()" [open]="isOpen()" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tallOnPhone]="true" (closed)="requestClose()">
   @if (d(); as v) {
     @if (v.difference !== null) {
       <div amsDrawerFigure class="tx-figure" data-testid="reconciliation-difference">

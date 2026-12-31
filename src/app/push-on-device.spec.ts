@@ -12,6 +12,7 @@ import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 import { PUSH_KEY, pushBrowser } from '@core/notifications/push-browser.fixture';
 import { PermissionService } from '@core/permissions/permission.service';
 import { Shell } from '@layout/shell/shell';
+import { ChangePasswordPage } from '@features/auth/change-password/change-password';
 // The windows' own chunk, loaded with this file: a test then times no download, only the window.
 import '@features/notifications/notification-list';
 import { type FakeDevice, onDevice } from '@util/apple-device.fixture';
@@ -25,6 +26,7 @@ const OFFER = 'فعّل الإشعارات على هذا الجهاز لتصلك
 
 const SWITCH = 'الإشعارات على هذا الجهاز';
 const UNDER = 'تظهر الإشعارات على شاشة هذا الجهاز حتى بعد خروجك التلقائي.';
+const UNKNOWN = 'لم تُعرف حالته بعد.';
 const BLOCKED = 'الإشعارات محظورة على هذا الجهاز. اسمح بها من إعدادات المتصفح، ثم عد إلى هنا.';
 const UNSUPPORTED = 'هذا المتصفح لا يدعم الإشعارات على الجهاز.';
 const ADD_FIRST = 'على الآيفون، أضف النظام إلى الشاشة الرئيسية أولًا لتصلك الإشعارات.';
@@ -241,7 +243,7 @@ describe('push on this device', () => {
     expect(w.line()).toBeNull();
   });
 
-  it('failed: says so when the push server gives no address or the API refuses, and the next press goes through', async () => {
+  it('failed: says so when the push server gives no address, the API\'s own words when it refuses, and the next press goes through', async () => {
     browser.state.broken = true;
     const w = await open();
     await w.openList();
@@ -251,9 +253,9 @@ describe('push on this device', () => {
 
     browser.state.broken = false;
     await w.press(w.line()!, 'تفعيل');
-    const { url } = await w.answer({ title: 'Push.AddressRefused', status: 400, detail: 'x' }, 400);
-    expect(w.says()).toEqual([FAILED, 'تفعيل', 'ليس الآن']);
-    expect(w.toasts()).toEqual([]);
+    const { url } = await w.answer({ title: 'Push.AddressRefused', status: 400, detail: UNSUPPORTED }, 400);
+    expect(w.says()).toEqual([OFFER, 'تفعيل', 'ليس الآن']);
+    expect(w.toasts()).toEqual([UNSUPPORTED]);
 
     await w.press(w.line()!, 'تفعيل');
     expect((await w.answer({ isOn: false })).url).toBe(url);
@@ -291,16 +293,84 @@ describe('push on this device', () => {
     expect((await w.answer({ isOn: true })).body).toMatchObject({ endpoint: 'https://fcm.googleapis.com/fcm/send/two' });
   });
 
-  it('until the API says whether it is on here, the list offers nothing; then it does for whom it is off, or when no answer came', async () => {
+  it('until the API says whether it is on here, the list offers nothing; then it does for whom it is off, or when the API refuses the device', async () => {
     await turnedOnBefore();
-    for (const [answer, status] of [[{ isOn: false }, 200], [null, 500]] as const) {
+    for (const [answer, status] of [[{ isOn: false }, 200], [{ title: 'Push.AddressRefused', status: 400, detail: UNSUPPORTED }, 400]] as const) {
       const w = await open();
       await w.openList();
       expect(w.line()).toBeNull();
       await w.answer(answer, status);
       expect(w.says()).toEqual([OFFER, 'تفعيل', 'ليس الآن']);
+      expect(w.toasts()).toEqual([]);
       leave();
     }
+  });
+
+  describe('a page that starts and hears nothing from the API', () => {
+    /** The settings of a device that was on, with the page's own registration not answered yet; the clock is the spec's. */
+    const starts = async () => {
+      const url = await turnedOnBefore();
+      const w = await open();
+      await w.openSettings();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      /** The clock goes on, and what the page then does is done. */
+      const after = async (seconds: number) => {
+        await vi.advanceTimersByTimeAsync(seconds * 1000);
+        w.fixture.detectChanges();
+      };
+      /** The one request that is out, as `status`; 0: the connection is lost. */
+      const ends = async (body: unknown, status: number) => {
+        const [request, ...more] = w.sent();
+        expect([request?.request.url, more.length, request?.request.context.get(SESSION_NEUTRAL)]).toEqual([url, 0, true]);
+        if (status) request.flush(body as never, { status, statusText: 'x' });
+        else request.error(new ProgressEvent('error'));
+        await after(0);
+      };
+      return { ...w, after, ends };
+    };
+    afterEach(() => vi.useRealTimers());
+
+    it('asks again by itself after 5, 30 and 120 seconds; until it knows it says neither on nor off, and offers nothing', async () => {
+      const w = await starts();
+      expect(w.device()).toEqual([SWITCH, UNKNOWN, 'none']);
+      for (const [status, seconds] of [[0, 5], [503, 30], [500, 120]] as const) {
+        await w.ends(null, status);
+        expect([w.device(), w.line(), w.toasts()]).toEqual([[SWITCH, UNKNOWN, 'none'], null, []]);
+        await w.after(seconds - 1);
+        expect(w.sent()).toEqual([]);
+        await w.after(1);
+      }
+      await w.ends({ isOn: true }, 200);
+      expect(w.device()).toEqual([SWITCH, UNDER, 'true']);
+    });
+
+    it('stops after these, and asks at once when the person comes back to the page', async () => {
+      const w = await starts();
+      for (const seconds of [5, 30, 120]) {
+        await w.ends(null, 0);
+        await w.after(seconds);
+      }
+      await w.ends(null, 0);
+      await w.after(3600);
+      expect(w.sent()).toEqual([]);
+      vi.useRealTimers();
+      await w.comeBack();
+      await w.answer({ isOn: true });
+      expect(w.device()).toEqual([SWITCH, UNDER, 'true']);
+      await w.comeBack();
+      expect(w.sent()).toEqual([]);
+    });
+
+    it('coming back while it is asking sends no second one; the person gone, it asks no more', async () => {
+      const w = await starts();
+      document.dispatchEvent(new Event('visibilitychange'));
+      await w.after(0);
+      http.match('/api/notifications/unread-count');
+      await w.ends(null, 0);
+      w.fixture.destroy();
+      await vi.advanceTimersByTimeAsync(3600_000);
+      expect(w.sent()).toEqual([]);
+    });
   });
 
   it('the browser\'s question answered after the person signed out turns it on for nobody', async () => {
@@ -409,6 +479,53 @@ describe('push on this device', () => {
       expect(TestBed.inject(Router).url).toBe('/login');
     });
 
+    describe('from «كلمة مرور جديدة», opened while signed in', () => {
+      /** The shell is gone, the session is not. */
+      const onPasswordPage = async (w: Awaited<ReturnType<typeof open>>) => {
+        w.fixture.destroy();
+        const page = TestBed.createComponent(ChangePasswordPage);
+        document.body.append(page.nativeElement as HTMLElement);
+        const render = async () => {
+          page.detectChanges();
+          await new Promise((done) => setTimeout(done));
+        };
+        await render();
+        http.match((r) => !r.url.startsWith(DEVICES));
+        const press = async () => {
+          [...(page.nativeElement as HTMLElement).querySelectorAll('button')].find((b) => words(b) === 'تسجيل الخروج')!.click();
+          await render();
+        };
+        return { press, render };
+      };
+
+      it('«تسجيل الخروج» pauses the device as the shell\'s button does, then ends the session', async () => {
+        const w = await on();
+        const { url } = await w.answer({ isOn: true });
+        const page = await onPasswordPage(w);
+        await page.press();
+        await page.press();
+        http.expectNone('/api/auth/logout');
+        const [paused, ...more] = w.sent();
+        expect([paused.request.url, more.length]).toEqual([`${url}/paused`, 0]);
+        paused.flush(null, { status: 204, statusText: 'x' });
+        await page.render();
+        http.expectOne('/api/auth/logout').flush(null);
+        await page.render();
+        expect([TestBed.inject(Router).url, browser.state.address !== null]).toEqual(['/login', true]);
+      });
+
+      it('with nobody signed in it asks nothing about the device', async () => {
+        const w = await on();
+        await w.answer({ isOn: true });
+        TestBed.inject(TokenStore).clear();
+        const page = await onPasswordPage(w);
+        await page.press();
+        expect(w.sent()).toEqual([]);
+        http.expectNone('/api/auth/logout');
+        expect(browser.state.address).not.toBeNull();
+      });
+    });
+
     it('a device that was never turned on: the button asks nothing about it', async () => {
       const w = await open();
       await w.signOut();
@@ -506,6 +623,31 @@ describe('push on this device', () => {
       await w.answer({ isOn });
       expect(w.device()).toEqual([SWITCH, UNDER, String(isOn)]);
       expect(w.toasts()).toEqual([said]);
+    });
+
+    it('the answer to turning it on was lost: read again, it is off', async () => {
+      const w = await open();
+      await w.openSettings();
+      await w.pressTurn();
+      await w.answer({ isOn: false });
+      w.sent()[0].error(new ProgressEvent('error'));
+      await w.render();
+      await w.answer({ isOn: false });
+      expect(w.device()).toEqual([SWITCH, UNDER, 'false']);
+      expect(w.toasts()).toEqual(['انقطع الاتصال قبل وصول الرد، وقد يكون التغيير حُفظ. راجع حالته قبل المحاولة مرة أخرى.']);
+    });
+
+    it('the answer to turning it on was lost, and the one to reading it again: said, and it stands as not known', async () => {
+      const w = await open();
+      await w.openSettings();
+      await w.pressTurn();
+      await w.answer({ isOn: false });
+      for (let n = 0; n < 2; n++) {
+        w.sent()[0].error(new ProgressEvent('error'));
+        await w.render();
+      }
+      expect(w.device()).toEqual([SWITCH, UNKNOWN, 'none']);
+      expect(w.toasts()).toEqual(['انقطع الاتصال قبل وصول الرد، وقد يكون التغيير حُفظ. راجع حالته قبل المحاولة مرة أخرى.']);
     });
 
     it('the answer to turning it on was lost: read again, it is on', async () => {

@@ -1,4 +1,4 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="warehouse" [open]="warehouseId() !== null" [title]="warehouse()?.nameAr ?? ''" (closed)="close()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="warehouse" [dirty]="changed()" [open]="warehouseId() !== null" [title]="warehouse()?.nameAr ?? ''" (closed)="close()">
   @if (warehouse(); as w) {
     <div amsDrawerFoot class="acts">
       @if (editing()) {

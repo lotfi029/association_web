@@ -16,12 +16,14 @@ import { pushProblemText } from '../push-words';
           <span class="ns__when" role="status">
             @if (device.problem(); as problem) {
               <span [class.ns__error]="problem !== 'not-on-home-screen'">{{ problemText(problem) }}</span>
+            } @else if (device.isOn() === null) {
+              لم تُعرف حالته بعد.
             } @else {
               تظهر الإشعارات على شاشة هذا الجهاز حتى بعد خروجك التلقائي.
             }
           </span>
         </span>
-        @if (device.canTurnOn()) {
+        @if (device.canTurnOn() && device.isOn() !== null) {
           <ams-switch [on]="device.isOn() === true" [busy]="device.busy()" aria-label="الإشعارات على هذا الجهاز" (turned)="turn($event)" />
         } @else if (device.problem() === 'not-on-home-screen') {
           <app-iphone-guide />

@@ -8,6 +8,7 @@ import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { TokenStore } from '@core/auth/token-store';
 import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PushDevice } from '@core/notifications/push-device';
 import { I18nService } from '@core/i18n/i18n.service';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PasswordRulesApiService } from '@data/identity/password-rules-api.service';
@@ -43,6 +44,7 @@ export class ChangePasswordPage {
   private readonly referenceStore = inject(ReferenceStore);
   private readonly navBadges = inject(NavBadgeService);
   private readonly tokenStore = inject(TokenStore);
+  private readonly pushDevice = inject(PushDevice);
   private readonly rulesApi = inject(PasswordRulesApiService);
 
   /** Read only while a token is held: signed out, or once another tab ended the session, no call goes out. */
@@ -72,10 +74,21 @@ export class ChangePasswordPage {
   protected readonly currentError = linkedSignal<string, string | null>({ source: () => this.model().currentPassword, computation: () => null });
   protected readonly newError = linkedSignal<string, string | null>({ source: () => this.model().newPassword, computation: () => null });
 
+  private leaving = false;
   /** The password is changed at the next sign-in. With nobody signed in no call is sent: the cookie may be a copy (`copied-sign-in.ts`). */
   protected async leave(): Promise<void> {
-    if (this.tokenStore.isAuthenticated()) await firstValueFrom(this.authService.logout());
-    await this.router.navigateByUrl('/login');
+    if (this.leaving) return;
+    this.leaving = true;
+    try {
+      if (this.tokenStore.isAuthenticated()) {
+        // As the shell's button: the person leaves this device (association_docs#309).
+        await this.pushDevice.leave();
+        await firstValueFrom(this.authService.logout());
+      }
+      await this.router.navigateByUrl('/login');
+    } finally {
+      this.leaving = false;
+    }
   }
 
   protected async onSubmit(): Promise<void> {

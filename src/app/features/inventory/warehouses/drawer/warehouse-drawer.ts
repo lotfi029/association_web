@@ -163,12 +163,14 @@ export class WarehouseDrawer implements AsksBeforeLeaving {
 
   // ─── leaving ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   private readonly leave = viewChild.required(AmsLeaveConfirm);
+  protected readonly changed = computed(() => {
+    const [now, saved] = [this.form(), formOf(this.warehouse())];
+    return this.editing() && (Object.keys(saved) as (keyof WarehouseForm)[]).some((k) => now[k] !== saved[k]);
+  });
 
   /** Asks about an edit that is not saved: before the window closes, and on every way out of its page or its list. */
   mayLeave(): boolean | Promise<boolean> {
-    const [now, saved] = [this.form(), formOf(this.warehouse())];
-    const changed = this.editing() && (Object.keys(saved) as (keyof WarehouseForm)[]).some((k) => now[k] !== saved[k]);
-    return this.leave().mayLeave({ saving: this.saving(), changed });
+    return this.leave().mayLeave({ saving: this.saving(), changed: this.changed() });
   }
 
   protected async close(): Promise<void> {

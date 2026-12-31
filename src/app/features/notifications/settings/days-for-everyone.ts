@@ -68,6 +68,7 @@ export class NotificationDaysForEveryone {
   protected readonly groups = computed(() => kindGroups(this.numbers.value() ?? []));
   /** What is written in a field and not saved: null is an empty field. */
   protected readonly typed = signal<Readonly<Record<number, number | null | undefined>>>({});
+  readonly unsaved = computed(() => Object.values(this.typed()).some((value) => value !== undefined));
   /** Why a number was not saved, under its name. */
   protected readonly refused = signal<Readonly<Record<number, string | null>>>({});
   private readonly saving = new Set<number>();

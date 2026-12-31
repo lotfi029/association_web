@@ -66,6 +66,6 @@ export class PushOffer {
 
   protected async turnOn(): Promise<void> {
     await this.device.turnOn();
-    if (this.device.isOn()) this.gone.emit();
+    if (this.device.isOn() !== false) this.gone.emit();
   }
 }

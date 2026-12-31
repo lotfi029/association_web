@@ -4,6 +4,7 @@ import { DATE_RANGE_PRESETS, type DateRangePreset, datePresetRange, todayCairo }
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useFixedPopup } from '@ui/overlay/fixed-popup';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { tellChosen } from '@ui/overlay/typed-work';
 import { AmsCalendar } from './calendar';
 import { AmsDateInput } from './date-input';
 
@@ -196,6 +197,7 @@ export class AmsDateRange {
     this.draftFrom.set('');
     this.draftTo.set('');
     this.pickingEnd.set(false);
+    tellChosen(this.host);
   }
 
   protected onEscape(event: Event): void {
@@ -213,6 +215,7 @@ export class AmsDateRange {
   private commit(from: string, to: string): void {
     this.from.set(from);
     this.to.set(to);
+    tellChosen(this.host);
     this.close();
   }
 

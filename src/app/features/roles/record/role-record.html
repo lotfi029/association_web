@@ -8,6 +8,7 @@
   [fullOnPhone]="true"
   [pageLink]="role() && !editing() ? '/roles/' + roleId() : null"
   [steppedIn]="editing()"
+  [dirty]="roleForm()?.dirty() ?? false"
   (back)="leaveEdit()"
   (closed)="closeWindow()"
 >

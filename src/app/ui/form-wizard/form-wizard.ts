@@ -109,7 +109,8 @@ export class AmsFormWizard {
   /** M7: an error code (ProblemDetails `title`) or a field key → its step and field. */
   readonly errorMap = input<Readonly<Record<string, WizardErrorTarget>>>({});
   readonly busy = input(false);
-  readonly dirty = input(false);
+  /** Left out: what is typed in it counts for a press on a push all the same (`typed-work.ts`), but closing it asks nothing. */
+  readonly dirty = input<boolean | undefined>(undefined);
   readonly saveLabel = input('حفظ');
   readonly testId = input<string | null>(null);
   /** The current step (0-based); two-way so a host can open on a given step. */
@@ -139,7 +140,7 @@ export class AmsFormWizard {
   private focusPending: 'first' | 'error' | null = null;
 
   constructor() {
-    useTypedWork(() => this.open() && this.dirty());
+    useTypedWork({ open: () => this.open() && !this.side, dirty: this.dirty, busy: this.busy });
     useFocusReturn(() => this.open() && !this.side);
     // A fresh state per opening; focus after every step change (the first field, or the first error).
     afterRenderEffect(() => {

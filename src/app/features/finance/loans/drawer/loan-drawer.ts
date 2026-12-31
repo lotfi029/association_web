@@ -13,7 +13,6 @@ import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanDetail, LoanInstallmentItem, LoanPaymentItem, LoanWriteOffItem } from '@data/finance/models/loan.model';
 import type { BorrowerDetail } from '@data/finance/models/loan-setup.model';
-import { useTypedWork } from '@ui/overlay/typed-work';
 import { enumLabel } from '@util/enum-labels';
 import { Paper } from '@util/paper';
 import { telHref, waHref } from '@util/phone';
@@ -343,7 +342,6 @@ export class LoanDrawer {
   }
 
   constructor() {
-    useTypedWork(() => this.typed());
     // A short fund was asked about for the account and date sent: other ones are a new press.
     effect(() => {
       this.action()?.answers();

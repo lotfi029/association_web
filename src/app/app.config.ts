@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter, withRouterConfig } from '@angular/router';
 import { RefreshCoordinator } from '@core/auth/refresh-coordinator';
 import { authInterceptor } from '@core/http/auth.interceptor';
+import { savesInterceptor } from '@core/http/saves.interceptor';
 import { badgeInvalidationInterceptor } from '@core/nav/badge-invalidation.interceptor';
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
 import { beneficiariesBadgeSources } from '@data/beneficiaries/beneficiaries-badge-sources';
@@ -30,7 +31,7 @@ export const appConfig: ApplicationConfig = {
     // 'computed': a Back that `leaveGuard` stops goes forward again; the default would overwrite the list's entry in the history.
     provideRouter(routes, withRouterConfig({ canceledNavigationResolution: 'computed' })),
     // FetchBackend is v22's default (G3); withXhr() would be the opt-in, not used here.
-    provideHttpClient(withInterceptors([authInterceptor, badgeInvalidationInterceptor, notificationNumberInterceptor])),
+    provideHttpClient(withInterceptors([savesInterceptor, authInterceptor, badgeInvalidationInterceptor, notificationNumberInterceptor])),
     // A press on a push: before the first route is matched, and before the session is asked for, so that no press is missed.
     provideAppInitializer(() => void inject(PushClick)),
     // SEC-3: the access token lives in memory only - a reload or a new tab asks the HttpOnly cookie for one before the

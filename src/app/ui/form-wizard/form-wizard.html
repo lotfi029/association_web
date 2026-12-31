@@ -82,7 +82,7 @@
 </ng-template>
 @if (side) {
   <div class="ams-side-window" [attr.data-testid]="open() ? testId() : null">
-    <ams-drawer [open]="open()" [title]="title()" sizeKey="wizard" initialSize="m" [tallOnPhone]="true" (closed)="onSideClose()">
+    <ams-drawer [open]="open()" [title]="title()" sizeKey="wizard" initialSize="m" [tallOnPhone]="true" [dirty]="dirty()" [busy]="busy()" [staysAfterSave]="false" (closed)="onSideClose()">
       <div class="ams-wizard-side">
         <p class="ams-wizard__subtitle"><ng-container [ngTemplateOutlet]="count" /></p>
         <ng-container [ngTemplateOutlet]="main" />

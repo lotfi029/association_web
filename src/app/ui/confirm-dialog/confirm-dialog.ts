@@ -5,6 +5,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 let confirmDialogIds = 0;
@@ -31,7 +32,7 @@ let confirmDialogIds = 0;
     @if (side) {
       <!-- BRD: the confirmation in the side window; the safe «رجوع» takes the first focus. -->
       <div class="ams-side-window" [attr.data-testid]="open() ? 'confirm-window' : null">
-        <ams-drawer [open]="open()" [title]="title()" sizeKey="confirm" initialSize="s" [describedBy]="description() ? descId : null" (closed)="onSideClose()">
+        <ams-drawer [open]="open()" [title]="title()" sizeKey="confirm" initialSize="s" [describedBy]="description() ? descId : null" [busy]="busy()" [staysAfterSave]="false" (closed)="onSideClose()">
           <div class="ams-side-window__body">
             @if (description()) {
               <p class="ams-confirm-dialog__desc" [id]="descId">{{ description() }}</p>
@@ -91,6 +92,7 @@ export class AmsConfirmDialog {
   private resolver: ((value: boolean) => void) | null = null;
 
   constructor() {
+    useTypedWork({ open: () => this.open() && !this.side, dirty: () => undefined, busy: this.busy });
     useFocusReturn(() => this.open() && !this.side);
   }
 

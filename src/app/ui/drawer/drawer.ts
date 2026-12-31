@@ -6,6 +6,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { AMS_PAGE_AROUND, AMS_PAGE_FRAME, givesFrame } from '@ui/page-frame/page-frame';
 import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
 import { AmsTabs } from '@ui/tabs/tabs';
@@ -244,6 +245,12 @@ export class AmsDrawer {
   /** The window shows a step inside its record (an edit, association_docs#175): a «رجوع» arrow leads the header. It, Escape
    * and the backdrop ask `back`; «إغلاق» still leaves the record. */
   readonly steppedIn = input(false);
+  /** Whether something typed in it is not saved, and whether it saves, for a press on a push (`typed-work.ts`). Left out: whatever is typed
+   * or chosen in it counts. */
+  readonly dirty = input<boolean | undefined>(undefined);
+  readonly busy = input(false);
+  /** A record's window. One that is a form is closed by its save (`ams-dialog` and the others that draw it say so). */
+  readonly staysAfterSave = input(true);
   readonly back = output<void>();
   readonly closed = output<void>();
 
@@ -287,6 +294,7 @@ export class AmsDrawer {
   private readonly overlay = useOverlay(() => this.open() && !this.page && !this.leaving(), 'drawer');
 
   constructor() {
+    useTypedWork({ open: () => this.open() && !this.leaving(), dirty: this.dirty, busy: this.busy, staysAfterSave: this.staysAfterSave });
     // CW-6 / C-3: back to the opener row even when the list reloaded (the CDK's own restore covers the rest). SFW: not
     // when the window left for its page.
     useFocusReturn(

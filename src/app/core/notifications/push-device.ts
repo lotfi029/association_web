@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse, type HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { type Observable, firstValueFrom, from, switchMap, timeout } from 'rxjs';
+import { TokenStore } from '@core/auth/token-store';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { mayBeDone, noAnswer, wasDone } from '@core/errors/lost-answer';
 import { sessionNeutral } from '@core/http/session-neutral';
@@ -18,6 +19,10 @@ const NUMBER_KEY = 'ams.push.device';
 const CHANGED = 'التغيير حُفظ';
 /** How long someone who signs out waits for the API at most, and then for the browser. */
 const LEAVES_WITHIN_MS = 5000;
+/** The page heard nothing of its device: how long it waits before it asks again, each time. After the last one it asks when the person comes back. */
+const ASKS_AGAIN_MS = [5_000, 30_000, 120_000];
+/** The API answered and says no. Any other failure leaves open how the device stands. */
+const isRefused = (error: unknown): boolean => error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status);
 
 /** `not-on-home-screen`: an iPhone shows them only for an app on its home screen. */
 export type PushProblem = 'not-on-home-screen' | 'unsupported' | 'blocked' | 'failed';
@@ -35,6 +40,10 @@ class Visit {
   readonly failed = signal(false);
   /** Settled when no registration is on its way. */
   registered: Promise<unknown> = Promise.resolve();
+  /** The page is registering the device by itself. */
+  asking = false;
+  /** When it does so again. */
+  next: ReturnType<typeof setTimeout> | undefined;
   constructor(readonly key: string) {}
 }
 
@@ -47,7 +56,10 @@ export class PushDevice {
   private readonly http = inject(HttpClient);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly tokens = inject(TokenStore);
   private readonly visit = signal<Visit | null>(null);
+  /** The person left the shell and is still signed in («كلمة مرور جديدة»): what the sign-out button there needs. */
+  private outside: Visit | null = null;
   private readonly permission = signal<NotificationPermission>('default');
 
   /** Whether anything about push shows. */
@@ -66,17 +78,20 @@ export class PushDevice {
     return this.visit()?.failed() ? 'failed' : null;
   });
 
-  /** The person may have changed it in the browser's settings, and come back. */
+  /** The person comes back: they may have changed it in the browser's settings, and a page that lost the connection has it again. */
   private readonly onVisibility = (): void => {
     const [visit, before, now] = [this.visit(), this.permission(), permissionNow()];
-    if (!visit || now === before) return;
+    if (!visit) return;
     this.permission.set(now);
     // The old address ended when it was blocked.
-    if (now === 'granted') void this.registerAgain(visit);
+    if (now !== before && now === 'granted') return void this.registerAgain(visit);
+    if (document.visibilityState === 'visible' && visit.isOn() === null && !visit.asking && !visit.busy()) void this.registerAgain(visit);
   };
 
   start(key: string): void {
     const visit = new Visit(key);
+    clearTimeout(this.visit()?.next);
+    this.outside = null;
     this.visit.set(visit);
     this.permission.set(permissionNow());
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -84,14 +99,18 @@ export class PushDevice {
   }
 
   stop(): void {
+    const visit = this.visit();
+    clearTimeout(visit?.next);
+    this.outside = this.tokens.isAuthenticated() ? (visit ?? this.outside) : null;
     this.visit.set(null);
     document.removeEventListener('visibilitychange', this.onVisibility);
   }
 
   /** The person leaves by the sign-out button, still signed in: this device gets nothing more for them until they sign in here again. */
   async leave(): Promise<void> {
-    const [visit, number] = [this.visit(), readJson<string | null>(NUMBER_KEY, null)];
+    const [visit, number] = [this.visit() ?? this.outside, readJson<string | null>(NUMBER_KEY, null)];
     this.stop();
+    this.outside = null;
     if (number === null) return;
     try {
       // The API was never heard, or has no key now: it is asked nothing.
@@ -111,15 +130,21 @@ export class PushDevice {
     if (!visit || !canPush() || visit.busy()) return;
     visit.busy.set(true);
     visit.failed.set(false);
+    clearTimeout(visit.next);
+    let isAsked = false;
     try {
       this.permission.set(await Notification.requestPermission());
       if (this.permission() !== 'granted') return;
       const number = readJson<string | null>(NUMBER_KEY, null) ?? newUuid();
       writeJson(NUMBER_KEY, number);
       await this.register(visit, number);
+      isAsked = true;
       await this.change(visit, number, true);
-    } catch {
-      visit.failed.set(true);
+    } catch (error) {
+      if (this.visit() !== visit) return;
+      if (isAsked && noAnswer(error)) this.toast.show(mayBeDone(CHANGED), 'danger');
+      else if (error instanceof HttpErrorResponse && !noAnswer(error)) this.errors.toastFor(error);
+      else visit.failed.set(true);
     } finally {
       visit.busy.set(false);
     }
@@ -149,7 +174,7 @@ export class PushDevice {
       visit.isOn.set(isOn);
     } catch (error) {
       if (!noAnswer(error)) throw error;
-      await this.register(visit, number).catch(() => undefined);
+      await this.register(visit, number).catch(() => this.askLater(visit));
       if (visit.isOn() !== isOn) throw error;
       this.toast.show(wasDone(CHANGED), 'success');
     }
@@ -157,10 +182,26 @@ export class PushDevice {
 
   /** Tells the API that this person is on this device now, and the address it has today: the browser may have renewed it. The page does this
    * by itself, so it asks nobody and says nothing. */
-  private async registerAgain(visit: Visit): Promise<void> {
+  private async registerAgain(visit: Visit, failures = 0): Promise<void> {
     const number = readJson<string | null>(NUMBER_KEY, null);
     if (number === null || this.permission() !== 'granted') return visit.isOn.set(false);
-    await this.register(visit, number, sessionNeutral()).catch(() => visit.isOn.set(false));
+    clearTimeout(visit.next);
+    visit.asking = true;
+    try {
+      await this.register(visit, number, sessionNeutral());
+    } catch (error) {
+      if (isRefused(error)) visit.isOn.set(false);
+      else this.askLater(visit, failures);
+    } finally {
+      visit.asking = false;
+    }
+  }
+
+  /** Nobody knows now whether it is on here, so nothing says that it is off. */
+  private askLater(visit: Visit, failures = 0): void {
+    visit.isOn.set(null);
+    clearTimeout(visit.next);
+    if (this.visit() === visit && failures < ASKS_AGAIN_MS.length) visit.next = setTimeout(() => void this.registerAgain(visit, failures + 1), ASKS_AGAIN_MS[failures]);
   }
 
   private register(visit: Visit, number: string, context?: HttpContext): Promise<void> {

@@ -94,7 +94,7 @@ async function receive(role, d) {
   await must('Admin', 'POST', `/api/inventory/stock-transfers/${transfer}/dispatch`, {});
   const told = await news(TRANSFER);
   if (!told) throw new Error(`${role}: not told of the transfer`);
-  return { id: transfer, told: told.id, waits };
+  return { id: transfer, told: told.id, waits, draft: draft.id };
 }
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -276,11 +276,17 @@ async function served() {
   }
 }
 
-/** What a press on a push opened: the notification's records, or the page or window of its one record. */
-async function opensDraft(s, name) {
+/** What a press on a push opened: the notification's records with this draft among them, or the draft itself, with the reason it was made with. */
+async function opensDraft(s, draft, name) {
   const { page, who } = s;
-  const records = page.locator('[data-testid="notification-window"]');
-  await proof.until(`${who}: ${name}`, async () => (await records.locator('[data-record]').count()) > 0 || new URL(page.url()).pathname !== '/home', () => page.url());
+  const reason = `KPROOF-NTW ${run}`;
+  const row = page.locator(`[data-testid="notification-window"] [data-record="${draft}"]`);
+  const isDraft = async () => {
+    const { pathname, search } = new URL(page.url());
+    if (pathname === '/login' || !`${pathname}${search}`.includes(draft)) return false;
+    return page.evaluate((text) => document.body.innerText.includes(text) || [...document.querySelectorAll('input, textarea')].some((field) => field.value === text), reason);
+  };
+  await proof.until(`${who}: ${name}`, async () => (await row.count()) > 0 || (await isDraft()), () => page.url());
   await settled(page);
   const guids = await visibleGuids(page);
   proof.check(`${who}: ${name}: no id`, guids.length === 0 && !page.url().includes('notification='), `${guids.join(' ')} ${page.url()}`);
@@ -341,7 +347,7 @@ async function push(s, hand, phone, { device, transfer }) {
   await readUntil(device.shown, (all) => all.length);
   const before = s.net.length;
   await pressWithNoWindow(s, device, transfer.waits.id);
-  await opensDraft(s, 'signed in, it opens on the draft');
+  await opensDraft(s, transfer.draft, 'signed in, it opens on the draft');
   const registered = () => s.net.slice(before).filter((c) => c.path.startsWith('/api/notifications/devices/')).map((c) => `${c.method} ${c.status}`);
   await proof.until(`${who}: a page that starts registers the device`, () => registered().join() === 'PUT 200', () => registered().join());
   proof.check(`${who}: the script keeps no copy of the app`, (await page.evaluate(() => caches.keys())).length === 0);
@@ -356,7 +362,7 @@ async function push(s, hand, phone, { device, transfer }) {
     await pressWithNoWindow(s, device, transfer.waits.id);
     await page.waitForURL('**/login', { timeout: 20000 });
     await signInOnPage(page, role);
-    await opensDraft(s, 'signed out, it goes on to the draft after the sign-in');
+    await opensDraft(s, transfer.draft, 'signed out, it goes on to the draft after the sign-in');
     // The page that started with nobody signed in asked for a session once, and was refused.
     const refused = s.net.findIndex((c, i) => i >= left && c.path === '/api/auth/refresh' && c.status === 401);
     if (refused >= 0) s.net.splice(refused, 1);

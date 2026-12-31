@@ -1,36 +1,51 @@
 import { Location } from '@angular/common';
-import { Component, inject, provideAppInitializer, viewChild } from '@angular/core';
+import { Component, inject, provideAppInitializer, signal, viewChild } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MOCK_PLATFORM_LOCATION_CONFIG } from '@angular/common/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TokenStore } from '@core/auth/token-store';
 import { authInterceptor } from '@core/http/auth.interceptor';
+import { savesInterceptor } from '@core/http/saves.interceptor';
+import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
+import { RECORD_WINDOW } from '@core/nav/record-window';
 import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 import { PushClick } from '@core/notifications/push-click';
 import { pushBrowser } from '@core/notifications/push-browser.fixture';
+import { PermissionService } from '@core/permissions/permission.service';
 import { authGuard } from '@core/permissions/permission.guard';
 import { leaveGuard } from '@core/router/leave-guard';
 import { ChangePasswordPage } from '@features/auth/change-password/change-password';
 import { LoginPage } from '@features/auth/login/login';
+import { AccountDrawer } from '@features/finance/accounts/account-drawer';
+import { AccountsListPage } from '@features/finance/accounts/accounts-list';
+import '@features/inventory/warehouses/drawer/warehouse-drawer';
+import { SpnSponsorshipForm } from '@features/sponsors/engine/sponsorships/spn-sponsorship-form';
 import { Shell } from '@layout/shell/shell';
 // The windows' own chunks, loaded with this file: a test then times no download, only the window.
 import '@features/notifications/notification-list';
 import '@features/notifications/notification-records';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { AmsSegmented } from '@ui/segmented/segmented';
 import { ToastBus } from '@util/toast-bus';
 import { App } from './app';
 import { notificationsWindow } from './notifications-window';
+import { recordWindow } from './record-window';
 
 const ONE = '6f1d2c3b-4a59-4e68-8f70-112233445566';
 const TWO = '0a9b8c7d-6e5f-4a3b-9c2d-1e0f00112233';
 const N = '/api/notifications';
 const TITLE = 'لا يعرف التطبيق هذا النوع بعد';
 const DONE = 'تم، ولا شيء ينتظر هنا.';
+/** An answer that has not come yet. */
+const WAITS = Symbol('waits');
 
 @Component({ template: '<p>صفحة</p>' })
 class Plain {}
@@ -39,9 +54,10 @@ class Plain {}
 @Component({ imports: [AmsLeaveConfirm], template: '<p data-testid="typed">ما كُتب</p><ams-leave-confirm />' })
 class Asking {
   static typed = false;
+  static saving = false;
   private readonly leave = viewChild.required(AmsLeaveConfirm);
   mayLeave(): boolean | Promise<boolean> {
-    return this.leave().mayLeave({ saving: false, changed: Asking.typed });
+    return this.leave().mayLeave({ saving: Asking.saving, changed: Asking.typed });
   }
 }
 /** A page that never asks, with a form in a window over it. */
@@ -50,6 +66,31 @@ class Windowed {
   static typed = false;
   protected readonly typed = Windowed.typed;
 }
+/** Windows whose caller says nothing of what is typed in them. */
+@Component({
+  imports: [AmsDialog, AmsDrawer, AmsSegmented],
+  template: `
+    @if (kind === 'dialog') {
+      <ams-dialog [open]="true" [busy]="busy()" title="سؤال"><input data-testid="typed" /><ams-segmented [options]="[{ value: 'a', label: 'أ' }, { value: 'b', label: 'ب' }]" value="a" /></ams-dialog>
+    } @else {
+      <ams-drawer [open]="true" title="سجل" sizeKey="x">
+        <input type="search" />
+        <ams-segmented [options]="[{ value: 'a', label: 'أ' }, { value: 'b', label: 'ب' }]" value="a" />
+        @if (editing()) {<input data-testid="typed" />}
+      </ams-drawer>
+    }
+  `,
+})
+class Silent {
+  static kind = 'dialog';
+  protected readonly kind = Silent.kind;
+  readonly busy = signal(false);
+  readonly editing = signal(true);
+}
+@Component({ imports: [SpnSponsorshipForm], template: '<app-spn-sponsorship-form [open]="true" />' })
+class Sponsorship {}
+@Component({ imports: [AccountDrawer], template: '<app-account-drawer accountId="box" />' })
+class Account {}
 
 const words = (e: Element | null | undefined): string => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const token = (sub: string): string => `h.${btoa(JSON.stringify({ sub })).replaceAll('=', '')}.s`;
@@ -74,7 +115,7 @@ describe('a press on a push', () => {
   }
 
   const answer = (): void => {
-    for (const request of http.match(() => true)) {
+    for (const request of http.match((r) => answers[`${r.method} ${r.url}`] !== WAITS)) {
       const { method, url } = request.request;
       calls.push(`${method} ${url}`);
       const body = answers[`${method} ${url}`];
@@ -92,7 +133,7 @@ describe('a press on a push', () => {
   const until = (check: () => void) => vi.waitFor(async () => (await settle(), check()), { timeout: 10_000, interval: 5 });
 
   /** The app opens at an address, signed in or not. */
-  async function open(address = '/home', { as = 'sara' as string | null, mustChange = false } = {}): Promise<void> {
+  async function open(address = '/home', { as = 'sara' as string | null, mustChange = false, mayAll = false } = {}): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         { provide: MOCK_PLATFORM_LOCATION_CONFIG, useValue: { startUrl: `http://localhost${address}`, appBaseHref: '/' } },
@@ -101,14 +142,17 @@ describe('a press on a push', () => {
           { path: 'login', component: LoginPage },
           { path: 'not-authorized', component: Plain },
           { path: 'change-password', component: ChangePasswordPage },
-          { path: '', component: Shell, canMatch: [authGuard], children: [{ path: 'home', component: Plain }, { path: 'page', component: Plain }, { path: 'asks', component: Asking, canDeactivate: [leaveGuard] }, { path: 'window', component: Windowed }] },
+          { path: '', component: Shell, canMatch: [authGuard], children: [{ path: 'home', component: Plain }, { path: 'page', component: Plain }, { path: 'asks', component: Asking, canDeactivate: [leaveGuard] }, { path: 'window', component: Windowed }, { path: 'silent', component: Silent }, { path: 'accounts', component: AccountsListPage }, { path: 'account', component: Account }, { path: 'sponsorship', component: Sponsorship }] },
           { path: '**', redirectTo: () => '/home' },
         ]),
-        provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+        provideHttpClient(withInterceptors([savesInterceptor, authInterceptor])), provideHttpClientTesting(),
         // As `app.config.ts`.
         provideAppInitializer(() => void inject(PushClick)),
         { provide: NAV_BADGE_SOURCES, useValue: [] },
         { provide: NOTIFICATIONS_WINDOW, useFactory: notificationsWindow },
+        { provide: RECORD_WINDOW, useFactory: recordWindow },
+        { provide: PURCHASE_ORDER_WINDOW, useValue: { open: () => undefined } },
+        ...(mayAll ? [{ provide: PermissionService, useValue: { has: () => true, hasAny: () => true, displayName: () => 'سارة', roles: () => [], employeeId: () => 'sara' } }] : []),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -154,6 +198,7 @@ describe('a press on a push', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    Asking.typed = Asking.saving = false;
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
     browser = pushBrowser();
     calls = [];
@@ -297,6 +342,183 @@ describe('a press on a push', () => {
       browser.tell({ notification: ONE });
       await until(() => expect(words(one())).toContain('الأول'));
       expect([question(), document.querySelector('[data-testid="typed"]')]).toEqual([[], null]);
+    });
+
+    describe('in a window whose page says nothing of it', () => {
+      const write = async (field: HTMLInputElement, value = 'ما كُتب') => {
+        field.value = value;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        await settle();
+      };
+      const field = (label: string) => {
+        const id = [...document.querySelectorAll('label')].find((l) => words(l) === label)?.htmlFor;
+        if (!id) throw new Error(`no field «${label}» in ${words(document.body)}`);
+        return document.querySelector<HTMLInputElement>(`#${id}`)!;
+      };
+      const button = async (text: string) => {
+        const all = [...document.querySelectorAll('button')].filter((b) => !b.closest('ams-leave-confirm'));
+        const found = all.find((b) => words(b) === text);
+        if (!found) throw new Error(`no button «${text}» in ${all.map(words).join(' | ')}`);
+        found.click();
+        await settle();
+      };
+      const typed = () => document.querySelector<HTMLInputElement>('input[data-testid="typed"]')!;
+      const silent = () => fixture.debugElement.query(By.directive(Silent)).componentInstance as Silent;
+      /** A press asks, and «no» leaves what was typed where it is. */
+      const asks = async (still: () => string) => {
+        browser.tell({ notification: ONE });
+        await until(() => expect(question()).toEqual([ASKS]));
+        await press('متابعة التعديل');
+        expect([asked(ONE), one(), still()]).toEqual([0, null, 'ما كُتب']);
+      };
+      const opensUnasked = async () => {
+        browser.tell({ notification: ONE });
+        await until(() => expect(words(one())).toContain('الأول'));
+        expect(question()).toEqual([]);
+      };
+      const WAREHOUSE = { id: 'w1', code: 'W1', nameAr: 'المخزن', warehouseType: 'Main', categoryId: 'c', categoryNameAr: 'عام', address: null, notes: null, isActive: true, requireReceiving: false };
+      /** The window of a warehouse over another page, in its edit. */
+      const editWarehouse = async () => {
+        answers['GET /api/inventory/warehouses'] = [WAREHOUSE];
+        await open('/page', { mayAll: true });
+        TestBed.inject(RECORD_WINDOW).open({ kind: 'warehouse', id: 'w1' }, () => undefined);
+        await until(() => expect(document.querySelector('app-warehouse-drawer')).not.toBeNull());
+        await button('تعديل');
+      };
+
+      it('a new account', async () => {
+        answers['GET /api/finance/accounts'] = [];
+        await open('/accounts', { mayAll: true });
+        await button('حساب جديد');
+        await write(field('الاسم'));
+        await asks(() => field('الاسم').value);
+      });
+
+      it('the edit of an account', async () => {
+        answers['GET /api/finance/accounts/box'] = { id: 'box', number: 'FAC_1', nameAr: 'الخزينة', type: 'Cash', balance: 1, isActive: true, openingBalance: 0, openingDate: '2026-12-01', createdAtUtc: '2026-12-01T08:00:00Z', pendingIn: 0, pendingOut: 0, funds: [] };
+        await open('/account', { mayAll: true });
+        const info = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => words(t) === 'بيانات الحساب');
+        info?.click();
+        await settle();
+        await button('تعديل');
+        await write(field('الاسم'));
+        await asks(() => field('الاسم').value);
+      });
+
+      it('a sponsorship', async () => {
+        await open('/sponsorship', { mayAll: true });
+        await write(field('اسم الكفالة'));
+        await asks(() => field('اسم الكفالة').value);
+      });
+
+      it('the edit of a warehouse over another page; saved, it asks no more', async () => {
+        await editWarehouse();
+        await write(field('الاسم'));
+        await asks(() => field('الاسم').value);
+        answers['PUT /api/inventory/warehouses/w1'] = null;
+        await button('حفظ');
+        await opensUnasked();
+      });
+
+      it('only read, a window is left unasked, also when something was looked for in it', async () => {
+        Silent.kind = 'drawer';
+        await open('/silent');
+        await write(document.querySelector<HTMLInputElement>('input[type="search"]')!);
+        await opensUnasked();
+      });
+
+      it.each(['dialog', 'drawer'])('a choice by a button counts as typed: %s', async (kind) => {
+        Silent.kind = kind;
+        await open('/silent');
+        await button('ب');
+        browser.tell({ notification: ONE });
+        await until(() => expect(question()).toEqual([ASKS]));
+      });
+
+      it('typed in a part of a record that is out of sight now, and not saved: asks', async () => {
+        Silent.kind = 'drawer';
+        await open('/silent');
+        await write(typed());
+        silent().editing.set(false);
+        await settle();
+        browser.tell({ notification: ONE });
+        await until(() => expect(question()).toEqual([ASKS]));
+      });
+
+      describe('while something is saved, nothing is closed and the press waits', () => {
+        const waited = async () => {
+          await new Promise((done) => setTimeout(done, 500));
+          await settle();
+          expect([question(), asked(ONE), one()]).toEqual([[], 0, null]);
+        };
+
+        it('in a window that says it is busy; then it asks about what is typed', async () => {
+          Silent.kind = 'dialog';
+          await open('/silent');
+          await write(typed());
+          silent().busy.set(true);
+          await settle();
+          browser.tell({ notification: ONE });
+          await waited();
+          expect(typed().value).toBe('ما كُتب');
+          silent().busy.set(false);
+          await until(() => expect(question()).toEqual([ASKS]));
+        });
+
+        it('in a window that does not say so', async () => {
+          await editWarehouse();
+          await write(field('الاسم'));
+          answers['PUT /api/inventory/warehouses/w1'] = WAITS;
+          await button('حفظ');
+          browser.tell({ notification: ONE });
+          await waited();
+          expect(document.querySelector('app-warehouse-drawer')).not.toBeNull();
+          answers['PUT /api/inventory/warehouses/w1'] = null;
+          await until(() => expect(words(one())).toContain('الأول'));
+          expect(question()).toEqual([]);
+        });
+
+        it('on the page itself', async () => {
+          Asking.typed = true;
+          Asking.saving = true;
+          await open('/asks');
+          browser.tell({ notification: ONE });
+          await waited();
+          Asking.saving = Asking.typed = false;
+          await until(() => expect(words(one())).toContain('الأول'));
+          expect([question(), url()]).toEqual([[], '/asks']);
+        });
+
+        it('and the session ends meanwhile: the press waits for the next sign-in', async () => {
+          Asking.saving = true;
+          await open('/asks');
+          browser.tell({ notification: ONE });
+          await waited();
+          const now = Date.now();
+          vi.spyOn(Date, 'now').mockReturnValue(now + 31 * 60_000);
+          await until(() => expect(url()).toBe('/login'));
+          vi.mocked(Date.now).mockRestore();
+          Asking.saving = false;
+          await signIn();
+          await until(() => expect(words(one())).toContain('الأول'));
+        });
+      });
+    });
+
+    it('«yes», and «الرئيسية» cannot be opened: said, and what is typed later is still asked about', async () => {
+      Asking.typed = true;
+      await open('/asks');
+      const router = TestBed.inject(Router);
+      const move = vi.spyOn(router, 'navigateByUrl').mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module'));
+      browser.tell({ notification: ONE });
+      await until(() => expect(question()).toEqual([ASKS]));
+      await press('تجاهل التغييرات');
+      await until(() => expect(toasts()).toEqual(['تعذّر فتح الإشعارات.']));
+      expect([url(), one()]).toEqual(['/asks', null]);
+      move.mockRestore();
+      void router.navigateByUrl('/page');
+      await until(() => expect(question()).toEqual([ASKS]));
+      expect(url()).toBe('/asks');
     });
   });
 

@@ -2,7 +2,7 @@ import type { CanDeactivateFn } from '@angular/router';
 
 /** A page that may hold something typed and not saved. */
 export interface AsksBeforeLeaving {
-  /** True to leave, false to stay, or a promise while the page asks. */
+  /** True to leave, false while something is saved (asked again, it may say yes), or a promise while the page asks. */
   mayLeave(): boolean | Promise<boolean>;
 }
 
@@ -11,8 +11,15 @@ export interface AsksBeforeLeaving {
 export const mayLeavePage = (page: unknown): boolean | Promise<boolean> => (page as Partial<AsksBeforeLeaving> | null)?.mayLeave?.() ?? true;
 
 const given = new WeakSet<object>();
-/** The page was asked, and may be left: the next way out does not ask it again. */
-export const leaveUnasked = (page: object): unknown => given.add(page);
+/** The page was asked, and may be left: `leave` does not ask it again. A way out that fails leaves the page as it was, to be asked. */
+export async function leaveUnasked<T>(page: object | null, leave: () => Promise<T>): Promise<T> {
+  if (page) given.add(page);
+  try {
+    return await leave();
+  } finally {
+    if (page) given.delete(page);
+  }
+}
 
 /** The session is over or stopped: nothing typed can be saved any more, and no question may keep the page open. */
 const SESSION_PAGES = /^\/(login|change-password)(?![\w-])/;

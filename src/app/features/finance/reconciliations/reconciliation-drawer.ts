@@ -18,7 +18,6 @@ import type { CashCountLineInput, ReconciliationCandidate, ReconciliationDetail,
 import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import type { FinanceSettingItem } from '@data/finance/models/finance-setting.model';
-import { useTypedWork } from '@ui/overlay/typed-work';
 import { enumLabel } from '@util/enum-labels';
 import { PICK_PROGRAM, needsProgram } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
@@ -280,7 +279,7 @@ export class ReconciliationDrawer {
   /** The API keeps a reason only with the submit. One hidden because there is no difference is not missed. */
   private readonly reasonTyped = computed(() => this.editing() && this.reasonDirty() && this.reason().trim() !== '' && this.difference() !== 0);
   /** What no save on closing keeps: the reason, and the date and the notes of a check not made yet. */
-  private readonly unkept = computed(() => this.reasonTyped() || (this.starting() && (this.date() !== this.today() || this.notes().trim() !== '')));
+  protected readonly unkept = computed(() => this.reasonTyped() || (this.starting() && (this.date() !== this.today() || this.notes().trim() !== '')));
   /** The ticks were saved from this window. */
   private ticksSaved = false;
   /** The save on closing failed once: closing again leaves without it. */
@@ -317,7 +316,6 @@ export class ReconciliationDrawer {
   });
 
   constructor() {
-    useTypedWork(() => this.isOpen() && (this.unsaved() || this.unkept()));
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     this.funds.ensureLoaded();
     // Another check, or a new one: nothing typed for the last one stays.

@@ -3,7 +3,6 @@ import { afterNextRender, Component, computed, effect, ElementRef, inject, Injec
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
-import { useTypedWork } from '@ui/overlay/typed-work';
 import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-placement';
 
 /**
@@ -47,7 +46,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
     @if (effectivePlacement() === 'side') {
       <!-- The test id covers the footer too, as in the dialog; a form that names its own placement keeps it on the body. -->
       <div class="qc-window" [attr.data-testid]="open() && !placement() ? testId() : null">
-        <ams-drawer [tallOnPhone]="routePlacement === 'side'" [fullOnPhone]="fullOnPhone()" [open]="open()" [title]="title()" [sizeKey]="sizeKey()" initialSize="m" [pageLink]="null" (closed)="requestClose()">
+        <ams-drawer [tallOnPhone]="routePlacement === 'side'" [fullOnPhone]="fullOnPhone()" [open]="open()" [title]="title()" [sizeKey]="sizeKey()" initialSize="m" [pageLink]="null" [dirty]="dirty()" [busy]="busy()" [staysAfterSave]="false" (closed)="requestClose()">
           <div class="qc-side" [attr.data-testid]="placement() ? testId() : null">
             @if (subtitle()) {
               <p class="qc-side__sub">{{ subtitle() }}</p>
@@ -182,7 +181,8 @@ export class AmsQuickCreate {
   readonly title = input.required<string>();
   readonly subtitle = input<string | null>(null);
   readonly busy = input(false);
-  readonly dirty = input(false);
+  /** Left out: what is typed in it counts for a press on a push all the same (`typed-work.ts`), but closing it asks nothing. */
+  readonly dirty = input<boolean | undefined>(undefined);
   readonly testId = input<string | null>(null);
   readonly saveLabel = input('حفظ');
   /** Saving takes something away (denying a permission): its button is red. */
@@ -223,7 +223,6 @@ export class AmsQuickCreate {
   private readonly injector = inject(Injector);
 
   constructor() {
-    useTypedWork(() => this.open() && this.dirty());
     // Every opening starts quick, or detailed when the caller asks (an edit shows every field). Set on the opening
     // itself: a value bound while the window was closed would otherwise be wiped by the reset.
     effect(() => {

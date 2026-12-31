@@ -6,6 +6,7 @@ import { AuthService } from '@core/auth/auth.service';
 import { IdleEnd, IdleService } from '@core/auth/idle.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { TokenStore } from '@core/auth/token-store';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageForPath, pageInMenu, pageLink, resolveTab } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { waitingTotal, waitingWork } from '@core/nav/waiting-work';
@@ -29,6 +30,7 @@ import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
 import { readJson, writeJson } from '@util/safe-storage';
+import { Saves } from '@util/saves';
 import { AppSidebar, clampSidebarWidth, holdsPage, MAX_PINS, mediaSignal, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
 import { AppTopbar } from './app-topbar';
 
@@ -50,6 +52,8 @@ const WIDTH_KEY = 'ams.sidebar.width';
 const NARROW_QUERY = '(max-width: 900px)';
 /** HR-REDESIGN: the bottom bar's module order (the owner's order), whatever the order of `IA_GROUPS`. */
 const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'];
+/** A press on a push waits for a save: how often it looks again. */
+const SAVING_CHECK_MS = 200;
 
 /** Its question opens in the side window, which lies above every form; a centred one lies under them. */
 @Directive({ selector: 'ams-leave-confirm[appOverWindows]', providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }] })
@@ -251,6 +255,8 @@ export class Shell {
   private readonly pushDevice = inject(PushDevice);
   private readonly pushClick = inject(PushClick);
   private readonly typedWork = inject(TypedWork);
+  private readonly saves = inject(Saves);
+  private readonly errors = inject(ErrorDisplayService);
   private readonly overlays = inject(OverlayStack);
   private readonly leaveWindows = viewChild.required(AmsLeaveConfirm);
   private readonly injector = inject(Injector);
@@ -267,32 +273,57 @@ export class Shell {
 
   /** What a pressed push leads to opens, when the page on screen may be left. It waits for the next sign-in when the session is over. */
   private async followPush(): Promise<void> {
-    // The session is over in this window, or ends within the second (a computer that slept).
-    if (this.following || this.tokenStore.changedElsewhere() || this.tokenStore.endedHere || this.idle.check()) return;
+    if (this.following || this.sessionOver()) return;
     this.following = true;
     try {
       const mayOpen = await this.clearPage();
+      if (mayOpen === null) return;
       const windows = this.injector.get(NOTIFICATIONS_WINDOW);
       for (let target = this.pushClick.waiting(); target; target = this.pushClick.waiting()) {
         if (mayOpen && !(await windows.follow(target))) return;
         this.pushClick.done(target);
       }
+    } catch (error) {
+      // It stays unread in the bell.
+      this.errors.toastFailure(error, 'تعذّر فتح الإشعارات.');
+      const target = this.pushClick.waiting();
+      if (target) this.pushClick.done(target);
     } finally {
       this.following = false;
     }
   }
 
-  /** Nothing lies over the page any more, and nothing typed is lost unasked: false when the person stays with it. */
-  private async clearPage(): Promise<boolean> {
+  /** The session is over in this window, or ends within the second (a computer that slept). */
+  private sessionOver(): boolean {
+    return this.gone || this.tokenStore.changedElsewhere() || !!this.tokenStore.endedHere || this.idle.check() !== null;
+  }
+  private gone = false;
+
+  /** What the page on screen says of being left, once nothing is being saved in it or in a window over it: what is closed in the middle of
+   * a save never says whether it was saved. Null when the session ended first. */
+  private async askPage(): Promise<{ readonly page: object | null; readonly answer: true | Promise<boolean> } | null> {
+    for (;;) {
+      const page = this.outlet().isActivated ? this.outlet().component : null;
+      const answer = !this.saves.any() && !this.typedWork.saving() && mayLeavePage(page);
+      if (answer) return { page, answer };
+      await new Promise((again) => setTimeout(again, SAVING_CHECK_MS));
+      if (this.sessionOver()) return null;
+    }
+  }
+
+  /** Nothing lies over the page any more, and nothing typed is lost unasked: false when the person stays with it, null when the press waits
+   * for the next sign-in. */
+  private async clearPage(): Promise<boolean | null> {
     if (this.drawerOpen() || this.idleWarning() !== null) {
       // The phone's menu closes, and a press on a push says that the person is there.
       this.drawerOpen.set(false);
       this.idle.extend();
       await new Promise<void>((rendered) => afterNextRender({ read: () => rendered() }, { injector: this.injector }));
     }
-    const page = this.outlet().isActivated ? this.outlet().component : null;
+    const asked = await this.askPage();
+    if (!asked) return null;
+    const { page, answer } = asked;
     // Only a page or a window with something typed answers later.
-    const answer = mayLeavePage(page);
     if (!(await answer)) return false;
     if (answer === true) {
       if (this.typedWork.any()) {
@@ -302,9 +333,8 @@ export class Shell {
         if (this.overlays.isEmpty()) return true;
       }
     }
-    if (page) leaveUnasked(page);
     // Also from «الرئيسية» itself: the windows over it go.
-    return (await this.router.navigateByUrl('/home', { onSameUrlNavigation: 'reload' })) !== false;
+    return (await leaveUnasked(page, () => this.router.navigateByUrl('/home', { onSameUrlNavigation: 'reload' }))) !== false;
   }
 
   /** OP-71: the person's pinned pages, kept on the server. */
@@ -348,6 +378,7 @@ export class Shell {
       if (this.pinStore.notificationsBell() && this.pushClick.waiting()) untracked(() => void this.followPush());
     });
     inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
       this.notificationNumber.stop();
       this.pushDevice.stop();
     });

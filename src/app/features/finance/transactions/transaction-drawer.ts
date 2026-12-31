@@ -14,7 +14,6 @@ import type { LinkedDocument, PaymentMethod, TransactionDetail, TransactionHisto
 import { LoansApiService } from '@data/finance/loans-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
-import { useTypedWork } from '@ui/overlay/typed-work';
 import { enumLabel } from '@util/enum-labels';
 import { Paper } from '@util/paper';
 import { ToastBus } from '@util/toast-bus';
@@ -279,7 +278,7 @@ export class TransactionDrawer {
   protected readonly dirty = computed(() => this.canEdit() && JSON.stringify(this.form()) !== this.snapshot());
   /** The saved values with what the form filled by itself: only what differs from these was typed. */
   private readonly untouched = signal<TransactionFormValue>(emptyTransactionForm());
-  private readonly typed = computed(() => this.dirty() && JSON.stringify(this.form()) !== JSON.stringify(this.untouched()));
+  protected readonly typed = computed(() => this.dirty() && JSON.stringify(this.form()) !== JSON.stringify(this.untouched()));
   /** The form is (re)filled from the document when another one opens, and after a save - never after a failed one. */
   private formFor: string | null = null;
   private resetForm = false;
@@ -332,7 +331,6 @@ export class TransactionDrawer {
   });
 
   constructor() {
-    useTypedWork(() => this.typed());
     effect(() => {
       this.transactionId();
       untracked(() => {

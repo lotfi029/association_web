@@ -1,4 +1,4 @@
-import { Component, inject, output, signal } from '@angular/core';
+import { Component, inject, output, signal, viewChild } from '@angular/core';
 import { AmsDrawer, type DrawerTab } from '@ui/drawer/drawer';
 import { NotificationDaysForEveryone } from './days-for-everyone';
 import { KindNumbers } from './kind-numbers';
@@ -22,6 +22,7 @@ const TABS: readonly DrawerTab[] = [
       [open]="true"
       [tallOnPhone]="true"
       [tabs]="tabs"
+      [dirty]="days()?.unsaved() ?? false"
       [(activeTabId)]="tab"
       (closed)="closed.emit()"
       data-testid="notification-settings-window"
@@ -40,4 +41,5 @@ export class NotificationSettingsWindow {
   readonly closed = output<void>();
   protected readonly tabs = inject(KindNumbers).allowed() ? TABS : [];
   protected readonly tab = signal('mine');
+  protected readonly days = viewChild(NotificationDaysForEveryone);
 }

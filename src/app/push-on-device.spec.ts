@@ -14,6 +14,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { Shell } from '@layout/shell/shell';
 // The windows' own chunk, loaded with this file: a test then times no download, only the window.
 import '@features/notifications/notification-list';
+import { type FakeDevice, onDevice } from '@util/apple-device.fixture';
 import { ToastBus } from '@util/toast-bus';
 import { notificationsWindow } from './notifications-window';
 
@@ -26,6 +27,14 @@ const SWITCH = 'الإشعارات على هذا الجهاز';
 const UNDER = 'تظهر الإشعارات على شاشة هذا الجهاز حتى بعد خروجك التلقائي.';
 const BLOCKED = 'الإشعارات محظورة على هذا الجهاز. اسمح بها من إعدادات المتصفح، ثم عد إلى هنا.';
 const UNSUPPORTED = 'هذا المتصفح لا يدعم الإشعارات على الجهاز.';
+const ADD_FIRST = 'على الآيفون، أضف النظام إلى الشاشة الرئيسية أولًا لتصلك الإشعارات.';
+const STEPS = [
+  'افتح النظام في متصفح Safari.',
+  'اضغط زر المشاركة. إن لم يظهر، فاضغط زر المزيد (•••) أولًا.',
+  'اختر «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».',
+  'افتح «رواد» من الشاشة الرئيسية وسجّل الدخول.',
+  'افتح الإشعارات واضغط «تفعيل».',
+];
 const FAILED = 'تعذّر تفعيل الإشعارات. حاول مرة أخرى.';
 
 const words = (e: Element | null | undefined): string => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -509,6 +518,83 @@ describe('push on this device', () => {
       await w.answer({ isOn: true });
       expect(w.device()).toEqual([SWITCH, UNDER, 'true']);
       expect(w.toasts()).toEqual(['انقطع الاتصال قبل وصول الرد، ثم تبيّن أن التغيير حُفظ. لا حاجة إلى إعادة المحاولة.']);
+    });
+  });
+
+  describe('on an iPhone', () => {
+    let phone: ReturnType<typeof onDevice> | null = null;
+    /** Its browser has no push outside the home screen. */
+    const on = (name: FakeDevice, { fromHomeScreen = false } = {}): void => {
+      phone = onDevice(name, { fromHomeScreen });
+      if (!fromHomeScreen) vi.stubGlobal('PushManager', undefined);
+    };
+    afterEach(() => {
+      phone?.restore();
+      phone = null;
+    });
+    const guide = () => document.querySelector<HTMLElement>('[data-testid="iphone-guide"]');
+    const titles = () => [...document.querySelectorAll('[role="dialog"]')].map((d) => words(document.getElementById(d.getAttribute('aria-labelledby')!)));
+
+    it('in the browser, the line offers the way: the five steps with a drawing each, in a window over the list', async () => {
+      on('iPhone');
+      const w = await open();
+      await w.openList();
+      expect(w.says()).toEqual([ADD_FIRST, 'الطريقة', 'ليس الآن']);
+      expect(guide()).toBeNull();
+      await w.press(w.line()!, 'الطريقة');
+      const steps = [...guide()!.querySelectorAll('ol > li')];
+      expect(steps.map((s) => words(s.querySelector('p')))).toEqual(STEPS);
+      expect(steps.map((s) => s.querySelectorAll('svg[aria-hidden="true"]').length)).toEqual([1, 1, 1, 1, 1]);
+      expect(guide()!.querySelector('img')).toBeNull();
+      expect(titles()).toEqual(['الإشعارات', 'إضافة النظام إلى الشاشة الرئيسية']);
+      await w.press(guide()!.closest('[role="dialog"]')!, 'إغلاق');
+      expect(titles()).toEqual(['الإشعارات']);
+    });
+
+    it('the settings say so too, with the way and no switch, also after «ليس الآن»', async () => {
+      on('iPhone');
+      const w = await open();
+      await w.openList();
+      await w.press(w.line()!, 'ليس الآن');
+      await w.press(w.list(), 'إعدادات الإشعارات');
+      http.expectOne('/api/notifications/kinds').flush([]);
+      await w.render();
+      expect(w.device()).toEqual([SWITCH, ADD_FIRST, 'none']);
+      await w.press(w.list().querySelector('[data-testid="push-device"]')!, 'الطريقة');
+      expect(guide()!.querySelectorAll('li').length).toBe(5);
+    });
+
+    it('blocked, in the app on the home screen: the settings of the iPhone are named', async () => {
+      browser.state.permission = 'denied';
+      on('iPhone', { fromHomeScreen: true });
+      const w = await open();
+      await w.openSettings();
+      const said = 'الإشعارات محظورة على هذا الجهاز. اسمح بها من إعدادات الآيفون، ثم عد إلى هنا.';
+      expect(w.says()).toEqual([said, 'تفعيل', 'ليس الآن']);
+      expect(w.device()).toEqual([SWITCH, said, 'false']);
+    });
+
+    it.each([['an API that does not know push', {}], ['a server with no key', { pushKey: null }]])('%s: no line, no way, no guide', async (_, preferences) => {
+      on('iPhone');
+      const w = await open(preferences);
+      await w.openSettings();
+      expect([w.line(), w.device(), guide()]).toEqual([null, null, null]);
+      expect(words(document.body)).not.toContain('الطريقة');
+    });
+
+    it.each<FakeDevice>(['iPad', 'iPad as a Mac', 'Android'])('the browser of an %s has no guide', async (name) => {
+      on(name);
+      const w = await open();
+      await w.openSettings();
+      expect(w.says()).toEqual([UNSUPPORTED, 'ليس الآن']);
+      expect(w.device()).toEqual([SWITCH, UNSUPPORTED, 'none']);
+    });
+
+    it('in the app on the home screen it is turned on as anywhere', async () => {
+      on('iPhone', { fromHomeScreen: true });
+      const w = await open();
+      await w.openList();
+      expect(w.says()).toEqual([OFFER, 'تفعيل', 'ليس الآن']);
     });
   });
 });

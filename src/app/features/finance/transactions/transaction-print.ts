@@ -17,7 +17,7 @@ const TITLES: Readonly<Record<string, string>> = {
 /**
  * FRD print voucher («قبض» / «صرف» / «تحويل»): `ams-print-page` (the saved letterhead, the title and the number line)
  * around the document's fields and the signature lines. Only on paper (`print-only`): the record window renders it and
- * «طباعة» / «طباعة المستند» call `window.print()`. No new data: the window's `TransactionDetail`.
+ * «طباعة» / «طباعة المستند» call `Paper.print()`. No new data: the window's `TransactionDetail`.
  */
 @Component({
   selector: 'app-transaction-print',

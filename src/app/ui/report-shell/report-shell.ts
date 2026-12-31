@@ -148,7 +148,8 @@ export class AmsReportShell {
   private readonly phone = mediaSignal(PHONE_QUERY);
   private readonly narrow = mediaSignal(NARROW_QUERY);
   protected readonly aboutAtTop = computed(() => !!this.frame && !this.embedded() && !this.narrow());
-  private readonly onPaper = inject(Paper).on;
+  private readonly paper = inject(Paper);
+  private readonly onPaper = this.paper.on;
   protected readonly figuresStay = computed(() => !!this.frame && this.status() === 'ready' && !this.phone() && !this.onPaper());
   private readonly ends = viewChild<TemplateRef<unknown>>('ends');
 
@@ -358,6 +359,7 @@ export class AmsReportShell {
   }
 
   protected async print(): Promise<void> {
+    if (!this.paper.mayPrint()) return;
     const { tables, totalCount: total = 0 } = this.vm();
     const onScreen = tables.reduce((n, t) => n + t.rows.length, 0);
     const readAll = this.readAll();
@@ -397,7 +399,7 @@ export class AmsReportShell {
         if (!still()) return;
         window.addEventListener('afterprint', () => this.printRun.set(null), { once: true });
         // After this redraw, not inside it: the tables are drawn once more for the paper (`Paper`).
-        queueMicrotask(() => window.print());
+        queueMicrotask(() => this.paper.print());
       },
       { injector: this.injector },
     );

@@ -116,10 +116,12 @@ export async function login(browser, role, options) {
   return { ...s, landing: new URL(s.page.url()).pathname };
 }
 
-/** A fresh context at `/login` with nobody signed in, its /api/ calls recorded: `{ context, page, net, role }`, as `login` gives it. */
-export async function openLogin(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false } = {}) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
+/** A fresh context at `/login` with nobody signed in, its /api/ calls recorded: `{ context, page, net, role }`, as `login` gives it.
+ * `prepare(context)` runs before the page opens; `userAgent`: what the browser says it is. */
+export async function openLogin(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false, userAgent, prepare } = {}) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor, userAgent, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
   await trackAccessToken(context);
+  await prepare?.(context);
   const page = await context.newPage();
   watchCalls(page);
   const net = [];

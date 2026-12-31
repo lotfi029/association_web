@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
+import { saveBlob } from '@core/http/download';
 import { totalCount } from '@util/server-paging';
 import type {
   CreateLendingCommand,
@@ -242,13 +243,5 @@ export class LendingApiService {
   }
 }
 
-/** Opens a downloaded PDF / CSV (authenticated blob) in a new tab, or saves it when the browser blocks the tab. */
-export function openBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.rel = 'noopener';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+/** Saves a file that was read with the session (a PDF, a CSV, an attachment). */
+export const openBlob = (blob: Blob, fileName: string): void => saveBlob(blob, fileName, 60_000);

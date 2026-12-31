@@ -15,6 +15,7 @@ import type { LoanDetail, LoanInstallmentItem, LoanPaymentItem, LoanWriteOffItem
 import type { BorrowerDetail } from '@data/finance/models/loan-setup.model';
 import { useTypedWork } from '@ui/overlay/typed-work';
 import { enumLabel } from '@util/enum-labels';
+import { Paper } from '@util/paper';
 import { telHref, waHref } from '@util/phone';
 import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
@@ -75,6 +76,7 @@ export class LoanDrawer {
   private readonly api = inject(LoansApiService);
   private readonly readiness = inject(LoanReadinessStore);
   private readonly toast = inject(ToastBus);
+  private readonly paper = inject(Paper);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly permissions = inject(PermissionService);
   private readonly injector = inject(Injector);
@@ -266,7 +268,7 @@ export class LoanDrawer {
         this.borrowerEdit.set(d.loan.borrowerId);
         break;
       case 'print':
-        window.print();
+        this.paper.print();
         break;
       case 'cancel': {
         const reason = await this.cancelDialog().request();

@@ -16,6 +16,7 @@ import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { useTypedWork } from '@ui/overlay/typed-work';
 import { enumLabel } from '@util/enum-labels';
+import { Paper } from '@util/paper';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AMS_DRAWER_PAGE, AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
@@ -84,6 +85,7 @@ export class TransactionDrawer {
   private readonly loansApi = inject(LoansApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly paper = inject(Paper);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
@@ -595,7 +597,7 @@ export class TransactionDrawer {
 
   /** «طباعة»: the voucher (`app-transaction-print`, print-only) is in the window; the browser prints it. */
   protected printVoucher(): void {
-    setTimeout(() => window.print());
+    setTimeout(() => this.paper.print());
   }
 
   // ─── attachment (Draft only) ─────────────────────────────────────────────────────────────

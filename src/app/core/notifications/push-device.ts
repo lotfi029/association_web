@@ -4,6 +4,7 @@ import { type Observable, firstValueFrom, from, switchMap, timeout } from 'rxjs'
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { mayBeDone, noAnswer, wasDone } from '@core/errors/lost-answer';
 import { sessionNeutral } from '@core/http/session-neutral';
+import { inIphoneBrowser } from '@util/apple-device';
 import { readJson, writeJson } from '@util/safe-storage';
 import { ToastBus } from '@util/toast-bus';
 import { newUuid } from '@util/uuid';
@@ -18,7 +19,8 @@ const CHANGED = 'التغيير حُفظ';
 /** How long someone who signs out waits for the API at most, and then for the browser. */
 const LEAVES_WITHIN_MS = 5000;
 
-export type PushProblem = 'unsupported' | 'blocked' | 'failed';
+/** `not-on-home-screen`: an iPhone shows them only for an app on its home screen. */
+export type PushProblem = 'not-on-home-screen' | 'unsupported' | 'blocked' | 'failed';
 
 /** Also false on a page that is not `https`, and in Safari on an iPhone outside the home screen. */
 const canPush = (): boolean => typeof Notification !== 'undefined' && typeof PushManager !== 'undefined' && !!navigator.serviceWorker;
@@ -54,8 +56,11 @@ export class PushDevice {
   readonly isOn = computed(() => (this.permission() === 'denied' ? false : (this.visit()?.isOn() ?? null)));
   /** A press is on its way. */
   readonly busy = computed(() => this.visit()?.busy() ?? false);
+  /** «تفعيل» can be pressed here. */
+  readonly canTurnOn = computed(() => !['not-on-home-screen', 'unsupported'].includes(this.problem() ?? ''));
   /** Why it cannot be on here now; null: nothing known stands in the way. */
   readonly problem = computed<PushProblem | null>(() => {
+    if (inIphoneBrowser()) return 'not-on-home-screen';
     if (!canPush()) return 'unsupported';
     if (this.permission() === 'denied') return 'blocked';
     return this.visit()?.failed() ? 'failed' : null;

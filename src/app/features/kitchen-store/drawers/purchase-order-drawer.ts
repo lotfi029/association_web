@@ -423,7 +423,8 @@ export class PurchaseOrderDrawer {
     });
   }
 
-  private readonly onPaper = inject(Paper).on;
+  private readonly paper = inject(Paper);
+  private readonly onPaper = this.paper.on;
   /** The estimates only when there are any, and the button only on a draft of who may change it, never on paper. */
   protected readonly lineColumns = computed<readonly TableColumn[]>(() => [
     { key: 'item', label: 'الصنف', stackRole: 'main' },
@@ -736,7 +737,7 @@ export class PurchaseOrderDrawer {
 
   protected readonly exporting = injectDocumentsExport('purchase-orders', true);
   protected print(): void {
-    window.print();
+    this.paper.print();
   }
 
   private readonly refusal = (error: unknown): string => (error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');

@@ -72,6 +72,12 @@ export class ChangePasswordPage {
   protected readonly currentError = linkedSignal<string, string | null>({ source: () => this.model().currentPassword, computation: () => null });
   protected readonly newError = linkedSignal<string, string | null>({ source: () => this.model().newPassword, computation: () => null });
 
+  /** The password is changed at the next sign-in. With nobody signed in no call is sent: the cookie may be a copy (`copied-sign-in.ts`). */
+  protected async leave(): Promise<void> {
+    if (this.tokenStore.isAuthenticated()) await firstValueFrom(this.authService.logout());
+    await this.router.navigateByUrl('/login');
+  }
+
   protected async onSubmit(): Promise<void> {
     if (this.submitting()) return;
     this.errorMessage.set(null);

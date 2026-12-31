@@ -1,5 +1,7 @@
 import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { inHomeScreenApp } from '@util/apple-device';
+import { fileToSave } from '@util/file-to-save';
 
 /**
  * W0 (web chain, docs/WEB-CHAIN-PLAN.md rule 6): server-side downloads — the Kitchen report CSVs (`/csv`), the Finance
@@ -43,14 +45,19 @@ export function fileNameFrom(header: string | null): string | null {
   return plain ? plain[2].trim() : null;
 }
 
-/** Saves `blob` as `name` with an anchor click; the object URL is revoked on the next tick (see `core/csv`). */
-export function saveBlob(blob: Blob, name: string): void {
+/**
+ * The one way out for a file, whoever made it. Saves `blob` as `name` with an anchor click; the object URL is revoked after `keepMs`, at the
+ * earliest on the next tick: some browsers start the download asynchronously, and an address revoked before that aborts it.
+ * In the app on the home screen of an iPhone it waits for «حفظ الملف» instead (`util/file-to-save`).
+ */
+export function saveBlob(blob: Blob, name: string, keepMs = 0): void {
+  if (inHomeScreenApp()) return fileToSave.set(new File([blob], name, { type: blob.type }));
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  setTimeout(() => URL.revokeObjectURL(url), keepMs);
 }
 
 /** What the Excel export (design B) prints above the table: the title and the label/value rows (the applied filters). */

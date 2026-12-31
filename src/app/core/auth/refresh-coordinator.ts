@@ -1,6 +1,7 @@
 import { HttpBackend, HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, defer, finalize, firstValueFrom, shareReplay, throwError } from 'rxjs';
+import { signInMayBeCopied } from './copied-sign-in';
 import { TokenStore, subjectOf } from './token-store';
 import type { AuthTokens } from './auth-tokens.model';
 
@@ -92,10 +93,11 @@ export class RefreshCoordinator {
 
   /**
    * Start-up (the app initializer): a reload or a new tab has no access token in memory - ask the cookie for one. Any
-   * failure just leaves the tab signed out (the guard sends it to /login). Never throws.
+   * failure just leaves the tab signed out (the guard sends it to /login). Never throws. A cookie that Safari copied to the
+   * home screen of an iPhone is not asked (`copied-sign-in.ts`).
    */
   async restore(): Promise<void> {
-    if (this.tokenStore.isAuthenticated()) return;
+    if (this.tokenStore.isAuthenticated() || signInMayBeCopied()) return;
     try {
       await firstValueFrom(this.refresh(null, { restoring: true }));
     } catch {

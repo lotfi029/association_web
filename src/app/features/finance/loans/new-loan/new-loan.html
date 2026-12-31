@@ -28,7 +28,11 @@
             </p>
             <div class="chips">
               @for (l of f.loans; track l.id) {
-                <a class="chip-link" [routerLink]="['/finance/loans', l.id]" target="_blank"><span dir="ltr">{{ l.number }}</span> · {{ loanStatusPill(l.status).label }}</a>
+                @if (hasTabs) {
+                  <a class="chip-link" [routerLink]="['/finance/loans', l.id]" target="_blank"><span dir="ltr">{{ l.number }}</span> · {{ loanStatusPill(l.status).label }}</a>
+                } @else {
+                  <span><span dir="ltr">{{ l.number }}</span> · {{ loanStatusPill(l.status).label }}</span>
+                }
               } @empty {
                 <span class="muted">لا قروض سابقة.</span>
               }
@@ -185,7 +189,7 @@
       }
     </div>
     <!-- Another browser tab: what is typed here stays. -->
-    <p class="hint">أيام التنفيذ تُضبط في <a routerLink="/finance/settings" [queryParams]="{ tab: 'loan-types' }" target="_blank" data-testid="new-loan-days-link">أنواع التمويل</a>.</p>
+    <p class="hint">أيام التنفيذ تُضبط في @if (hasTabs) {<a routerLink="/finance/settings" [queryParams]="{ tab: 'loan-types' }" target="_blank" data-testid="new-loan-days-link">أنواع التمويل</a>} @else {أنواع التمويل}.</p>
   </fieldset>
 </ams-quick-create>
 <!-- Over this window. -->

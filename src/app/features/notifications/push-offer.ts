@@ -2,7 +2,8 @@ import { Component, inject, output, signal } from '@angular/core';
 import { PushDevice } from '@core/notifications/push-device';
 import { AmsButton } from '@ui/button/button';
 import { readJson, writeJson } from '@util/safe-storage';
-import { PUSH_PROBLEMS } from './push-words';
+import { IphoneGuide } from './iphone-guide';
+import { pushProblemText } from './push-words';
 
 /** «ليس الآن» was pressed in this browser, by whoever uses it: the line does not come back, and the switch in the settings stays. */
 const LATER_KEY = 'ams.push.later';
@@ -10,20 +11,22 @@ const LATER_KEY = 'ams.push.later';
 /** The line in the list that offers the notifications on this device (association_docs#307). */
 @Component({
   selector: 'app-push-offer',
-  imports: [AmsButton],
+  imports: [AmsButton, IphoneGuide],
   template: `
     @if (device.available() && device.isOn() === false && !later()) {
       <section class="po" data-testid="push-offer">
         <p class="po__text" role="status">
           @if (device.problem(); as problem) {
-            {{ problems[problem] }}
+            {{ problemText(problem) }}
           } @else {
             فعّل الإشعارات على هذا الجهاز لتصلك حتى والنظام مغلق.
           }
         </p>
         <div class="po__buttons">
-          @if (device.problem() !== 'unsupported') {
+          @if (device.canTurnOn()) {
             <ams-button [busy]="device.busy()" (click)="turnOn()">تفعيل</ams-button>
+          } @else if (device.problem() === 'not-on-home-screen') {
+            <app-iphone-guide />
           }
           <ams-button (click)="notNow()">ليس الآن</ams-button>
         </div>
@@ -52,7 +55,7 @@ export class PushOffer {
   /** The person's press took the line away, and with it the button that had the focus. */
   readonly gone = output<void>();
 
-  protected readonly problems = PUSH_PROBLEMS;
+  protected readonly problemText = pushProblemText;
   protected readonly later = signal(readJson<unknown>(LATER_KEY, false) === true);
 
   protected notNow(): void {

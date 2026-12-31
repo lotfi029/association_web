@@ -8,7 +8,7 @@ import { AMS_PRINT_LETTERHEAD } from './print-letterhead';
  * right, the logo centre, English lines left - `AMS_PRINT_LETTERHEAD`, edited in «بيانات الجمعية والترويسة») + the
  * document title + its number/date line, and above optional signature lines. A `report` has no logo in its letterhead.
  *
- * Usage: wrap the part of a drawer or report that should print, then call `window.print()` from a «طباعة»
+ * Usage: wrap the part of a drawer or report that should print, then call `Paper.print()` from a «طباعة»
  * button outside it.
  */
 @Component({

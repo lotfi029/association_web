@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { GENDER_LABELS, ID_TYPE_LABELS, NON_HEAD_RELATIONS, RELATION_LABELS, type IdType } from '@data/beneficiaries/models/family-member.model';
 import type { FamilyLookupItem } from '@data/beneficiaries/models/beneficiary.model';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { hasTabs } from '@util/apple-device';
 import { formatDateOnly, todayCairo } from '@util/date';
 import { checkedOf } from '@util/dom';
 import { parseNationalId } from '@util/national-id';
@@ -80,7 +81,9 @@ export interface MemberLookups {
         @if (conflict(); as c) {
           <p class="inline-error" role="alert" data-testid="nid-conflict">
             {{ c.detail }}
-            @if (c.canOpen && c.familyId) {
+            @if (c.canOpen && c.familyId && !hasTabs) {
+              المستفيد <span dir="ltr">{{ c.familyNumber }}</span>
+            } @else if (c.canOpen && c.familyId) {
               <a class="chip-link" [routerLink]="['/beneficiaries', c.familyId]" target="_blank">فتح المستفيد <span dir="ltr">{{ c.familyNumber }}</span></a>
             }
           </p>
@@ -147,6 +150,7 @@ export interface MemberLookups {
   styleUrl: '../../family-shared.scss',
 })
 export class MemberForm {
+  protected readonly hasTabs = hasTabs();
   protected readonly T = TERMS;
   readonly draft = model.required<MemberDraft>();
   readonly rules = input.required<MemberRules>();

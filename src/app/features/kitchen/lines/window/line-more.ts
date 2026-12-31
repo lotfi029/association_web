@@ -1,6 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { injectDocumentsExport } from '@data/exports/documents-export';
 import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
+import { Paper } from '@util/paper';
 import type { LineOnTop } from './line-on-top';
 import { LineStore, type LineMenuId } from './line-store';
 
@@ -12,6 +13,7 @@ import { LineStore, type LineMenuId } from './line-store';
 })
 export class LineMore {
   private readonly store = inject(LineStore);
+  private readonly paper = inject(Paper);
   readonly onTop = input.required<LineOnTop>();
   /** EXP-K: the line's card as one file. */
   private readonly exporting = injectDocumentsExport('production-lines', true);
@@ -39,7 +41,7 @@ export class LineMore {
         store.goTo('log');
         return store.openMove(id === 'meals-out' ? 'out' : 'back');
       case 'print':
-        return window.print();
+        return this.paper.print();
       case 'cancel':
         return this.onTop().askCancel();
       case 'delete':

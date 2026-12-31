@@ -1,7 +1,9 @@
 import { Component, TemplateRef, computed, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { onDevice } from '@util/apple-device.fixture';
+import { Paper, PRINTS_FROM_HOME_SCREEN } from '@util/paper';
 import { AmsReportShell, ReportExportInfo, ReportStatus } from './report-shell';
 import { readAllRows } from './read-all-rows';
 import { ReadAllRows, ReportFilterEditorCtx, ReportQueryState, ReportViewModel } from './report-view-model';
@@ -771,6 +773,22 @@ describe('ams-report-shell (UIA-R)', () => {
       await render();
       expect(bodyRows().length).toBe(3);
       expect(button('طباعة')!.disabled).toBe(false);
+    });
+
+    it('where nothing can be printed, it reads nothing and the page stays as it is', async () => {
+      TestBed.overrideProvider(PRINTS_FROM_HOME_SCREEN, { useValue: false });
+      const phone = onDevice('iPhone', { fromHomeScreen: true });
+      onTestFinished(() => {
+        phone.restore();
+        vi.unstubAllGlobals();
+      });
+      const { el, render, button, bodyRows } = paged();
+      button('طباعة')!.click();
+      await render();
+      expect(el.querySelector('[data-testid="report-print-progress"]')).toBeNull();
+      expect([bodyRows().length, button('طباعة')!.disabled]).toEqual([3, false]);
+      expect(TestBed.inject(Paper).elsewhere()).toBe(true);
+      expect(print).not.toHaveBeenCalled();
     });
 
     it('a failed reading shows the server\'s message and prints nothing', async () => {

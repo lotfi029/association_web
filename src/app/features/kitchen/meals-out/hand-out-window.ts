@@ -23,6 +23,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsTableCards } from '@ui/table/table-cards';
+import { hasTabs } from '@util/apple-device';
 import { enumLabel } from '@util/enum-labels';
 import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
@@ -457,11 +458,11 @@ export class HandOutWindow {
     this.uploads.update((n) => n + 1);
   }
 
-  /** Opens the file in a tab of its own (made with the click, or the browser blocks it); with no tab it is saved. */
+  /** Opens the file in a tab of its own (made with the click, or the browser blocks it); with no tab, as in the app on an iPhone's home screen, it is saved. */
   protected async openProof(d: MealDistributionSummary): Promise<void> {
     this.proofError.set(null);
     const here = this.calls.watch();
-    const tab = window.open('', '_blank');
+    const tab = hasTabs() ? window.open('', '_blank') : null;
     try {
       const blob = await firstValueFrom(this.api.proof(d.id));
       if (!tab) {

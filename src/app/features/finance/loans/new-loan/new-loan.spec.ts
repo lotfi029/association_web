@@ -2,9 +2,10 @@ import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse, provideHttpC
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { onDevice } from '@util/apple-device.fixture';
 import { ToastBus } from '@util/toast-bus';
 import { NewLoan, type NewLoanResult } from './new-loan';
 
@@ -297,6 +298,19 @@ describe('NewLoan', () => {
     await search(NID);
     const link = byId('new-loan-found')!.querySelector('a')!;
     expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/finance/loans/l0', '_blank']);
+  });
+
+  it('in the app on the home screen of an iPhone, which has no tabs, nothing leads out of the form', async () => {
+    const phone = onDevice('iPhone', { fromHomeScreen: true });
+    onTestFinished(() => {
+      phone.restore();
+      vi.unstubAllGlobals();
+    });
+    others = [{ id: 'l0', number: 'LN_0', status: 'Active' }];
+    await open();
+    await search(NID);
+    expect(words(byId('new-loan-found'))).toContain('LN_0');
+    expect(root().querySelectorAll('a').length).toBe(0);
   });
 
   it('a guarantor with no name is refused', async () => {

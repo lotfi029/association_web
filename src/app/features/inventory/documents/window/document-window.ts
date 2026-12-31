@@ -23,6 +23,7 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsTableCards } from '@ui/table/table-cards';
 import { isolate } from '@util/date';
+import { Paper } from '@util/paper';
 import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
@@ -67,6 +68,7 @@ export class DocumentWindow {
   private readonly router = inject(Router);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly paper = inject(Paper);
   private readonly destroyed = inject(DestroyRef);
 
   readonly documentId = input<string | null>(null);
@@ -227,7 +229,7 @@ export class DocumentWindow {
       }
       // Outside the redraw that puts the names on the sheet (`util/paper.ts`).
       setTimeout(() => {
-        if (here() && !this.destroyed.destroyed) window.print();
+        if (here() && !this.destroyed.destroyed) this.paper.print();
       });
     });
   }

@@ -10,15 +10,20 @@
 //      press on it brings the app forward on the list. A press on a notification opens it (association_docs#310): in the window that is open,
 //      in a new one, and after the sign-in for who is signed out; one that is finished says «تم». The sign-out button pauses the device, and signing in again has it on without a
 //      question. The switch in the settings turns it off (`pushlib.mjs`).
-//   6. The newest that waits of every kind the person has (on a phone, of every module) opens what it is about.
+//   6. An iPhone (association_docs#312): in its browser the list offers «الطريقة», the five steps; the app on its home screen, opened with the
+//      cookie that Safari copied, shows the sign-in page and asks for no session, the one in Safari goes on, and after the sign-in both do;
+//      there an export waits for «حفظ الملف», which gives it to the share sheet. It is Chromium that says it is an iPhone: it proves what
+//      our page does, not what iOS does with it (the copied cookie, the sheet, `standalone`).
+//   7. The newest that waits of every kind the person has (on a phone, of every module) opens what it is about.
 // Everywhere: Arabic only, no id, nothing beside the screen, no refused call. It is meant for a stack where the other proofs of the center
-// already ran, so that 2 and 6 meet every module; it passes on an empty one too.
+// already ran, so that 2 and 7 meet every module; it passes on an empty one too.
 // The database is told that the drafts are some days old, and that the morning comes again (`ntflib.mjs`).
 // Data: two KPROOF-NTW warehouses, a unit, a group and a supplier (reused), and an item, a transfer and a draft for each of the four (never deleted, BR-007).
 //   node e2e/cloud/ntf-walk.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
+import { devices } from 'playwright';
 import { draftIssue, must, tokenFor } from './api.mjs';
-import { failedCalls, latinWords, launch, login, Proof, readUntil, settled, signInOnPage, visibleGuids, visit, WEB_URL } from './login.mjs';
+import { failedCalls, latinWords, launch, login, openLogin, Proof, readUntil, settled, signInOnPage, visibleGuids, visit, WEB_URL } from './login.mjs';
 import { listWindow, morning, spaces, sql } from './ntflib.mjs';
 import { pushDevice } from './pushlib.mjs';
 
@@ -253,12 +258,22 @@ async function settingsWindow(s, hand, phone) {
   await proof.until(`${who}: closing the list gives the focus back to the bell`, () => focused(bell(page)));
 }
 
-/** What the web server says about the browser's script; the app has no manifest yet, and its page is not given in the place of one. */
+/** What the web server says about the two files that the browser reads by itself, and that the app's icons are there. */
 async function served() {
   const script = await fetch(`${WEB_URL}/push-sw.js`);
   proof.check('the script is served, and never from a cache', script.status === 200 && /javascript/.test(script.headers.get('content-type')) && script.headers.get('cache-control') === 'no-cache', `${script.status} ${script.headers.get('content-type')} ${script.headers.get('cache-control')}`);
-  const missing = await fetch(`${WEB_URL}/manifest.webmanifest`);
-  proof.check('a missing manifest is not found', missing.status === 404 && !/<app-root/.test(await missing.text()), String(missing.status));
+  const answer = await fetch(`${WEB_URL}/manifest.webmanifest`);
+  const type = answer.headers.get('content-type');
+  proof.check('the manifest is served, and never from a cache', answer.status === 200 && /^application\/(manifest\+)?json/.test(type) && answer.headers.get('cache-control') === 'no-cache', `${answer.status} ${type} ${answer.headers.get('cache-control')}`);
+  const manifest = await answer.json().catch(() => ({}));
+  proof.check('the app is named «رواد», and opens without the bar of the browser', manifest.name === 'رواد' && manifest.short_name === 'رواد' && manifest.display === 'standalone' && manifest.lang === 'ar' && manifest.dir === 'rtl', JSON.stringify(manifest));
+  proof.check('it opens at its own start, clear of a pressed push', new URL(manifest.start_url ?? 'x:', WEB_URL).href === `${WEB_URL}/` && manifest.scope === '/', `${manifest.start_url} ${manifest.scope}`);
+  const page = await (await fetch(`${WEB_URL}/`)).text();
+  proof.check('the page names the manifest and the icon of the home screen', /<link rel="manifest" href="manifest\.webmanifest"/.test(page) && /<link rel="apple-touch-icon" href="brand\/apple-touch-icon\.png"/.test(page));
+  for (const { src, sizes } of [...(manifest.icons ?? [{}]), { src: '/brand/apple-touch-icon.png', sizes: '180x180' }]) {
+    const icon = Buffer.from(await (await fetch(new URL(src ?? '/none', WEB_URL))).arrayBuffer());
+    proof.check(`the icon ${src} is a picture of ${sizes}`, icon.subarray(1, 4).toString('latin1') === 'PNG' && `${icon.readUInt32BE(16)}x${icon.readUInt32BE(20)}` === sizes);
+  }
 }
 
 /** What a press on a push opened: the notification's records, or the page or window of its one record. */
@@ -406,10 +421,122 @@ async function everyOne(s, phone) {
   proof.check(`${who}: opened one of each, their draft too`, opened.some((n) => n.module === 'me'), opened.map((n) => n.kind).join(' '));
 }
 
+const { userAgent, viewport, deviceScaleFactor } = devices['iPhone 15'];
+const IPHONE = { userAgent, viewport, deviceScaleFactor, touch: true };
+const STEPS = [
+  'افتح النظام في متصفح Safari.', 'اضغط زر المشاركة. إن لم يظهر، فاضغط زر المزيد (•••) أولًا.', 'اختر «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».',
+  'افتح «رواد» من الشاشة الرئيسية وسجّل الدخول.', 'افتح الإشعارات واضغط «تفعيل».',
+];
+/** What the app asked about a session since `from`. */
+const sessions = (s, from = 0) => s.net.slice(from).filter((c) => c.path.startsWith('/api/auth/')).map((c) => `${c.method} ${c.path.slice('/api/auth/'.length)} ${c.status}`).join();
+/** The page read again: still signed in, with a renewed session. */
+async function goesOn(s, name) {
+  const from = s.net.length;
+  await visit(s.page, '/home');
+  proof.check(`${s.who}: ${name}`, new URL(s.page.url()).pathname === '/home' && sessions(s, from) === 'POST refresh 200', `${s.page.url()} ${sessions(s, from)}`);
+}
+
+/** In the browser of an iPhone: the guide. */
+async function guide(s, hand) {
+  const { page, who } = s;
+  await openList(s, hand, true);
+  const line = listWindow(page).locator('[data-testid="push-offer"]');
+  const said = spaces(await line.innerText());
+  proof.check(`${who}: the list says that the app goes on the home screen first`, said === 'على الآيفون، أضف النظام إلى الشاشة الرئيسية أولًا لتصلك الإشعارات. الطريقة ليس الآن', said);
+  await looks(s, 'the offer on an iPhone', true, 'iphone-offer');
+  await hand.press(line.getByRole('button', { name: 'الطريقة', exact: true }));
+  const window = dialog(page, 'إضافة النظام إلى الشاشة الرئيسية');
+  await window.waitFor({ timeout: 20000 });
+  const steps = window.locator('ol > li');
+  const texts = (await steps.locator('p').allInnerTexts()).map(spaces);
+  proof.check(`${who}: «الطريقة» opens the five steps`, JSON.stringify(texts) === JSON.stringify(STEPS), texts.join(' | '));
+  const drawn = await steps.locator('svg').evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height > 40).length);
+  proof.check(`${who}: each with its drawing`, drawn === 5, String(drawn));
+  await looks(s, 'the guide', true, 'iphone-guide');
+  await proof.axe(s, 'the guide');
+  await hand.close(window);
+  proof.check(`${who}: and «إغلاق» leads back to the list`, await listWindow(page).isVisible());
+  await hand.close(listWindow(page));
+}
+
+/** The app on the home screen of that iPhone, with the cookies of the browser. */
+async function homeScreen(safari, transfer) {
+  const cookies = await safari.context.cookies();
+  if (!cookies.some((c) => c.httpOnly)) throw new Error('the browser holds no cookie of a sign-in to copy');
+  const s = await openLogin(browser, 'Admin', {
+    ...IPHONE,
+    prepare: async (context) => {
+      await context.addCookies(cookies);
+      await context.addInitScript(() => {
+        // As iOS says it of an app on the home screen; and the share sheet, which this browser has none of.
+        Object.defineProperty(navigator, 'standalone', { value: true });
+        window.shared = [];
+        navigator.canShare = () => true;
+        navigator.share = async ({ files }) => {
+          if (!navigator.userActivation.isActive) throw new DOMException('no press', 'NotAllowedError');
+          for (const f of files) window.shared.push({ name: f.name, type: f.type, starts: (await f.text()).slice(0, 4) });
+        };
+      });
+    },
+  });
+  s.who = 'Admin home screen';
+  const { page, who } = s;
+  const hand = hands(s, true);
+  for (const time of ['first', 'second']) {
+    await page.goto(WEB_URL);
+    await page.waitForURL('**/login', { timeout: 20000 });
+    await settled(page);
+    proof.check(`${who}: the ${time} opening shows the sign-in page, and leaves the copied session alone`, sessions(s) === '', sessions(s));
+  }
+  await looks(s, 'the sign-in page', true, 'sign-in');
+  await goesOn(safari, 'the session in the browser goes on');
+  await signInOnPage(page, 'Admin');
+  await settled(page);
+  proof.check(`${who}: the sign-in there is its own`, sessions(s) === 'POST login 200', sessions(s));
+  await goesOn(s, 'from then on it is opened signed in');
+  await goesOn(safari, 'and so is the browser');
+  await goesOn(s, 'both of them, again');
+
+  await openList(s, hand, true);
+  const said = spaces(await listWindow(page).locator('[data-testid="push-offer"]').innerText());
+  proof.check(`${who}: push is offered there as anywhere`, said === 'فعّل الإشعارات على هذا الجهاز لتصلك حتى والنظام مغلق. تفعيل ليس الآن', said);
+  await hand.close(listWindow(page));
+
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await visit(page, `/inventory/documents?open=${transfer}`);
+  await page.locator('[data-testid="doc-export"]').filter({ visible: true }).first().tap();
+  await page.locator('[data-action-id="pdf"]').filter({ visible: true }).first().tap();
+  const ready = dialog(page, 'الملف جاهز');
+  await ready.waitFor({ timeout: 40000 });
+  await looks(s, 'an exported file', true, 'save-file');
+  await proof.axe(s, 'an exported file');
+  await ready.getByRole('button', { name: 'حفظ الملف', exact: true }).tap();
+  await ready.waitFor({ state: 'detached', timeout: 10000 });
+  const shared = await page.evaluate(() => window.shared);
+  proof.check(`${who}: «حفظ الملف» gives the export to the share sheet, and the browser saves nothing`, shared.length === 1 && shared[0].name.endsWith('.pdf') && shared[0].starts === '%PDF' && downloads === 0, `${JSON.stringify(shared)} ${downloads}`);
+  proof.check(`${who}: and the person is where they were`, page.url().includes(transfer) && (await page.getByRole('dialog').count()) === 1, page.url());
+  const failed = failedCalls(s.net);
+  proof.check(`${who}: no refused call`, failed.length === 0, failed.join(' '));
+  await s.context.close();
+}
+
+async function iphone(d) {
+  const safari = await login(browser, 'Admin', IPHONE);
+  safari.who = 'Admin iPhone';
+  await visit(safari.page, '/home');
+  await guide(safari, hands(safari, true));
+  await homeScreen(safari, await document('stock-transfers', { sourceWarehouseId: d.main, targetWarehouseId: d.branch }, d.item, { qty: 1 }));
+  const failed = failedCalls(safari.net);
+  proof.check(`${safari.who}: no refused call`, failed.length === 0, failed.join(' '));
+  await safari.context.close();
+}
+
 const browser = await launch({ whole: true });
 try {
   const d = await seed();
   await served();
+  await iphone(d);
   for (const role of ['Admin', 'Storekeeper']) {
     await must(role, 'PUT', `/api/notifications/kinds/${LOW_STOCK}`, { isOn: true });
     for (const phone of [false, true]) {

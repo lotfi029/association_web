@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { number } from '@core/format/format';
 import { clientPage } from '@core/paging/client-page';
@@ -6,12 +6,14 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { drawerParam } from '@core/router/drawer-param';
 import { listParam } from '@core/router/list-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealBatchSummary } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
@@ -50,7 +52,7 @@ const HOURS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ value: Strin
  */
 @Component({
   selector: 'app-kitchen-meal-batches-list',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsTable, AmsUseBy, MealBatchWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPager, AmsPill, AmsTable, AmsUseBy, MealBatchWindow],
   template: `
     <ams-page-frame>
     <ams-list-frame
@@ -77,7 +79,8 @@ const HOURS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ value: Strin
       @if (canHandOut()) {
         <ams-button listCreate variant="primary" (click)="handOut(null)" data-testid="kmb-new">صرف وجبات</ams-button>
       }
-      <ams-table label="الوجبات الجاهزة" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-table label="الوجبات الجاهزة" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [selectable]="true" [(selectedIds)]="chosen" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+        <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="kmb-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(chosen(), $event)" />
         <ng-template amsCellTemplate="meal" let-row>
           <strong class="ams-row__name" [title]="row.mealNameAr ?? ''">{{ row.mealNameAr ?? '—' }}</strong>
           <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
@@ -152,6 +155,9 @@ export class MealBatchesList {
   );
   protected readonly empty = computed(() => (this.search() || this.mealId() || this.hours() ? 'لا توجد دفعات بهذا البحث.' : this.picked().empty));
   protected readonly paging = new PagingQuery(() => [this.list(), this.search(), this.mealId(), this.hours()], { total: () => this.shown().length, fit: true });
+  /** What is ticked: it goes with the rows, so another page, search or filter drops it. */
+  protected readonly chosen = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.list(), this.search(), this.mealId(), this.hours(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('meal-batches');
   protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
 
   /** The meals there are batches of, by the batches' own names; kept while a filter narrows the read. */

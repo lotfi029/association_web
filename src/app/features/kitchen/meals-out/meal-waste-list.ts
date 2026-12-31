@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { formatInstantCairo } from '@core/date/date';
 import { number } from '@core/format/format';
@@ -8,6 +8,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealWasteSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -15,6 +16,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -44,7 +46,7 @@ const SOURCES: readonly FieldOption[] = Object.entries(WASTE_SOURCE_LABELS).map(
  */
 @Component({
   selector: 'app-kitchen-meal-waste-list',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsTable, MealWasteCreate, MealWasteWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPager, AmsTable, MealWasteCreate, MealWasteWindow],
   template: `
     <ams-page-frame>
     <ams-list-frame
@@ -69,14 +71,15 @@ const SOURCES: readonly FieldOption[] = Object.entries(WASTE_SOURCE_LABELS).map(
       @if (canCreate()) {
         <ams-button listCreate variant="primary" (click)="create().start()" data-testid="kmx-new">هدر جديد</ams-button>
       }
-      <ams-table label="الهدر" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-table label="الهدر" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [selectable]="true" [(selectedIds)]="chosen" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+        <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="kmx-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(chosen(), $event)" />
         <ng-template amsCellTemplate="meal" let-row>
           @if (batchOf(row)?.mealNameAr; as meal) {
             <strong class="ams-row__name" [title]="meal">{{ meal }}</strong>
-            <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi> · <bdi dir="ltr">{{ row.batchNumber ?? '—' }}</bdi></span>
+            <span class="ams-row__sub ams-row__sub--whole"><bdi dir="ltr">{{ row.number }}</bdi> · <bdi dir="ltr">{{ row.batchNumber ?? '—' }}</bdi></span>
           } @else {
             <strong class="ams-row__name"><bdi dir="ltr">{{ row.batchNumber ?? '—' }}</bdi></strong>
-            <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
+            <span class="ams-row__sub ams-row__sub--whole"><bdi dir="ltr">{{ row.number }}</bdi></span>
           }
         </ng-template>
       </ams-table>
@@ -139,6 +142,9 @@ export class MealWasteList {
   );
   protected readonly servings = computed(() => this.shown().reduce((n, w) => n + w.quantity, 0));
   protected readonly paging = new PagingQuery(() => [this.search(), this.reason(), this.source()], { total: () => this.shown().length, fit: true });
+  /** What is ticked: it goes with the rows, so another page, search or filter drops it. */
+  protected readonly chosen = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.search(), this.reason(), this.source(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('meal-waste');
   protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => this.all().find((w) => w.id === this.drawer.id()) ?? null);
   protected readonly selectedBatch = computed(() => {

@@ -4,12 +4,14 @@ import { formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { LineNamesStore } from '@data/kitchen/line-names.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsTableCards } from '@ui/table/table-cards';
 import { countAr } from '@util/date';
@@ -25,7 +27,7 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
  */
 @Component({
   selector: 'app-material-out-window',
-  imports: [AmsTableCards, AmsButton, AmsConfirmDialog, AmsDrawer, AmsLoading, AmsPill, KitchenDeleteDialog, RouterLink],
+  imports: [AmsMenuButton, AmsTableCards, AmsButton, AmsConfirmDialog, AmsDrawer, AmsLoading, AmsPill, KitchenDeleteDialog, RouterLink],
   template: `
     <ams-drawer sizeKey="material-out" [open]="!!outId()" [title]="title()" [band]="true" [tallOnPhone]="true" (closed)="closed.emit()">
       @if (row(); as r) {
@@ -100,7 +102,7 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
           <p class="note">هذا السجل غير موجود.</p>
         }
       </div>
-      @if (row()) {
+      @if (row(); as r) {
         <div amsDrawerFoot class="foot">
           @if (canConfirm()) {
             <ams-button #main variant="primary" [disabled]="busy()" (click)="press($event)" (keydown.enter)="ignoreHeld($event)" data-testid="material-out-confirm">{{ asking() ? confirmation() : 'تأكيد الإتلاف' }}</ams-button>
@@ -114,6 +116,9 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
           }
           @if (canCancel() && !asking()) {
             <ams-button variant="secondary" [disabled]="busy()" (click)="cancelOpen.set(true)" data-testid="material-out-cancel">إلغاء المسودة</ams-button>
+          }
+          @if (!asking()) {
+            <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="material-out-export-one" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([r.id], $event)" />
           }
           @if (canDelete() && !asking()) {
             <span class="last"><ams-button variant="danger" [disabled]="busy()" (click)="deleteDialog().start()" data-testid="material-out-delete">حذف</ams-button></span>
@@ -153,6 +158,9 @@ export class MaterialOutWindow {
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
   readonly deleted = output<void>();
+
+  /** EXP-K: this record as one file. */
+  protected readonly exporting = injectDocumentsExport('material-out', true);
 
   protected readonly kinds = OUT_KIND_LABELS;
   protected readonly formatInstantCairo = formatInstantCairo;

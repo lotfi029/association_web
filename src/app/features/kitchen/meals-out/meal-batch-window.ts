@@ -7,6 +7,7 @@ import { RequestKey } from '@core/errors/request-key';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealBatchSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -14,6 +15,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsUseBy } from '@ui/use-by/use-by';
@@ -31,7 +33,7 @@ import { canBeHandedOut, handOutQuery, wasteQuery } from './meal-batch';
  */
 @Component({
   selector: 'app-meal-batch-window',
-  imports: [AmsButton, AmsDrawer, AmsKpiRow, AmsLoadError, AmsLoading, AmsPill, AmsRecordTop, AmsUseBy, KitchenDeleteDialog, KitchenMealMove, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsKpiRow, AmsLoadError, AmsLoading, AmsMenuButton, AmsPill, AmsRecordTop, AmsUseBy, KitchenDeleteDialog, KitchenMealMove, NgTemplateOutlet, RouterLink],
   template: `
     <ng-template #status let-b>
       <ams-pill [variant]="pill(b.status).variant">{{ pill(b.status).label }}</ams-pill>
@@ -52,6 +54,7 @@ import { canBeHandedOut, handOutQuery, wasteQuery } from './meal-batch';
         @if (canMove() && b.inWarehouse > 0) {
           <ams-button variant="secondary" (click)="openMove('back')" data-testid="kmb-move-back">إرجاع للمطبخ</ams-button>
         }
+        <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="kmb-export-one" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([b.id], $event)" />
         @if (canDelete) {
           <span class="last"><ams-button variant="danger" (click)="deleteDialog().start()" data-testid="kmb-delete">حذف</ams-button></span>
         }
@@ -167,6 +170,9 @@ export class MealBatchWindow {
   private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly destroyed = inject(DestroyRef);
+
+  /** EXP-K: this record as one file. */
+  protected readonly exporting = injectDocumentsExport('meal-batches', true);
 
   readonly batchId = input<string | null>(null);
   /** Rendered on the batch's own page (inside `amsDrawerPage`). */

@@ -1,10 +1,11 @@
-import { Component, computed, DestroyRef, inject, signal, viewChild, type Signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, linkedSignal, signal, viewChild, type Signal } from '@angular/core';
 import { number } from '@core/format/format';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { listParam } from '@core/router/list-param';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import type { ProductionLineFacets, ProductionLineSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -13,6 +14,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsOpener } from '@ui/opener/opener';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
@@ -69,6 +71,7 @@ const COLUMNS: readonly TableColumn[] = [
     AmsDialog,
     AmsField,
     AmsListFrame,
+    AmsMenuButton,
     AmsPageFrame,
     AmsPager,
     AmsPill,
@@ -106,7 +109,8 @@ const COLUMNS: readonly TableColumn[] = [
       @if (canCreate()) {
         <ams-button listCreate variant="primary" (click)="newLine().start()" data-testid="lines-new">بند إنتاج جديد</ams-button>
       }
-      <ams-table label="بنود الإنتاج" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="openRecord($event.id)">
+      <ams-table label="بنود الإنتاج" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="rows()" [selectable]="true" [(selectedIds)]="chosen" [rowId]="rowId" [cellText]="cellText" (rowClicked)="openRecord($event.id)">
+        <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="lines-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(chosen(), $event)" />
         <ng-template amsCellTemplate="name" let-row>
           @let name = row.displayNameAr ?? row.mealNameAr ?? '—';
           <strong class="ams-row__name" [title]="name">{{ name }}</strong>
@@ -247,6 +251,9 @@ export class ProductionLinesList {
     total: () => this.total(),
     fit: true,
   });
+  /** What is ticked: it goes with the rows, so another page, search or filter drops it. */
+  protected readonly chosen = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.datedFilters(), this.list(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('production-lines');
   protected readonly lines = safeHttpResource<readonly ProductionLineSummary[]>(() => {
     if (!this.paging.sizeReady()) return undefined; // read once, with as many rows as the window holds
     const { key, statuses } = this.picked();

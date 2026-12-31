@@ -10,6 +10,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
 import { LineNamesStore } from '@data/kitchen/line-names.store';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -17,6 +18,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
@@ -65,7 +67,7 @@ const READ_LIMIT = 500;
  */
 @Component({
   selector: 'app-kitchen-material-out-list',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsTable, MaterialOutCreate, MaterialOutWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPager, AmsPill, AmsTable, MaterialOutCreate, MaterialOutWindow],
   template: `
     <ams-page-frame>
     <ams-list-frame
@@ -94,7 +96,8 @@ const READ_LIMIT = 500;
       @if (kinds().length) {
         <ams-button listCreate variant="primary" (click)="create().start(kindOfList())" data-testid="material-out-new">صادر جديد</ams-button>
       }
-      <ams-table label="الصادر" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-table label="الصادر" [asList]="true" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [selectable]="true" [(selectedIds)]="chosen" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+        <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="material-out-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(chosen(), $event)" />
         <ng-template amsCellTemplate="items" let-row>
           @let items = itemsText(row.lines);
           <strong class="ams-row__name" [title]="items">{{ items }}</strong>
@@ -192,6 +195,9 @@ export class MaterialOutList {
   );
   protected readonly empty = computed(() => (this.search() || this.status() ? 'لا يوجد صادر بهذا البحث.' : this.picked().empty));
   protected readonly paging = new PagingQuery(() => [this.picked().key, this.search(), this.status()], { total: () => this.shown().length, fit: true });
+  /** What is ticked: it goes with the rows, so another page, search or filter drops it. */
+  protected readonly chosen = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.picked().key, this.search(), this.status(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('material-out');
   protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => this.all().find((r) => r.id === this.drawer.id()) ?? null);
 

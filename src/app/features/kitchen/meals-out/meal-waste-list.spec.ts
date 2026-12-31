@@ -56,7 +56,7 @@ describe('MealWasteList: «الهدر»', () => {
   describe('the list', () => {
     it('each row names its meal, and says where the waste came from', async () => {
       await open(COOK);
-      const rows = page.all('[data-row-id]').map((r) => [words(r.querySelector('strong')), words(r.querySelectorAll('td')[3])]);
+      const rows = page.all('[data-row-id]').map((r) => [words(r.querySelector('strong')), words(r.querySelectorAll('td')[4])]);
       expect(rows).toEqual([
         ['عدس بالخضار', 'يدوي'],
         ['عدس بالخضار', 'تلقائي: انتهت الصلاحية'],

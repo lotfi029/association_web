@@ -64,6 +64,21 @@ describe('KitchenOrdersPage', () => {
     await settle();
   }
 
+  it('two chosen orders are one file; «إكسل» is for who may export, and another list drops the choice (association_docs#333)', async () => {
+    await open(MANAGER);
+    el().querySelectorAll<HTMLElement>('[data-row-id] [role="checkbox"]').forEach((t, i) => i < 2 && t.click());
+    await settle();
+    pageButton('تصدير')!.click();
+    await settle();
+    const formats = [...el().querySelectorAll<HTMLButtonElement>('[data-action-id]')];
+    expect(formats.map((b) => b.getAttribute('data-action-id'))).toEqual(['pdf']);
+    formats[0].click();
+    expect(http.expectOne(`${ORDERS}/export`).request.body).toEqual({ ids: ['4', '3'], format: 'pdf' });
+    pageButton('مستلمة')!.click();
+    await settle();
+    expect(pageButton('تصدير')).toBeUndefined();
+  });
+
   it('opens on what is still open; the three ready lists carry their counts and stay in the address', async () => {
     await open(MANAGER);
     const lists = () => [...el().querySelectorAll('.ams-list__pick')].map((b) => b.textContent!.trim().replace(/\s+/g, ' '));

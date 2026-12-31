@@ -1,4 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import type { LineOnTop } from './line-on-top';
 import { LineStore, type LineMenuId } from './line-store';
@@ -12,10 +13,16 @@ import { LineStore, type LineMenuId } from './line-store';
 export class LineMore {
   private readonly store = inject(LineStore);
   readonly onTop = input.required<LineOnTop>();
-  protected readonly items = computed<readonly MenuItem[]>(() => this.store.menu().map((m) => ({ ...m, path: null, query: null })));
+  /** EXP-K: the line's card as one file. */
+  private readonly exporting = injectDocumentsExport('production-lines', true);
+  protected readonly items = computed<readonly MenuItem[]>(() => [
+    ...this.store.menu().map((m) => ({ ...m, path: null, query: null })),
+    ...this.exporting.items().map((i) => ({ ...i, disabled: this.exporting.busy(), group: 'تصدير' })),
+  ]);
 
   protected choose(id: string): void {
     const { store } = this;
+    if (this.exporting.items().some((i) => i.id === id)) return void this.exporting.run([store.line()!.id], id);
     switch (id as LineMenuId) {
       case 'purchase':
         store.goTo('now');

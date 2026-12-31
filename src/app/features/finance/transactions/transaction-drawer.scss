@@ -214,7 +214,8 @@
   }
 
   // A short phone: the same words in the same letters, closer together, so that the window shows the whole path when it opens
-  // (at three quarters). With the usual spacing the last box fits, over two rows of buttons, from 718px of height.
+  // (at three quarters). The document's own page has it too: one path, one rule. The height is where the usual spacing starts to
+  // push the last box under the window's buttons, when these stand on two rows; a taller phone has the room and keeps it.
   @media (max-height: 720px) {
     .tx-path {
       gap: var(--s1);

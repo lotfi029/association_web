@@ -5,8 +5,9 @@
 //   a payment to reverse, a full draft, and the draft a supplier's receipt leaves with no account.
 //   1  each kind opens in the one window: the path's words (from, through, to), the amount, the one line under it; the path is
 //      the first thing in the window, the timeline comes before the full history, which still opens from its button
-//   2  on a phone, at the height the window opens at (three quarters): the header is the title alone, whole, on one line or,
-//      when it is wider than its line, on two; the whole path is on screen, on a smaller phone too (all measured)
+//   2  on a phone, at the height the window opens at (three quarters): the header is at most 64px high, its title has at least
+//      half of the header's width and stands on one line, or on two when it is wider than its room (never cut to one); the
+//      whole path is on screen. All measured, on a smaller phone too
 //   3  «عكس»: the reason is asked in a window on top and is required; one call posts it; the window stays on the document,
 //      whose timeline ends with the reversal, and both are posted in the API
 //   4  what can't be reversed has no button and says the API's own reason: a reversal, a payout with collections, a document
@@ -200,12 +201,14 @@ async function firstScreen(page, label) {
     h2.style.whiteSpace = 'nowrap';
     const titleWidth = words.getBoundingClientRect().width;
     h2.style.whiteSpace = '';
-    return { part: w.getBoundingClientRect().height / window.innerHeight, bodyTop: body.top, bodyEnd: body.bottom, pathTop: path.top, pathEnd: path.bottom, head: head.height, titleLines: title.height / lineHeight, titleWidth, titleRoom: title.width };
+    return { part: w.getBoundingClientRect().height / window.innerHeight, bodyTop: body.top, bodyEnd: body.bottom, pathTop: path.top, pathEnd: path.bottom, head: head.height, titleLines: title.height / lineHeight, titleWidth, titleRoom: title.width, headWidth: head.width };
   });
   const shown = Object.entries(m).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ');
-  // The window shows its title whole: only one wider than its room takes a second line, and the header stays as low.
+  // The window shows its title whole: one wider than its room takes a second line (on one line it would be cut), any other does
+  // not, and the header stays as low. The buttons beside it leave it half of the header at least.
   const lines = m.titleWidth > m.titleRoom ? 2 : 1;
-  proof.check(`${label}: opens at three quarters, with a header no higher than its title needs`, m.part >= 0.73 && m.part <= 0.77 && m.head <= 64 && m.titleLines < lines + 0.5, shown);
+  const whole = Math.abs(m.titleLines - lines) < 0.5 && m.titleRoom >= m.headWidth / 2;
+  proof.check(`${label}: opens at three quarters, with a low header and its title whole`, m.part >= 0.73 && m.part <= 0.77 && m.head <= 64 && whole, shown);
   proof.check(`${label}: the whole path is on the first screen`, m.pathTop >= m.bodyTop - 1 && m.pathEnd <= m.bodyEnd + 1, shown);
 }
 

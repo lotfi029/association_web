@@ -5,10 +5,10 @@
 // long document continues on the next page under its column titles, and so does one item with a long list of serial numbers; every item
 // and every number is there once and in order, the notes come after them, both signatures stand together on the last page, no page is
 // empty, and no id is printed.
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUILD, id, openAt, serve, sideBySide } from './fitlib.mjs';
+import { pagesOf, says } from './pdf-text.mjs';
 import { launch } from './rules/browser.mjs';
 import { SIZES } from './rules/run.mjs';
 
@@ -61,15 +61,6 @@ function answers(path) {
 }
 
 const faults = [];
-/** The text of each page of a PDF. */
-const READ = 'import io, json, sys, pypdf; print(json.dumps([p.extract_text() for p in pypdf.PdfReader(io.BytesIO(sys.stdin.buffer.read())).pages]))';
-const pagesOf = (pdf) => JSON.parse(execFileSync('python3', ['-I', '-c', READ], { input: pdf, maxBuffer: 1 << 26 }).toString('utf8'));
-/** The reader gives Arabic in the order it is drawn or in the order it is read, so a word is looked for both ways. */
-const says = (text, word) => {
-  const plain = text.normalize('NFKC').replace(/[\u064B-\u0652\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, '');
-  return plain.includes(word) || plain.includes([...word].reverse().join(''));
-};
-
 async function onPaper(browser, site, where, kind, size, path) {
   const say = (what) => faults.push(`${where}: ${what}`);
   const page = await openAt(browser, site.url, path, size, { ready: '[data-testid="doc-print"] button', before: () => (window.print = () => (window.printed = (window.printed ?? 0) + 1)) });
@@ -84,7 +75,7 @@ async function onPaper(browser, site, where, kind, size, path) {
     await page.setViewportSize({ width: 700, height: 990 });
     await page.screenshot({ path: `${file}.png` });
   }
-  const sheets = pagesOf(pdf);
+  const sheets = await pagesOf(pdf);
   const items = sheets.map((s) => s.match(/ITM-\d{5}/g) ?? []);
   log(`  ${where}: ${sheets.length} pages, items on each ${items.map((x) => x.length).join(' + ')}`);
 

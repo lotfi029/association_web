@@ -6,6 +6,7 @@ import { formatDateOnly } from '@core/date/date';
 import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/inventory/documents-export';
 import type { DocAction, DocStatus, DocType, DocumentSummary } from '@data/inventory/models/document.model';
 import { DOCUMENT_ROUTES } from '@data/inventory/models/document.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -17,6 +18,7 @@ import type { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
@@ -61,7 +63,7 @@ interface Chosen {
 @Component({
   selector: 'app-documents-list-page',
   imports: [
-    AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsFacetChips, AmsField, AmsListFrame, AmsPagedTable, AmsPageFrame, AmsPill,
+    AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsFacetChips, AmsField, AmsListFrame, AmsMenuButton, AmsPagedTable, AmsPageFrame, AmsPill,
     AmsSupplierLookupPicker, DocumentWindow, DraftWindow, FamilyPicker,
   ],
   templateUrl: './documents-list.html',
@@ -266,6 +268,10 @@ export class DocumentsListPage {
   protected title(d: DocumentSummary): string {
     return docTitle(d, { warehouse: (id) => this.warehouseName(id), supplier: (id) => this.supplierName(id), family: (id) => this.familyName(id) });
   }
+
+  /** The documents chosen for one file: of the rows on screen only. */
+  protected readonly exporting = injectDocumentsExport('documents');
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.type(), this.filters(), this.headerId(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
 
   protected readonly rowId = (d: DocumentSummary): string => d.id;
   protected readonly cellText = (d: DocumentSummary, key: string): string => {

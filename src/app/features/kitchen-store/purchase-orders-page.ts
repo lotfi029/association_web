@@ -10,6 +10,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/inventory/documents-export';
 import type { PurchaseOrderFilters, PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { injectMayStartOrder } from '@data/kitchen/purchase-order-start';
@@ -23,6 +24,7 @@ import type { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
@@ -79,7 +81,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-purchase-orders-page',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsFacetChips, AmsField, AmsListFrame, AmsPageFrame, AmsPager, AmsPill, AmsSupplierLookupPicker, AmsTable, NewKitchenOrder, PurchaseOrderDrawer],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsFacetChips, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPager, AmsPill, AmsSupplierLookupPicker, AmsTable, NewKitchenOrder, PurchaseOrderDrawer],
   templateUrl: './purchase-orders-page.html',
   styleUrl: './purchase-orders-page.scss',
 })
@@ -202,6 +204,10 @@ export class PurchaseOrdersPage {
   protected readonly lists = computed<readonly ReadyList<OrderList>[]>(() =>
     LISTS.map(({ key, label }, i) => ({ key, label, on: key === this.filters().list, count: this.counts.value()?.[i] ?? null })),
   );
+
+  /** The orders chosen for one file: of the rows on screen only. */
+  protected readonly exporting = injectDocumentsExport('purchase-orders');
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.filters(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
 
   protected readonly rowId = (o: PurchaseOrderSummary) => o.id;
   protected readonly cellText = (o: PurchaseOrderSummary, key: string): string => {

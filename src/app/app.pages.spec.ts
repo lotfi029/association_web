@@ -36,6 +36,7 @@ import '@features/inventory/lending/retirement-tab';
 import '@features/inventory/lending/units-tab';
 import '@features/inventory/reports/report-registry';
 import '@features/inventory/reports/reports-page';
+import '@features/inventory/reports/stock-ledger-page';
 import '@features/inventory/warehouses/drawer/warehouse-drawer';
 import '@features/inventory/warehouses/list/warehouses-list';
 import '@features/kitchen/reports/report-registry';
@@ -579,11 +580,12 @@ describe('the inventory routes', () => {
     expect([...(menu?.querySelectorAll('[data-action-id] b') ?? [])].map((b) => b.textContent)).toEqual(types);
   });
 
-  it('windows open at the side on the seven pages and every record\'s page', () => {
+  it('windows open at the side on the eight pages and every record\'s page', () => {
     const pages = hubRoutes().filter((r) => /^(inventory|suppliers)(\/|$)/.test(r.path!));
     expect(pages.map((r) => [r.path, side(r)])).toEqual([
       ['inventory', true],
       ['inventory/documents', true],
+      ['inventory/ledger', true],
       ['inventory/purchase-orders', true],
       ['inventory/lending', true],
       ['inventory/items', true],
@@ -654,6 +656,63 @@ describe('the inventory routes', () => {
       },
       { timeout: 4000, interval: 20 },
     );
+  });
+
+  describe('«دفتر حركة المخزون», a page of the menu', () => {
+    const openLedger = async (url: string, held: readonly string[] | null = null) => {
+      const asked: URL[] = [];
+      const { harness, el } = await start(url, held, (at) => {
+        asked.push(new URL(at, 'http://x'));
+        return at.includes('/reports/stock-ledger') ? { rows: [], totalCount: 100 } : empty(at);
+      });
+      const reports = () => asked.filter((u) => u.pathname.startsWith('/api/inventory/reports/'));
+      await vi.waitFor(
+        () => {
+          harness.detectChanges();
+          expect(reports()).not.toEqual([]);
+          expect(el.querySelector('[data-testid="report-view"]')).not.toBeNull();
+        },
+        { timeout: 6000, interval: 20 },
+      );
+      const titles = [...el.querySelectorAll('h1, h2')].filter((h) => h.textContent!.trim() === 'دفتر حركة المخزون').map((h) => h.tagName);
+      return { el, reports, titles, paths: new Set(reports().map((u) => u.pathname)) };
+    };
+
+    it.each([
+      ['/inventory/ledger', ['Inventory.Reports.View']],
+      ['/inventory/ledger', ['Inventory.Transactions.View']],
+      ['/inventory/ledger?r=stock-balance', ['Inventory.Reports.View']],
+    ])('%s asks for the ledger and no other report, for a holder of %j', async (url, held) => {
+      const { el, paths } = await openLedger(url, held);
+      expect([...paths]).toEqual(['/api/inventory/reports/stock-ledger']);
+      expect(el.querySelector('[data-report-view]')!.getAttribute('data-report-view')).toBe('stock-ledger');
+    });
+
+    it('is refused to who holds neither permission', async () => {
+      await start('/inventory/ledger', ['Inventory.Stock.View']);
+      expect(TestBed.inject(Router).url).toBe('/not-authorized');
+    });
+
+    it('has its title once, as the page\'s, with its line, and no way back to «التقارير»', async () => {
+      const { el, titles } = await openLedger('/inventory/ledger');
+      expect(titles).toEqual(['H1']);
+      expect(el.querySelectorAll('h1').length).toBe(1);
+      expect(el.textContent!.split('كل حركة واردة أو صادرة على الأصناف، مع الرصيد بعدها.').length).toBe(2);
+      expect(el.querySelector('nav[aria-label="مسار التنقل"]')).toBeNull();
+      expect(el.querySelector('a[href^="/reports"]')).toBeNull();
+    });
+
+    it('takes its filters, sort and page from the address, as the report does', async () => {
+      const { reports } = await openLedger('/inventory/ledger?f.voucherType=StockTransfer&sort=-date&page=2&pageSize=20');
+      expect(Object.fromEntries(reports()[0].searchParams)).toMatchObject({ voucherType: 'StockTransfer', sort: '-date', page: '1', pageSize: '20' });
+    });
+
+    it('the report under «التقارير» keeps its address and its way back', async () => {
+      const { el, titles, paths } = await openLedger('/reports?m=inventory&r=stock-ledger');
+      expect([...paths]).toEqual(['/api/inventory/reports/stock-ledger']);
+      expect(titles).toEqual(['H2']);
+      expect(el.querySelector('nav[aria-label="مسار التنقل"] a')!.getAttribute('href')).toBe('/reports');
+    });
   });
 
   const REPORT = 'app-inventory-reports-page';

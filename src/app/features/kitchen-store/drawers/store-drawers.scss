@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 .note {
   margin: 0 0 var(--s4);
   padding: var(--s3) var(--s4);
@@ -147,6 +149,17 @@
   .inline-error {
     flex-basis: 100%;
     margin: 0;
+  }
+
+  // On the order's own page a phone fixes them over the bottom bar: the first row, with the main button, is the lowest.
+  @include bp.bp-narrow {
+    &--page {
+      flex-wrap: wrap-reverse;
+    }
+
+    &--page .inline-error {
+      order: 1;
+    }
   }
 }
 

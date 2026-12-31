@@ -20,14 +20,14 @@ describe('PurchaseOrderDrawer on the inventory side', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   const main = (): HTMLElement => document.querySelector<HTMLElement>('[role="dialog"]')!;
-  const actions = (): string[] => [...main().querySelectorAll('.ams-drawer__foot button')].map((b) => b.textContent!.trim());
+  const actions = (): string[] => [...main().querySelectorAll('.ams-drawer__foot button:not([hidden] *)')].map((b) => b.textContent!.trim());
 
 
   it('is named by its supplier, and a draft is confirmed in one press with no window on top', async () => {
     const { http, settle } = await openOrderWindow({ side: 'inventory', held: [MANAGE], order: order() });
     expect(main().querySelector('h2')!.textContent).toBe('شراء من مورد الحبوب');
     expect(main().querySelector('[data-testid="drawer-head"]')!.textContent).toContain('PO_000042');
-    expect(actions()).toEqual(['تأكيد الأمر', 'طباعة التقرير', 'إلغاء الأمر']);
+    expect(actions()).toEqual(['تأكيد الأمر', 'طباعة التقرير', 'تصدير', 'إلغاء الأمر']);
     button('تأكيد الأمر')!.click();
     expect(http.expectOne(`${ORDER_URL}/send`).request.method).toBe('PUT');
     await settle();
@@ -45,7 +45,7 @@ describe('PurchaseOrderDrawer on the inventory side', () => {
 
   it('receiving into the store is the purchase receipt\'s page', async () => {
     await openOrderWindow({ side: 'inventory', held: [MANAGE, RECEIVE_ENTRY], order: order({ status: 'InProgress', toKitchen: false }) });
-    expect(actions()).toEqual(['استلام', 'طباعة التقرير', 'إلغاء الأمر']);
+    expect(actions()).toEqual(['استلام', 'طباعة التقرير', 'تصدير', 'إلغاء الأمر']);
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     button('استلام')!.click();
     expect(go).toHaveBeenCalledWith(['/inventory/documents/new'], { queryParams: { type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId: ORDER_ID } });
@@ -55,7 +55,7 @@ describe('PurchaseOrderDrawer on the inventory side', () => {
     const { http, settle } = await openOrderWindow({
       side: 'inventory', held: [MANAGE, KITCHEN_RECEIVE], order: order({ status: 'InProgress', lines: [orderLine({ receivedQuantity: 1, estimatedUnitCost: 30 })] }),
     });
-    expect(actions()).toEqual(['استلام في المطبخ', 'طباعة التقرير', 'إلغاء الأمر']);
+    expect(actions()).toEqual(['استلام في المطبخ', 'طباعة التقرير', 'تصدير', 'إلغاء الأمر']);
     expect(document.querySelector('input[type="number"]')).toBeNull();
     button('استلام في المطبخ')!.click();
     await settle();
@@ -177,7 +177,7 @@ describe('PurchaseOrderDrawer on the inventory side', () => {
 
   it('closing short and cancelling ask for a reason', async () => {
     const { http, settle } = await openOrderWindow({ side: 'inventory', held: [MANAGE], order: order({ status: 'PartiallyReceived' }) });
-    expect(actions()).toEqual(['طباعة التقرير', 'إغلاق بما استُلم']);
+    expect(actions()).toEqual(['طباعة التقرير', 'تصدير', 'إغلاق بما استُلم']);
     button('إغلاق بما استُلم')!.click();
     await settle();
     type(onTop()!.querySelector('textarea')!, 'المورد توقف');
@@ -273,12 +273,20 @@ describe('PurchaseOrderDrawer on the inventory side', () => {
 
   it('who may write a receipt receives, though the order itself is not theirs to change', async () => {
     await opened([RECEIVE_ENTRY], { status: 'PartiallyReceived' });
-    expect(actions()).toEqual(['استلام', 'طباعة التقرير']);
+    expect(actions()).toEqual(['استلام', 'طباعة التقرير', 'تصدير']);
   });
 
   it('a draft with no supplier says whose name it will be confirmed under', async () => {
     await opened([MANAGE], { supplierId: null, supplierNameAr: null });
     expect(main().querySelector('h2')!.textContent).toBe('أمر شراء بلا مورد');
     expect(main().querySelector('[data-testid="po-no-supplier"]')!.textContent).toContain('«الجمعية»');
+  });
+
+  it('goes to a file, whatever its state', async () => {
+    const { http, settle } = await openOrderWindow({ side: 'inventory', held: [], order: order({ status: 'Cancelled' }) });
+    button('تصدير')!.click();
+    await settle();
+    [...main().querySelectorAll('button')].find((b) => b.textContent!.trim().startsWith('بي دي إف'))!.click();
+    expect(http.expectOne('/api/inventory/purchase-orders/export').request.body).toEqual({ ids: [ORDER_ID], format: 'pdf' });
   });
 });

@@ -9,7 +9,7 @@
 @media print {
   @page {
     size: A4;
-    margin: 14mm 12mm;
+    margin: 8mm; // the frame of `ams-print-page` stands at its edge: further out the browser cuts it
   }
 
   body {
@@ -35,10 +35,13 @@
   .ams-print {
     position: absolute;
     inset: 0 0 auto 0;
-    padding: 0;
+    padding: 20px; // clear of the frame (7px), on every page and not only at both ends of the paper
+    box-decoration-break: clone;
+    isolation: isolate; // its frame and watermark lie under the text and over its white ground
     background: #fff;
     color: #000;
     font-size: 12px;
+    --surface: transparent; // a card or a list lets the watermark through
   }
 
   .ams-print .print-only {
@@ -51,32 +54,69 @@
   }
 
   // These two are words of the report as well as buttons: a column's title, and the name that opens a row's record.
-  .ams-print .ams-sort,
   .ams-print .ams-name .ams-opener {
     display: inline !important;
   }
 
-  .ams-print table {
-    width: 100%;
-    border-collapse: collapse;
+  // Without a box of its own: Chromium leaves a button, and any inline block, out of a table head it repeats on the next pages.
+  .ams-print .ams-sort {
+    display: contents !important;
   }
 
-  // Design A: a navy head with white text, zebra rows, light lines (colours printed as they are).
+  .ams-print table {
+    width: 100%;
+  }
+
+  // «ج · الإطار»: a navy border round the table, light lines between its cells, no fills (colours printed as they are).
   .ams-print {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
+  // `double` this thin is one line, and wins over the line of the cells where both are rounded to 1px.
+  .ams-print table {
+    border: 1.5px double var(--print-navy) !important;
+    border-collapse: collapse !important;
+  }
+
+  // The card around a report's table: its round corners cut the table's border.
+  .ams-print .ams-table-group__item {
+    border: 0 !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  .ams-print :is(thead, tbody, tfoot, tr, th, td) {
+    background: none !important;
+  }
+
   .ams-print th,
   .ams-print td {
-    border: 0.5px solid var(--print-line);
+    border: 1px solid var(--print-line) !important;
     padding: 4px 6px;
   }
 
   .ams-print th {
-    background: var(--print-navy) !important;
-    color: #fff !important;
+    color: var(--print-navy) !important;
     font-weight: 700;
+  }
+
+  .ams-print thead th {
+    font-weight: 700 !important;
+  }
+
+  .ams-print thead tr:last-child > * {
+    border-bottom: 3px double var(--print-navy) !important;
+  }
+
+  // Many columns: smaller and closer, or the table runs over the frame and off the sheet.
+  .ams-print table:has(th:nth-child(8)) :is(th, td) {
+    font-size: 10px !important;
+    padding: 3px !important;
+  }
+
+  .ams-print table:has(th:nth-child(11)) :is(th, td) {
+    font-size: 9px !important;
   }
 
   // A name that is cut on the screen is whole on paper.
@@ -88,19 +128,17 @@
 
   // An `ams-table`'s cell that names its row is a cell like the others.
   .ams-print .ams-table-row th {
-    background: none !important;
     color: inherit !important;
     font-weight: 400;
   }
 
-  .ams-print tbody tr:nth-child(even) td {
-    background: var(--print-zebra) !important;
+  .ams-print tfoot :is(th, td) {
+    color: var(--print-navy) !important;
+    font-weight: 700;
   }
 
-  .ams-print tfoot td {
-    border-top: 1.5px solid var(--print-navy);
-    color: var(--print-navy);
-    font-weight: 700;
+  .ams-print tfoot tr:first-child > * {
+    border-top: 3px double var(--print-navy) !important;
   }
 
   .ams-print tr,

@@ -3,7 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { formatDateOnly, plainText } from '@util/date';
-import { day, detail, LENDINGS, loan, openScreen, Rows, View, type Answer } from './lending.fixture';
+import { ToastBus } from '@util/toast-bus';
+import { day, detail, id, LENDINGS, loan, openScreen, Refusal, Rows, View, type Answer } from './lending.fixture';
 import { LendingLendingsTab } from './lendings-tab';
 
 const OUT = [loan(1, { memberNameAr: 'منى أحمد' }), loan(2, { isOverdue: false, expectedReturnDate: day(60), status: 'PartiallyReturned', statusAr: 'مُعاد جزئيًا' })];
@@ -14,6 +15,9 @@ const which = (req: HttpRequest<unknown>): readonly unknown[] => (req.params.get
 const answer: Answer = (req) => (req.url === LENDINGS ? (req.params.get('pageSize') === '1' ? new Rows([], which(req).length) : which(req)) : undefined);
 /** The reads of the list itself, not of the counts. */
 const reads = (calls: readonly HttpRequest<unknown>[]): readonly HttpRequest<unknown>[] => calls.filter((c) => c.url === LENDINGS && c.params.get('pageSize') !== '1');
+
+const SHEET = 'Inventory.Reports.Export';
+const tick = (el: HTMLElement, n: number): void => el.querySelectorAll<HTMLElement>('tbody [role="checkbox"]')[n].click();
 
 /** «الإعارات»; only the wire is faked. */
 describe('LendingLendingsTab', () => {
@@ -98,5 +102,32 @@ describe('LendingLendingsTab', () => {
     await press('إغلاق', dialog());
     expect(dialog()).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/inventory/lending?tab=lendings');
+  });
+
+  it('the chosen loans go to one file: a PDF, or a sheet for who may export reports', async () => {
+    const { el, sent, press, settle } = await openScreen(LendingLendingsTab, { held: [View, SHEET], answer: (req) => (req.url === `${LENDINGS}/export` ? new Blob(['x']) : answer(req)) });
+    expect(el.textContent).not.toContain('محدد');
+    tick(el, 0);
+    tick(el, 1);
+    await settle();
+    expect(el.textContent).toContain('2 محدد');
+    await press('تصدير');
+    await press('بي دي إف');
+    expect(sent('POST').map((r) => [r.url, r.body])).toEqual([[`${LENDINGS}/export`, { ids: [id(1), id(2)], format: 'pdf' }]]);
+    await press('تصدير');
+    await press('إكسل');
+    expect(sent('POST').at(-1)!.body).toEqual({ ids: [id(1), id(2)], format: 'xlsx' });
+    await press('الكل');
+    expect(el.textContent).not.toContain('محدد');
+  });
+
+  it('who may not export reports is offered the PDF only, and a refusal says why', async () => {
+    const { el, press, settle } = await openScreen(LendingLendingsTab, { held: [View], answer: (req) => (req.url === `${LENDINGS}/export` ? new Refusal(404, 'الإعارة غير موجودة.') : answer(req)) });
+    tick(el, 0);
+    await settle();
+    await press('تصدير');
+    expect(el.textContent).not.toContain('إكسل');
+    await press('بي دي إف');
+    expect(TestBed.inject(ToastBus).messages().at(-1)?.text).toBe('الإعارة غير موجودة.');
   });
 });

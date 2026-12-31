@@ -99,7 +99,7 @@ describe('DocumentsListPage: the stock documents', () => {
 
   it('a row says what the document is, where, how much, and never an id', async () => {
     await open(MANAGER, '?list=all');
-    const cells = page.all('[data-row-id]').map((r) => [...r.querySelectorAll('td, th')].map(words));
+    const cells = page.all('[data-row-id]').map((r) => [...r.querySelectorAll('td, th')].slice(1).map(words)); // after the tick
     expect(cells[0].slice(0, 5)).toEqual(['صرف: سعاد علي SI-2026-0007', 'المخزن الرئيسي', 'صنفان', '25/12/2026', 'مسودة']);
     expect(cells[1][2]).toBe('صنف واحد');
     expect(cells[2].slice(0, 5)).toEqual(['تحويل: مخزن الفرع ST-2026-0002', 'المخزن الرئيسي إلى مخزن الفرع', '12 صنفًا', '25/12/2026', 'في الطريق']);
@@ -289,5 +289,25 @@ describe('DocumentsListPage: the stock documents', () => {
   it('an old link «type:id» opens the document', async () => {
     await open(KEEPER, '?open=StockTransfer:way');
     http.expectOne(`${ALL}/way`);
+  });
+
+  it('the chosen documents go to one file, in the order they were chosen; changing the list drops the choice', async () => {
+    await open([...KEEPER, 'Inventory.Reports.Export']);
+    const ticks = page.all('tbody [role="checkbox"]') as readonly HTMLElement[];
+    for (const n of [2, 0]) ticks[n].click();
+    await settle();
+    expect(words(root())).toContain('2 محدد');
+    await page.press('تصدير');
+    await page.press('بي دي إفكل مستند في صفحة جديدة');
+    const pdf = http.expectOne({ method: 'POST', url: `${ALL}/export` });
+    expect(pdf.request.body).toEqual({ ids: ['way', DOC_ID], format: 'pdf' });
+    pdf.flush(new Blob(['x']));
+    await settle();
+    await page.press('تصدير');
+    await page.press('إكسلسطر لكل مستند');
+    expect(http.expectOne(`${ALL}/export`).request.body).toEqual({ ids: ['way', DOC_ID], format: 'xlsx' });
+    await page.press('الكل 4');
+    await answer(WAITING, [...WAITING, DONE]);
+    expect(words(root())).not.toContain('محدد');
   });
 });

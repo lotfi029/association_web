@@ -42,8 +42,11 @@
       [fitSize]="paging.fitSize()"
       [fitting]="paging.fitting()"
       (pageChanged)="paging.changed($event)"
+      [selectable]="true"
+      [(selectedIds)]="selected"
       (rowClicked)="open($event.id)"
     >
+      <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="docs-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
       <ng-template amsCellTemplate="document" let-row>
         @let name = title(row);
         <strong class="ams-row__name" [title]="name">{{ name }}</strong>&ngsp;<span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>

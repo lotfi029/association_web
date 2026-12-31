@@ -250,12 +250,18 @@ async function paper(s, name, answer) {
   const on = await page.evaluate((view) => {
     const visible = (e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0;
     const seen = (selector) => [...document.querySelectorAll(selector)].filter(visible);
+    // On paper a title that sorts has no box of its own, only its text.
+    const drawn = (text) => {
+      const range = document.createRange();
+      if (text) range.selectNodeContents(text);
+      return range.getBoundingClientRect().width > 0;
+    };
     // A sorted column's title and a record's name are buttons on screen and plain words on paper.
     const pressed = seen('button, a').filter((b) => !b.matches('.ams-sort, .ams-name .ams-opener'));
     return {
       printed: window.__printed,
       tables: seen(`${view} table`).length,
-      titles: [...document.querySelectorAll(`${view} th`)].map((th) => seen('.ams-sort').some((b) => th.contains(b)) || !th.querySelector('button')).every(Boolean),
+      titles: [...document.querySelectorAll(`${view} th`)].every((th) => !th.querySelector('button') || drawn(th.querySelector('.ams-sort')?.firstChild)),
       names: seen(`${view} tbody td:first-child .ams-name`).length,
       notes: seen(`${view} [data-testid="report-summary"]`).length,
       heading: seen('.ams-print__title').length,

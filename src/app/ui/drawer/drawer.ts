@@ -228,10 +228,10 @@ export class AmsDrawer {
   readonly titleLink = input<string | null>(null);
   protected readonly banded = computed(() => this.band() || this.chips().length > 0 || !!this.meta());
   /** On a phone the band is only the title, whole, beside the buttons; no chips and no meta (the caller says what
-   * they say in its body), so the first thing seen at half height is the content. */
+   * they say in its body), so the first thing seen when it opens is the content. */
   readonly lineOnPhone = input(false);
   protected readonly oneLine = computed(() => this.lineOnPhone() && this.banded() && this.win.mode() === 'phone');
-  /** BRD: a form's first height on a phone is three quarters, so more than one field shows. */
+  /** BRD: the first height on a phone is three quarters: a form, so more than one field shows, or a record that needs the room. */
   readonly tallOnPhone = input(false);
   /** A long form takes the whole screen on a phone: one height, so no grip and no heights to pick from. */
   readonly fullOnPhone = input(false);

@@ -105,7 +105,7 @@ function windows(d) {
     { key: 'po-kitchen', sizeKey: 'po', firstHeight: 75, list: '/kitchen/supply?tab=purchase-orders', row: d.kpo, page: `/kitchen/supply/purchase-orders/${d.kpo}` },
     { key: 'supplier', list: '/suppliers', row: d.supplier, page: `/suppliers/${d.supplier}` },
     { key: 'warehouse', list: '/inventory/setup?tab=warehouses', row: d.warehouse, page: `/inventory/warehouses/${d.warehouse}` },
-    { key: 'tx', list: '/finance/transactions?tab=register', row: d.tx, page: `/finance/transactions/${d.tx}` },
+    { key: 'tx', firstHeight: 75, list: '/finance/transactions?tab=register', row: d.tx, page: `/finance/transactions/${d.tx}` },
     { key: 'account', firstHeight: 75, list: '/finance/accounts?tab=accounts', row: d.account, page: `/finance/accounts/${d.account}` },
     { key: 'fund', list: '/settings?s=funds', row: d.fund, page: `/finance/funds/${d.fund}` },
     { key: 'recon', firstHeight: 75, list: '/finance/accounts?tab=reconciliations', row: d.recon, page: `/finance/reconciliations/${d.recon}` },

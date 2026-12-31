@@ -5,7 +5,9 @@
 //   a payment to reverse, a full draft, and the draft a supplier's receipt leaves with no account.
 //   1  each kind opens in the one window: the path's words (from, through, to), the amount, the one line under it; the path is
 //      the first thing in the window, the timeline comes before the full history, which still opens from its button
-//   2  on a phone, at the height the window opens at (half): the header is one line and the whole path is on screen (measured)
+//   2  on a phone, at the height the window opens at (three quarters): the header is at most 64px high, its title has at least
+//      half of the header's width and stands on one line, or on two when it is wider than its room (never cut to one); the
+//      whole path is on screen. All measured, on a smaller phone too
 //   3  «عكس»: the reason is asked in a window on top and is required; one call posts it; the window stays on the document,
 //      whose timeline ends with the reversal, and both are posted in the API
 //   4  what can't be reversed has no button and says the API's own reason: a reversal, a payout with collections, a document
@@ -175,17 +177,38 @@ async function kinds(s, name, d) {
   proof.check(`${name}: the full history still lists every change`, rows === length && length > 0, `${rows}/${length}`);
 }
 
-/** 2: what a phone shows before any scroll, at the height the window opens at. */
+const SMALL_PHONE = { width: 375, height: 667 };
+
+/** 2: what a phone shows before any scroll, at the height the window opens at; then the same on a smaller phone. */
 async function pathOnScreen(page, label) {
+  const size = page.viewportSize();
+  await firstScreen(page, label);
+  await page.setViewportSize(SMALL_PHONE);
+  await firstScreen(page, `${label}, ${SMALL_PHONE.width}x${SMALL_PHONE.height}`);
+  await page.setViewportSize(size);
+}
+
+async function firstScreen(page, label) {
   await page.waitForTimeout(400); // the opening motion
   const m = await win(page).evaluate((w) => {
     const box = (sel) => w.querySelector(sel).getBoundingClientRect();
     const [body, path, head, title] = ['.ams-drawer__body', '[data-testid="tx-path"]', '.ams-drawer__head', '.ams-drawer__head h2'].map(box);
-    const lineHeight = parseFloat(getComputedStyle(w.querySelector('.ams-drawer__head h2')).lineHeight) || title.height;
-    return { half: w.getBoundingClientRect().height / window.innerHeight, bodyTop: body.top, bodyEnd: body.bottom, pathTop: path.top, pathEnd: path.bottom, head: head.height, titleLines: title.height / lineHeight };
+    const h2 = w.querySelector('.ams-drawer__head h2');
+    const lineHeight = parseFloat(getComputedStyle(h2).lineHeight) || title.height;
+    // How wide the title is on one line, beside the room it has.
+    const words = document.createRange();
+    words.selectNodeContents(h2);
+    h2.style.whiteSpace = 'nowrap';
+    const titleWidth = words.getBoundingClientRect().width;
+    h2.style.whiteSpace = '';
+    return { part: w.getBoundingClientRect().height / window.innerHeight, bodyTop: body.top, bodyEnd: body.bottom, pathTop: path.top, pathEnd: path.bottom, head: head.height, titleLines: title.height / lineHeight, titleWidth, titleRoom: title.width, headWidth: head.width };
   });
   const shown = Object.entries(m).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ');
-  proof.check(`${label}: opens at half height, with a header of one line`, m.half <= 0.52 && m.head <= 64 && m.titleLines < 1.5, shown);
+  // The window shows its title whole: one wider than its room takes a second line (on one line it would be cut), any other does
+  // not, and the header stays as low. The buttons beside it leave it half of the header at least.
+  const lines = m.titleWidth > m.titleRoom ? 2 : 1;
+  const whole = Math.abs(m.titleLines - lines) < 0.5 && m.titleRoom >= m.headWidth / 2;
+  proof.check(`${label}: opens at three quarters, with a low header and its title whole`, m.part >= 0.73 && m.part <= 0.77 && m.head <= 64 && whole, shown);
   proof.check(`${label}: the whole path is on the first screen`, m.pathTop >= m.bodyTop - 1 && m.pathEnd <= m.bodyEnd + 1, shown);
 }
 

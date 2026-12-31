@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { TransactionDetail } from '@data/finance/models/transaction.model';
 import { AmsDrawerPage } from '@ui/drawer/drawer-page';
+import { storageKey } from '@ui/drawer/window-size';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { TransactionDrawer } from './transaction-drawer';
 
@@ -76,7 +77,10 @@ describe('TransactionDrawer', () => {
       ],
     });
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.removeItem(storageKey('tx'));
+  });
 
   const open = async <T>(host: new () => T) => {
     const fixture = TestBed.createComponent(host);
@@ -369,6 +373,33 @@ describe('TransactionDrawer', () => {
     page.by('reversed-by-link')!.click();
     await page.settle();
     expect(TestBed.inject(Router).url).toBe('/finance/transactions/r1');
+  });
+
+  /** The height the window is drawn with, and the one its switch says. */
+  const heights = ({ by, el }: { by: (id: string) => HTMLElement | null; el: HTMLElement }) => [
+    by('drawer-window')!.style.getPropertyValue('--win-h'),
+    el.querySelector('.ams-drawer__heights [aria-checked="true"]')?.textContent?.trim(),
+  ];
+
+  it('on a phone it opens at three quarters, and its switch says so', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    expect(heights(await open(WindowHost))).toEqual(['75dvh', 'ثلاثة أرباع']);
+  });
+
+  it('a height the person picked is kept', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const first = await open(WindowHost);
+    first.el.querySelector<HTMLButtonElement>('.ams-drawer__heights [data-segment="50"]')!.click();
+    await first.settle();
+    first.fixture.destroy();
+    expect(heights(await open(WindowHost))).toEqual(['50dvh', 'نصف']);
+  });
+
+  it('on a wide screen it has its width and no height', async () => {
+    vi.stubGlobal('innerWidth', 1440);
+    const wide = await open(WindowHost);
+    expect(heights(wide)).toEqual(['', undefined]);
+    expect(wide.by('drawer-window')!.style.getPropertyValue('--win-w')).toBe('640px');
   });
 
   it('«تغيير الصندوق»: a waiting document somebody else made, for whoever manages the funds; its editor changes it in the form', async () => {

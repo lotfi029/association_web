@@ -212,4 +212,27 @@
   .tx-note--window {
     display: block;
   }
+
+  // A short phone: the same words in the same letters, closer together, so that the window shows the whole path when it opens
+  // (at three quarters). The document's own page has it too: one path, one rule. The height is where the usual spacing starts to
+  // push the last box under the window's buttons, when these stand on two rows; a taller phone has the room and keeps it.
+  @media (max-height: 720px) {
+    .tx-path {
+      gap: var(--s1);
+      padding-block: var(--s2);
+
+      &__stops {
+        row-gap: 0;
+      }
+
+      // Its drawing leaves room above and below it, so it does not touch the boxes.
+      &__arrow {
+        --ams-icon-size: var(--s3);
+      }
+
+      &__stop {
+        padding-block: calc(var(--s1) / 2);
+      }
+    }
+  }
 }

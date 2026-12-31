@@ -53,7 +53,7 @@ describe('waitingWork: what waits for one person, each piece once', () => {
     ]);
   });
 
-  it('#88: a page that is not in the person\'s menu has no count, so the bell never says more than the menu', () => {
+  it('#88: a page that is not in the person\'s menu has no count, so «الرئيسية» never says more than the menu', () => {
     expect(waitingPlaces(holder('Kitchen.Deliveries.View'))).toEqual([]);
     expect(waitingWork(holder('Kitchen.Deliveries.View'), counts({ pendTrf: 3 }))).toEqual([]);
   });

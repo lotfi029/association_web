@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { defer, NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IA_GROUPS } from '@core/nav/ia';
 import { type IdleEnd, IdleService } from '@core/auth/idle.service';
@@ -100,14 +100,8 @@ function openShell(held: readonly string[] | null, counts: Readonly<Record<strin
   const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
   return {
     el,
-    render: () => {
-      fixture.detectChanges();
-      TestBed.tick();
-    },
     asked,
     count,
-    bell: () => [...el.querySelectorAll<HTMLAnchorElement>('[data-bell-key]')].map((a) => `${a.textContent!.trim()} → ${a.getAttribute('href')}`),
-    bellTotal: () => sum([...el.querySelectorAll('.tb__pop-count')].map((e) => Number(e.textContent))),
     pagesTotal: () => sum([...el.querySelectorAll('.sb__sub .sb__badge')].map((e) => Number(e.textContent))),
     modulesTotal: () => sum([...el.querySelectorAll('[data-mod-id] .sb__badge')].map((e) => Number(e.textContent))),
   };
@@ -124,64 +118,24 @@ const COUNTS = {
 describe('app-shell: the waiting work', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('the bell, the pages of the menu, the modules and «الرئيسية» all add up to the same number', () => {
-    const { count, bellTotal, pagesTotal, modulesTotal } = openShell(null, COUNTS);
-    expect([bellTotal(), pagesTotal(), modulesTotal(), count('[data-nav-id="home"]')]).toEqual([12, 12, 12, 12]);
+  it('the pages of the menu, the modules and «الرئيسية» all add up to the same number', () => {
+    const { count, pagesTotal, modulesTotal } = openShell(null, COUNTS);
+    expect([pagesTotal(), modulesTotal(), count('[data-nav-id="home"]')]).toEqual([12, 12, 12]);
     expect([count('[data-nav-id="docs"]'), count('[data-nav-id="invpo"]'), count('[data-nav-id="ksupply"]')]).toEqual([5, 4, 0]);
   });
 
-  it('each line of the bell says what waits, how much, and opens the page that holds it', () => {
-    expect(openShell(null, COUNTS).bell()).toEqual([
-      'مستندات مخزون مسودة3 → /inventory/documents?tab=all',
-      'تسويات مسودة2 → /inventory/documents?tab=sa',
-      'أوامر شراء مفتوحة4 → /inventory/purchase-orders',
-      'بنود إنتاج جاهزة للتشغيل3 → /kitchen/production?tab=lines',
-    ]);
-  });
-
   it('a count the person has no permission for is neither read nor shown', () => {
-    const { asked, bell, pagesTotal } = openShell(['Kitchen.Production.View'], COUNTS);
+    const { asked, count, pagesTotal } = openShell(['Kitchen.Production.View'], COUNTS);
     expect(asked).toEqual(['readyLn']);
-    expect(bell()).toEqual(['بنود إنتاج جاهزة للتشغيل3 → /kitchen/production?tab=lines']);
-    expect(pagesTotal()).toBe(3);
+    expect([count('[data-nav-id="kprod"]'), pagesTotal()]).toEqual([3, 3]);
   });
 
-  it('nothing waits: the bell says so, its icon has no mark, and the menu has no count', () => {
-    const { el } = openShell(null, { fRev: ['Finance.Transactions.View', 0] });
-    expect(el.querySelector('.tb__pop')!.textContent).toContain('لا شيء مطلوب منك الآن.');
-    expect(el.querySelector('[data-testid="bell"]')!.textContent!.trim()).toBe('');
-    expect(el.querySelector('[data-testid="bell"] button')!.getAttribute('aria-label')).toBe('التنبيهات');
-    expect(el.querySelector('.tb__dot, .sb__badge, .sb__dot')).toBeNull();
-  });
-
-  it('a count still loading: the bell shows what is in, and does not say that nothing waits', () => {
-    const { el, bell } = openShell(null, { fRev: ['Finance.Transactions.View', 0], readyLn: ['Kitchen.Production.View', NEVER] });
-    expect(bell()).toEqual([]);
-    expect(el.querySelector('.tb__pop')!.textContent).toContain('جارٍ التحميل');
-    expect(el.querySelector('.tb__pop')!.textContent).not.toContain('لا شيء مطلوب');
-  });
-
-  it('a count that failed: the bell says so, and «إعادة المحاولة» reads that count only', () => {
-    let down = true;
-    const { el, asked, bell, render } = openShell(null, {
-      fRev: ['Finance.Transactions.View', 0],
-      readyLn: ['Kitchen.Production.View', defer(() => (down ? throwError(() => new Error('down')) : of(4)))],
-    });
-    const list = el.querySelector('.tb__pop')!;
-    expect(list.textContent).toContain('تعذّر تحميل بعض الأرقام.');
-    expect(list.textContent).not.toContain('لا شيء مطلوب');
-    down = false;
-    asked.length = 0;
-    list.querySelector<HTMLButtonElement>('[data-testid="load-retry"] button')!.click();
-    render();
-    expect(asked).toEqual(['readyLn']);
-    expect(bell()).toEqual(['بنود إنتاج جاهزة للتشغيل4 → /kitchen/production?tab=lines']);
-    expect(list.textContent).not.toContain('تعذّر');
-  });
-
-  it('a count the person may not read is not waited for: the bell can say that nothing waits', () => {
-    const { el } = openShell(['Finance.Transactions.View'], { fRev: ['Finance.Transactions.View', 0], readyLn: ['Kitchen.Production.View', NEVER] });
-    expect(el.querySelector('.tb__pop')!.textContent).toContain('لا شيء مطلوب منك الآن.');
+  it('nothing waits, or a count is not in: the menu has no count and no mark', () => {
+    for (const readyLn of [0, NEVER, throwError(() => new Error('down'))]) {
+      const { el } = openShell(null, { fRev: ['Finance.Transactions.View', 0], readyLn: ['Kitchen.Production.View', readyLn] });
+      expect(el.querySelector('.sb__badge, .sb__dot')).toBeNull();
+      TestBed.resetTestingModule();
+    }
   });
 });
 
@@ -262,7 +216,7 @@ describe('app-shell: «المثبّتة»', () => {
   });
 });
 
-/** association_docs#293: until the API says that the new bell is open for the person, the bell is the one of the live counts. */
+/** association_docs#304: who does not have the center (the API says no, or does not know it) has no bell. The live counts are in the menu for everyone. */
 describe('app-shell: the bell «الإشعارات»', () => {
   const PREFERENCES = '/api/employees/me/preferences';
   const NUMBER = '/api/notifications/unread-count';
@@ -291,9 +245,11 @@ describe('app-shell: the bell «الإشعارات»', () => {
     };
     render();
     const http = TestBed.inject(HttpTestingController);
-    const bell = () => el.querySelector<HTMLButtonElement>('[data-testid="bell"] button')!;
+    /** Null when the person has none. */
+    const bell = () => el.querySelector<HTMLButtonElement>('[data-testid="bell"] button');
     /** What a screen reader says, and what stands on the bell. */
-    const says = () => [bell().getAttribute('aria-label'), el.querySelector('[data-testid="bell-number"]')?.textContent?.trim() ?? null];
+    const says = () => [bell()!.getAttribute('aria-label'), el.querySelector('[data-testid="bell-number"]')?.textContent?.trim() ?? null];
+    const inMenu = () => el.querySelector('[data-nav-id="docs"] .sb__badge')!.textContent;
     const answer = (preferences: object) => {
       http.expectOne(PREFERENCES).flush(preferences);
       render();
@@ -302,32 +258,31 @@ describe('app-shell: the bell «الإشعارات»', () => {
       http.expectOne(NUMBER).flush({ unread });
       render();
     };
-    return { fixture, el, http, render, bell, says, answer, number, opened };
+    return { fixture, http, bell, says, inMenu, answer, number, opened };
   }
 
   beforeEach(() => localStorage.clear());
   afterEach(() => TestBed.resetTestingModule());
 
-  it('an API that does not know it, or says no: the bell of the live counts, and the number is not asked for', () => {
+  it('an API that does not know it, or says no: no bell, the number is not asked for, and the menu keeps its counts', () => {
     for (const preferences of [NO_PINS, { ...NO_PINS, notificationsBell: null }, { ...NO_PINS, notificationsBell: false }]) {
-      const { el, http, says, answer } = open();
+      const { http, bell, inMenu, answer } = open();
       answer(preferences);
-      expect(says()).toEqual(['التنبيهات — 2 بحاجة إلى إجراء', null]);
-      expect(el.querySelectorAll('[data-bell-key]').length).toBe(1);
+      expect(bell()).toBeNull();
       http.expectNone(NUMBER);
+      expect(inMenu()).toBe('2');
       TestBed.resetTestingModule();
       localStorage.clear();
     }
   });
 
-  it('open: the live counts leave the bell and stay in the menu, and the bell has the number of the unread', () => {
-    const { el, says, answer, number } = open();
+  it('open: the bell has the number of the unread, and the menu keeps its counts', () => {
+    const { says, inMenu, answer, number } = open();
     answer({ ...NO_PINS, notificationsBell: true });
     expect(says()).toEqual(['الإشعارات', null]);
     number(3);
     expect(says()).toEqual(['الإشعارات، 3 غير مقروء', '3']);
-    expect(el.querySelector('[data-bell-key], .tb__pop')).toBeNull();
-    expect(el.querySelector('[data-nav-id="docs"] .sb__badge')!.textContent).toBe('2');
+    expect(inMenu()).toBe('2');
   });
 
   it('says «99+» above 99, and nothing at none', () => {
@@ -344,18 +299,18 @@ describe('app-shell: the bell «الإشعارات»', () => {
     const { bell, answer, number, opened } = open();
     answer({ ...NO_PINS, notificationsBell: true });
     number(1);
-    bell().click();
+    bell()!.click();
     expect(opened).toHaveBeenCalledTimes(1);
   });
 
-  it('after a reload it is there at once, before the API answers', () => {
+  it('after a reload it is there at once, before the API answers, and goes when the API says that it is closed', () => {
     const first = open();
     first.answer({ ...NO_PINS, notificationsBell: true });
     TestBed.resetTestingModule();
     const again = open();
     expect(again.says()[0]).toBe('الإشعارات');
     again.answer({ ...NO_PINS, notificationsBell: false });
-    expect(again.says()[0]).toBe('التنبيهات — 2 بحاجة إلى إجراء');
+    expect(again.bell()).toBeNull();
   });
 
   it('the number is asked no more once the shell is gone', () => {

@@ -43,43 +43,41 @@ async function open(held: readonly string[], counts = COUNTS) {
   const sum = (selector: string) => [...el.querySelectorAll(selector)].reduce((n, e) => n + Number(e.textContent!.trim()), 0);
   return {
     el,
-    totals: () => ({ bell: sum('.tb__pop-count'), menu: sum('.sb__sub .sb__badge'), cards: sum('[data-home-card] [data-work] .num') }),
+    totals: () => ({ menu: sum('.sb__sub .sb__badge'), cards: sum('[data-home-card] [data-work] .num') }),
     line: () => el.querySelector('[data-testid="home-waiting"]')?.textContent!.trim() ?? null,
-    bell: () => el.querySelector('.tb__pop')!.textContent!,
   };
 }
 
-describe('the waiting work: the bell, the menu and the cards of «الرئيسية»', () => {
+describe('the waiting work: the menu and the cards of «الرئيسية»', () => {
   afterEach(() => TestBed.resetTestingModule());
   const all = Object.values(COUNTS).map(([permission]) => permission);
 
   it('add up to the same number, for a person who sees every count', async () => {
     const { totals, line } = await open(all);
-    expect(totals()).toEqual({ bell: 15, menu: 15, cards: 15 });
+    expect(totals()).toEqual({ menu: 15, cards: 15 });
     expect(line()).toBe('15 أمرًا ينتظر إجراءً منك');
   });
 
   it('add up to the same smaller number, for a person who sees one of them', async () => {
     const { totals, line } = await open(['Kitchen.Production.View']);
-    expect(totals()).toEqual({ bell: 3, menu: 3, cards: 3 });
+    expect(totals()).toEqual({ menu: 3, cards: 3 });
     expect(line()).toBe('3 أمور تنتظر إجراءً منك');
   });
 
   it('#88: a kitchen transfer waiting to be received counts on «المواد», though its list left the menu', async () => {
     const counts = { pendTrf: ['Kitchen.Deliveries.View', 2] } as const;
     const { el, totals } = await open(['Kitchen.Deliveries.View', 'Kitchen.Stock.View'], counts);
-    expect(totals()).toEqual({ bell: 2, menu: 2, cards: 2 });
+    expect(totals()).toEqual({ menu: 2, cards: 2 });
     expect(el.querySelector('[data-nav-id="ksupply"] .sb__badge')!.textContent!.trim()).toBe('2');
-    expect(el.querySelector('[data-bell-key="pendTrf"]')!.getAttribute('href')).toBe('/kitchen/supply?tab=material-requests');
+    expect(el.querySelector('[data-home-card="kit"] [data-work="pendTrf"]')!.getAttribute('href')).toBe('/kitchen/supply?tab=material-requests');
     TestBed.resetTestingModule();
-    // Without a page of the kitchen in the menu, none of the three says anything.
-    expect((await open(['Kitchen.Deliveries.View'], counts)).totals()).toEqual({ bell: 0, menu: 0, cards: 0 });
+    // Without a page of the kitchen in the menu, neither says anything.
+    expect((await open(['Kitchen.Deliveries.View'], counts)).totals()).toEqual({ menu: 0, cards: 0 });
   });
-  it('are empty together when nothing waits: the bell and the page say so, and the menu has no count', async () => {
+  it('are empty together when nothing waits: the page says so, and the menu has no count', async () => {
     const { el, totals, line } = await open(all, Object.fromEntries(Object.entries(COUNTS).map(([key, [permission]]) => [key, [permission, 0] as const])));
-    expect(totals()).toEqual({ bell: 0, menu: 0, cards: 0 });
-    expect(el.querySelector('.tb__pop')!.textContent).toContain('لا شيء مطلوب منك الآن.');
-    expect(el.querySelector('.sb__badge, .sb__dot, .tb__dot')).toBeNull();
+    expect(totals()).toEqual({ menu: 0, cards: 0 });
+    expect(el.querySelector('.sb__badge, .sb__dot')).toBeNull();
     expect(line()).toBe('لا شيء مطلوب منك الآن');
   });
 
@@ -87,12 +85,10 @@ describe('the waiting work: the bell, the menu and the cards of «الرئيسي
     ['loading', NEVER, 'جارٍ التحميل'],
     ['failed', throwError(() => new Error('down')), 'تعذّر تحميل بعض'],
   ] as const) {
-    it(`agree when a count is ${state}: neither the bell nor the page says that nothing waits`, async () => {
-      const { el, totals, line, bell } = await open(['Inventory.StockEntries.View'], { dDoc: ['Inventory.StockEntries.View', read] });
-      expect(totals()).toEqual({ bell: 0, menu: 0, cards: 0 });
+    it(`agree when a count is ${state}: neither the page nor the module's card says that nothing waits`, async () => {
+      const { el, totals, line } = await open(['Inventory.StockEntries.View'], { dDoc: ['Inventory.StockEntries.View', read] });
+      expect(totals()).toEqual({ menu: 0, cards: 0 });
       expect(line()).toBeNull();
-      expect(bell()).toContain(words);
-      expect(bell()).not.toContain('لا شيء مطلوب');
       expect(el.querySelector('[data-home-card="inv"]')!.textContent).toContain(words);
       expect(el.querySelector('[data-home-card="inv"]')!.textContent).not.toContain('لا شيء مطلوب');
     });

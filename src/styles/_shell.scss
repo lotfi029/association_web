@@ -99,18 +99,6 @@
   }
 }
 
-.tb__dot {
-  position: absolute;
-  top: 8px;
-  inset-inline-end: var(--s2);
-  width: 9px;
-  height: 9px;
-  border-radius: var(--r-pill);
-  background: var(--warning);
-  border: 2px solid var(--topbar-bg);
-  pointer-events: none;
-}
-
 // association_docs#293: the number of the unread on «الإشعارات».
 .tb__unread {
   position: absolute;
@@ -128,79 +116,6 @@
   font-weight: 700;
   line-height: 1;
   pointer-events: none;
-}
-
-.tb__bellwrap {
-  position: relative;
-}
-
-.tb__pop[hidden] {
-  display: none;
-}
-
-.tb__pop {
-  position: absolute;
-  top: calc(100% + var(--s2));
-  inset-inline-end: 0;
-  width: min(330px, calc(100vw - var(--s6)));
-  background: var(--surface);
-  border: 1px solid var(--border-card);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow-modal);
-  padding: var(--s2);
-  display: flex;
-  flex-direction: column;
-  z-index: var(--z-window);
-}
-
-.tb__pop-title {
-  font-size: var(--fs-body);
-  color: var(--heading);
-  padding: var(--s2) var(--s3);
-}
-
-.tb__pop-item {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: var(--ctl-h-menu);
-  padding: var(--s2) var(--s3);
-  border-radius: var(--r-btn);
-  color: var(--text);
-  text-decoration: none;
-  font-size: var(--fs-body);
-
-  span:first-child {
-    flex: 1;
-  }
-
-  &:hover {
-    background: var(--row-hover);
-  }
-
-  @include bp.bp-phone {
-    min-height: var(--ctl-h-touch);
-  }
-}
-
-.tb__pop-count {
-  background: var(--warning-bg);
-  color: var(--warning);
-  border: 1px solid var(--warning-bd);
-  border-radius: var(--r-pill);
-  font-size: var(--fs-label);
-  font-weight: 700;
-  min-width: 24px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  padding: 0 var(--s2);
-}
-
-.tb__pop-empty {
-  padding: var(--s3);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
 }
 
 // DS: the sidebar's resize edge (`app-sidebar`) - an 8px strip over the sidebar's inner edge, no grip mark; it is tinted under the pointer, while it

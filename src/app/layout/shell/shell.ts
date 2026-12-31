@@ -8,7 +8,7 @@ import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { TokenStore } from '@core/auth/token-store';
 import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageForPath, pageInMenu, pageLink, resolveTab } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
-import { waitingLink, waitingTotal, waitingUnknown, waitingWork } from '@core/nav/waiting-work';
+import { waitingTotal, waitingWork } from '@core/nav/waiting-work';
 import { NotificationNumber } from '@core/notifications/notification-number';
 import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -25,15 +25,15 @@ import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
 import { readJson, writeJson } from '@util/safe-storage';
 import { AppSidebar, clampSidebarWidth, holdsPage, MAX_PINS, mediaSignal, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
-import { AppTopbar, BellItem } from './app-topbar';
+import { AppTopbar } from './app-topbar';
 
 /**
  * The composed app shell: the light teal frame - the sidebar (`app-sidebar`) and the top bar (`app-topbar`) - around
  * the routed page. Everything the chrome shows comes from the one IA table
  * (`core/nav/ia.ts`), filtered by the caller's permissions exactly like the pages themselves:
  * - a nav item shows when any of its tabs does (N3);
- * - the waiting work (`core/nav/waiting-work.ts`) gives every count: each page's, each module's, the total on «الرئيسية»
- *   and the lines of the bell (D-3), each with a link to its page - unless the person has the bell «الإشعارات»;
+ * - the waiting work (`core/nav/waiting-work.ts`) gives every count: each page's, each module's and the total on «الرئيسية»;
+ * - the bell «الإشعارات» counts what the person has not read (`core/notifications/notification-number.ts`);
  * - the header scope (warehouse / kitchen / fund) is the current tab's, the same stores as before.
  *
  * `layout` may reach `data/reference` for the scope stores (the ESLint carve-out); nothing else here touches data.
@@ -74,10 +74,6 @@ const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'
       <div class="app-shell__main">
         <app-topbar
           [scope]="scope()"
-          [bell]="bell()"
-          [bellLoading]="unknown().loading"
-          [bellFailed]="unknown().failed.length > 0"
-          (bellRetried)="retryCounts()"
           [notifications]="notifications()"
           (notificationsOpened)="openNotifications()"
           (menuToggled)="drawerOpen.set(!drawerOpen())"
@@ -217,14 +213,6 @@ export class Shell {
   /** The work that waits for this person: the one source of every count in the frame. */
   private readonly waiting = computed(() => waitingWork(this.has, (key) => this.navBadgeService.count(key)));
 
-  /** The counts that are not in: the bell says so instead of saying that nothing waits. */
-  protected readonly unknown = computed(() => waitingUnknown(this.has, this.navBadgeService));
-
-  /** Reads again the counts that failed. */
-  protected retryCounts(): void {
-    this.navBadgeService.invalidateMany(this.unknown().failed.map((place) => place.key));
-  }
-
   private link(page: IaPage): SidebarPageLink {
     const { path, query } = pageLink(page, this.has);
     const badge = waitingTotal(this.waiting().filter((w) => w.page.id === page.id)) || null;
@@ -242,11 +230,6 @@ export class Shell {
     })).filter((g) => g.pages.length > 0),
   );
 
-  /** D-3: a line for each kind of waiting work, each a link to the page that holds it. */
-  protected readonly bell = computed<readonly BellItem[]>(() =>
-    this.waiting().map((w) => ({ key: w.key, label: w.label, count: w.count, ...waitingLink(w) })),
-  );
-
   /** Every page inside a module that the person may open, by its id: what can be pinned. */
   private readonly pinnable = computed(
     () => new Map(this.groups().flatMap((g) => (g.id === null ? [] : g.pages.map((page) => [page.id, { page, module: g.label }] as const)))),
@@ -256,7 +239,7 @@ export class Shell {
   private readonly notificationNumber = inject(NotificationNumber);
   private readonly injector = inject(Injector);
 
-  /** association_docs#293: the bell «الإشعارات», for whom the API has opened it; else null, and the bell has the live counts. */
+  /** association_docs#304: null, and no bell, while the API says that the notification center is not open for the person. */
   protected readonly notifications = computed(() => (this.pinStore.notificationsBell() ? { unread: this.notificationNumber.unread() } : null));
 
   protected openNotifications(): void {

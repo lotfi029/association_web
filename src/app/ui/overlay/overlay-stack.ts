@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, effect, inject, untracked } from '@angular/core
 
 /**
  * CR-WEB (WEB-7, C-3): which overlay is on top. Every overlay that closes on Escape — the drawer, the reason dialog, the
- * search dialog, a menu button, the topbar bell, an entity-picker panel — pushes itself while it is open and pops when it
+ * search dialog, a menu button, an entity-picker panel — pushes itself while it is open and pops when it
  * closes. A `document:keydown.escape` handler acts only when its own overlay is on top, so one Escape closes exactly one
  * overlay: the open menu inside a drawer first, the drawer with the next Escape. Document listeners fire in registration
  * order, so `defaultPrevented` alone can't decide this; the stack does. The pop runs in an effect — after the Escape

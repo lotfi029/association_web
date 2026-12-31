@@ -16,7 +16,7 @@ export interface WaitingWork extends WaitingPlace {
   readonly count: number;
 }
 
-/** What each count counts, as the bell says it (a tab's own name, «الكل», says nothing there). */
+/** What each count counts, as the cards of «الرئيسية» say it (a tab's own name, «الكل», says nothing there). */
 const LABELS: Readonly<Record<string, string>> = {
   dDoc: 'مستندات مخزون مسودة',
   trDoc: 'تحويلات في الطريق',
@@ -39,7 +39,7 @@ export function waitingLabel(key: string): string | null {
 }
 
 /** Every count that can wait for one person, in menu order. A key belongs to one page: the first in the menu with a tab of
- * that key the person may open. A page that is not in their menu has none, so the bell never says more than the menu. */
+ * that key the person may open. A page that is not in their menu has none, so «الرئيسية» never says more than the menu. */
 export function waitingPlaces(has: (permission: string) => boolean): readonly WaitingPlace[] {
   const places = new Map<string, WaitingPlace>();
   for (const group of IA_GROUPS) {
@@ -57,7 +57,7 @@ export function waitingPlaces(has: (permission: string) => boolean): readonly Wa
 }
 
 /**
- * The work that waits for one person, in menu order, each piece once. The menu, the bell and the page tabs all show these
+ * The work that waits for one person, in menu order, each piece once. The menu, «الرئيسية» and the page tabs all show these
  * rows and nothing else adds counts up, so they agree (association_docs#72):
  * - a key belongs to one page (`waitingPlaces`);
  * - a count that contains another row is reduced by it;
@@ -77,8 +77,7 @@ export interface WaitingUnknown {
   readonly failed: readonly WaitingPlace[];
 }
 
-/** The counts the person may read that are not in. While there is one, nobody may say that nothing waits: the bell and
- * «الرئيسية» both ask here. */
+/** The counts the person may read that are not in. While there is one, nobody may say that nothing waits. */
 export function waitingUnknown(
   has: (permission: string) => boolean,
   counts: { pending(key: string): boolean; failed(key: string): boolean },

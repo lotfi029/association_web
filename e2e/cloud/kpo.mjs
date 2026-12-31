@@ -49,7 +49,7 @@ async function seed() {
 const read = (id) => must('Admin', 'GET', `${ORDERS}/${id}`);
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
-/** Those on screen: the bell's list is a hidden dialog of every page. */
+/** Those on screen. */
 const windows = (page) => page.locator('[role="dialog"]').filter({ visible: true });
 const top = (page) => windows(page).last();
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });

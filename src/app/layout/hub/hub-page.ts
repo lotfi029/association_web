@@ -276,7 +276,7 @@ export class HubPage implements AsksBeforeLeaving, PageAround {
       .map((t) => ({ id: t.id, label: t.label, on: t.id === active.id, query: { [page.tabParam]: t.id } }));
   });
 
-  /** The work that waits on this page: the same rows as the menu and the bell. */
+  /** The work that waits on this page: the same rows as the menu and «الرئيسية». */
   private readonly waiting = computed(() => waitingWork(this.has, (key) => this.badges.count(key)).filter((w) => w.page.id === this.page()?.id));
 
   protected readonly tabItems = computed<readonly TabItem[]>(() =>

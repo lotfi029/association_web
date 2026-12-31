@@ -270,14 +270,14 @@ describe('HomePage: the module cards', () => {
   describe('the page as a whole', () => {
     const line = () => text(el().querySelector('[data-testid="home-waiting"]'));
 
-    it('says the same total as the menu and the bell, which the cards add up to', async () => {
+    it('says the same total as the menu, which the cards add up to', async () => {
       const held = ['Inventory.StockEntries.View', 'Inventory.StockCounts.View', 'Finance.Transactions.View'];
       const waiting = { dDoc: 9, dSa: 4, fRev: 6 };
       await show(held, waiting);
-      const bell = waitingTotal(waitingWork((p) => held.includes(p), (key) => (waiting as Record<string, number>)[key] ?? null));
-      expect(bell).toBe(15);
+      const inMenu = waitingTotal(waitingWork((p) => held.includes(p), (key) => (waiting as Record<string, number>)[key] ?? null));
+      expect(inMenu).toBe(15);
       const onCards = [...el().querySelectorAll('[data-work] .num')].reduce((sum, e) => sum + Number(text(e)), 0);
-      expect(onCards).toBe(bell);
+      expect(onCards).toBe(inMenu);
       expect(line()).toBe('15 أمرًا ينتظر إجراءً منك');
     });
 

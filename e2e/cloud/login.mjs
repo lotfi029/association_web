@@ -111,27 +111,10 @@ export async function login(browser, role, options) {
   return { ...s, landing: new URL(s.page.url()).pathname };
 }
 
-let bellOfCounts = false;
-/**
- * association_docs#293: from here on every person of this proof has the bell of the live counts, as with an API that has not opened
- * «الإشعارات» for them. For the proofs that read a count off the bell, and for as long as that bell exists.
- */
-export function todaysBell() {
-  bellOfCounts = true;
-}
-
 /** A fresh context at `/login` with nobody signed in, its /api/ calls recorded: `{ context, page, net, role }`, as `login` gives it. */
 export async function openLogin(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false } = {}) {
   const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
   await trackAccessToken(context);
-  if (bellOfCounts) {
-    await context.route('**/api/employees/me/preferences', async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      const response = await route.fetch();
-      if (!response.ok()) return route.fulfill({ response });
-      return route.fulfill({ response, json: { ...(await response.json()), notificationsBell: false } });
-    });
-  }
   const page = await context.newPage();
   watchCalls(page);
   const net = [];
@@ -499,25 +482,6 @@ export function atLegacy(oldPath, { requireParams = [] } = {}) {
 }
 
 export { legacyUrl };
-
-/** D1: the badge key each pre-v2 nav item carried (nav.config.ts `badgeKey`). */
-const OLD_NAV_BADGE = {
-  rcv: 'dRcv', dsts: 'dDst', trfs: 'dTrf', adjs: 'dAdj', kreqs: 'openReq', krr: 'pendKrr', ipos: 'openPo',
-  kpos: 'openPo', kdl: 'pendDel', kpo: 'readyPo', kmb: 'expMeals', kmd: 'draftKmd', ftx: 'fRev', fappr: 'fAppr', fspn: 'fOver',
-};
-
-/**
- * D1 (design v2): the count a pre-v2 nav item's badge showed — the per-item sidebar badges became tab chips and the
- * topbar bell (D-3), which lists every non-zero badge the user can see; read from the bell by the old item's key.
- * `null` = no badge (zero, or not the user's to see), as before.
- */
-export async function navBadge(page, oldNavId) {
-  const key = OLD_NAV_BADGE[oldNavId];
-  if (!key) throw new Error(`no badge for nav item ${oldNavId}`);
-  // The bell's list stays in the DOM while closed (hidden) — read it without a click (a drawer's scrim may be up).
-  const el = page.locator(`[data-bell-key="${key}"] .tb__pop-count`);
-  return (await el.count()) ? Number(((await el.textContent()) ?? '').trim()) : null;
-}
 
 /**
  * N5 responsive sweep of the current page at 390 / 768 / 1440: no horizontal page scroll (`scrollWidth <= innerWidth`),

@@ -224,6 +224,10 @@ export async function ensureLoansReader() {
   return (await must('Admin', 'GET', `/api/employees/${id}/roles`)).map((r) => r.name);
 }
 
+/** `BenReader`: reads the families and the sponsorships, with no permission to export. */
+export const ensureBenReader = () =>
+  ensurePerson({ userName: 'kproof.benreader', nationalId: '29001010199977', firstNameAr: 'KPROOF-EXB', lastNameAr: 'قارئ الأسر والكفالات', permissions: ['Inventory.Beneficiaries.View', 'Beneficiaries.Sponsorships.View'], proof: 'ben-export' });
+
 /** `LoansNoFund`: may read the loans and the funds, and is on no fund's access list. */
 export const ensureLoansNoFund = () =>
   ensurePerson({ userName: 'kproof.loansnofund', nationalId: '29001010199955', firstNameAr: 'KPROOF-R2W5', lastNameAr: 'قارئ بلا صندوق', permissions: ['Finance.Loans.View', 'Finance.Funds.View'], proof: 'r2w5' });

@@ -1,16 +1,18 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnNeedSummary, SpnPendingItem } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -33,7 +35,7 @@ import { SpnNeedWindow } from './spn-need-window';
  * («بانتظار التفعيل») are its second ready list, there while something waits. */
 @Component({
   selector: 'app-spn-needs-tab',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnLookupPicker, SpnNeedForm, SpnNeedWindow, SpnRecipientName],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnLookupPicker, SpnNeedForm, SpnNeedWindow, SpnRecipientName],
   template: `
     <ams-page-frame>
     <ams-list-frame
@@ -102,7 +104,10 @@ import { SpnNeedWindow } from './spn-need-window';
         [rowId]="rowId"
         [cellText]="cellText"
         (rowClicked)="open.show($event.id)"
+        [selectable]="true"
+        [(selectedIds)]="selected"
       >
+        <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="spn-needs-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
         <ng-template amsCellTemplate="title" let-row>
           <span class="ams-row__name" [title]="row.titleAr">{{ row.titleAr }}</span>
           <span class="ams-row__sub"><bdi dir="ltr">{{ row.number }}</bdi></span>
@@ -185,6 +190,9 @@ export class SpnNeedsTab {
   });
 
   protected readonly loading = computed(() => this.list.isLoading() || !this.paging.sizeReady());
+  /** EXP-B: «تصدير» of the ticked rows; another page or filter starts the choice again. */
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.filters(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('spn-needs');
 
   protected readonly columns: readonly TableColumn[] = [
     { key: 'title', label: 'العنوان', stackRole: 'main' },

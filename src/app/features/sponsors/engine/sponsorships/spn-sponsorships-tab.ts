@@ -1,12 +1,14 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
@@ -23,7 +25,7 @@ import { SpnSponsorshipWindow } from './spn-sponsorship-window';
 /** SPN «الكفالات» (`/api/spn/sponsorships`): the list, the create / edit form and the sponsorship window. */
 @Component({
   selector: 'app-spn-sponsorships-tab',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, SpnSponsorshipForm, SpnSponsorshipWindow],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPagedTable, AmsPill, SpnSponsorshipForm, SpnSponsorshipWindow],
   template: `
     <ams-page-frame>
     <ams-list-frame
@@ -64,7 +66,10 @@ import { SpnSponsorshipWindow } from './spn-sponsorship-window';
         [rowId]="rowId"
         [cellText]="cellText"
         (rowClicked)="open.show($event.id)"
+        [selectable]="true"
+        [(selectedIds)]="selected"
       >
+        <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="spn-sponsorships-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
         <ng-template amsCellTemplate="number" let-row><bdi dir="ltr">{{ row.number }}</bdi></ng-template>
         <ng-template amsCellTemplate="status" let-row>
           <ams-pill [variant]="statusVariant(row.status)">{{ label('spnSponsorshipStatus', row.status) }}</ams-pill>
@@ -120,6 +125,9 @@ export class SpnSponsorshipsTab {
   });
 
   protected readonly loading = computed(() => this.list.isLoading() || !this.paging.sizeReady());
+  /** EXP-B: «تصدير» of the ticked rows; another page or filter starts the choice again. */
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.filters(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('spn-sponsorships');
 
   protected readonly columns: readonly TableColumn[] = [
     { key: 'number', label: 'الرقم', stackRole: 'end' },

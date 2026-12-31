@@ -1,10 +1,12 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { money } from '@core/format/format';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
@@ -21,7 +23,7 @@ import { SpnOrderWindow } from './spn-order-window';
 /** SPN «أوامر الصرف» (`/api/spn/orders`): the list and the order window (approve, execute, cancel, confirm lines). */
 @Component({
   selector: 'app-spn-orders-tab',
-  imports: [AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPageFrame, AmsPagedTable, AmsPill, SpnLookupPicker, SpnOrderWindow],
+  imports: [AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsMenuButton, AmsPageFrame, AmsPagedTable, AmsPill, SpnLookupPicker, SpnOrderWindow],
   template: `
     <ams-page-frame>
     <ams-list-frame
@@ -55,7 +57,10 @@ import { SpnOrderWindow } from './spn-order-window';
         [rowId]="rowId"
         [cellText]="cellText"
         (rowClicked)="open.show($event.id)"
+        [selectable]="true"
+        [(selectedIds)]="selected"
       >
+        <ams-menu-button amsTableBulkActions label="تصدير" icon="download" variant="secondary" testId="spn-orders-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
         <ng-template amsCellTemplate="number" let-row><bdi dir="ltr">{{ row.number }}</bdi></ng-template>
         <ng-template amsCellTemplate="sponsorship" let-row>
           <span class="ams-row__name" [title]="row.sponsorshipNameAr">{{ row.sponsorshipNameAr }}</span>
@@ -119,6 +124,9 @@ export class SpnOrdersTab {
   });
 
   protected readonly loading = computed(() => this.list.isLoading() || !this.paging.sizeReady());
+  /** EXP-B: «تصدير» of the ticked rows; another page or filter starts the choice again. */
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.filters(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly exporting = injectDocumentsExport('spn-orders');
 
   protected readonly columns: readonly TableColumn[] = [
     { key: 'number', label: 'الرقم', stackRole: 'end' },

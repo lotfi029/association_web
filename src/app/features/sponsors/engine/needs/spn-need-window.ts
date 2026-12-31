@@ -5,6 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnCostItem, SpnCostKind, SpnNeedDetail } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
@@ -12,6 +13,7 @@ import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsCellTemplateDirective, AmsTable } from '@ui/table/table';
@@ -26,7 +28,7 @@ import { spnTable } from '../spn-table';
 /** SPN: one need in a floating window - its data, costs (propose, apply, withdraw), «تفعيل», assignments and history. */
 @Component({
   selector: 'app-spn-need-window',
-  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsLoadError, AmsLoading, AmsPill, AmsReasonDialog, AmsTable, SpnEndDialog, SpnEvents, SpnRecipientName],
+  imports: [RouterLink, AmsButton, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsField, AmsLoadError, AmsLoading, AmsMenuButton, AmsPill, AmsReasonDialog, AmsTable, SpnEndDialog, SpnEvents, SpnRecipientName],
   template: `
     <ams-dialog [(open)]="open" [title]="heading()" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="spn-need-window">
       @if (detail(); as d) {
@@ -112,8 +114,11 @@ import { spnTable } from '../spn-table';
             }
             @if (d.need.status === 'Approved' || d.need.status === 'Sponsored') {
               <ams-button variant="secondary" (click)="openPropose()" data-testid="spn-need-propose">تغيير التكلفة</ams-button>
-              <span class="apart"><ams-button variant="danger" (click)="endOpen.set(true)" data-testid="spn-need-end">إنهاء</ams-button></span>
             }
+          }
+          <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="spn-need-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([d.need.id], $event)" />
+          @if (canManage() && (d.need.status === 'Approved' || d.need.status === 'Sponsored')) {
+            <span class="apart"><ams-button variant="danger" (click)="endOpen.set(true)" data-testid="spn-need-end">إنهاء</ams-button></span>
           }
         }
       </span>
@@ -170,6 +175,8 @@ export class SpnNeedWindow {
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+
+  protected readonly exporting = injectDocumentsExport('spn-needs', true);
 
   readonly open = model(false);
   readonly needId = input<string | null>(null);

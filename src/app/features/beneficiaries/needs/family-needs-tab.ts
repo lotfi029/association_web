@@ -7,9 +7,11 @@ import { FamilyMembersApiService } from '@data/beneficiaries/family-members-api.
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { safeRxResource } from '@util/safe-resource';
 import { bulkActions, documentLink } from './need-actions';
 import { FamilyWaits } from './family-waits';
@@ -29,7 +31,7 @@ import { NeedsTable } from './needs-table';
  */
 @Component({
   selector: 'app-family-needs-tab',
-  imports: [AmsButton, AmsEmpty, AmsLoadError, AmsLoading, FamilyWaits, NeedCreate, NeedWindow, NeedsTable, RouterLink],
+  imports: [AmsButton, AmsEmpty, AmsLoadError, AmsLoading, AmsMenuButton, FamilyWaits, NeedCreate, NeedWindow, NeedsTable, RouterLink],
   template: `
     @if (view() === 'waiting') {
       @if (needs.isLoading() && !needs.hasValue()) {
@@ -64,7 +66,7 @@ import { NeedsTable } from './needs-table';
       <app-needs-table
         [needs]="needs.value()"
         scope="family"
-        [selectable]="canPress()"
+        [selectable]="true"
         [(selectedIds)]="selected"
         [refusals]="refusals()"
         [busy]="press.busy()"
@@ -75,15 +77,16 @@ import { NeedsTable } from './needs-table';
         (documentRequested)="openDocument($event)"
       >
         <div amsTableBulkActions class="needs-actions">
-          @if (bulk().execute) {
+          @if (canPress() && bulk().execute) {
             <ams-button variant="secondary" [disabled]="press.busy()" (click)="runPress('execute', selectedRows())" data-testid="needs-bulk-execute">تنفيذ</ams-button>
           }
-          @if (bulk().buy) {
+          @if (canPress() && bulk().buy) {
             <ams-button variant="secondary" [disabled]="press.busy()" (click)="runPress('buy', selectedRows())" data-testid="needs-bulk-buy">شراء</ams-button>
           }
-          @if (!bulk().execute && !bulk().buy) {
+          @if (canPress() && !bulk().execute && !bulk().buy) {
             <small class="muted">لا إجراء واحد يصلح لكل المحدد.</small>
           }
+          <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="needs-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run(selected(), $event)" />
         </div>
         <div amsTableEmpty>
           <ams-empty message="لا توجد احتياجات مسجَّلة لهذا المستفيد." />
@@ -143,6 +146,8 @@ export class FamilyNeedsTab {
     () => !this.readOnly() && ['Inventory.StockEntries.Create', 'Inventory.Lending.Manage', 'Inventory.PurchaseOrders.Manage', 'Finance.Transactions.Create'].some((p) => this.has(p)),
   );
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  /** EXP-B: «تصدير» of the ticked needs, for everyone who reads them. */
+  protected readonly exporting = injectDocumentsExport('needs');
   protected readonly selectedRows = computed(() => (this.needs.hasValue() ? this.needs.value() : []).filter((n) => this.selected().has(n.id)));
   /** «تنفيذ الجاهز»: every need of the family the user can execute now. */
   protected readonly ready = computed(() => (this.canPress() && this.needs.hasValue() ? this.needs.value().filter((n) => n.turn === 'Now') : []));

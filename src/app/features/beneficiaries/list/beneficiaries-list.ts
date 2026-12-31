@@ -1,6 +1,6 @@
 import { TERMS, householdStatusLabel } from '@core/terms/terms';
 import { keepListState } from '@util/list-state';
-import { Component, computed, DestroyRef, inject, signal, WritableSignal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, linkedSignal, signal, WritableSignal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { catchError, debounceTime, filter, forkJoin, map, of, switchMap, tap } from 'rxjs';
@@ -16,6 +16,7 @@ import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { FAMILY_STATUS_LABELS, type BeneficiaryListQuery, type FamilyStatus } from '@data/beneficiaries/models/beneficiary.model';
 import { RESEARCHER_OPINIONS } from '@data/beneficiaries/models/case-data.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { NARROW_QUERY, mediaSignal } from '@util/media';
@@ -26,10 +27,12 @@ import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
 import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { facetCount, type FacetCounts, type FacetGroup, type FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsOpener } from '@ui/opener/opener';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsSelectionBar } from '@ui/selection-bar/selection-bar';
 import { familyPlace, familyWaits } from '../family/family-now';
 import { selectableUnder } from '../needs/need-rules';
 import { FamilyCreate } from '../create/family-create';
@@ -80,10 +83,12 @@ type ReadyKey = (typeof READY)[number]['key'];
     AmsDialog,
     AmsField,
     AmsListFrame,
+    AmsMenuButton,
     AmsOpener,
     AmsPageFrame,
     AmsPager,
     AmsPill,
+    AmsSelectionBar,
     AmsFacetChips,
     AmsFacetPanel,
     FamilyCreate,
@@ -418,6 +423,22 @@ export class BeneficiariesListPage {
       return { f, wait: waits[0] ?? null, more: Math.max(0, waits.length - 1), place: familyPlace(f), people: countAr(f.membersCount, 'فرد واحد', 'فردان', 'أفراد', 'فردًا'), last: f.lastAidOn ? daysAgo(f.lastAidOn) : null };
     }),
   );
+
+  // ─── EXP-B: the files of the ticked families; another page or filter starts the choice again ───────────────────────
+  protected readonly canExport = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Export));
+  protected readonly exporting = injectDocumentsExport('families');
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({ source: () => [this.filterParams(), this.paging.page(), this.paging.pageSize()], computation: () => new Set() });
+  protected readonly allTicked = computed(() => this.items().length > 0 && this.items().every((f) => this.selected().has(f.id)));
+  protected tick(id: string, on: boolean): void {
+    this.selected.update((now) => new Set(on ? [...now, id] : [...now].filter((x) => x !== id)));
+  }
+  /** A press anywhere on a row opens the family, but not one on its tick box. */
+  protected pressed(event: Event, id: string): void {
+    if (!(event.target as Element | null)?.closest('.tick')) this.drawer.open(id);
+  }
+  protected tickAll(on: boolean): void {
+    this.selected.set(new Set(on ? this.items().map((f) => f.id) : []));
+  }
 
   // ─── create ──────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly createOpen = signal(false);

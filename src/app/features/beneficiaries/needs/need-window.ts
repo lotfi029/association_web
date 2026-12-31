@@ -14,6 +14,7 @@ import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { ATTACHMENT_EXTENSIONS, ATTACHMENT_MAX_MB } from '@data/beneficiaries/models/beneficiary.model';
 import type { NeedDetail, NeedDocument, NeedDto } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { fundCheck } from '@data/finance/fund-check';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -276,11 +277,13 @@ type OtherAction = 'buy' | 'undo-open' | 'edit' | 'cancel' | 'delete';
         <div amsDrawerFoot class="need-foot">
           <ng-container [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: n }" />
           @for (a of others(); track a.id) {
-            @if (a.id === 'delete') {
-              <span class="need-danger"><ams-button variant="danger" (click)="choose(a.id)" data-testid="need-delete">{{ a.label }}</ams-button></span>
-            } @else {
+            @if (a.id !== 'delete') {
               <ams-button variant="secondary" [disabled]="a.disabled" (click)="choose(a.id)" [attr.data-testid]="'need-' + a.id">{{ a.label }}</ams-button>
             }
+          }
+          <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="need-export" [items]="exporting.items()" [disabled]="exporting.busy()" (selected)="exporting.run([n.id], $event)" />
+          @if (canDelete()) {
+            <span class="need-danger"><ams-button variant="danger" (click)="choose('delete')" data-testid="need-delete">حذف</ams-button></span>
           }
           <span class="need-close"><ams-button variant="secondary" (click)="closed.emit()" data-testid="need-close">إغلاق</ams-button></span>
         </div>
@@ -488,12 +491,18 @@ export class NeedWindow {
     ];
     return all.filter((a) => a.on);
   });
-  protected readonly menu = computed<readonly MenuItem[]>(() => this.others().map(({ id, label, disabled }) => ({ id, label, disabled, path: null, query: null })));
+  /** EXP-B: this need as one file. On the page its formats are in «المزيد», beside the main button. */
+  protected readonly exporting = injectDocumentsExport('needs', true);
+  protected readonly menu = computed<readonly MenuItem[]>(() => [
+    ...this.others().map(({ id, label, disabled }) => ({ id, label, disabled, path: null, query: null })),
+    ...(this.need() ? this.exporting.items().map((i) => ({ ...i, disabled: this.exporting.busy(), group: 'تصدير' })) : []),
+  ]);
   private readonly undo = viewChild.required(NeedUndo);
 
   protected choose(id: string): void {
     const n = this.need();
     if (!n) return;
+    if (this.exporting.items().some((i) => i.id === id)) return void this.exporting.run([n.id], id);
     switch (id as OtherAction) {
       case 'buy':
         return void this.runPress(n, 'buy');

@@ -7,6 +7,7 @@ import { money } from '@core/format/format';
 import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { injectDocumentsExport } from '@data/exports/documents-export';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type {
   SpnAssignmentItem,
@@ -21,6 +22,7 @@ import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
@@ -59,7 +61,7 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
     AmsCellTemplateDirective,
     AmsKpiRow,
     AmsLoadError,
-    AmsLoading,
+    AmsLoading, AmsMenuButton,
     AmsPill,
     AmsReasonDialog,
     AmsRecordTop,
@@ -89,6 +91,9 @@ type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignm
           @if (d.sponsorship.status === 'Active') {
             <ams-button variant="secondary" [disabled]="busy()" (click)="run(api.suspend(d.sponsorship.id), 'أُوقفت الكفالة.')" data-testid="spn-sp-suspend">إيقاف مؤقت</ams-button>
           }
+        }
+        <ams-menu-button label="تصدير" icon="download" variant="secondary" testId="spn-sp-export" [items]="document.items()" [disabled]="document.busy()" (selected)="document.run([d.sponsorship.id], $event)" />
+        @if (canManage() && d.sponsorship.status !== 'Closed') {
           <span [class.apart]="!inPage()"><ams-button variant="danger" (click)="closeSponsorship(d.sponsorship.id)" data-testid="spn-sp-close">إغلاق البرنامج</ams-button></span>
         }
       }
@@ -356,6 +361,8 @@ export class SpnSponsorshipWindow {
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+
+  protected readonly document = injectDocumentsExport('spn-sponsorships', true);
 
   readonly open = model(false);
   readonly sponsorshipId = input<string | null>(null);

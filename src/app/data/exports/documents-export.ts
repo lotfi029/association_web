@@ -4,7 +4,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { withParsedBlobError } from '@core/http/blob-error';
 import { downloadPosted } from '@core/http/download';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { ToastBus } from '@util/toast-bus';
 
 /** Each list that exports: its address, and the permission of its sheet. */
@@ -15,6 +15,12 @@ const LISTS = {
   transactions: { path: '/api/finance/transactions', sheet: FinancePermissions.Reports.Export },
   loans: { path: '/api/finance/loans', sheet: FinancePermissions.Reports.Export },
   reconciliations: { path: '/api/finance/reconciliations', sheet: FinancePermissions.Reports.Export },
+  families: { path: '/api/families', sheet: BeneficiariesPermissions.Beneficiaries.Export },
+  needs: { path: '/api/needs', sheet: BeneficiariesPermissions.Beneficiaries.Export },
+  'spn-sponsorships': { path: '/api/spn/sponsorships', sheet: BeneficiariesPermissions.Sponsorships.Export },
+  'spn-orders': { path: '/api/spn/orders', sheet: BeneficiariesPermissions.Sponsorships.Export },
+  'spn-payments': { path: '/api/spn/payments', sheet: BeneficiariesPermissions.Sponsorships.Export },
+  'spn-needs': { path: '/api/spn/needs', sheet: BeneficiariesPermissions.Sponsorships.Export },
 } as const;
 
 export type ExportList = keyof typeof LISTS;
@@ -30,7 +36,7 @@ export interface DocumentsExport {
 const item = (id: string, label: string, detail?: string) => ({ id, label, detail, path: null, query: null });
 
 /** EXP-C: one file of the documents chosen in a list, or of the one that is open (`POST <its list>/export`). The PDF is for who
- * reads the list; the sheet asks for the module's `Reports.Export` too, so it is not offered without it. `one`: a window has a single document, so nothing is said about many. */
+ * reads the list; the sheet asks for the module's export permission too, so it is not offered without it. `one`: a window has a single document, so nothing is said about many. */
 export function injectDocumentsExport(list: ExportList, one = false): DocumentsExport {
   const http = inject(HttpClient);
   const errors = inject(ErrorDisplayService);

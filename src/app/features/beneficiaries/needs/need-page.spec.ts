@@ -23,6 +23,7 @@ class EditorStub {
 
 const VIEW = 'Inventory.Beneficiaries.View';
 const UPDATE = 'Inventory.Beneficiaries.Update';
+const EXPORT = 'Inventory.Beneficiaries.Export';
 const DELETE = 'Inventory.Beneficiaries.Needs.Delete';
 const ISSUE = 'Inventory.StockEntries.Create';
 const BUY = 'Inventory.PurchaseOrders.Manage';
@@ -80,10 +81,10 @@ describe('NeedPage: its row of buttons', () => {
     };
   }
 
-  it('with all five actions the row has «تنفيذ» and «المزيد», which holds the other four', async () => {
+  it('with all five actions the row has «تنفيذ» and «المزيد», which holds the other four and the file', async () => {
     const { top, row, menu } = await opened([VIEW, UPDATE, DELETE, ISSUE, BUY]);
     expect(row()).toEqual(['تنفيذ', 'المزيد']);
-    expect(menu()).toEqual(['شراء', 'تعديل', 'إلغاء الاحتياج', 'حذف']);
+    expect(menu()).toEqual(['شراء', 'تعديل', 'إلغاء الاحتياج', 'حذف', 'بي دي إف']);
     expect(top.querySelector<HTMLButtonElement>('[data-testid="need-execute"] button')!.disabled).toBe(true);
     expect(top.querySelector('[data-testid="need-execute-why"]')!.textContent).toBe('بيانات ناقصة: الصنف');
   });
@@ -100,19 +101,27 @@ describe('NeedPage: its row of buttons', () => {
   });
 
   it.each([
-    ['who only reads has no button and no menu', [VIEW], {}, [], []],
-    ['who may not delete has no «حذف»', [VIEW, UPDATE], {}, ['المزيد'], ['تعديل', 'إلغاء الاحتياج']],
-    ['a cancelled need edits its notes only', [VIEW, UPDATE, DELETE, ISSUE, BUY], { status: 'Cancelled' }, ['المزيد'], ['تعديل الملاحظات', 'حذف']],
-    ['a completed one is reversed', [VIEW, 'Inventory.StockEntries.Cancel'], { status: 'Completed' }, ['المزيد'], ['عكس']],
+    ['who only reads exports it', [VIEW], {}, ['المزيد'], ['بي دي إف']],
+    ['who may export has the sheet too', [VIEW, EXPORT], {}, ['المزيد'], ['بي دي إف', 'إكسل']],
+    ['who may not delete has no «حذف»', [VIEW, UPDATE], {}, ['المزيد'], ['تعديل', 'إلغاء الاحتياج', 'بي دي إف']],
+    ['a cancelled need edits its notes only', [VIEW, UPDATE, DELETE, ISSUE, BUY], { status: 'Cancelled' }, ['المزيد'], ['تعديل الملاحظات', 'حذف', 'بي دي إف']],
+    ['a completed one is reversed', [VIEW, 'Inventory.StockEntries.Cancel'], { status: 'Completed' }, ['المزيد'], ['عكس', 'بي دي إف']],
   ])('%s', async (_, held, over, inRow, inMenu) => {
     const { row, menu } = await opened(held, over);
     expect([row(), menu()]).toEqual([inRow, inMenu]);
   });
 
+  it('its file is asked for by its id', async () => {
+    const { choose } = await opened([VIEW]);
+    await choose('بي دي إف');
+    const asked = TestBed.inject(HttpTestingController).expectOne('/api/needs/export');
+    expect([asked.request.method, asked.request.body]).toEqual(['POST', { ids: ['n1'], format: 'pdf' }]);
+  });
+
   it('the side window keeps every action as a button in its footer', async () => {
     const { page } = await opened([VIEW, UPDATE, DELETE, ISSUE, BUY], {}, NeedWindow);
     const foot = page.ownerDocument.querySelector('.need-foot')!;
-    expect([...foot.querySelectorAll('button')].map((b) => b.textContent!.trim())).toEqual(['تنفيذ', 'شراء', 'تعديل', 'إلغاء الاحتياج', 'حذف', 'إغلاق']);
+    expect([...foot.querySelectorAll('button')].filter((b) => !b.closest('[hidden]')).map((b) => b.textContent!.trim())).toEqual(['تنفيذ', 'شراء', 'تعديل', 'إلغاء الاحتياج', 'تصدير', 'حذف', 'إغلاق']);
     expect([...foot.querySelectorAll('ams-button[data-testid]')].map((b) => b.getAttribute('data-testid'))).toEqual(['need-execute', 'need-buy', 'need-edit', 'need-cancel', 'need-delete', 'need-close']);
   });
 });

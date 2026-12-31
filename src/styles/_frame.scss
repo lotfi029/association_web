@@ -384,6 +384,11 @@
       z-index: 1;
     }
   }
+
+  // Under the bar of the ticked rows: a button, its padding and the line.
+  .ams-frame-scroll .ams-table-shell__selbar + .ams-rows thead th {
+    top: calc(var(--ctl-h-auto) + 2 * var(--s3) + 1px);
+  }
 }
 
 // ─── text so large that no content would be in sight: the frame scrolls as one ───────────────────────────────────────────

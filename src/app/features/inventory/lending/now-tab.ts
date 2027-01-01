@@ -43,6 +43,7 @@ const COLUMNS: readonly TableColumn[] = [
       <ams-list-frame
         heading="المطلوب الآن"
         testId="lnd-now"
+        [figuresLast]="true"
         [loading]="!settled() || !paging.sizeReady() || loans.isLoading()"
         [failed]="!!loans.error()"
         [rowCount]="rows().length"

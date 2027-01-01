@@ -102,3 +102,26 @@ export function figures(l, w) {
   }
   return out;
 }
+
+/** A list that has rows shows a whole one before anything is scrolled (association_docs#232). It is asked of the page that is a list (`ams-list-frame`), not of a
+ * report, a record or a window. Rows drawn as cards are let off twice: a card higher than all the room, which nothing over it pushed out, and a card under something
+ * that is pressed (filters, steps to take), which a person must meet before the rows. The rows of a table are never let off. */
+export function first(l, w) {
+  const out = [];
+  if (w.record || w.mayScroll || l.root.matches('[role="dialog"]')) return out;
+  const px = Math.round;
+  for (const area of [...l.root.querySelectorAll('ams-list-frame .ams-frame-scroll')].filter(l.visible)) {
+    const row = [...area.querySelectorAll('tbody > tr, .ams-table-cards > *, .ams-row-cards > *')].find(l.visible);
+    if (!row || area.scrollHeight <= area.clientHeight + 1) continue;
+    const was = area.scrollTop;
+    area.scrollTo({ top: 0, behavior: 'instant' });
+    const [r, room] = [l.box(row), l.box(area)];
+    const end = Math.min(room.bottom, l.floor);
+    const card = l.css(row).display !== 'table-row';
+    const pressed = l.controls.some((c) => area.contains(c.el) && l.box(c.el).bottom <= r.top + 1);
+    const letOff = card && (r.height > end - room.top || pressed);
+    if (r.bottom > end + 1 && !letOff) out.push(l.fault('first', row, `no whole row in sight: the first one starts ${px(r.top - room.top)}px down and is ${px(r.height)}px high, in a room of ${px(end - room.top)}px`));
+    area.scrollTo({ top: was, behavior: 'instant' });
+  }
+  return out;
+}

@@ -92,9 +92,11 @@
       </ng-template>
     </ams-table>
   </ng-template>
-  <!-- With steps still to do they come first, and all of it scrolls together. -->
+  <!-- With steps still to do they come first, and all of it scrolls together. Who can do none of them sees the loans first. -->
   @if (hints().show) {
-    <app-loan-start-panel [hints]="hints()" />
+    @if (stepsFirst()) {
+      <app-loan-start-panel [hints]="hints()" />
+    }
     <ams-card [flush]="true">
       @if (rows().length) {
         <div class="card-rows"><ng-container [ngTemplateOutlet]="table" /></div>
@@ -104,6 +106,9 @@
         <ams-empty [message]="nothing" data-testid="now-none" />
       }
     </ams-card>
+    @if (!stepsFirst()) {
+      <app-loan-start-panel [hints]="hints()" />
+    }
   } @else {
     <ng-container [ngTemplateOutlet]="table" />
   }

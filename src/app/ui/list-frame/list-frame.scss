@@ -171,6 +171,10 @@
   padding: var(--s4) var(--s4) 0;
 }
 
+.ams-list__rolls--last:not(:empty) {
+  padding-bottom: var(--s4);
+}
+
 .ams-list__none {
   padding: var(--s7) var(--s5);
   text-align: center;

@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DocAction, DocumentSummary } from '@data/inventory/models/document.model';
+import { ScopeStore } from '@data/reference/scope.store';
 import { BRANCH, DOC_ID, FAMILY, OIL, KEEPER, MAIN, MANAGER, VENDOR, VIEW, detail, documentProviders, effect, oil, reader, screen, summary, words } from '../document.fixture';
 import { DocumentsListPage } from './documents-list';
 
@@ -254,6 +255,28 @@ describe('DocumentsListPage: the stock documents', () => {
     await page.press('إعادة المحاولة');
     await answer(WAITING, [...WAITING, DONE]);
     expect(numbers()).toHaveLength(4);
+  });
+
+  /** association_docs#324: without the warehouses the documents would come from all of them, so they wait for that read. */
+  it('a failed read of the warehouses is said and tried again, and then the documents come by themselves', async () => {
+    const MINE = '/api/inventory/warehouses/mine';
+    const asked = (): boolean => http.match((r) => r.url.startsWith(ALL)).length > 0;
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'inventory/documents', component: DocumentsListPage }]), ...documentProviders(KEEPER), ScopeStore],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create('/inventory/documents');
+    await settle();
+    http.expectOne(MINE).flush(null, { status: 500, statusText: 'x' });
+    await settle();
+    expect(words(page.byId('docs-error'))).toContain('تعذّر تحميل المستندات.');
+    expect(asked()).toBe(false);
+
+    await page.press('إعادة المحاولة');
+    expect([page.byId('docs-error'), page.byId('docs-none'), asked()]).toEqual([null, null, false]);
+    http.expectOne(MINE).flush({ hasAll: false, canOperateAll: false, warehouses: [{ id: MAIN, code: 'M', nameAr: 'المخزن الرئيسي', canOperate: true }] });
+    expect(query(await answer(WAITING, [...WAITING, DONE]))).toEqual({ waiting: 'true', warehouseId: MAIN });
+    expect(numbers()).toEqual(['SI-2026-0007', 'SI-2026-0008', 'ST-2026-0002']);
   });
 
   describe('«مستند جديد»', () => {

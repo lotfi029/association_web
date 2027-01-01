@@ -48,11 +48,14 @@ describe('LoansNowPage', () => {
   let loans: Record<string, unknown[]>;
   let held: readonly string[];
   let failing: boolean;
+  /** The active projects; with none a step of the setup is missing. */
+  let projects: number;
   let calls: HttpRequest<unknown>[];
 
   beforeEach(() => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     failing = false;
+    projects = 1;
     calls = [];
     held = [View, Manage, Collect, Setup];
     loans = {
@@ -69,7 +72,7 @@ describe('LoansNowPage', () => {
     const handle = (req: HttpRequest<unknown>): Reply => {
       calls.push(req);
       if (req.method === 'POST' && req.url.endsWith('/contacts')) return of(new HttpResponse({ status: 201, body: { id: 'c1' } }));
-      if (req.url === `${LOANS}/readiness`) return of(new HttpResponse({ body: { loanFundId: 'f', inScope: true, activeAccounts: 1, availableBalance: 1, largestAccountAvailable: 1, activeProducts: 1, centersWithActiveVillage: 1, activeProjects: 1 } }));
+      if (req.url === `${LOANS}/readiness`) return of(new HttpResponse({ body: { loanFundId: 'f', inScope: true, activeAccounts: 1, availableBalance: 1, largestAccountAvailable: 1, activeProducts: 1, centersWithActiveVillage: 1, activeProjects: projects } }));
       if (req.url === LOANS) {
         if (failing) return throwError(() => new HttpErrorResponse({ status: 500, error: null }));
         const rows = loans[req.params.get('lifecycle') ?? ''] ?? [];
@@ -264,6 +267,42 @@ describe('LoansNowPage', () => {
     const { order, el } = await open();
     expect(order()).toHaveLength(5);
     expect(el.querySelectorAll('[data-next], [data-testid="worklist-more"], [data-action-id], [data-testid="dash-collect"], [data-testid="now-new-loan"]')).toHaveLength(0);
+  });
+
+  /** association_docs#232: steps that the reader can only ask someone else to do must not push the loans out of sight. */
+  describe('«ابدأ هنا», while a step of the setup is missing', () => {
+    beforeEach(() => (projects = 0));
+    const parts = (el: Element) => [...el.querySelectorAll('app-loan-start-panel, [data-testid="worklist"], [data-testid="now-none"]')].map((e) => e.getAttribute('data-testid') ?? 'steps');
+
+    it('who can do none of the steps has the loans first, also while a search finds nothing', async () => {
+      held = [View];
+      const { el, settle } = await open();
+      expect(parts(el)).toEqual(['worklist', 'steps']);
+      const search = el.querySelector<HTMLInputElement>('[data-testid="now-search"]')!;
+      search.value = 'لا أحد بهذا الاسم';
+      search.dispatchEvent(new Event('input'));
+      await settle();
+      expect(parts(el)).toEqual(['now-none', 'steps']);
+    });
+
+    it('and while the chosen list is empty', async () => {
+      held = [View];
+      loans['Draft'] = loans['AwaitingApproval'] = [];
+      const { el } = await open('?show=wait');
+      expect(parts(el)).toEqual(['now-none', 'steps']);
+    });
+
+    it('who can do one has the steps first', async () => {
+      const { el } = await open();
+      expect(parts(el)).toEqual(['steps', 'worklist']);
+    });
+
+    it('with no loans at all the steps come first for everyone', async () => {
+      held = [View];
+      loans = {};
+      const { el } = await open();
+      expect(parts(el)).toEqual(['steps', 'now-none']);
+    });
   });
 
   it('a failed read says so, never an empty list', async () => {

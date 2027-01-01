@@ -71,6 +71,9 @@ Make a worktree with `npm run worktree:make <branch>` and remove it with `npm ru
   the bell. A person the API has not opened it for (`notificationsBell` in the preferences) has no bell, and nothing is asked for them. What a kind
   opens is in `notification-kinds-<module>.ts` at the app root. A request the page sends by itself carries `sessionNeutral()`, so it never renews or
   ends the session. Proofs: `e2e/cloud/ntf.mjs`, `ntf-walk.mjs`; the live counts, against the API's own lists (`waitlib.mjs`): `waiting.mjs`.
+- **Web push (association_docs#306).** `PushDevice` alone holds the state of this browser. `public/push-sw.js` only shows a push and answers a press: never give it a `fetch` handler or a copy of the app.
+  - A press on a push may leave any page. A window or page with typed work must say so (`[dirty]`, or `tellChosen` for a control made of buttons), and `mayLeave` answers `false` only while it saves.
+  - In the app on an iPhone's home screen there are no tabs, no back button and no download: save every file through `saveBlob`, print through `Paper.print()`, and ask `hasTabs()` before a link opens a second tab.
 - **Finance menu:** «الحسابات» (`fov`), «الحركات» (`ftx`), «الخزائن والبنوك» (`facc`), «الصناديق» (`ffund`), «القرض الحسن»
   (`floan`). Proof: `e2e/cloud/fin-menu.mjs`. «إعدادات الحسابات» (`fset`, `/finance/settings`) is off the menu (`IaPage.unlisted`):
   «إعدادات الوحدات» and a link on every finance page (`HubPage`) open it. Its sections are the categories, the loan types with

@@ -1,18 +1,20 @@
 // The kitchen's «الإعدادات»: its live proof (association_docs#101), through the real /login. Nothing is saved.
 //   1. As Admin, KitchenManager and Cook, on a desktop and a phone: the side list is exactly the sections the role may open, and
 //      each opens from its address with no failed call, no visible id, no Latin word and nothing wider than the screen.
-//   2. The default warehouse is chosen in one list with one save button, and no fund is asked for; the Cook reads it only.
+//   2. The default warehouse is chosen in one list, each card has its own save button, and no fund is asked for; the Cook reads it only.
 //   3. A default that is not saved asks before another section opens; staying keeps it, and leaving drops it.
 //   node e2e/cloud/kset.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
-import { hubTabs, latinWords, launch, log, login, openSideList, Proof, tokenClaims, visit } from './login.mjs';
+import { hubTabs, latinWords, launch, log, login, openSideList, Proof, readUntil, tokenClaims, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 const proof = new Proof('kset');
 const SETUP = IA_PAGES.find((p) => p.id === 'ksetup');
 const DEFAULTS = `${SETUP.path}?tab=production-settings`;
+/** The cards of «المخازن والقيم الافتراضية», each with its own button, as they stand on the page. */
+const SAVES = ['حفظ المخزن الافتراضي', 'حفظ المواعيد', 'إضافة المخزن'];
 const at = (page) => new URL(page.url()).pathname + new URL(page.url()).search;
 
 async function sections(s, name) {
@@ -49,7 +51,9 @@ async function defaults(s, name) {
     proof.check(`${name}: reads only`, open === 0 && saves === 0, `${open} fields, ${saves} buttons`);
     return;
   }
-  proof.check(`${name}: one save button for each card`, (await page.getByTestId('settings-save').count()) === 2);
+  // The card of the times has its numbers from a read of its own.
+  const buttons = await readUntil(() => page.getByTestId('settings-save').allInnerTexts(), (all) => all.length >= SAVES.length);
+  proof.check(`${name}: one save button for each card`, buttons.map((b) => b.trim()).join() === SAVES.join(), buttons.join(' | '));
   const chosen = () => radios.evaluateAll((els) => els.findIndex((e) => e.checked));
   const old = await chosen();
   const other = await radios.evaluateAll((els) => els.findIndex((e) => !e.checked && !e.disabled));

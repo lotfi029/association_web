@@ -3,7 +3,7 @@
 console.log('r2wfu1.mjs is retired (NOAPP) - the approval steps it drove were removed.');
 process.exit(0);
 // R2W-FU1 live proof (A-2 «تنتظر اعتمادك» from `GET /api/finance/loans/pending`), through the real /login. KPROOF-R2W-FU1
-// data through the API in node (own borrowers; the fin11/fin15 loans are never acted on, N3). Nothing is deleted.
+// data through the API in node (own borrowers; the loans of others are never touched, N3). Nothing is deleted.
 //   1. FinanceManager: the five non-null sections are drawn; each KPROOF row is in its section; the collection shows the
 //      server's sentence, ⚠ (needsReview) and «مع 1 تحصيل آخر معلّق»; the concurrent loan lists the borrower's other
 //      loan; the `lnAppr` badge = `/pending/count`.

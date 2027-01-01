@@ -53,6 +53,13 @@ const few = (row, area) => ({ html: LIST, css: `.few tbody td { height: ${row}px
 /** Something in the first cell, and at the end of the content. */
 const cell = (html, css) => ({ html: ['>أرز مصري<', `>${html}<`], css });
 const last = (html, css) => ({ html: ['>آخر صف<', `>${html}<`], css });
+/** The content as the page's list, with this at its top. `.high` is higher than its room, `.one` a row of a table. */
+const listed = (html) => ({
+  html: ['<div class="content">', `<ams-list-frame style="display: contents"><div class="content ams-frame-scroll">${html}`],
+  css: '.high { height: 700px } .one tbody td { height: 56px } .ams-row-cards { list-style: none; padding: 0 } .ams-row-cards .tall { height: 900px }',
+});
+const ONE_ROW = '<table class="one"><tbody><tr><td>زيت</td></tr></tbody></table>';
+const ONE_CARD = '<ul class="ams-row-cards"><li>زيت</li></ul>';
 const items = (css) => ({ html: ['<table>', '<ul class="items"><li><span>أرز</span><button>تعديل</button><button>إيقاف</button></li><li><span>زيت عباد الشمس</span><button>تعديل</button><button>إيقاف</button></li></ul><table>'], css: `.items { list-style: none; padding: 0 } .items li { display: flex; gap: 8px } ${css}` });
 
 /** `[rule, what is broken, how, the size, what is said]`: `css` is added, `html` changes the page, `move` puts the first part at the
@@ -104,6 +111,9 @@ const BROKEN = [
   ['place', 'a pager over the rows it pages through', { window: true, html: ['<p class="long"></p>', '<div><ams-pager><nav class="pager"><button>التالي</button></nav></ams-pager><ul class="long"><li>أرز</li></ul></div>'] }, DESKTOP, /no row of its list/],
   ['titles', 'column titles that scroll away', { css: 'thead th { position: static }' }],
   ['titles', 'column titles that scroll away on a phone', { css: 'thead th { position: static }' }, PHONE],
+  ['first', 'a table under figures that fill the room', listed(`<div class="high">27 صنفًا</div>${ONE_ROW}`), DESKTOP, /^no whole row/],
+  ['first', 'a table under steps to take that fill the room', listed(`<div class="high"><button>ابدأ</button></div>${ONE_ROW}`), SIZES[2], /^no whole row/],
+  ['first', 'cards under figures that fill the room of a phone', listed(`<div class="high">27 صنفًا</div>${ONE_CARD}`), PHONE, /^no whole row/],
   ['figures', 'a figure higher than the one beside it', { css: '.figures { align-items: flex-start } .other-figure { height: 110px }' }],
   ['figures', 'a figure wider than the others', { css: '.other-figure { flex-grow: 1.2 }' }],
   ['figures', 'four figures in one row of a phone', { css: '.figure b { font-size: 20px }', html: ['<div class="figure"><b>27', '<div class="figure"><b>9</b>أقسام</div><div class="figure"><b>27'] }, PHONE, /4 figures/],
@@ -176,6 +186,8 @@ const KEPT = [
   ['the hidden lines of a cut name', { css: '.last { position: absolute; bottom: 0; margin: 0; width: 60px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden }', html: ['>آخر صف<', '><a href="#">كرتونة مواد غذائية متكاملة للأسر</a><'] }, DESKTOP],
   ['a long text cut before its number', cell('<b class="on">كرتونة مواد غذائية متكاملة للأسر الأولى بالرعاية 1,234</b>', '.on { display: block; width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }'), DESKTOP],
   ['buttons of a list that start at one line', items('.items span { flex: 1 }'), DESKTOP],
+  ['cards of a phone under filters that are pressed', listed(`<div class="high"><button>متأخر</button></div>${ONE_CARD}`), PHONE],
+  ['a card higher than all the room of a phone', listed('<ul class="ams-row-cards"><li class="tall">زيت</li></ul>'), PHONE],
   ['the figures in a record, which are a part of its content', { move: ['.figures', '.content'], css: 'ams-pager { display: none }' }, DESKTOP, { ...PAGE, record: true }],
 ];
 

@@ -32,7 +32,7 @@ export interface ReadyList<TKey extends string = string> {
  * «إعادة المحاولة») and an empty list. Every part is optional except the title; the page keeps its data, rows and windows.
  *
  * Slots: `[listSummary]` one line under the title, `[listFigures]` the page's figures above the search (on a phone they
- * move with the rows), `[listCreate]` the one create button (fixed at the bottom on a phone),
+ * move with the rows, over them or with `figuresLast` under them), `[listCreate]` the one create button (fixed at the bottom on a phone),
  * `[listActions]` other buttons, `[listChosen]` the chosen filters, the default slot the rows (`styles/_list.scss`),
  * `[listPager]` the pager, or what else stays under the rows.
  * A page whose rows are in groups sets `ownCards`: it brings a card for each group, and the frame only spaces them. While it has
@@ -114,15 +114,18 @@ export interface ReadyList<TKey extends string = string> {
 
     @if (ownCards() && state() === 'rows') {
       <div class="ams-list__cards ams-frame-scroll ams-frame-scroll--open" amsWholeRows [attr.aria-busy]="loading()">
-        @if (figuresMove()) {
+        @if (figuresMove() && !figuresLast()) {
           <ng-container [ngTemplateOutlet]="figures" />
         }
         <ng-container [ngTemplateOutlet]="rows" />
+        @if (figuresMove() && figuresLast()) {
+          <ng-container [ngTemplateOutlet]="figures" />
+        }
       </div>
     } @else {
       <ams-card class="ams-list__card" [flush]="true">
         <div class="ams-list__rows ams-frame-scroll" amsWholeRows amsFitRows [rowHeight]="oneRow()" [reserve]="notRows()" (fitRows)="onFit($event)" [attr.aria-busy]="loading()">
-          @if (figuresMove()) {
+          @if (figuresMove() && !figuresLast()) {
             <div class="ams-list__rolls"><ng-container [ngTemplateOutlet]="figures" /></div>
           }
           @switch (state()) {
@@ -146,6 +149,9 @@ export interface ReadyList<TKey extends string = string> {
             @default {
               <ng-container [ngTemplateOutlet]="rows" />
             }
+          }
+          @if (figuresMove() && figuresLast()) {
+            <div class="ams-list__rolls ams-list__rolls--last"><ng-container [ngTemplateOutlet]="figures" /></div>
           }
         </div>
         @if (!ownCards()) {
@@ -182,6 +188,10 @@ export class AmsListFrame<TKey extends string = string> implements ListRows {
   /** Lists that may be many (the departments) go on to a second line instead of scrolling; a phone still scrolls them. On a page frame
    * they would take the rows' room, so there they stay on one line, with a scrollbar to pull. */
   readonly listsWrap = input(false);
+
+  /** On a phone the figures come after the rows, which they would push out of sight (association_docs#232). Not for figures that are pressed to
+   * filter the list: those are met before it. */
+  readonly figuresLast = input(false);
 
   /** The page brings its own cards: with rows on screen the frame draws no card and doesn't measure how many fit. Loading,
    * failure and an empty list keep the frame's one card. */

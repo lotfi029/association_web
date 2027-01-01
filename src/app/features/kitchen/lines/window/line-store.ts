@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { firstValueFrom, forkJoin, interval, of, take, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { mayBeDone, noAnswer, SAFE_TO_REPEAT, wasDone } from '@core/errors/lost-answer';
+import { mayBeDone, noAnswer, safeToRepeat, wasDone } from '@core/errors/lost-answer';
 import { RequestKey, savedBefore } from '@core/errors/request-key';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions, type Permission } from '@core/permissions/permissions';
@@ -57,6 +57,8 @@ export type PlainId = 'activate' | 'start' | 'finish' | 'cancel' | `confirm ${st
 type StepId = OnceId | PlainId;
 /** These are said in their own row (`RowEdits`), and on the line only when it cannot be read and the row is gone. */
 const IN_ROWS: readonly StepId[] = ['extra', 'other-cost'];
+/** What «المزيد» calls them: their own button, «إضافة», names neither. */
+export const ROW_LABELS = { extra: 'مادة إضافية', 'other-cost': 'تكلفة أخرى' } as const;
 
 /** A step whose answer was lost. */
 interface LostStep {
@@ -78,6 +80,8 @@ interface StepSentence {
 export interface NumberedStep {
   readonly id: OnceId;
   readonly number: string;
+  /** What its button said as it was pressed: the line names the step by it, for the button on screen may be another step's. */
+  readonly button: string;
 }
 
 /** An added row whose answer was lost. */
@@ -176,7 +180,7 @@ export class LineStore {
     this.numbers.set('buy', once);
     this.failure.set(null);
     if (missing) this.say('buy', missing, lost);
-    this.watch('buy', { made: () => this.shows(sent, new Set()), done, sent: { id: 'buy', number: once.number } });
+    this.watch('buy', { made: () => this.shows(sent, new Set()), done, sent: { id: 'buy', number: once.number, button: BUY_ACTION.label } });
   }
 
   /** The line shows a purchase that was sent. Items added to a draft are waited for there, as after an answer. */
@@ -330,8 +334,8 @@ export class LineStore {
     const items: readonly { id: LineMenuId; label: string; on: boolean }[] = [
       { id: 'purchase', label: 'شراء المواد', on: this.canBuy() && this.main()?.id !== 'purchase' },
       { id: 'edit', label: 'تعديل البيانات', on: this.canEdit() },
-      { id: 'extra', label: 'مادة إضافية', on: this.canAddExtra() },
-      { id: 'other-cost', label: 'تكلفة أخرى', on: this.status() !== 'Cancelled' && this.seesCost() && this.has(P.Costing.Manage) },
+      { id: 'extra', label: ROW_LABELS.extra, on: this.canAddExtra() },
+      { id: 'other-cost', label: ROW_LABELS['other-cost'], on: this.status() !== 'Cancelled' && this.seesCost() && this.has(P.Costing.Manage) },
       { id: 'meals-out', label: 'نقل وجبات إلى مخزن', on: movesMeals && servingsToMove(this.batches(), 'out') > 0 },
       { id: 'meals-back', label: 'إرجاع وجبات للمطبخ', on: movesMeals && servingsToMove(this.batches(), 'back') > 0 },
       { id: 'print', label: 'طباعة البطاقة', on: true },
@@ -418,7 +422,7 @@ export class LineStore {
   sayLost(id: StepId, done: string, here: () => boolean, step: NumberedStep | null): boolean {
     const onScreen = here() && !this.destroyed.destroyed;
     const safe = this.holds(step);
-    if (onScreen) this.say(id, safe ? SAFE_TO_REPEAT : mayBeDone(done), true);
+    if (onScreen) this.say(id, safe ? safeToRepeat(step.button) : mayBeDone(done), true);
     if (!onScreen || (!safe && this.tab() !== 'now')) this.toast.show(mayBeDone(done), 'danger');
     return onScreen;
   }
@@ -450,7 +454,8 @@ export class LineStore {
   ): Promise<void> {
     const { once, reread } = after;
     const id = after.once ?? after.plain;
-    const step = once ? { id: once, number: this.once(once).number } : null;
+    // A step with a number is sent by the main button only.
+    const step = once ? { id: once, number: this.once(once).number, button: this.main()!.label } : null;
     await this.calls.run(async (here) => {
       this.nextAction();
       try {

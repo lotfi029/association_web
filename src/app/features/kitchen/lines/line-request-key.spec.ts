@@ -17,6 +17,10 @@ const BACK = `POST ${L1}/meals/from-warehouse`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SAFE = 'انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.';
+/** The line says it with the words of the step's button (association_docs#274). */
+const SAFE_BUY = `شراء المواد: ${SAFE}`;
+const SAFE_RECEIVE = `استلام: ${SAFE}`;
+const SAFE_RETURN = `إرجاع للمخزن: ${SAFE}`;
 const SAVED = 'حُفظ هذا الطلب من قبل، ولم يتكرر. راجع السجل، ثم أعد الطلب إذا أردت طلبًا جديدًا.';
 const done = (what: string) => `انقطع الاتصال قبل وصول الرد، ثم تبيّن أن ${what}. لا حاجة إلى إعادة المحاولة.`;
 const maybe = (what: string) => `انقطع الاتصال قبل وصول الرد، وقد يكون ${what}. راجع حالته قبل المحاولة مرة أخرى.`;
@@ -61,6 +65,8 @@ interface Step {
   readonly call: string;
   /** What may have happened when its answer is lost. */
   readonly may: string;
+  /** What is said of it then, while pressing again is safe: on the line, or in its own row or form. */
+  readonly safe: string;
   readonly tab: string;
   readonly world: Partial<LineWorld>;
   /** Makes the step ready to send, from wherever it is. */
@@ -79,15 +85,15 @@ const moving = { press: (line: Line) => line.click('line-move-save'), typed: (li
 
 const STEPS: readonly Step[] = [
   {
-    name: 'buying', call: BUY, may: 'أمر الشراء أُنشئ', tab: 'now', world: { status: 'AwaitingMaterials', toBuy: 3 },
+    name: 'buying', call: BUY, may: 'أمر الشراء أُنشئ', safe: SAFE_BUY, tab: 'now', world: { status: 'AwaitingMaterials', toBuy: 3 },
     fill: (line) => line.type('الكمية', '4', 'أرز'), press: (line) => line.click('line-main'), typed: (line) => line.field('الكمية', 'أرز')!.value,
   },
   {
-    name: 'receiving', call: RECEIPT, may: 'الاستلام سُجّل', tab: 'now', world: { status: 'AwaitingMaterials', orders: [onTheWay] },
+    name: 'receiving', call: RECEIPT, may: 'الاستلام سُجّل', safe: SAFE_RECEIVE, tab: 'now', world: { status: 'AwaitingMaterials', orders: [onTheWay] },
     fill: (line) => line.type('المستلم', '4', 'أرز'), press: (line) => line.click('line-main'), typed: (line) => line.field('المستلم', 'أرز')!.value,
   },
   {
-    name: 'an added material', call: EXTRA, may: 'الصنف أُضيف إلى البند', tab: 'materials', world: {},
+    name: 'an added material', call: EXTRA, may: 'الصنف أُضيف إلى البند', safe: SAFE, tab: 'materials', world: {},
     fill: async (line) => {
       if (!words(line.byId('extra-add')).includes('ملح')) await line.inside('extra-add').choose('الصنف', 0);
       await line.inside('extra-add').type(line.inside('extra-add').field('الكمية (كجم)'), '4');
@@ -95,17 +101,17 @@ const STEPS: readonly Step[] = [
     press: (line) => line.inside('extra-add').press('إضافة'), typed: (line) => line.inside('extra-add').field('الكمية (كجم)').value,
   },
   {
-    name: 'another cost', call: COST, may: 'المبلغ أُضيف إلى البند', tab: 'cost', world: {},
+    name: 'another cost', call: COST, may: 'المبلغ أُضيف إلى البند', safe: SAFE, tab: 'cost', world: {},
     fill: async (line) => {
       await line.inside('other-cost-add').type(line.inside('other-cost-add').field('البيان'), 'غاز');
       await line.inside('other-cost-add').type(line.inside('other-cost-add').field('المبلغ'), '20');
     },
     press: (line) => line.inside('other-cost-add').press('إضافة'), typed: (line) => line.inside('other-cost-add').field('المبلغ').value,
   },
-  { name: 'meals to a warehouse', call: OUT, may: 'النقل تم', tab: 'log', world: { status: 'Produced', runCount: 1, batch: { remaining: 7, inWarehouse: 5 }, read: WAREHOUSE }, fill: move('meals-out'), ...moving },
-  { name: 'meals back to the kitchen', call: BACK, may: 'الإرجاع تم', tab: 'log', world: { status: 'Produced', runCount: 1, batch: { remaining: 7, inWarehouse: 5 }, read: WAREHOUSE }, fill: move('meals-back'), ...moving },
+  { name: 'meals to a warehouse', call: OUT, may: 'النقل تم', safe: SAFE, tab: 'log', world: { status: 'Produced', runCount: 1, batch: { remaining: 7, inWarehouse: 5 }, read: WAREHOUSE }, fill: move('meals-out'), ...moving },
+  { name: 'meals back to the kitchen', call: BACK, may: 'الإرجاع تم', safe: SAFE, tab: 'log', world: { status: 'Produced', runCount: 1, batch: { remaining: 7, inWarehouse: 5 }, read: WAREHOUSE }, fill: move('meals-back'), ...moving },
   {
-    name: 'returning what is left', call: RETURN, may: 'الإرجاع تم', tab: 'now', world: { status: 'Produced', runCount: 1, retained: 2 },
+    name: 'returning what is left', call: RETURN, may: 'الإرجاع تم', safe: SAFE_RETURN, tab: 'now', world: { status: 'Produced', runCount: 1, retained: 2 },
     fill: (line) => line.type('يُرجع', '0.5', 'أرز'), press: (line) => line.click('line-main'), typed: (line) => line.field('يُرجع', 'أرز')!.value,
   },
 ];
@@ -114,7 +120,7 @@ describe('the one-time number of a line\'s steps', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => TestBed.resetTestingModule());
 
-  describe.each(STEPS)('$name', ({ call, may, tab, world, fill, press, typed }) => {
+  describe.each(STEPS)('$name', ({ call, may, safe, tab, world, fill, press, typed }) => {
     const start = async (over: Partial<LineWorld> = {}) => {
       const line = await open({ ...world, ...over });
       if (tab !== 'now') await line.go(tab);
@@ -140,7 +146,7 @@ describe('the one-time number of a line\'s steps', () => {
     it.each([0, 504])('an answer lost with %i: says that pressing again is safe, and sends the same request with the same number, also after another tab', async (status) => {
       const line = await start({ lose: { [call]: status } });
       await press(line);
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([safe]);
       expect(writes(line.w).length).toBe(1);
       await awayAndBack(line);
       line.w.lose = {};
@@ -211,7 +217,7 @@ describe('the one-time number of a line\'s steps', () => {
       late.next();
       await line.settle();
       expect(line.told()).toContain(maybe(may));
-      expect(line.told()).not.toContain(SAFE);
+      expect(line.told()).not.toContain(safe);
       [line.w.hold, line.w.lose] = [{}, {}];
       if (tab !== 'now') await line.go(tab);
       await fill(line);
@@ -273,7 +279,7 @@ describe('the one-time number of a line\'s steps', () => {
       expect(line.byId('line-step')).toBeNull();
       line.w.lose = {};
       await line.click('load-retry');
-      expect([shown(line), line.alerts()]).toEqual([before, [SAFE]]);
+      expect([shown(line), line.alerts()]).toEqual([before, [step.safe]]);
       await step.press(line);
       const [sent, again] = writes(line.w);
       expect(again.body).toEqual(sent.body);
@@ -290,7 +296,7 @@ describe('the one-time number of a line\'s steps', () => {
       const line = await open({ ...TWO, lose: { [RECEIPT]: 0 } });
       await line.type('المستلم', '2', 'أرز');
       await line.click('line-main');
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([SAFE_RECEIVE]);
       line.w.lose = {};
       if (refused) {
         line.w.refuse = { [RECEIPT]: 'المخزن مقفل للجرد.' };
@@ -329,7 +335,7 @@ describe('the one-time number of a line\'s steps', () => {
       await line.click('line-buy-rest');
       line.w.order = received(2);
       await line.click('line-main');
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([SAFE_BUY]);
       expect(line.told()).toContain(done('الاستلام سُجّل'));
       line.w.lose = {};
       await line.click('line-main');
@@ -371,7 +377,7 @@ describe('the one-time number of a line\'s steps', () => {
       for (const now of [lines(3, 0), lines(3, 1)]) {
         line.w.order = now;
         await line.click('line-main');
-        expect([line.alerts(), line.field('المستلم', 'زيت')!.value]).toEqual([[SAFE], '2']);
+        expect([line.alerts(), line.field('المستلم', 'زيت')!.value]).toEqual([[SAFE_RECEIVE], '2']);
       }
       const [first, second] = line.numbers(RECEIPT);
       expect(second).toBe(first);
@@ -391,7 +397,7 @@ describe('the one-time number of a line\'s steps', () => {
       await STEPS[6].fill(line);
       [line.w.returns, line.w.retained] = [returns, 1.5];
       await line.click('line-main');
-      expect([line.alerts(), line.field('يُرجع', 'أرز')!.value]).toEqual([[SAFE], '0.5']);
+      expect([line.alerts(), line.field('يُرجع', 'أرز')!.value]).toEqual([[SAFE_RETURN], '0.5']);
       await line.click('line-main');
       const [first, second] = line.numbers(RETURN);
       expect(second).toBe(first);
@@ -406,14 +412,14 @@ describe('the one-time number of a line\'s steps', () => {
       await line.choose('purchase');
       line.w.orders = [{ ...onTheWay, lines }];
       await line.click('line-main');
-      expect([line.main(), line.alerts()]).toEqual(['شراء المواد', [SAFE]]);
+      expect([line.main(), line.alerts()]).toEqual(['شراء المواد', [SAFE_BUY]]);
       await line.click('line-main');
       const [first, second] = line.numbers(BUY);
       expect(second).toBe(first);
     });
 
     it.each([
-      [1, SAFE],
+      [1, SAFE_BUY],
       [25, done('أمر الشراء أُنشئ')],
     ])('a purchase in another unit is compared in the stock unit: %i', async (purchaseQty, says) => {
       const line = await open({ status: 'Ready', toBuy: 25, lose: { [BUY]: 0 } });
@@ -521,7 +527,7 @@ describe('the one-time number of a line\'s steps', () => {
       const line = await open({ status: 'Ready', toBuy: 2, lose: { [BUY]: 0 } });
       await line.choose('purchase');
       await line.click('line-main');
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([SAFE_BUY]);
       // Something else in the window reads the line again.
       line.w.orders = [{ ...onTheWay, lines: [{ purchaseQty: 2 }] }];
       await line.go('cost');

@@ -13,7 +13,7 @@
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kbuy.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { must } from './api.mjs';
-import { loseAnswer, SAFE_TO_REPEAT } from './klib.mjs';
+import { loseAnswer, safeToRepeat } from './klib.mjs';
 import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -228,7 +228,7 @@ async function lostAnswer(browser, d) {
   await settle(page);
   const lost = await loseAnswer(page, `${line}/purchase-order`, [line, `${line}/materials`]);
   await main(page).click();
-  const said = await page.locator(id('drawer-window')).getByText(SAFE_TO_REPEAT).filter({ visible: true }).waitFor({ timeout: 15000 }).then(() => true, () => false);
+  const said = await page.locator(id('drawer-window')).getByText(safeToRepeat('شراء المواد')).filter({ visible: true }).waitFor({ timeout: 15000 }).then(() => true, () => false);
   await settle(page);
   proof.check('a lost answer: the window says that pressing again is safe', said && (await label(page)) === 'شراء المواد');
   await sends(page, 'POST', `${line}/purchase-order`, () => main(page).click());

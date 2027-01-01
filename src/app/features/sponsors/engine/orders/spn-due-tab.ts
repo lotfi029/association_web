@@ -116,6 +116,7 @@ function totalDueKpi(d: SpnDueList): KpiItem {
       <ams-list-frame
         heading="المستحقات القادمة"
         testId="spn-due"
+        [figuresLast]="true"
         [hasFilters]="true"
         [filtersChosen]="filtersChosen()"
         [loading]="due.isLoading()"

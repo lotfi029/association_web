@@ -33,6 +33,7 @@ import { EXPORT_FORMATS, spnLabel, sponsorshipStatusVariant } from './spn-shared
     <ams-list-frame
       heading="لوحة الكفالات"
       testId="spn-dashboard"
+      [figuresLast]="true"
       [loading]="data.isLoading()"
       [failed]="!!data.error()"
       [rowCount]="page().rows.length"

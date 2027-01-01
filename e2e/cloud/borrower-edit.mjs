@@ -234,7 +234,7 @@ async function reader(world) {
   await tid(page, 'loan-head').waitFor({ timeout: 10000 });
   await settled(page);
   const items = await readUntil(() => loanMenuIds(page), (ids) => ids.length > 1, 500);
-  proof.check('reader: the loan window has no «تعديل المستفيد»', items.join() === 'print', items.join(', '));
+  proof.check('reader: the loan window has no «تعديل المستفيد»', items.join() === 'pdf,print', items.join(', '));
   await clean(s, 'reader: loan window', mark);
   await s.context.close();
 }

@@ -390,14 +390,14 @@ describe('NewLine: a new line that buys what it lacks', () => {
     });
 
     describe('the one-time number of the purchase', () => {
-      const SAFE = 'انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.';
+      const SAFE = 'أُنشئ البند وفُعّل. شراء المواد: انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.';
       const numbers = () => w.numbers.filter((n) => n.call === `POST ${BUY}`).map((n) => n.number);
 
       it('goes on to the line\'s own window when its answer was lost, and is the first the purchase there uses', async () => {
         await open(COOK, { toBuy: 3.9 });
         lost = [`POST ${BUY}`];
         await buyAll();
-        expect([page.byId('line-step')!.dataset['step'], alerts()]).toEqual(['buy', [`أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${SAFE}`]]);
+        expect([page.byId('line-step')!.dataset['step'], alerts()]).toEqual(['buy', [SAFE]]);
         await pressMain('شراء المواد');
         lost = [];
         await pressMain('شراء المواد');
@@ -412,13 +412,13 @@ describe('NewLine: a new line that buys what it lacks', () => {
       });
 
       it.each([
-        ['lost', SAFE, [`أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${SAFE}`]],
-        ['refused', 'المورد موقوف.', []],
-      ])('what is said of a purchase that was %s, after another tab', async (how, why, then) => {
-        await open(COOK, { toBuy: 3.9, refuse: how === 'refused' ? { [`POST ${BUY}`]: why } : {} });
+        ['lost', SAFE, [SAFE]],
+        ['refused', 'أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: المورد موقوف.', []],
+      ])('what is said of a purchase that was %s, after another tab', async (how, says, then) => {
+        await open(COOK, { toBuy: 3.9, refuse: how === 'refused' ? { [`POST ${BUY}`]: 'المورد موقوف.' } : {} });
         if (how === 'lost') lost = [`POST ${BUY}`];
         await buyAll();
-        expect(alerts()).toEqual([`أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${why}`]);
+        expect(alerts()).toEqual([says]);
         for (const tab of ['materials', 'now']) {
           (page.all(`[data-inner-tab-id="${tab}"]`)[0] as HTMLElement).click();
           await settle();
@@ -454,7 +454,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
         lost = [`POST ${BUY}`];
         w.orders = [{ id: 'po1', number: 'PO_1', status: 'InProgress', lines: [{ purchaseQty: 1 }] }];
         await buyAll();
-        expect(alerts()).toEqual([`أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${SAFE}`]);
+        expect(alerts()).toEqual([SAFE]);
       });
 
       it('what the new line had to say is said once: not with the same line opened again, nor on another', async () => {

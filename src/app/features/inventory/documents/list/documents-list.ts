@@ -166,6 +166,15 @@ export class DocumentsListPage {
     };
     return ([['waiting', 'تنتظر إجراء'], ['all', 'الكل']] as const).map(([key, label]) => ({ key, label, count: count(key), on: key === shown }));
   });
+  /** The documents wait for the reader's warehouses, so a failed read of those is the list's own failure (association_docs#324). */
+  protected readonly failed = computed(() => this.scopeStore.warehouseScopeError() || !!this.documents.error());
+  protected readonly loading = computed(
+    () => !this.scopeStore.warehouseScopeError() && (!this.scopeStore.warehouseScopeLoaded() || this.documents.isLoading() || !this.paging.sizeReady()),
+  );
+  protected retry(): void {
+    if (this.scopeStore.warehouseScopeError()) this.scopeStore.ensureWarehouseScopeLoaded();
+    else this.documents.reload();
+  }
   protected reload(): void {
     this.documents.reload();
     this.other.reload();

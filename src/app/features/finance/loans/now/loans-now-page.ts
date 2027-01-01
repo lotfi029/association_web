@@ -78,7 +78,7 @@ const VIEWS: readonly SavedView[] = [
  *   installment due next week may fall in the next month, which `/loans/dashboard` leaves out. The rules are in
  *   `shared/loans-now.ts`; every figure is the API's.
  * - The list, the centre and the village (in «تصفية») stay in the URL (`show`, `center`, `village`); the search does not.
- * - While the setup is not complete its steps come first and scroll with the rows (`ownCards`).
+ * - While the setup is not complete its steps scroll with the rows (`ownCards`), before them for who may do one of them.
  * - A row: the loan's window (`?open=`); in «تواصل», the last column to leave a narrow table, `tel:` and `wa.me` links (C8) or
  *   «لا يوجد رقم», and «آخر تواصل: …»; its next step (`loanNextStep`), and beside it «المزيد»: «نتيجة التواصل» →
  *   `POST /loans/{id}/contacts` (Loans.Collect; reason Overdue when late, else DueThisMonth), and «تعديل المستفيد» for a borrower with no
@@ -156,9 +156,11 @@ export class LoansNowPage {
     },
   });
   protected readonly today = todayCairo();
+  /** Before the search and the chosen list. */
+  private readonly requiredRows = computed<readonly Row[]>(() => loansNow(this.loans.value() ?? [], this.today));
   private readonly found = computed<readonly Row[]>(() => {
     const q = this.searchText().trim();
-    const rows = loansNow(this.loans.value() ?? [], this.today);
+    const rows = this.requiredRows();
     return q ? rows.filter(({ loan }) => [loan.borrowerName, loan.number, loan.nationalId, loan.phone ?? ''].some((text) => text.toLowerCase().includes(q.toLowerCase()))) : rows;
   });
   protected readonly counts = computed((): Readonly<Record<string, number>> => {
@@ -215,6 +217,9 @@ export class LoansNowPage {
   protected readonly notReady = computed(() => (this.readiness.state() === 'error' ? this.readinessError : null));
   /** LD-4: «ابدأ هنا» — the five readiness lines (shown in scope with a ⚠️ line). */
   protected readonly hints = injectLoanSetupHints();
+  /** A step has a link only for who may do it; the others read whom to ask, and it must not push the loans out of sight (association_docs#232).
+   * Not by what is filtered: the steps would jump over the list while someone types. */
+  protected readonly stepsFirst = computed(() => this.requiredRows().length === 0 || this.hints().lines.some((l) => l.link));
   protected readonly blocked = computed(() => {
     const s = this.readiness.state();
     return s === 'fundInactive' ? { testId: 'loan-fund-inactive', text: LOAN_FUND_INACTIVE } : s === 'noAccess' ? { testId: 'no-loan-access', text: NO_LOAN_FUND_ACCESS } : null;

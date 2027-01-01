@@ -189,7 +189,7 @@ describe('a line\'s materials and costs, edited in their rows', () => {
       w.lose[`GET ${LINE}`] = 0;
       await add().press('إضافة');
       expect(page.byId('extra-add')).toBeNull();
-      expect(page.all('[role="alert"]').map(words)).toContain(SAFE);
+      expect(page.all('[role="alert"]').map(words)).toContain(`مادة إضافية: ${SAFE}`);
     });
 
     it('an answer lost after the line was left is a toast', async () => {

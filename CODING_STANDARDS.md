@@ -29,7 +29,8 @@ The connection can drop after the API did the work. These rules bind every call 
 What the same code and its specs also guard:
 
 - **Promise a safe repeat only when it is one.** `SAFE_TO_REPEAT` is for a request that carries its number, in a window that still
-  holds it. Everything else says `mayBeMade` or `mayBeDone`.
+  holds it; `safeToRepeat` also names the step, for a sentence that can stand beside another step's button (the line's own).
+  Everything else says `mayBeMade` or `mayBeDone`.
 - **Keep the number after a lost answer and after a refusal,** so the corrected request goes with it. Take a new one after a
   success, after `savedBefore`, when the window opens again, and once a read shows that the lost step was done.
 - **Let the same request go again as it was.** What is left now may already count it, so a check of the form must not stop it

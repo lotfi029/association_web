@@ -1,4 +1,9 @@
+// The steps stand beside each other, as many on a line as have room: a small laptop keeps a whole loan in sight under them (association_docs#232).
 .start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
   padding: var(--s3) var(--s4);
   border: 1px solid var(--warning-bd);
   border-radius: var(--r-input);
@@ -6,13 +11,13 @@
 }
 
 .start__h {
-  margin: 0 0 var(--s1);
+  margin: 0;
   font-size: var(--fs-search);
   color: var(--text-strong);
 }
 
 .start__lead {
-  margin: 0 0 var(--s2);
+  margin: 0;
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
@@ -21,8 +26,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  gap: var(--s2);
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s5);
 }
 
 .start__item {

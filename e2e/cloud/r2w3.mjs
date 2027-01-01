@@ -1,5 +1,5 @@
 // R2W3 live proof (Finance rev. 2: registering a loan, its payout, cancel, the concurrent loan), through the real
-// /login. KPROOF-R2W3 data through the API in node; the fin11 loans are not touched (N3).
+// /login. KPROOF-R2W3 data through the API in node; its own borrowers and loans; the loans of others are never touched (N3).
 //   1. LoansOfficer registers a new borrower + loan and pays it out with one press, «تسجيل وصرف»: the document is posted in the
 //      one request (NOAPP), the loan is Active at once, its window opens, and its page shows 12 installments.
 //   2. A second loan for the same borrower → «قرض متزامن», which only marks it: no text promises a manager's approval;

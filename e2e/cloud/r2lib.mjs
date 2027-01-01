@@ -1,5 +1,5 @@
 // Finance rev. 2 proofs: KPROOF fixtures through the API in node (UTF-8 JSON, never a shell argument). Every name carries
-// the run tag; nothing is ever deleted (BR-007). Reads only - the fin11 loans are never acted on (N3).
+// the run tag; nothing is ever deleted (BR-007). A proof acts on its own data only: the loans of others are never touched (N3).
 import { client, must, tokenFor } from './api.mjs';
 
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
@@ -168,7 +168,7 @@ export async function loanMenu(page, action) {
   await page.locator('[data-testid="loan-more"]').click();
   await page.locator(`[data-testid="loan-actions"] [data-action-id="${action}"]`).click();
 }
-/** What «المزيد» holds for this user and this loan. */
+/** What «تصدير» and then «المزيد» hold for this user and this loan. */
 export const loanMenuIds = (page) => page.locator('[data-testid="loan-actions"] [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
 
 const LOANS_MORE = 'ams-menu-button:has([data-testid="loans-more"])';

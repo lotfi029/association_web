@@ -1,8 +1,8 @@
 // A loan's window, a new loan, and collecting an installment (ticket 154): live web proof, through the real /login, on
 // desktop and phone at once. Needs the API's half of the ticket (`payout` with `asDraft`, `payout/post`) and the write-off's own
 // record (#140). Data: KPROOF-LW {tag} through the API (UTF-8 from node; nothing deleted), each width with its own loans.
-//   1  each state of a loan has its one main button, and the rest under «المزيد»; the three figures add up; no tabs; on a
-//      phone the main button is inside the screen, at the foot of the window
+//   1  each state of a loan has its one main button, the two files under «تصدير», and the rest under «المزيد»; the three
+//      figures add up; no tabs; on a phone the main button is inside the screen, at the foot of the window
 //   2  «تسجيل وصرف»: one press registers one loan and posts one payout; its own window opens; a loan of the picked borrower
 //      opens in a new tab and the form stays
 //   3  «حفظ بلا صرف»: the loan waits with one Draft «صرف», which is in the documents list; «صرف القرض» in the loan's window posts
@@ -17,7 +17,7 @@
 //   7  «قرض قائم» through the window, «تعديل البيانات الافتتاحية», «تعديل», «تعديل المستفيد», a contact, print, and cancel: a
 //      Draft loan, and one whose payout waits (its document is cancelled with it); a guarantor with no name, and a collected
 //      amount that is not money, are refused
-//   8  a user with only Finance.Loans.View: no main button, and «المزيد» only prints (desktop)
+//   8  a user with only Finance.Loans.View: no main button, «تصدير» has the PDF and not the sheet, and «المزيد» only prints (desktop)
 //   Every session: no failed call but the refusals asked for, no GUID, no Latin outside dir="ltr", no foreign date, nothing scrolls
 //   sideways, no serious axe finding.
 //   Not proved here: a lost answer and a refused `asDraft` (loan-press.spec.ts); an old write-off entry that still waits
@@ -136,17 +136,17 @@ async function makeData(size) {
 async function states(s, size, d) {
   const { page } = s;
   for (const [what, id, text, menu] of [
-    ['a late loan', d.late, 'تحصيل قسط', ['opening', 'borrower', 'contact', 'print', 'writeoff']],
-    ['an unpaid loan', d.draft, 'صرف القرض', ['edit', 'borrower', 'contact', 'print', 'cancel']],
-    ['a loan to activate', d.waiting, 'تفعيل القرض', ['opening', 'borrower', 'contact', 'print', 'cancel']],
-    ['a loan paid whole', d.paid, null, ['borrower', 'contact', 'print']],
+    ['a late loan', d.late, 'تحصيل قسط', ['pdf', 'xlsx', 'opening', 'borrower', 'contact', 'print', 'writeoff']],
+    ['an unpaid loan', d.draft, 'صرف القرض', ['pdf', 'xlsx', 'edit', 'borrower', 'contact', 'print', 'cancel']],
+    ['a loan to activate', d.waiting, 'تفعيل القرض', ['pdf', 'xlsx', 'opening', 'borrower', 'contact', 'print', 'cancel']],
+    ['a loan paid whole', d.paid, null, ['pdf', 'xlsx', 'borrower', 'contact', 'print']],
   ]) {
     const label = `${size} ${what}`;
     const t = await read(id);
     await openLoan(page, id);
     const primary = await tid(page, 'loan-actions').locator('.ams-btn--primary').count();
     proof.check(`${label}: one main button`, (await mainText(page)) === text && primary === (text ? 1 : 0), `${await mainText(page)} (${primary})`);
-    proof.check(`${label}: the rest under «المزيد»`, same(await loanMenuIds(page), menu), (await loanMenuIds(page)).join(', '));
+    proof.check(`${label}: the files under «تصدير», the rest under «المزيد»`, same(await loanMenuIds(page), menu), (await loanMenuIds(page)).join(', '));
     const figures = await Promise.all(['kpi-amount', 'kpi-collected', 'kpi-remaining'].map(async (id2) => flat(await tid(page, id2).innerText())));
     proof.check(`${label}: the three figures are the API's, and add up`, same(figures, [t.loan.netDue, t.loan.figures.collected, t.loan.figures.remaining].map((n) => flat(money(n)))) && t.loan.netDue === t.loan.figures.collected + t.loan.figures.remaining + t.loan.writtenOffAmount, figures.join(' = '));
     proof.check(`${label}: no tabs`, (await page.locator('[data-testid="drawer-window"] [role="tab"]').count()) === 0, '');
@@ -523,7 +523,7 @@ async function cancel(s, label, id, refused) {
 async function reader(browser, id) {
   const s = await login(browser, 'LoansReader');
   await openLoan(s.page, id);
-  proof.check('reader: no main button, and «المزيد» only prints', (await mainText(s.page)) === null && same(await loanMenuIds(s.page), ['print']), (await loanMenuIds(s.page)).join(', '));
+  proof.check('reader: no main button, only the PDF under «تصدير», and «المزيد» only prints', (await mainText(s.page)) === null && same(await loanMenuIds(s.page), ['pdf', 'print']), (await loanMenuIds(s.page)).join(', '));
   proof.check('reader: no write-off to reverse, no action on the page', (await tid(s.page, 'loan-writeoff-reverse').count()) === 0 && (await tid(s.page, 'loans-new').count()) === 0, '');
   await clean(s, 'reader');
   await s.context.close();

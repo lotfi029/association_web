@@ -288,12 +288,15 @@ export async function latinWords(page, root = 'body', { allow = [] } = {}) {
   return [...new Set(words)].filter((w) => !allow.includes(w));
 }
 
-/** Each signed-in page → its /api/ calls still on their way, and when one last began or ended. */
+/**
+ * Each signed-in page → its /api/ calls and its scripts still on their way, and when one last began or ended. The code of a page of
+ * the app is a script of its own: until it is there, the page that is about to leave still stands (association_docs#167).
+ */
 const calls = new WeakMap();
 export function watchCalls(page) {
   const state = { open: new Set(), at: Date.now() };
   calls.set(page, state);
-  // The page asked for next. The old one still sends calls until it arrives, and nothing ever says that those ended
+  // The page asked for next. The old one still asks for things until it arrives, and nothing ever says that those ended
   // (association_docs#167): what is on its way is dropped when the page is left and again when the new one is there.
   let next = null;
   page.on('request', (r) => {
@@ -301,7 +304,7 @@ export function watchCalls(page) {
       next = r;
       state.open.clear();
     }
-    if (!new URL(r.url()).pathname.startsWith('/api/')) return;
+    if (r.resourceType() !== 'script' && !new URL(r.url()).pathname.startsWith('/api/')) return;
     state.open.add(r);
     state.at = Date.now();
   });
@@ -316,9 +319,9 @@ export function watchCalls(page) {
 }
 
 /**
- * Waits, after a click or typing, until no /api/ call is on its way and none has begun for `quiet` ms (longer than the 300 ms a
- * search box waits). `waitForLoadState('networkidle')` does not: it is reached once per navigation, so in the same page it
- * answers at once, before the click's own calls.
+ * Waits, after a click or typing, until no /api/ call and no script is on its way and none has begun or ended for `quiet` ms (longer
+ * than the 300 ms a search box waits). `waitForLoadState('networkidle')` does not: it is reached once per navigation, so in the same
+ * page it answers at once, before the click's own calls. After `timeout` ms it fails and names what is still on its way.
  */
 export async function settled(page, { quiet = 400, timeout = 20000 } = {}) {
   const state = calls.get(page);

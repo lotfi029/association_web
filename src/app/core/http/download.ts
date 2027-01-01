@@ -26,8 +26,19 @@ export async function downloadFile(
 
 /** A file made from what is sent: the ids of the chosen documents do not fit an address. */
 export async function downloadPosted(http: HttpClient, url: string, body: unknown, fallbackName: string): Promise<void> {
+  const { blob, name } = await posted(http, url, body, fallbackName);
+  saveBlob(blob, name);
+}
+
+/** The same for a PDF that is to be printed on an iPhone or an iPad (`util/paper.ts`). One that is not `wanted` any more when it comes is dropped. */
+export async function printPosted(http: HttpClient, url: string, body: unknown, fallbackName: string, wanted: () => boolean = () => true): Promise<void> {
+  const { blob, name } = await posted(http, url, body, fallbackName);
+  if (wanted()) printBlob(blob, name);
+}
+
+async function posted(http: HttpClient, url: string, body: unknown, fallbackName: string): Promise<{ readonly blob: Blob; readonly name: string }> {
   const response: HttpResponse<Blob> = await firstValueFrom(http.post(url, body, { observe: 'response', responseType: 'blob' }));
-  saveBlob(response.body ?? new Blob([]), fileNameFrom(response.headers.get('Content-Disposition')) ?? fallbackName);
+  return { blob: response.body ?? new Blob([]), name: fileNameFrom(response.headers.get('Content-Disposition')) ?? fallbackName };
 }
 
 /** The file name in a `Content-Disposition` header: `filename*=UTF-8''<percent-encoded>` wins over `filename=`. */
@@ -51,13 +62,18 @@ export function fileNameFrom(header: string | null): string | null {
  * In the app on the home screen of an iPhone it waits for «حفظ الملف» instead (`util/file-to-save`).
  */
 export function saveBlob(blob: Blob, name: string, keepMs = 0): void {
-  if (inHomeScreenApp()) return fileToSave.set(new File([blob], name, { type: blob.type }));
+  if (inHomeScreenApp()) return fileToSave.set({ file: new File([blob], name, { type: blob.type }), use: 'save' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), keepMs);
+}
+
+/** Hands a PDF over for printing on an iPhone or an iPad: it waits for «طباعة», which opens the share sheet. */
+function printBlob(blob: Blob, name: string): void {
+  fileToSave.set({ file: new File([blob], name, { type: blob.type }), use: 'print' });
 }
 
 /** What the Excel export (design B) prints above the table: the title and the label/value rows (the applied filters). */

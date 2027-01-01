@@ -204,9 +204,26 @@ export class DocumentWindow {
     if (gone && !this.destroyed.destroyed) this.deleted.emit();
   }
 
-  /** The sheet is beside this window. The paper cannot change once it is out, so every name on it is waited for. */
-  protected async print(d: DocumentDetail): Promise<void> {
+  protected print(d: DocumentDetail): void {
     if (this.busy()) return;
+    this.paper.print(() => void this.printFile(d.header.id), (print) => void this.printSheet(d, print));
+  }
+
+  /** The server makes the sheet, with its names. */
+  private async printFile(id: string): Promise<void> {
+    await this.calls.run(async (here) => {
+      this.error.set(null);
+      await this.exporting.print(id, {
+        wanted: () => here() && !this.destroyed.destroyed,
+        refused: (why) => {
+          if (here()) this.error.set(why);
+        },
+      });
+    });
+  }
+
+  /** The sheet is beside this window. The paper cannot change once it is out, so every name on it is waited for. */
+  private async printSheet(d: DocumentDetail, print: () => void): Promise<void> {
     const h = d.header;
     await this.calls.run(async (here) => {
       this.error.set(null);
@@ -229,7 +246,7 @@ export class DocumentWindow {
       }
       // Outside the redraw that puts the names on the sheet (`util/paper.ts`).
       setTimeout(() => {
-        if (here() && !this.destroyed.destroyed) this.paper.print();
+        if (here() && !this.destroyed.destroyed) print();
       });
     });
   }

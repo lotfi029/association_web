@@ -10,8 +10,10 @@ import { beneficiariesBadgeSources } from '@data/beneficiaries/beneficiaries-bad
 import { inventoryBadgeSources } from '@data/inventory/inventory-badge-sources';
 import { kitchenBadgeSources } from '@data/kitchen/kitchen-badge-sources';
 import { financeBadgeSources } from '@data/finance/finance-badge-sources';
+import { reportPrinter } from '@data/exports/report-print';
 import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { AMS_PRINT_LETTERHEAD } from '@ui/print-page/print-letterhead';
+import { AMS_PRINT_REPORT } from '@ui/report-shell/report-print';
 import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { RECORD_WINDOW } from '@core/nav/record-window';
@@ -45,6 +47,8 @@ export const appConfig: ApplicationConfig = {
     },
     // LH: every printed page's letterhead is the saved one (`ui` can't reach `data`, so it is wired here).
     { provide: AMS_PRINT_LETTERHEAD, useFactory: () => inject(OrganizationLetterheadStore).print },
+    // «طباعة» of a report on an iPhone or an iPad: a PDF of the server.
+    { provide: AMS_PRINT_REPORT, useFactory: reportPrinter },
     // KD-N: a production request opens its PO in place; the PO window is the kitchen-store feature's (boundaries).
     { provide: PURCHASE_ORDER_WINDOW, useFactory: purchaseOrderWindow },
     // A report's row opens its record in place; the windows are other features' (boundaries).

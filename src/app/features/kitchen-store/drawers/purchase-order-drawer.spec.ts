@@ -3,10 +3,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
+import { GETS_A_PDF, onDevice, PRINTS_ITSELF } from '@util/apple-device.fixture';
+import { fileToSave } from '@util/file-to-save';
+import { button, openOrderWindow, order as sentOrder } from './order-window.fixture';
 import { PurchaseOrderDrawer } from './purchase-order-drawer';
 
 const ID = '0193a000-0000-7000-8000-000000000042';
@@ -77,6 +80,45 @@ describe('PurchaseOrderDrawer opened outside the «أوامر الشراء» tab
     expect(await shown([SUBMIT], { status: 'InProgress' })).toEqual([]);
     TestBed.resetTestingModule();
     expect(await shown([RECEIVE], { status: 'Received' })).toEqual([]);
+  });
+
+  describe('«طباعة التقرير»', () => {
+    const EXPORT = { method: 'POST', url: '/api/inventory/purchase-orders/export' };
+    let restore: () => void;
+    let printed: number;
+    beforeEach(() => {
+      printed = 0;
+      vi.stubGlobal('print', () => printed++);
+    });
+    afterEach(() => {
+      restore();
+      vi.unstubAllGlobals();
+      fileToSave.set(null);
+    });
+    const open = () => openOrderWindow({ side: 'kitchen', held: [MANAGE], order: sentOrder() });
+
+    it.each(GETS_A_PDF)('%s, from the home screen %s: the server makes the PDF once, and it waits for the share sheet', async (device, fromHomeScreen) => {
+      ({ restore } = onDevice(device, { fromHomeScreen }));
+      const { http, settle } = await open();
+      button('طباعة التقرير')!.click();
+      await settle();
+      button('طباعة التقرير')!.click();
+      await settle();
+      const asked = http.expectOne(EXPORT);
+      expect(asked.request.body).toEqual({ ids: [ID], format: 'pdf' });
+      asked.flush(new Blob(['%PDF'], { type: 'application/pdf' }));
+      await settle();
+      expect([fileToSave()?.use, fileToSave()?.file.type, printed]).toEqual(['print', 'application/pdf', 0]);
+    });
+
+    it.each(PRINTS_ITSELF)('%s, from the home screen %s: the browser prints, as before', async (device, fromHomeScreen) => {
+      ({ restore } = onDevice(device, { fromHomeScreen }));
+      const { http, settle } = await open();
+      button('طباعة التقرير')!.click();
+      await settle();
+      http.expectNone(EXPORT);
+      expect([printed, fileToSave()]).toEqual([1, null]);
+    });
   });
 
   it('the paper has no column of buttons', async () => {

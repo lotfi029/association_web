@@ -1,9 +1,5 @@
-import { ApplicationRef, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
-import { inHomeScreenApp } from './apple-device';
-
-/** Whether the app on the home screen of an iPhone can print (association_docs#312). Not known until it is tried on a real one: with
- * `false` here every print button of that app says to open Safari instead (association_docs#313). */
-export const PRINTS_FROM_HOME_SCREEN = new InjectionToken<boolean>('PRINTS_FROM_HOME_SCREEN', { providedIn: 'root', factory: () => true });
+import { ApplicationRef, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { onIphoneOrIpad } from './apple-device';
 
 /**
  * Whether the page is on its way to paper, for a part that is drawn another way there (a table is no cards, a list has no buttons).
@@ -17,23 +13,11 @@ export class Paper {
   private readonly printing = signal(false);
   readonly on = this.printing.asReadonly();
 
-  private readonly refused = signal(false);
-  /** «طباعة» was pressed where nothing can be printed: the app root says where it can (`app.ts`), and takes it back with `said`. */
-  readonly elsewhere = this.refused.asReadonly();
-  private readonly prints = inject(PRINTS_FROM_HOME_SCREEN);
-
-  /** False: nothing can be printed here, and the person is told. */
-  mayPrint(): boolean {
-    if (this.prints || !inHomeScreenApp()) return true;
-    this.refused.set(true);
-    return false;
-  }
-  /** Every print button calls it: opens the browser's print window. */
-  print(): void {
-    if (this.mayPrint()) window.print();
-  }
-  said(): void {
-    this.refused.set(false);
+  /** Every print button calls it. An iPhone or an iPad may do nothing for `window.print()`: there `asFile` has the server make a PDF, which the
+   * share sheet prints (association_docs#260). Every other device opens its print window, at once or when `here` has the page ready for it. */
+  print(asFile: () => void, here: (print: () => void) => void = (print) => print()): void {
+    if (onIphoneOrIpad()) asFile();
+    else here(() => window.print());
   }
 
   constructor() {

@@ -14,6 +14,7 @@ import {
   signal,
   type TemplateRef,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmsButton } from '@ui/button/button';
@@ -29,15 +30,18 @@ import { AmsPager } from '@ui/pager/pager';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { CARD_BREAKPOINT_PX } from '@ui/table/table';
-import { AmsTableGroup } from '@ui/table/table-group';
+import { AmsTableGroup, printedTables } from '@ui/table/table-group';
 import { formatInstantCairo } from '@util/date';
 import { mediaSignal, NARROW_QUERY, PHONE_QUERY } from '@util/media';
 import { Paper } from '@util/paper';
+import type { PrintedReport } from '@util/printed-report';
 import { ToastBus } from '@util/toast-bus';
+import { AMS_PRINT_REPORT } from './report-print';
 import {
   ReadAllRows,
   ReportFilterEditorCtx,
   ReportFilterVm,
+  ReportMetricVm,
   ReportQueryState,
   ReportSortVm,
   ReportTableVm,
@@ -66,12 +70,14 @@ export interface ReportExportInfo {
   readonly meta: readonly { readonly key: string; readonly value: string }[];
 }
 
-/** One press of «طباعة» on a paged report: reading, then the whole tables on screen until the paper has them. */
+/** One press of «طباعة»: a paged report is read, then its whole tables are on screen until the paper has them. Where a PDF is printed instead
+ * (`Paper`), the report is sent and the file waited for, and the page stays as it is. */
 interface PrintRun {
   /** The report, filters and order it was pressed on; the run is void on any other. */
   readonly view: string;
   readonly progress?: { readonly loaded: number; readonly total: number };
   readonly tables?: readonly ReportTableVm[];
+  readonly sending?: true;
   readonly error?: string;
 }
 
@@ -149,6 +155,8 @@ export class AmsReportShell {
   private readonly narrow = mediaSignal(NARROW_QUERY);
   protected readonly aboutAtTop = computed(() => !!this.frame && !this.embedded() && !this.narrow());
   private readonly paper = inject(Paper);
+  private readonly sendReport = inject(AMS_PRINT_REPORT);
+  private readonly groups = viewChildren(AmsTableGroup);
   private readonly onPaper = this.paper.on;
   protected readonly figuresStay = computed(() => !!this.frame && this.status() === 'ready' && !this.phone() && !this.onPaper());
   private readonly ends = viewChild<TemplateRef<unknown>>('ends');
@@ -237,7 +245,7 @@ export class AmsReportShell {
   protected onFit(rows: number): void {
     const measuredFor = [this.vm().key, window.innerWidth, window.innerHeight, this.fitter().rowHeight()].join(' ');
     const run = this.currentRun();
-    if (this.status() === 'ready' && (measuredFor === this.fittedFor || run?.progress || run?.tables)) return;
+    if (this.status() === 'ready' && (measuredFor === this.fittedFor || run?.progress || run?.tables || run?.sending)) return;
     this.fittedFor = measuredFor;
     this.fitted.set(rows);
     this.query().fit(rows);
@@ -270,14 +278,16 @@ export class AmsReportShell {
     return run?.view === this.viewKey() ? run : null;
   });
   protected readonly printing = computed(() => this.currentRun()?.progress ?? null);
+  protected readonly sending = computed(() => !!this.currentRun()?.sending);
   protected readonly printError = computed(() => this.currentRun()?.error ?? null);
   /** Every row, in place of the page on screen while the paper is made. */
   protected readonly wholeTables = computed(() => this.currentRun()?.tables ?? null);
 
+  private readonly pageOf = computed(() => `${this.query().page()} من ${this.pageCount()}`);
   /** Under the printed title: the applied filters, the page when it is not the whole report, and the time. */
   protected readonly printLine = computed(() => {
     const parts = this.exportInfo().meta.map((m) => `${m.key}: ${m.value}`);
-    if (this.pageCount() > 1 && !this.wholeTables()) parts.push(`صفحة ${this.query().page()} من ${this.pageCount()}`);
+    if (this.pageCount() > 1 && !this.wholeTables()) parts.push(`صفحة ${this.pageOf()}`);
     if (this.printedAt()) parts.push(`طُبع في ${this.printedAt()}`);
     return parts.join(' · ');
   });
@@ -358,50 +368,103 @@ export class AmsReportShell {
     this.query().changePage(event);
   }
 
-  protected async print(): Promise<void> {
-    if (!this.paper.mayPrint()) return;
+  protected print(): void {
+    this.paper.print(() => void this.sendToPrint(), (print) => void this.printHere(print));
+  }
+
+  /** The rows on screen are not all of them, and the others can be read. */
+  private readsAll(): boolean {
     const { tables, totalCount: total = 0 } = this.vm();
-    const onScreen = tables.reduce((n, t) => n + t.rows.length, 0);
-    const readAll = this.readAll();
-    if (!readAll || total <= onScreen) {
-      this.printRun.set(null);
-      this.printNow(() => true);
-      return;
-    }
+    return !!this.readAll() && total > tables.reduce((n, t) => n + t.rows.length, 0);
+  }
+
+  private startRun(): { readonly view: string; readonly current: () => boolean } {
     const run = ++this.runs;
     const view = this.viewKey();
-    const current = () => run === this.runs && view === this.viewKey();
-    this.printRun.set({ view, progress: { loaded: 0, total } });
+    return { view, current: () => run === this.runs && view === this.viewKey() };
+  }
+
+  /** Every row, or null: the reading failed, which is said, or the view changed meanwhile. */
+  private async readWhole({ view, current }: ReturnType<AmsReportShell['startRun']>): Promise<readonly ReportTableVm[] | null> {
+    const readAll = this.readAll();
+    if (!readAll) return null;
+    this.printRun.set({ view, progress: { loaded: 0, total: this.vm().totalCount ?? 0 } });
     const result = await readAll((loaded, of) => {
       if (!current()) return false;
       this.printRun.set({ view, progress: { loaded, total: of } });
       return true;
     });
-    if (!current()) return;
-    if ('error' in result) {
-      this.printRun.set({ view, error: result.error });
-    } else if (result.loaded < result.total) {
-      this.printRun.set({
-        view,
-        error: `لم تتم الطباعة: قُرئ ${result.loaded} صف من ${result.total}. ضيّق التصفية ثم اطبع مرة أخرى.`,
-      });
-    } else {
-      this.printRun.set({ view, tables: result.tables });
-      this.printNow(current);
+    if (!current()) return null;
+    if (!('error' in result) && result.loaded >= result.total) return result.tables;
+    this.printRun.set({
+      view,
+      error: 'error' in result ? result.error : `لم تتم الطباعة: قُرئ ${result.loaded} صف من ${result.total}. ضيّق التصفية ثم اطبع مرة أخرى.`,
+    });
+    return null;
+  }
+
+  private async printHere(print: () => void): Promise<void> {
+    if (!this.readsAll()) {
+      this.printRun.set(null);
+      this.printNow(() => true, print);
+      return;
     }
+    const run = this.startRun();
+    const tables = await this.readWhole(run);
+    if (!tables) return;
+    this.printRun.set({ view: run.view, tables });
+    this.printNow(run.current, print);
   }
 
   /** Prints once the header's time and the rows are in the page. */
-  private printNow(still: () => boolean): void {
+  private printNow(still: () => boolean, print: () => void): void {
     this.printedAt.set(formatInstantCairo(new Date().toISOString()));
     afterNextRender(
       () => {
         if (!still()) return;
         window.addEventListener('afterprint', () => this.printRun.set(null), { once: true });
         // After this redraw, not inside it: the tables are drawn once more for the paper (`Paper`).
-        queueMicrotask(() => this.paper.print());
+        queueMicrotask(print);
       },
       { injector: this.injector },
     );
+  }
+
+  /** What the paper would show goes to the server, which makes the PDF to print (association_docs#260). */
+  private async sendToPrint(): Promise<void> {
+    const run = this.startRun();
+    const page = this.query().page();
+    const reads = this.readsAll();
+    const whole = reads ? await this.readWhole(run) : null;
+    if (reads && !whole) return;
+    // The browser's own «back» changes the page too, with no press on the pager.
+    const wanted = (): boolean => run.current() && page === this.query().page();
+    if (!wanted()) return this.printRun.set(null);
+    this.printRun.set({ view: run.view, sending: true });
+    const refused = await this.sendReport(this.printedReport(whole), wanted);
+    if (run.current()) this.printRun.set(refused && wanted() ? { view: run.view, error: refused } : null);
+  }
+
+  private printedReport(whole: readonly ReportTableVm[] | null): PrintedReport {
+    const { title, metrics, notes, tables, totalCount } = this.vm();
+    const figures = (of: readonly ReportMetricVm[] = []) => of.map((m) => ({ label: m.label, value: m.value, detail: m.detail ?? null }));
+    const sortable = totalCount === undefined;
+    // With no row that matches, one message stands in place of the report's own tables: only the sections have a group then.
+    const groups = this.groups();
+    const own = this.noMatch() ? 0 : 1;
+    return {
+      title,
+      fileName: title,
+      meta: [...this.exportInfo().meta, ...(this.pageCount() > 1 && !whole ? [{ key: 'صفحة', value: this.pageOf() }] : [])],
+      metrics: figures(metrics),
+      notes: notes ?? [],
+      tables: printedTables(whole ?? tables, { sortable, serverSort: this.serverSort(), sort: this.sortIn(0) }, own ? groups[0] : undefined),
+      sections: this.sections().map((s, i) => ({
+        title: s.title,
+        metrics: figures(s.metrics),
+        notes: s.notes ?? [],
+        tables: printedTables(s.tables, { sortable, serverSort: null, sort: this.sortIn(s.first) }, groups[own + i]),
+      })),
+    };
   }
 }

@@ -3,8 +3,7 @@ import { Router, RouterOutlet } from '@angular/router';
 import { TokenStore } from '@core/auth/token-store';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PushClick } from '@core/notifications/push-click';
-import { fileToSave } from '@util/file-to-save';
-import { Paper } from '@util/paper';
+import { fileToSave, type WaitingFile } from '@util/file-to-save';
 import { sideWindowHost } from './window-host';
 
 const SESSION_CHANGED_TEXT = 'تم تسجيل الخروج أو تغيير المستخدم من نافذة أخرى — سيتم تحديث الصفحة';
@@ -35,32 +34,19 @@ export class App {
     effect(() => {
       if (tokens.changedElsewhere()) untracked(() => void this.showSessionChangedNotice());
     });
-    // What the app on the home screen of an iPhone does another way (association_docs#312): a window over whatever is open, gone with the page.
+    // A file that waits for a press on an iPhone or an iPad (association_docs#312, #260): a window over whatever is open, gone with the page.
     effect(() => {
-      const file = fileToSave();
-      if (file) untracked(() => this.offerFile(file).catch((error: unknown) => this.errors.toastFailure(error, 'تعذّر عرض الملف.')));
-    });
-    const paper = inject(Paper);
-    effect(() => {
-      if (!paper.elsewhere()) return;
-      paper.said();
-      untracked(() => this.sayWhereToPrint().catch((error: unknown) => this.errors.toastFailure(error, 'تعذّرت الطباعة.')));
+      const waiting = fileToSave();
+      if (waiting) untracked(() => this.offerFile(waiting).catch((error: unknown) => this.errors.toastFailure(error, 'تعذّر عرض الملف.')));
     });
   }
 
-  private async sayWhereToPrint(): Promise<void> {
-    const left = this.overAll.ask();
-    const { PrintElsewhereWindow } = await import('@layout/home-screen-app/print-elsewhere-window');
-    if (left()) return;
-    this.overAll.show(PrintElsewhereWindow, {}).instance.closed.subscribe(() => this.overAll.close());
-  }
-
-  private async offerFile(file: File): Promise<void> {
+  private async offerFile({ file, use }: WaitingFile): Promise<void> {
     fileToSave.set(null);
     const left = this.overAll.ask();
     const { SaveFileWindow } = await import('@layout/home-screen-app/save-file-window');
     if (left()) return;
-    this.overAll.show(SaveFileWindow, { file }).instance.closed.subscribe(() => this.overAll.close());
+    this.overAll.show(SaveFileWindow, { file, use }).instance.closed.subscribe(() => this.overAll.close());
   }
 
   private async showSessionChangedNotice(): Promise<void> {

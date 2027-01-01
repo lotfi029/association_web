@@ -187,7 +187,7 @@ export class LoanDrawer {
   });
   protected readonly menu = computed(() => {
     const d = this.loaded();
-    return d ? loanMenu(d, this.has) : [];
+    return d ? loanMenu(d, this.has).map((m) => (m.id === 'print' ? { ...m, disabled: this.exporting.printing() } : m)) : [];
   });
   /** The write-off that may be reversed here, if any. */
   protected readonly reversible = computed(() => {
@@ -267,7 +267,7 @@ export class LoanDrawer {
         this.borrowerEdit.set(d.loan.borrowerId);
         break;
       case 'print':
-        this.paper.print();
+        this.paper.print(() => void this.exporting.print(d.loan.id));
         break;
       case 'cancel': {
         const reason = await this.cancelDialog().request();

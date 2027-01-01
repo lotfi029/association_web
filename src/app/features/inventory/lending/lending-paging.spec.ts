@@ -3,7 +3,7 @@ import type { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ScopeStore } from '@data/reference/scope.store';
 import { DEVICES, request, REQUESTS, unit } from './device.fixture';
 import { LENDINGS, loan, openScreen, Rows } from './lending.fixture';
@@ -41,6 +41,8 @@ describe.each(TABS)('the page of the address in lending, tab %s', (tab, screen, 
     localStorage.clear();
     localStorage.setItem('ams.scope.warehouse.e1', 'w2');
   });
+  // The specs that run after it in the same browser have the same person.
+  afterEach(() => localStorage.clear());
 
   it('is kept when the warehouse comes late, and the list is read once, for that warehouse', async () => {
     const { mine, settle, reads, rows } = await open();

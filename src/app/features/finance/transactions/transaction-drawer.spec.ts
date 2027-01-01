@@ -1,4 +1,4 @@
-import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
+import { HttpBackend, HttpErrorResponse, HttpHeaders, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -10,6 +10,9 @@ import { AmsDrawerPage } from '@ui/drawer/drawer-page';
 import { storageKey } from '@ui/drawer/window-size';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { TypedWork } from '@ui/overlay/typed-work';
+import { GETS_A_PDF, onDevice, PRINTS_ITSELF } from '@util/apple-device.fixture';
+import { fileToSave } from '@util/file-to-save';
+import { ToastBus } from '@util/toast-bus';
 import { TransactionDrawer } from './transaction-drawer';
 
 const API = '/api/finance/transactions';
@@ -25,11 +28,12 @@ const draft = (patch: Partial<TransactionDetail> = {}) => doc({ status: 'Draft',
 
 @Component({
   imports: [TransactionDrawer],
-  template: `<app-transaction-drawer [transactionId]="id()" [atMissing]="atMissing()" (closed)="close()" (changed)="changes = changes + 1" (openOther)="opened = $event" />`,
+  template: `<app-transaction-drawer [transactionId]="id()" [atMissing]="atMissing()" [print]="print()" (printed)="print.set(false)" (closed)="close()" (changed)="changes = changes + 1" (openOther)="opened = $event" />`,
 })
 class WindowHost {
   readonly id = signal<string | null>('d1');
   readonly atMissing = signal(false);
+  readonly print = signal(false);
   changes = 0;
   closes = 0;
   opened: string | null = null;
@@ -49,10 +53,12 @@ describe('TransactionDrawer', () => {
   let held: (permission: string) => boolean;
   let onReverse: () => Observable<HttpResponse<unknown>>;
   let onPut: () => Observable<HttpResponse<unknown>>;
+  let onExport: () => Observable<HttpResponse<unknown>>;
   let categories: readonly { id: string; nameAr: string }[] | null;
 
   beforeEach(() => {
     onPut = () => of(new HttpResponse({ body: null }));
+    onExport = () => NEVER;
     categories = null;
     calls = [];
     docs = { d1: doc() };
@@ -63,6 +69,7 @@ describe('TransactionDrawer', () => {
       calls.push(req);
       if (req.method === 'POST' && req.url.endsWith('/reverse')) return onReverse();
       if (req.method === 'PUT') return onPut();
+      if (req.url === `${API}/export`) return onExport();
       if (categories && req.url.endsWith('/lookups/categories')) return of(new HttpResponse({ body: categories }));
       if (req.url.endsWith('/history')) return of(new HttpResponse({ body: [] }));
       const found = docs[req.url.slice(API.length + 1)];
@@ -144,6 +151,78 @@ describe('TransactionDrawer', () => {
     return { fixture, host: fixture.componentInstance, el, settle, by, text, button, press, giveReason, stops, steps, type, asks, answer, leave };
   };
   const posts = () => calls.filter((c) => c.method === 'POST');
+
+  describe('«طباعة»', () => {
+    let printed: number;
+    let answer: Subject<HttpResponse<unknown>>;
+    let restore: () => void;
+    const on = (...[device, fromHomeScreen]: (typeof GETS_A_PDF)[number]): void => void ({ restore } = onDevice(device, { fromHomeScreen }));
+    const pdf = new HttpResponse<unknown>({ body: new Blob(['%PDF'], { type: 'application/pdf' }), headers: new HttpHeaders({ 'Content-Disposition': 'attachment; filename=EXP_0001.pdf' }) });
+    const asked = () => posts().map((c) => [c.url, c.body]);
+    const ONE = ['/api/finance/transactions/export', { ids: ['d1'], format: 'pdf' }];
+    beforeEach(() => {
+      printed = 0;
+      restore = () => undefined;
+      vi.stubGlobal('print', () => printed++);
+      onExport = () => (answer = new Subject());
+    });
+    afterEach(() => {
+      restore();
+      fileToSave.set(null);
+    });
+
+    it.each(GETS_A_PDF)('%s, from the home screen %s: the server makes the PDF once, and it waits for the share sheet', async (...device) => {
+      on(...device);
+      const { press, settle } = await open(WindowHost);
+      await press('tx-print');
+      await press('tx-print');
+      expect(asked()).toEqual([ONE]);
+      answer.next(pdf);
+      answer.complete();
+      await settle();
+      expect([fileToSave()?.use, fileToSave()?.file.name, fileToSave()?.file.type]).toEqual(['print', 'EXP_0001.pdf', 'application/pdf']);
+      await press('tx-print');
+      expect(asked()).toEqual([ONE, ONE]);
+      expect(printed).toBe(0);
+    });
+
+    it.each(PRINTS_ITSELF)('%s, from the home screen %s: the browser prints the sheet in the window, as before', async (...device) => {
+      on(...device);
+      const { press } = await open(WindowHost);
+      await press('tx-print');
+      expect([printed, asked(), fileToSave()]).toEqual([1, [], null]);
+    });
+
+    it('asked for from the register on an iPhone, it is made once for each request, and a reload makes none', async () => {
+      on('iPhone', false);
+      const { host, settle } = await open(WindowHost);
+      const request = async () => {
+        host.print.set(true);
+        await settle();
+      };
+      await request();
+      expect([asked(), host.print()]).toEqual([[ONE], false]);
+      await request();
+      expect(asked()).toEqual([ONE]);
+      answer.next(pdf);
+      answer.complete();
+      await settle();
+      expect(fileToSave()?.file.name).toBe('EXP_0001.pdf');
+      await request();
+      expect([asked(), printed]).toEqual([[ONE, ONE], 0]);
+    });
+
+    it('a refused one says the server’s sentence, and it can be pressed again', async () => {
+      on('iPhone', false);
+      const said = vi.spyOn(TestBed.inject(ToastBus), 'show');
+      onExport = () => throwError(() => new HttpErrorResponse({ status: 409, error: new Blob([JSON.stringify({ title: 'x', status: 409, detail: 'المستند أكبر من أن يُطبع.' })], { type: 'application/problem+json' }) }));
+      const { press } = await open(WindowHost);
+      await press('tx-print');
+      expect(said).toHaveBeenLastCalledWith('المستند أكبر من أن يُطبع.', 'danger');
+      await press('tx-print');
+      expect([asked(), fileToSave()]).toEqual([[ONE, ONE], null]);
+    });
+  });
 
   it('reads the path, then one line, then the timeline; the full history stays behind its button', async () => {
     const { text, by, stops, steps, el } = await open(WindowHost);

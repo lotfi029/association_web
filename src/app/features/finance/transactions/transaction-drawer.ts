@@ -593,9 +593,11 @@ export class TransactionDrawer {
     else this.openOther.emit(id);
   }
 
-  /** «طباعة»: the voucher (`app-transaction-print`, print-only) is in the window; the browser prints it. */
+  /** «طباعة»: the voucher (`app-transaction-print`, print-only) is in the window; the browser prints it, and where it can't the
+   * server's PDF is printed. */
   protected printVoucher(): void {
-    setTimeout(() => this.paper.print());
+    const id = this.d()?.id;
+    if (id) setTimeout(() => this.paper.print(() => void this.exporting.print(id)));
   }
 
   // ─── attachment (Draft only) ─────────────────────────────────────────────────────────────

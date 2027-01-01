@@ -7,6 +7,8 @@ import type { DocumentDetail } from '@data/inventory/models/document.model';
 import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AMS_PRINT_LETTERHEAD } from '@ui/print-page/print-letterhead';
+import { GETS_A_PDF, onDevice, PRINTS_ITSELF } from '@util/apple-device.fixture';
+import { fileToSave } from '@util/file-to-save';
 import { BRANCH, CHAIR, DOC_ID, DOC_URL, FAMILY, KEEPER, MAIN, MANAGER, VENDOR, VIEW, detail, documentProviders, effect, line, oil, reader, screen, words } from '../document.fixture';
 import { DocumentWindow } from './document-window';
 
@@ -233,6 +235,65 @@ describe('Printing a stock document', () => {
       expect(papers).toHaveLength(1);
       expect(papers[0]).toContain('سعاد علي');
       expect(page.byId('doc-error')).toBeNull();
+    });
+
+    describe('on a device that gets a PDF', () => {
+      const EXPORT = { method: 'POST', url: '/api/inventory/documents/export' };
+      let restore: () => void;
+      const on = (device: (typeof GETS_A_PDF)[number][0], fromHomeScreen = false): void => void ({ restore } = onDevice(device, { fromHomeScreen }));
+      const pdf = (): Blob => new Blob(['%PDF'], { type: 'application/pdf' });
+      const printButton = () => page.byId('doc-print')!.querySelector('button')!;
+      afterEach(() => {
+        restore();
+        vi.unstubAllGlobals();
+        fileToSave.set(null);
+      });
+
+      it.each(GETS_A_PDF)('%s, from the home screen %s: the server makes the sheet, so no name is waited for; it is asked for once', async (...device) => {
+        on(...device);
+        await press();
+        // The names are still on their way: nothing answered them.
+        const asked = http.expectOne(EXPORT);
+        expect(asked.request.body).toEqual({ ids: [DOC_ID], format: 'pdf' });
+        expect(printButton().disabled).toBe(true);
+        asked.flush(pdf(), { headers: { 'Content-Disposition': 'attachment; filename=SI-2026-0007.pdf' } });
+        await settle();
+        expect([fileToSave()?.use, fileToSave()?.file.name, papers]).toEqual(['print', 'SI-2026-0007.pdf', []]);
+        expect(printButton().disabled).toBe(false);
+      });
+
+      it('a refused one says the server’s sentence beside the button, until the next press', async () => {
+        on('iPhone');
+        await press();
+        const refused = new Blob([JSON.stringify({ title: 'x', status: 409, detail: 'المستند غير منفَّذ.' })], { type: 'application/problem+json' });
+        http.expectOne(EXPORT).flush(refused, { status: 409, statusText: 'x' });
+        await settle();
+        expect([words(page.byId('doc-error')), fileToSave()]).toEqual(['المستند غير منفَّذ.', null]);
+        await press();
+        expect(page.byId('doc-error')).toBeNull();
+        http.expectOne(EXPORT).flush(pdf());
+        await settle();
+        expect(fileToSave()?.use).toBe('print');
+      });
+
+      it('another document is on screen when it comes: it is dropped', async () => {
+        on('iPhone');
+        await press();
+        fixture.componentRef.setInput('documentId', '0193a000-0000-7000-8000-000000000238');
+        await settle();
+        http.expectOne(EXPORT).flush(pdf());
+        await settle();
+        expect(fileToSave()).toBeNull();
+      });
+
+      it.each(PRINTS_ITSELF)('%s, from the home screen %s: the browser prints the sheet with its names, and no file is asked for', async (...device) => {
+        on(...device);
+        await press();
+        for (const name of Object.keys(LISTS)) await answers(name);
+        http.expectNone(EXPORT);
+        expect([papers.length, fileToSave()]).toEqual([1, null]);
+        expect(papers[0]).toContain('سعاد علي');
+      });
     });
   });
 

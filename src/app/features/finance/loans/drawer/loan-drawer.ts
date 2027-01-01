@@ -267,7 +267,7 @@ export class LoanDrawer {
         this.borrowerEdit.set(d.loan.borrowerId);
         break;
       case 'print':
-        this.paper.print(() => void this.exporting.print(d.loan.id));
+        this.paper.print(() => void this.exporting.print(d.loan.id, { wanted: () => this.loanId() === d.loan.id }));
         break;
       case 'cancel': {
         const reason = await this.cancelDialog().request();

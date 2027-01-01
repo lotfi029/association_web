@@ -186,6 +186,18 @@ describe('TransactionDrawer', () => {
       expect(printed).toBe(0);
     });
 
+    it('a window closed while the PDF is made drops it', async () => {
+      on('iPhone', false);
+      const { host, press, settle } = await open(WindowHost);
+      await press('tx-print');
+      host.close();
+      await settle();
+      answer.next(pdf);
+      answer.complete();
+      await settle();
+      expect(fileToSave()).toBeNull();
+    });
+
     it.each(PRINTS_ITSELF)('%s, from the home screen %s: the browser prints the sheet in the window, as before', async (...device) => {
       on(...device);
       const { press } = await open(WindowHost);

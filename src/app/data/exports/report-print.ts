@@ -15,6 +15,7 @@ export function reportPrinter(): PrintReport {
       return null;
     } catch (error: unknown) {
       const readable = await withParsedBlobError(error);
+      if (readable instanceof HttpErrorResponse && readable.status === 413) return 'التقرير أكبر من أن يُطبع. ضيّق التصفية ثم اطبع مرة أخرى.';
       return readable instanceof HttpErrorResponse ? errors.refusalFor(readable) : 'تعذّرت الطباعة.';
     }
   };

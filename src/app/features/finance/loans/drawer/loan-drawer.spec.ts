@@ -170,6 +170,20 @@ describe('LoanDrawer', () => {
       expect([fileToSave()?.use, fileToSave()?.file.type, printed]).toEqual(['print', 'application/pdf', 0]);
     });
 
+    it('a window closed while the PDF is made drops it', async () => {
+      ({ restore } = onDevice('iPhone', { fromHomeScreen: false }));
+      const answer = new Subject<HttpResponse<unknown>>();
+      answers[`POST ${LOAN.replace('/l1', '/export')}`] = () => answer;
+      await open();
+      await choose('print');
+      fixture.componentRef.setInput('loanId', null);
+      await settle();
+      answer.next(new HttpResponse({ body: new Blob(['%PDF'], { type: 'application/pdf' }) }));
+      answer.complete();
+      await settle();
+      expect(fileToSave()).toBeNull();
+    });
+
     it.each(PRINTS_ITSELF)('%s, from the home screen %s: the browser prints, as before', async (device, fromHomeScreen) => {
       ({ restore } = onDevice(device, { fromHomeScreen }));
       await open();

@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { computed, inject, signal, type Signal } from '@angular/core';
+import { computed, DestroyRef, inject, signal, type Signal } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { withParsedBlobError } from '@core/http/blob-error';
 import { downloadPosted, printPosted } from '@core/http/download';
@@ -39,7 +39,7 @@ export interface DocumentsExport {
   /** One file of these documents, in this order. */
   readonly run: (ids: Iterable<string>, format: string) => Promise<void>;
   /** What `Paper.print` does with one document on an iPhone or an iPad: its PDF waits for the share sheet. Nothing is started while
-   * another file is made. A window that shows its refusals itself gives `refused`; a file that is not `wanted` any more is dropped. */
+   * another file is made. A window that shows its refusals itself gives `refused`; a file that is not `wanted` any more, or whose window is gone, is dropped. */
   readonly print: (id: string, on?: { readonly wanted?: () => boolean; readonly refused?: (why: string) => void }) => Promise<void>;
   /** The file for `print` is being made. */
   readonly printing: Signal<boolean>;
@@ -54,6 +54,7 @@ export function injectDocumentsExport(list: ExportList, one = false): DocumentsE
   const errors = inject(ErrorDisplayService);
   const toast = inject(ToastBus);
   const permissions = inject(PermissionService);
+  const window = inject(DestroyRef);
   const making = signal<'file' | 'print' | null>(null);
   const busy = computed(() => making() !== null);
   const make = async (use: 'file' | 'print', work: () => Promise<void>, otherwise: string, refused = (why: string): void => toast.show(why, 'danger')): Promise<void> => {
@@ -81,7 +82,8 @@ export function injectDocumentsExport(list: ExportList, one = false): DocumentsE
       if (!chosen.length) return;
       await make('file', () => downloadPosted(http, url, { ids: chosen, format }, `مستندات.${format}`), 'تعذّر التصدير.');
     },
-    print: (id, { wanted, refused } = {}) => make('print', () => printPosted(http, url, { ids: [id], format: 'pdf' }, 'مستند.pdf', wanted), 'تعذّرت الطباعة.', refused),
+    print: (id, { wanted = () => true, refused } = {}) =>
+      make('print', () => printPosted(http, url, { ids: [id], format: 'pdf' }, 'مستند.pdf', () => wanted() && !window.destroyed), 'تعذّرت الطباعة.', refused),
     printing: computed(() => making() === 'print'),
   };
 }

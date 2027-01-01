@@ -12,7 +12,7 @@ import type { WaitingFile } from '@util/file-to-save';
       <div data-testid="save-file">
         <p><span dir="ltr">{{ file().name }}</span></p>
         @if (prints()) {
-          <p class="how">اضغط «طباعة»، ثم اختر الطباعة من قائمة الآيفون.</p>
+          <p class="how">اضغط «طباعة»، ثم اختر الطباعة من قائمة الجهاز.</p>
         }
         <div role="alert">
           @if (failed() && prints()) {

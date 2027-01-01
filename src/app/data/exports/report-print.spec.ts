@@ -52,6 +52,12 @@ describe('reportPrinter', () => {
     expect([await sent, fileToSave()]).toEqual([null, null]);
   });
 
+  it('one too large for the server says what to do', async () => {
+    const sent = send();
+    http.expectOne(EXPORT).flush(new Blob([]), { status: 413, statusText: 'x' });
+    expect([await sent, fileToSave()]).toEqual(['التقرير أكبر من أن يُطبع. ضيّق التصفية ثم اطبع مرة أخرى.', null]);
+  });
+
   it('a refused one answers with the server’s own sentence', async () => {
     const sent = send();
     const problem = { title: 'x', status: 400, detail: 'التقرير أكبر من أن يُطبع. ضيّق التصفية.' };

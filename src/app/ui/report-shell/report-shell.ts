@@ -378,14 +378,16 @@ export class AmsReportShell {
     return !!this.readAll() && total > tables.reduce((n, t) => n + t.rows.length, 0);
   }
 
-  private startRun(): { readonly view: string; readonly current: () => boolean } {
+  /** `last`: no print was started after this one. `current`: and what it prints is still on screen. */
+  private startRun(): { readonly view: string; readonly last: () => boolean; readonly current: () => boolean } {
     const run = ++this.runs;
     const view = this.viewKey();
-    return { view, current: () => run === this.runs && view === this.viewKey() };
+    const last = (): boolean => run === this.runs;
+    return { view, last, current: () => last() && view === this.viewKey() };
   }
 
   /** Every row, or null: the reading failed, which is said, or the view changed meanwhile. */
-  private async readWhole({ view, current }: ReturnType<AmsReportShell['startRun']>): Promise<readonly ReportTableVm[] | null> {
+  private async readWhole({ view, last, current }: ReturnType<AmsReportShell['startRun']>): Promise<readonly ReportTableVm[] | null> {
     const readAll = this.readAll();
     if (!readAll) return null;
     this.printRun.set({ view, progress: { loaded: 0, total: this.vm().totalCount ?? 0 } });
@@ -394,7 +396,10 @@ export class AmsReportShell {
       this.printRun.set({ view, progress: { loaded, total: of } });
       return true;
     });
-    if (!current()) return null;
+    if (!current()) {
+      if (last()) this.printRun.set(null);
+      return null;
+    }
     if (!('error' in result) && result.loaded >= result.total) return result.tables;
     this.printRun.set({
       view,
@@ -442,7 +447,7 @@ export class AmsReportShell {
     if (!wanted()) return this.printRun.set(null);
     this.printRun.set({ view: run.view, sending: true });
     const refused = await this.sendReport(this.printedReport(whole), wanted);
-    if (run.current()) this.printRun.set(refused && wanted() ? { view: run.view, error: refused } : null);
+    if (run.last()) this.printRun.set(refused && wanted() ? { view: run.view, error: refused } : null);
   }
 
   private printedReport(whole: readonly ReportTableVm[] | null): PrintedReport {

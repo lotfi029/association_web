@@ -495,7 +495,7 @@ async function prints(s, receipt) {
     const ready = dialog(page, 'الملف جاهز');
     await ready.waitFor({ timeout: 60000 });
     const said = spaces(await ready.locator('[data-testid="save-file"]').innerText());
-    proof.check(`${who}: «طباعة» of ${name} has a file ready, and says what to press`, said.endsWith('اضغط «طباعة»، ثم اختر الطباعة من قائمة الآيفون.'), said);
+    proof.check(`${who}: «طباعة» of ${name} has a file ready, and says what to press`, said.endsWith('اضغط «طباعة»، ثم اختر الطباعة من قائمة الجهاز.'), said);
     await looks(s, `${name} to print`, true, `print-${name.split(' ')[1]}`);
     await proof.axe(s, `${name} to print`);
     await ready.getByRole('button', { name: 'طباعة', exact: true }).tap();

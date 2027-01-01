@@ -990,6 +990,28 @@ describe('ams-report-shell (UIA-R)', () => {
         expect(button('طباعة')!.getAttribute('aria-busy')).toBeNull();
       });
 
+      it('back at a filter that was left while its rows were read or its file was made: the button is free', async () => {
+        device = onDevice('iPhone');
+        const read = paged();
+        read.button('طباعة')!.click();
+        read.host.query.set('warehouseId', 'w1');
+        await read.finish(whole);
+        read.host.query.set('warehouseId', '');
+        await read.render();
+        expect(read.el.querySelector('[data-testid="report-print-progress"]')).toBeNull();
+        read.fixture.destroy();
+
+        const { host, button, render } = setup();
+        button('طباعة')!.click();
+        host.query.set('warehouseId', 'w1');
+        await render();
+        made(null);
+        await render();
+        host.query.set('warehouseId', '');
+        await render();
+        expect(button('طباعة')!.getAttribute('aria-busy')).toBeNull();
+      });
+
       it('a page that was left drops the file', () => {
         device = onDevice('iPhone');
         const { button, fixture } = setup();

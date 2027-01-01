@@ -737,7 +737,7 @@ export class PurchaseOrderDrawer {
 
   protected readonly exporting = injectDocumentsExport('purchase-orders', true);
   protected print(id: string): void {
-    this.paper.print(() => void this.exporting.print(id));
+    this.paper.print(() => void this.exporting.print(id, { wanted: () => this.shown() === id }));
   }
 
   private readonly refusal = (error: unknown): string => (error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');

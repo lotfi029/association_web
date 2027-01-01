@@ -597,7 +597,7 @@ export class TransactionDrawer {
    * server's PDF is printed. */
   protected printVoucher(): void {
     const id = this.d()?.id;
-    if (id) setTimeout(() => this.paper.print(() => void this.exporting.print(id)));
+    if (id) setTimeout(() => this.paper.print(() => void this.exporting.print(id, { wanted: () => this.transactionId() === id })));
   }
 
   // ─── attachment (Draft only) ─────────────────────────────────────────────────────────────

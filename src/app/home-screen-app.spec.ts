@@ -284,7 +284,7 @@ describe('the app on the home screen of an iPhone', () => {
     });
 
     describe('made for printing', () => {
-      const HOW = 'اضغط «طباعة»، ثم اختر الطباعة من قائمة الآيفون.';
+      const HOW = 'اضغط «طباعة»، ثم اختر الطباعة من قائمة الجهاز.';
       const waits = ['الملف جاهز', 'كشف.pdf', HOW, 'طباعة'];
       let printed: number;
       beforeEach(() => {

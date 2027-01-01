@@ -1,4 +1,4 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="fund" [tallOnPhone]="true" [open]="fundId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [lineOnPhone]="true" [tabs]="strip()" [activeTabId]="tab() ?? ''" (activeTabIdChange)="activeTab.set($event)" (closed)="close()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="fund" [dirty]="dirty()" [tallOnPhone]="true" [open]="fundId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [lineOnPhone]="true" [tabs]="strip()" [activeTabId]="tab() ?? ''" (activeTabIdChange)="activeTab.set($event)" (closed)="close()">
   @if (d(); as d) {
     <div amsDrawerFoot class="tx-foot" [class.tx-foot--page]="onPage">
       @if (saves() && error()?.part === 'form') {

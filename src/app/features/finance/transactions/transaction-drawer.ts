@@ -15,6 +15,7 @@ import { LoansApiService } from '@data/finance/loans-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel } from '@util/enum-labels';
+import { Paper } from '@util/paper';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AMS_DRAWER_PAGE, AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
@@ -83,6 +84,7 @@ export class TransactionDrawer {
   private readonly loansApi = inject(LoansApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly paper = inject(Paper);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
@@ -276,7 +278,7 @@ export class TransactionDrawer {
   protected readonly dirty = computed(() => this.canEdit() && JSON.stringify(this.form()) !== this.snapshot());
   /** The saved values with what the form filled by itself: only what differs from these was typed. */
   private readonly untouched = signal<TransactionFormValue>(emptyTransactionForm());
-  private readonly typed = computed(() => this.dirty() && JSON.stringify(this.form()) !== JSON.stringify(this.untouched()));
+  protected readonly typed = computed(() => this.dirty() && JSON.stringify(this.form()) !== JSON.stringify(this.untouched()));
   /** The form is (re)filled from the document when another one opens, and after a save - never after a failed one. */
   private formFor: string | null = null;
   private resetForm = false;
@@ -593,7 +595,7 @@ export class TransactionDrawer {
 
   /** «طباعة»: the voucher (`app-transaction-print`, print-only) is in the window; the browser prints it. */
   protected printVoucher(): void {
-    setTimeout(() => window.print());
+    setTimeout(() => this.paper.print());
   }
 
   // ─── attachment (Draft only) ─────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 @if (borrowerId()) {
-  <ams-drawer [open]="true" title="تعديل المستفيد" sizeKey="borrower-edit" initialSize="m" [tallOnPhone]="true" [pageLink]="null" (closed)="requestClose()">
+  <ams-drawer [open]="true" title="تعديل المستفيد" [dirty]="changed()" sizeKey="borrower-edit" initialSize="m" [tallOnPhone]="true" [pageLink]="null" (closed)="requestClose()">
     <div class="borrower" data-testid="borrower-edit">
       @if (borrower(); as b) {
         <div class="borrower__status" data-testid="borrower-status">

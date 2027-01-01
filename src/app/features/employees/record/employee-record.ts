@@ -375,10 +375,11 @@ export class EmployeeRecord {
 
   /** The pages' `leaveGuard` asks here, and so does «تسجيل الخروج». Nobody leaves while one's own new password is on its way;
    * once it is here the way out is `leaveSession`, wherever the user was going. */
-  mayLeave(): boolean {
+  mayLeave(): boolean | Promise<boolean> {
     if (this.sessionOver()) {
       this.leaveSession();
-      return false;
+      // Answered: nothing is being saved, so nobody waits to ask again.
+      return Promise.resolve(false);
     }
     return !(this.isSelf() && this.resetting()?.busy());
   }

@@ -1,7 +1,8 @@
 import { AmsOrderCell } from '@ui/order-cell/order-cell';
 import { AmsStockLevels } from '@ui/stock-levels/stock-levels';
 import { AmsConversionPair } from '@ui/conversion-pair/conversion-pair';
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { code, money, number, qty } from '@core/format/format';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -98,6 +99,7 @@ interface PagedTableDemoRow {
           <h1>نظام التصميم — هوية الجمعية</h1>
           <p>الرموز والمكوّنات المستخدمة في كل شاشات نظام رواد، من <code dir="ltr">_tokens.scss</code> — لا لون داخل المكوّنات إلا عبر هذه الرموز.</p>
         </div>
+        <ams-button (click)="goHome()">العودة إلى الرئيسية</ams-button>
         <div class="ds__facts">
           <span>الخط والأرقام: <span dir="ltr">IBM Plex Sans Arabic</span></span>
           <span>الشبكة: 8 بكسل · من اليمين لليسار</span>
@@ -446,6 +448,13 @@ interface PagedTableDemoRow {
   `,
 })
 export class DesignSystemPage {
+  private readonly router = inject(Router);
+
+  /** The page has no menu around it. */
+  protected goHome(): void {
+    void this.router.navigateByUrl('/home');
+  }
+
   protected readonly readyLists: readonly ReadyList[] = [
     { key: 'all', label: 'كل الأصناف', count: 2, on: true },
     { key: 'low', label: 'تحتاج شراء', count: 1, on: false },

@@ -15,6 +15,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useFixedPopup } from '@ui/overlay/fixed-popup';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { tellChosen } from '@ui/overlay/typed-work';
 import { AmsCalendar } from './calendar';
 
 let dateInputIds = 0;
@@ -184,6 +185,7 @@ export class AmsDateInput {
     this.value.set(iso);
     this.textValue.set(this.mode() === 'date' ? dateInputText(iso) : monthInputText(iso));
     this.invalid.set(false);
+    tellChosen(this.host);
     this.close();
     queueMicrotask(() => this.textEl()?.nativeElement.focus());
   }

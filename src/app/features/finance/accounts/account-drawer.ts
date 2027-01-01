@@ -164,9 +164,13 @@ export class AccountDrawer {
       custodianNameAr: d.custodianNameAr,
       notes: d.notes ?? '',
     });
+    this.untouched.set(this.form());
     this.error.set(null);
     this.editing.set(true);
   }
+  private readonly untouched = signal<EditForm | null>(null);
+  /** For a press on a push: the dates of the movements are not work. */
+  protected readonly editTyped = computed(() => this.editing() && JSON.stringify(this.form()) !== JSON.stringify(this.untouched()));
 
   protected setField<K extends keyof EditForm>(key: K, value: EditForm[K]): void {
     this.form.update((f) => ({ ...f, [key]: value }));

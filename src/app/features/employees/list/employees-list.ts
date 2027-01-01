@@ -290,7 +290,7 @@ export class EmployeesListPage {
 
   private readonly record = viewChild(EmployeeRecord);
   /** The route's `leaveGuard` asks here, through the hub. */
-  mayLeave(): boolean {
+  mayLeave(): boolean | Promise<boolean> {
     return this.record()?.mayLeave() ?? true;
   }
 

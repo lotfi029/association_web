@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -17,6 +17,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { addDays, cairoDateOf, cairoTimeOf, formatDateOnly, todayCairo } from '@util/date';
 import { NOTIFICATION_MODULES } from './notification-modules';
 import { NotificationText } from './notification-text';
+import { PushOffer } from './push-offer';
 import { NotificationSettingsWindow } from './settings/notification-settings';
 
 const PAGE_SIZE = 20;
@@ -35,7 +36,7 @@ interface ShownRow {
  * opens then is `notifications-window.ts`. */
 @Component({
   selector: 'app-notification-list',
-  imports: [AmsButton, AmsDrawer, AmsEmpty, AmsFilterChips, AmsIcon, AmsLoadError, AmsLoading, AmsOpener, AmsPill, NotificationSettingsWindow, NotificationText],
+  imports: [AmsButton, AmsDrawer, AmsEmpty, AmsFilterChips, AmsIcon, AmsLoadError, AmsLoading, AmsOpener, AmsPill, NotificationSettingsWindow, NotificationText, PushOffer],
   templateUrl: './notification-list.html',
   styleUrl: './notification-list.scss',
   host: { style: 'display: contents' },
@@ -50,6 +51,7 @@ export class NotificationListWindow {
   readonly picked = output<NotificationRow>();
   readonly closed = output<void>();
 
+  private readonly gear = viewChild<unknown, ElementRef<HTMLElement>>('gear', { read: ElementRef });
   private readonly show = signal<Show>('all');
   private readonly module = signal<string | null>(null);
   private readonly rows = signal<readonly NotificationRow[]>([]);
@@ -112,6 +114,11 @@ export class NotificationListWindow {
       },
       error: () => this.state.set('failed'),
     });
+  }
+
+  /** Whether push shows on this device is chosen there too. */
+  protected focusSettings(): void {
+    this.gear()?.nativeElement.querySelector('button')?.focus();
   }
 
   protected retry(): void {

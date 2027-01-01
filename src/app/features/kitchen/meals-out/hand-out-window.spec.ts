@@ -4,6 +4,8 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MealDistributionSummary } from '@data/kitchen/models/kv2.model';
+import { onDevice } from '@util/apple-device.fixture';
+import { fileToSave } from '@util/file-to-save';
 import { HandOutWindow } from './hand-out-window';
 import { CANCEL, CONFIRM, COOK, handOut, handOutLine, handOutProviders, HAND_OUTS, HAND_OUT_ID, MANAGER, reader, refusal, screen, VIEW, words } from './hand-out.fixture';
 import { MealDistributionPage } from './meal-distribution-page';
@@ -198,6 +200,23 @@ describe('HandOutWindow', () => {
     http.expectOne({ method: 'GET', url: `${ONE}/proof` }).flush(new Blob(['x']));
     await settle();
     expect(tab.location.href).toBe('blob:proof');
+  });
+
+  it('in the app on the home screen of an iPhone, no tab is opened for the proof: the file waits for «حفظ الملف»', async () => {
+    const phone = onDevice('iPhone', { fromHomeScreen: true });
+    try {
+      await open(COOK, out({ status: 'Delivered', proofFileName: 'proof.png' }));
+      const tab = vi.spyOn(window, 'open').mockReturnValue(null);
+      await page.press('فتح');
+      http.expectOne({ method: 'GET', url: `${ONE}/proof` }).flush(new Blob(['x']));
+      await settle();
+      expect(tab).not.toHaveBeenCalled();
+      expect(fileToSave()?.name).toBe('proof.png');
+    } finally {
+      fileToSave.set(null);
+      phone.restore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('who may only look opens the proof, and has nothing to add it with', async () => {

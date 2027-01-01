@@ -6,6 +6,7 @@ import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 let dialogIds = 0;
@@ -51,7 +52,8 @@ export class AmsDialog {
   readonly busy = input(false);
   /** The save button is off until the caller has what a save needs (a list it must read first). */
   readonly saveDisabled = input(false);
-  readonly dirty = input(false);
+  /** Left out: what is typed in it counts for a press on a push all the same (`typed-work.ts`), but closing it asks nothing. */
+  readonly dirty = input<boolean | undefined>(undefined);
   readonly testId = input<string | null>(null);
   /** BRD: the record's own page - the side window's «فتح كصفحة» opens it (a centred dialog has no such button). */
   readonly pageLink = input<string | null>(null);
@@ -75,6 +77,7 @@ export class AmsDialog {
   private focusedFor = false;
 
   constructor() {
+    useTypedWork({ open: () => this.open() && !this.side, dirty: this.dirty, busy: this.busy });
     useFocusReturn(() => this.open() && !this.side); // the side window returns focus itself
     // First focus once per opening: the first field, or «إلغاء» on a danger dialog.
     afterRenderEffect(() => {

@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter, withRouterConfig } from '@angular/router';
 import { RefreshCoordinator } from '@core/auth/refresh-coordinator';
 import { authInterceptor } from '@core/http/auth.interceptor';
+import { savesInterceptor } from '@core/http/saves.interceptor';
 import { badgeInvalidationInterceptor } from '@core/nav/badge-invalidation.interceptor';
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
 import { beneficiariesBadgeSources } from '@data/beneficiaries/beneficiaries-badge-sources';
@@ -15,6 +16,7 @@ import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { RECORD_WINDOW } from '@core/nav/record-window';
 import { notificationNumberInterceptor } from '@core/notifications/notification-number';
+import { PushClick } from '@core/notifications/push-click';
 import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 
 import { routes } from './app.routes';
@@ -29,7 +31,9 @@ export const appConfig: ApplicationConfig = {
     // 'computed': a Back that `leaveGuard` stops goes forward again; the default would overwrite the list's entry in the history.
     provideRouter(routes, withRouterConfig({ canceledNavigationResolution: 'computed' })),
     // FetchBackend is v22's default (G3); withXhr() would be the opt-in, not used here.
-    provideHttpClient(withInterceptors([authInterceptor, badgeInvalidationInterceptor, notificationNumberInterceptor])),
+    provideHttpClient(withInterceptors([savesInterceptor, authInterceptor, badgeInvalidationInterceptor, notificationNumberInterceptor])),
+    // A press on a push: before the first route is matched, and before the session is asked for, so that no press is missed.
+    provideAppInitializer(() => void inject(PushClick)),
     // SEC-3: the access token lives in memory only - a reload or a new tab asks the HttpOnly cookie for one before the
     // first route is matched (a failure just leaves the tab signed out).
     provideAppInitializer(() => inject(RefreshCoordinator).restore()),

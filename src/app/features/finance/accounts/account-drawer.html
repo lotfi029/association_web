@@ -1,4 +1,4 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="account" [open]="accountId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tabs]="tabs()" [(activeTabId)]="activeTabId" [lineOnPhone]="true" [tallOnPhone]="true" (closed)="closed.emit()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="account" [dirty]="editTyped()" [open]="accountId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tabs]="tabs()" [(activeTabId)]="activeTabId" [lineOnPhone]="true" [tallOnPhone]="true" (closed)="closed.emit()">
   @if (detail.value(); as v) {
     <div amsDrawerFoot class="tx-foot" [class.tx-foot--page]="onPage">
       @if (error(); as msg) {

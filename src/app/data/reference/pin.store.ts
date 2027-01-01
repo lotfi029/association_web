@@ -12,8 +12,9 @@ const PIN_KINDS = ['menuPins', 'createPins', 'reportPins'] as const;
 /** The three lists of `GET /api/employees/me/preferences`: menu pages, create buttons, reports. */
 export type PinKind = (typeof PIN_KINDS)[number];
 type Pins = Readonly<Record<PinKind, readonly string[]>>;
-/** What the read answers. `notificationsBell` is no preference: it says whether the person has the bell «الإشعارات»; an older API leaves it out. */
-type Preferences = Pins & { readonly notificationsBell?: boolean | null };
+/** What the read answers. `notificationsBell` is no preference: it says whether the person has the bell «الإشعارات»; an older API leaves it out.
+ * `pushKey` is none either: the server's public key for web push, left out while the server has none (association_docs#307). */
+type Preferences = Pins & { readonly notificationsBell?: boolean | null; readonly pushKey?: string | null };
 
 interface Change {
   readonly kind: PinKind;
@@ -73,6 +74,9 @@ export class PinStore {
   private readonly _notificationsBell = signal(false);
   /** association_docs#293: the person has the bell «الإشعارات». Until the read returns, what this browser last knew. */
   readonly notificationsBell = this._notificationsBell.asReadonly();
+  private readonly _pushKey = signal<string | null>(null);
+  /** association_docs#307: null, and nothing about push shows or is asked, until the read returns one. */
+  readonly pushKey = this._pushKey.asReadonly();
 
   /** The server's lists have been read. Until then nothing is saved: a save replaces the whole list. */
   private known = false;
@@ -133,6 +137,7 @@ export class PinStore {
     this.saving.clear();
     this.changes.set([]);
     this.saved.set(person ? lastKnown(person) : NONE);
+    this._pushKey.set(null);
     this._notificationsBell.set(person !== null && readJson<unknown>(BELL_KEY_PREFIX + person, false) === true);
     if (person) this.read();
   }
@@ -170,11 +175,13 @@ export class PinStore {
     const old = this.owner ? oldPins(this.owner) : [];
     return this.http
       .get<Preferences>(PREFERENCES)
-      .pipe(tap((read) => this.keepBell(read.notificationsBell === true)), switchMap((pins) => (old.length > 0 && pins.menuPins.length === 0 ? this.put('menuPins', old) : of(pins))));
+      .pipe(tap((read) => this.keepBell(read)), switchMap((pins) => (old.length > 0 && pins.menuPins.length === 0 ? this.put('menuPins', old) : of(pins))));
   }
 
-  private keepBell(isOpen: boolean): void {
+  private keepBell({ notificationsBell, pushKey }: Preferences): void {
+    const isOpen = notificationsBell === true;
     this._notificationsBell.set(isOpen);
+    this._pushKey.set((isOpen && pushKey) || null);
     writeJson(BELL_KEY_PREFIX + this.owner, isOpen);
   }
 

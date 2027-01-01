@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, of, switchMap, tap } from 'rxjs';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { DiscoveryApiService, SearchGroup, SearchHit, searchHitLink } from '@data/reference/discovery-api.service';
+import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 
@@ -21,7 +22,7 @@ interface Flat {
  */
 @Component({
   selector: 'app-search-dialog',
-  imports: [CdkTrapFocus, AmsIcon],
+  imports: [CdkTrapFocus, AmsButton, AmsIcon],
   template: `
     <button #trigger type="button" class="sd-trigger" data-testid="search-open" (click)="show()" aria-haspopup="dialog" aria-label="ابحث عن موظف أو أسرة أو مستند">
       <ams-icon name="search" [size]="16" />
@@ -47,6 +48,7 @@ interface Flat {
               [value]="q()"
               (input)="onInput(box.value)"
             />
+            <ams-button variant="ghost" [icon]="true" aria-label="إغلاق" (click)="close()"><ams-icon name="x" [size]="18" /></ams-button>
           </div>
           <div class="sd__body" id="sd-results" [attr.role]="groups().length ? 'listbox' : null" [attr.aria-label]="groups().length ? 'نتائج البحث' : null">
             @if (q().trim().length < 2) {

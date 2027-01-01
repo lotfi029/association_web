@@ -279,7 +279,7 @@ export class ReconciliationDrawer {
   /** The API keeps a reason only with the submit. One hidden because there is no difference is not missed. */
   private readonly reasonTyped = computed(() => this.editing() && this.reasonDirty() && this.reason().trim() !== '' && this.difference() !== 0);
   /** What no save on closing keeps: the reason, and the date and the notes of a check not made yet. */
-  private readonly unkept = computed(() => this.reasonTyped() || (this.starting() && (this.date() !== this.today() || this.notes().trim() !== '')));
+  protected readonly unkept = computed(() => this.reasonTyped() || (this.starting() && (this.date() !== this.today() || this.notes().trim() !== '')));
   /** The ticks were saved from this window. */
   private ticksSaved = false;
   /** The save on closing failed once: closing again leaves without it. */

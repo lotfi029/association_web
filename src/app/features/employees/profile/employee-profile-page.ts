@@ -29,7 +29,7 @@ export class EmployeeProfilePage {
   private readonly record = viewChild.required(EmployeeRecord);
 
   /** The route's `leaveGuard` asks here. */
-  mayLeave(): boolean {
+  mayLeave(): boolean | Promise<boolean> {
     return this.record().mayLeave();
   }
 }

@@ -12,6 +12,7 @@ import { readFundShort } from '@data/finance/fund-short';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { BorrowerDetail, LoanAccountLookupItem, LoanProductLookupItem, LoanSettings } from '@data/finance/models/loan-setup.model';
 import type { PayoutRequest, RegisterLoanCommand } from '@data/finance/models/loan.model';
+import { hasTabs } from '@util/apple-device';
 import { addDays } from '@util/date';
 import { isNationalId, nationalIdMessage } from '@util/national-id';
 import { safeHttpResource } from '@util/safe-resource';
@@ -69,6 +70,7 @@ interface Sent {
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './new-loan.scss'],
 })
 export class NewLoan {
+  protected readonly hasTabs = hasTabs();
   private readonly loans = inject(LoansApiService);
   private readonly borrowers = inject(BorrowersApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);

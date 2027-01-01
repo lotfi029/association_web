@@ -20,7 +20,7 @@ const PANEL_URL = '/api/organization/sign-in';
 const RULES_URL = '/api/auth/password-rules';
 const RULES = { minLength: 10, requireUppercase: false, requireLowercase: true, requireDigit: true, requireSymbol: false, historyCount: 3 };
 const RULES_SAID = '10 أحرف على الأقل، منها حرف صغير ورقم، ولا يمكن تكرار آخر 3 كلمات مرور.';
-const NO_RULES = 'كلمة مرور جديدةيجب تغيير كلمة المرور قبل المتابعة.كلمة المرور الحاليةكلمة المرور الجديدةحفظ كلمة المرور';
+const NO_RULES = 'كلمة مرور جديدةيجب تغيير كلمة المرور قبل المتابعة.كلمة المرور الحاليةكلمة المرور الجديدةحفظ كلمة المرورتسجيل الخروج';
 const session = (n: string): AuthTokens => ({
   accessToken: `h.${btoa('{"sub":"emp-1"}').replaceAll('=', '')}.${n}`,
   accessTokenExpiresAt: new Date(Date.now() + 900_000).toISOString(),
@@ -210,6 +210,24 @@ describe('«كلمة مرور جديدة»', () => {
 
   it('lets the browser fill the current password and offer a new one', () => {
     expect([CURRENT, NEXT].map((l) => input(l).getAttribute('autocomplete'))).toEqual(['current-password', 'new-password']);
+  });
+
+  it('who will not change it now signs out, and is back at the sign-in page', async () => {
+    await openSignedIn();
+    http.expectOne(RULES_URL).flush(RULES);
+    await settle();
+    [...root().querySelectorAll('button')].find((b) => text(b) === 'تسجيل الخروج')!.click();
+    await settle();
+    http.expectOne({ method: 'POST', url: '/api/auth/logout' }).flush(null);
+    await settle();
+    expect([TestBed.inject(Router).url, TestBed.inject(TokenStore).isAuthenticated()]).toEqual(['/login', false]);
+  });
+
+  it('with nobody signed in it only leads to the sign-in page', async () => {
+    [...root().querySelectorAll('button')].find((b) => text(b) === 'تسجيل الخروج')!.click();
+    await settle();
+    http.expectNone('/api/auth/logout');
+    expect(TestBed.inject(Router).url).toBe('/login');
   });
 
   it('a changed password, when the page was reloaded meanwhile, asks to sign in again', async () => {

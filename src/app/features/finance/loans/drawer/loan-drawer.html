@@ -16,6 +16,7 @@
   [lineOnPhone]="true"
   [tallOnPhone]="true"
   [pageLink]="loanId() && !typed() ? '/finance/loans/' + loanId() : null"
+  [dirty]="typed()"
   (closed)="close()"
 >
   @if (detail.isLoading() && !detail.hasValue()) {

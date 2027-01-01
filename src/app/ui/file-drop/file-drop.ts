@@ -1,5 +1,6 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { AmsIcon } from '@ui/icon/icon';
+import { tellChosen } from '@ui/overlay/typed-work';
 
 /** Same allow-list and size limit as the existing HR contract upload
  * (`features/employees/models/employee.model.ts`'s `CONTRACT_ALLOWED_EXTENSIONS_DEFAULT`/
@@ -84,6 +85,8 @@ export class AmsFileDrop {
     if (!this.disabled()) this.dragging.set(true);
   }
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   protected onDrop(event: DragEvent): void {
     event.preventDefault();
     this.dragging.set(false);
@@ -117,6 +120,7 @@ export class AmsFileDrop {
     this.extensionError.set(false);
     this.fileName.set(file.name);
     this.fileSelected.emit(file);
+    tellChosen(this.host);
   }
 
   /** FC-FIX-1: a rejected file replaces the earlier choice - the host must never upload a file the user meant to swap out. */
@@ -131,5 +135,6 @@ export class AmsFileDrop {
     this.error.set(null);
     this.extensionError.set(false);
     this.cleared.emit();
+    tellChosen(this.host);
   }
 }

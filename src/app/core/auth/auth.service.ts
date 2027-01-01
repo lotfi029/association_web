@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, of, tap } from 'rxjs';
+import { signInIsOwn } from './copied-sign-in';
 import { TokenStore } from './token-store';
 import type { AuthTokens } from './auth-tokens.model';
 
@@ -30,6 +31,7 @@ export class AuthService {
     const body: LoginRequest = { userNameOrEmail, password };
     return this.http.post<AuthTokens>('/api/auth/login', body, { withCredentials: true }).pipe(
       tap((tokens) => {
+        signInIsOwn();
         this.tokenStore.set(tokens);
         this.pendingUserNameOrEmail = tokens.mustChangePassword ? userNameOrEmail : null;
       }),

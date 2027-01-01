@@ -92,14 +92,15 @@ function password() {
   return v;
 }
 
-export async function launch() {
+/** `whole`: the whole Chromium, for a proof with notifications. Playwright starts its small headless shell otherwise, which always denies them. */
+export async function launch({ whole = false } = {}) {
   // BS-W3: without a UTF-8 locale (this container sets no LANG) Chromium saves a download with an Arabic name as
   // «download» and never fires `change` for a non-ASCII upload path.
   const lang = process.env.LANG || 'C.UTF-8';
   // FC W1: a container whose pre-installed Chromium is not the one this package's Playwright pins sets AMS_CHROMIUM_PATH
   // (e.g. /opt/pw-browsers/chromium) instead of downloading another browser.
   const executablePath = process.env.AMS_CHROMIUM_PATH || undefined;
-  return chromium.launch({ headless: true, executablePath, env: { ...process.env, LANG: lang, LC_ALL: process.env.LC_ALL || lang } });
+  return chromium.launch({ headless: true, executablePath, channel: whole && !executablePath ? 'chromium' : undefined, env: { ...process.env, LANG: lang, LC_ALL: process.env.LC_ALL || lang } });
 }
 
 /**
@@ -115,10 +116,12 @@ export async function login(browser, role, options) {
   return { ...s, landing: new URL(s.page.url()).pathname };
 }
 
-/** A fresh context at `/login` with nobody signed in, its /api/ calls recorded: `{ context, page, net, role }`, as `login` gives it. */
-export async function openLogin(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false } = {}) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
+/** A fresh context at `/login` with nobody signed in, its /api/ calls recorded: `{ context, page, net, role }`, as `login` gives it.
+ * `prepare(context)` runs before the page opens; `userAgent`: what the browser says it is. */
+export async function openLogin(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false, userAgent, prepare } = {}) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor, userAgent, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
   await trackAccessToken(context);
+  await prepare?.(context);
   const page = await context.newPage();
   watchCalls(page);
   const net = [];

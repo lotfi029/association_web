@@ -1,3 +1,5 @@
+import { saveBlob } from '@core/http/download';
+
 /**
  * M8. Client-side CSV export for every report's "تصدير CSV" button — no server-side CSV endpoint
  * exists (or is needed): the report query already returns JSON rows, `export=true` just raises the
@@ -40,17 +42,7 @@ export function toCsv<TRow>(rows: readonly TRow[], columns: readonly CsvColumn<T
   return BOM + [headerLine, ...dataLines].join('\r\n');
 }
 
-/** Triggers a browser download of `content` as `filename` — a plain anchor-click download, no
- * server round-trip. */
+/** Saves `content` as `filename` — no server round-trip. */
 export function downloadCsv(filename: string, content: string): void {
-  const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  // M9 F11: revoking inside a `setTimeout` rather than synchronously right after `.click()` —
-  // some browsers start the download asynchronously, and revoking the object URL before that
-  // start has actually captured it can abort the download with the URL already invalidated.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  saveBlob(new Blob([content], { type: 'text/csv;charset=utf-8' }), filename);
 }

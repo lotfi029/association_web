@@ -102,7 +102,7 @@ type Place = 'main' | 'recipe' | 'data';
       </ams-record-top>
     }
 
-    <ams-drawer sizeKey="meal" [open]="!!mealId()" [title]="m()?.nameAr ?? 'وجبة'" [band]="true" [tallOnPhone]="true" [pageLink]="pageLink()" (closed)="close()">
+    <ams-drawer sizeKey="meal" [dirty]="!gone() && unsaved()" [open]="!!mealId()" [title]="m()?.nameAr ?? 'وجبة'" [band]="true" [tallOnPhone]="true" [pageLink]="pageLink()" (closed)="close()">
       @if (m(); as m) {
         <div amsDrawerSub class="head">
           <ng-container [ngTemplateOutlet]="status" [ngTemplateOutletContext]="{ $implicit: m }" />
@@ -407,18 +407,18 @@ export class MealWindow {
     await this.run('main', this.api.setMealActive(m.id, !m.isActive), m.isActive ? 'أُوقفت الوجبة.' : 'فُعّلت الوجبة.');
   }
 
-  private gone = false;
+  protected readonly gone = signal(false);
   protected afterMealDelete(): void {
-    this.gone = true;
+    this.gone.set(true);
     this.deleted.emit();
   }
 
   // ─── leaving ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-  private readonly unsaved = computed(() => this.dataChanged() || !!this.recipe()?.dirty());
+  protected readonly unsaved = computed(() => this.dataChanged() || !!this.recipe()?.dirty());
 
   /** Asks about what is typed and not saved; a deleted meal has nothing to keep. */
   mayLeave(): boolean | Promise<boolean> {
-    return this.gone || this.leave().mayLeave({ saving: this.saving(), changed: this.unsaved() });
+    return this.gone() || this.leave().mayLeave({ saving: this.saving(), changed: this.unsaved() });
   }
 
   protected async close(): Promise<void> {

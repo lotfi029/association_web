@@ -224,7 +224,7 @@ export class CategoriesListPage implements AsksBeforeLeaving {
     });
   }
 
-  private readonly editTyped = computed(() => {
+  protected readonly editTyped = computed(() => {
     const c = this.selected();
     const f = this.editForm();
     return this.editing() && !!c && (f.nameAr !== c.nameAr || f.appliesTo !== c.appliesTo || f.parentId !== (c.parentId ?? ''));

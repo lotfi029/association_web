@@ -50,6 +50,13 @@
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 	@index path / /index.html
 	header @index Cache-Control "no-cache"
+	# The browser reads these two by itself (association_docs#307): never an old copy, and a missing one is not found, never the app's page.
+	@browser path /push-sw.js /manifest.webmanifest
+	handle @browser {
+		root * /srv
+		header Cache-Control "no-cache"
+		file_server
+	}
 	handle {
 		root * /srv
 		try_files {path} /index.html

@@ -1,4 +1,5 @@
-import { Component, input, model } from '@angular/core';
+import { Component, ElementRef, inject, input, model } from '@angular/core';
+import { tellChosen } from '@ui/overlay/typed-work';
 import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
 export interface SegmentOption {
@@ -22,7 +23,7 @@ export interface SegmentOption {
           [attr.aria-checked]="o.value === value()"
           [attr.data-segment]="o.value"
           [disabled]="disabled()"
-          (click)="value.set(o.value)"
+          (click)="choose(o.value)"
         >
           {{ o.label }}
           @if (o.count !== null && o.count !== undefined) {
@@ -49,4 +50,12 @@ export class AmsSegmented {
   readonly value = model<string>('');
   readonly label = input('اختيار');
   readonly disabled = input(false);
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  protected choose(value: string): void {
+    if (value === this.value()) return;
+    this.value.set(value);
+    tellChosen(this.host);
+  }
 }

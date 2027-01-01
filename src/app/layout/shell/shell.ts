@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, ElementRef, inject, Injector, signal, viewChild, WritableSignal } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, Directive, effect, ElementRef, inject, Injector, signal, untracked, viewChild, WritableSignal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, firstValueFrom, map } from 'rxjs';
@@ -6,13 +6,16 @@ import { AuthService } from '@core/auth/auth.service';
 import { IdleEnd, IdleService } from '@core/auth/idle.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { TokenStore } from '@core/auth/token-store';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageForPath, pageInMenu, pageLink, resolveTab } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { waitingTotal, waitingWork } from '@core/nav/waiting-work';
 import { NotificationNumber } from '@core/notifications/notification-number';
+import { PushClick } from '@core/notifications/push-click';
+import { PushDevice } from '@core/notifications/push-device';
 import { NOTIFICATIONS_WINDOW } from '@core/notifications/notifications-window';
 import { PermissionService } from '@core/permissions/permission.service';
-import { mayLeavePage } from '@core/router/leave-guard';
+import { leaveUnasked, mayLeavePage } from '@core/router/leave-guard';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { PinStore } from '@data/reference/pin.store';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -20,10 +23,14 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AMS_WINDOW_SIDEBAR } from '@ui/drawer/window-size';
 import { AmsIcon } from '@ui/icon/icon';
-import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { OverlayStack, useOverlay } from '@ui/overlay/overlay-stack';
+import { TypedWork } from '@ui/overlay/typed-work';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
 import { readJson, writeJson } from '@util/safe-storage';
+import { Saves } from '@util/saves';
 import { AppSidebar, clampSidebarWidth, holdsPage, MAX_PINS, mediaSignal, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
 import { AppTopbar } from './app-topbar';
 
@@ -45,10 +52,16 @@ const WIDTH_KEY = 'ams.sidebar.width';
 const NARROW_QUERY = '(max-width: 900px)';
 /** HR-REDESIGN: the bottom bar's module order (the owner's order), whatever the order of `IA_GROUPS`. */
 const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'];
+/** A press on a push waits for a save: how often it looks again. */
+const SAVING_CHECK_MS = 200;
+
+/** Its question opens in the side window, which lies above every form; a centred one lies under them. */
+@Directive({ selector: 'ams-leave-confirm[appOverWindows]', providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }] })
+class OverWindows {}
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterLink, RouterOutlet, AppSidebar, AppTopbar, AmsDialog, AmsIcon, AmsToast],
+  imports: [RouterLink, RouterOutlet, AppSidebar, AppTopbar, AmsDialog, AmsIcon, AmsLeaveConfirm, AmsToast, OverWindows],
   template: `
     <div class="app-shell">
       <app-sidebar
@@ -113,6 +126,8 @@ const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'
     >
       <p>سيتم تسجيل خروجك لعدم النشاط خلال {{ idleWarning() }} — اختر «متابعة العمل» للبقاء مسجلًا.</p>
     </ams-dialog>
+    <!-- A push was pressed while something is typed in a window over the page. -->
+    <ams-leave-confirm appOverWindows />
   `,
   host: { '[class.shell--rail]': 'collapsed()', '(document:keydown.escape)': 'onEscape()' },
   // SFW: the record windows stop at the sidebar («حتى القائمة») - its width, measured (256, or the 72px rail).
@@ -237,6 +252,13 @@ export class Shell {
 
   private readonly pinStore = inject(PinStore);
   private readonly notificationNumber = inject(NotificationNumber);
+  private readonly pushDevice = inject(PushDevice);
+  private readonly pushClick = inject(PushClick);
+  private readonly typedWork = inject(TypedWork);
+  private readonly saves = inject(Saves);
+  private readonly errors = inject(ErrorDisplayService);
+  private readonly overlays = inject(OverlayStack);
+  private readonly leaveWindows = viewChild.required(AmsLeaveConfirm);
   private readonly injector = inject(Injector);
 
   /** association_docs#304: null, and no bell, while the API says that the notification center is not open for the person. */
@@ -244,6 +266,75 @@ export class Shell {
 
   protected openNotifications(): void {
     this.injector.get(NOTIFICATIONS_WINDOW).open();
+  }
+
+  /** A press on a push is being followed; another one meanwhile takes its place. */
+  private following = false;
+
+  /** What a pressed push leads to opens, when the page on screen may be left. It waits for the next sign-in when the session is over. */
+  private async followPush(): Promise<void> {
+    if (this.following || this.sessionOver()) return;
+    this.following = true;
+    try {
+      const mayOpen = await this.clearPage();
+      if (mayOpen === null) return;
+      const windows = this.injector.get(NOTIFICATIONS_WINDOW);
+      for (let target = this.pushClick.waiting(); target; target = this.pushClick.waiting()) {
+        if (mayOpen && !(await windows.follow(target))) return;
+        this.pushClick.done(target);
+      }
+    } catch (error) {
+      // It stays unread in the bell.
+      this.errors.toastFailure(error, 'تعذّر فتح الإشعارات.');
+      const target = this.pushClick.waiting();
+      if (target) this.pushClick.done(target);
+    } finally {
+      this.following = false;
+    }
+  }
+
+  /** The session is over in this window, or ends within the second (a computer that slept). */
+  private sessionOver(): boolean {
+    return this.gone || this.tokenStore.changedElsewhere() || !!this.tokenStore.endedHere || this.idle.check() !== null;
+  }
+  private gone = false;
+
+  /** What the page on screen says of being left, once nothing is being saved in it or in a window over it: what is closed in the middle of
+   * a save never says whether it was saved. Null when the session ended first. */
+  private async askPage(): Promise<{ readonly page: object | null; readonly answer: true | Promise<boolean> } | null> {
+    for (;;) {
+      const page = this.outlet().isActivated ? this.outlet().component : null;
+      const answer = !this.saves.any() && !this.typedWork.saving() && mayLeavePage(page);
+      if (answer) return { page, answer };
+      await new Promise((again) => setTimeout(again, SAVING_CHECK_MS));
+      if (this.sessionOver()) return null;
+    }
+  }
+
+  /** Nothing lies over the page any more, and nothing typed is lost unasked: false when the person stays with it, null when the press waits
+   * for the next sign-in. */
+  private async clearPage(): Promise<boolean | null> {
+    if (this.drawerOpen() || this.idleWarning() !== null) {
+      // The phone's menu closes, and a press on a push says that the person is there.
+      this.drawerOpen.set(false);
+      this.idle.extend();
+      await new Promise<void>((rendered) => afterNextRender({ read: () => rendered() }, { injector: this.injector }));
+    }
+    const asked = await this.askPage();
+    if (!asked) return null;
+    const { page, answer } = asked;
+    // Only a page or a window with something typed answers later.
+    if (!(await answer)) return false;
+    if (answer === true) {
+      if (this.typedWork.any()) {
+        if (!(await this.leaveWindows().mayLeave({ saving: false, changed: true }))) return false;
+      } else {
+        this.injector.get(NOTIFICATIONS_WINDOW).close();
+        if (this.overlays.isEmpty()) return true;
+      }
+    }
+    // Also from «الرئيسية» itself: the windows over it go.
+    return (await leaveUnasked(page, () => this.router.navigateByUrl('/home', { onSameUrlNavigation: 'reload' }))) !== false;
   }
 
   /** OP-71: the person's pinned pages, kept on the server. */
@@ -279,7 +370,18 @@ export class Shell {
       if (this.pinStore.notificationsBell()) this.notificationNumber.start();
       else this.notificationNumber.stop();
     });
-    inject(DestroyRef).onDestroy(() => this.notificationNumber.stop());
+    effect(() => {
+      const key = this.pinStore.pushKey();
+      untracked(() => (key ? this.pushDevice.start(key) : this.pushDevice.stop()));
+    });
+    effect(() => {
+      if (this.pinStore.notificationsBell() && this.pushClick.waiting()) untracked(() => void this.followPush());
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
+      this.notificationNumber.stop();
+      this.pushDevice.stop();
+    });
     this.idle.start((reason) => void this.endSession(reason));
     // `ensure*Loaded()` is idempotent, so re-running on every scope change only fires the first load of a session.
     effect(() => {
@@ -328,7 +430,11 @@ export class Shell {
     // The phone's menu lies over the page, and so over its question.
     this.drawerOpen.set(false);
     const outlet = this.outlet();
-    if (await mayLeavePage(outlet.isActivated ? outlet.component : null)) await this.signOut();
+    if (!(await mayLeavePage(outlet.isActivated ? outlet.component : null))) return;
+    this.idle.stop();
+    // Only the button says that they leave this device: a session that ends by itself keeps its pushes (association_docs#309).
+    await this.pushDevice.leave();
+    await this.signOut();
   }
 
   /** M9 F3/R4: the scope/reference/badge reset happens here, the one `layout` call site that reaches all three, right

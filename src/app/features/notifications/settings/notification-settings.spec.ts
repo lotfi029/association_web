@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { MyNotificationKind } from '@data/notifications/notification.model';
+import { TypedWork } from '@ui/overlay/typed-work';
 import { ToastBus } from '@util/toast-bus';
 import { NotificationSettingsWindow } from './notification-settings';
 
@@ -178,6 +179,7 @@ describe('NotificationSettingsWindow', () => {
       await w.answer('GET', DAYS, [{ kind: 1, days: 3 }]);
       await w.answer('GET', EXCEPTIONS, { days: 7 });
       await w.write(1, '5');
+      expect(TestBed.inject(TypedWork).any()).toBe(true);
       await w.leave(1);
       await w.lose('PUT', `${DAYS}/1`);
       return w;
@@ -188,6 +190,8 @@ describe('NotificationSettingsWindow', () => {
       await w.answer('GET', DAYS, [{ kind: 1, days: 5 }]);
       await w.answer('GET', EXCEPTIONS, { days: 7 });
       expect(w.shown()[1]).toBe('موعد دفع الكفيل | قبل الموعد بـ 5 أيام، ثم عند التأخر | 5');
+      // Saved, though its field is still there: a press on a push asks nothing about it.
+      expect(TestBed.inject(TypedWork).any()).toBe(false);
       expect(w.toasts()).toEqual([DONE('الرقم حُفظ')]);
     });
 

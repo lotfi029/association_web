@@ -1,7 +1,7 @@
 <ams-drawer title="الإشعارات" sizeKey="notifications" [band]="true" [open]="true" [tallOnPhone]="true" (closed)="closed.emit()" data-testid="notifications-window">
   <div amsDrawerFigure class="ntf__head">
     <ams-button [disabled]="noneUnread()" [busy]="marking()" (click)="markAllRead()" data-testid="notifications-read-all">تحديد الكل كمقروء</ams-button>
-    <ams-button [icon]="true" aria-label="إعدادات الإشعارات" popup="dialog" (click)="settings.set(true)" data-testid="notifications-settings">
+    <ams-button #gear [icon]="true" aria-label="إعدادات الإشعارات" popup="dialog" (click)="settings.set(true)" data-testid="notifications-settings">
       <ams-icon name="settings" [size]="18" />
     </ams-button>
   </div>
@@ -9,6 +9,7 @@
     <ams-filter-chips amsDrawerLead label="تصفية الإشعارات" [chips]="filters()" (pressed)="filter($event)" data-testid="notification-filters" />
   }
 
+  <app-push-offer (gone)="focusSettings()" />
   @switch (state()) {
     @case ('loading') {
       <ams-loading />

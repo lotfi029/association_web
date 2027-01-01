@@ -9,6 +9,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import type { FundAccessItem, FundChange, FundDocument, FundSummary } from '@data/finance/models/fund.model';
 import { AmsDrawerPage } from '@ui/drawer/drawer-page';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { TypedWork } from '@ui/overlay/typed-work';
 import { FundDrawer } from './fund-drawer';
 
 const API = '/api/finance/funds';
@@ -337,6 +338,8 @@ describe('FundDrawer', () => {
     expect(by('drawer-page-link')).not.toBeNull();
     await type('[data-testid="fund-form"]', 'صندوق المدارس');
     expect(by('drawer-page-link')).toBeNull();
+    // A press on a push asks too (association_docs#310).
+    expect(TestBed.inject(TypedWork).any()).toBe(true);
     await close();
     expect(host.closes).toBe(0);
     await click(buttonNamed(el, 'متابعة التعديل'));
@@ -345,6 +348,7 @@ describe('FundDrawer', () => {
     // Typed back to what is saved: nothing to lose.
     await type('[data-testid="fund-form"]', 'صندوق التعليم');
     expect(by('drawer-page-link')).not.toBeNull();
+    expect(TestBed.inject(TypedWork).any()).toBe(false);
     await close();
     expect(host.closes).toBe(1);
 

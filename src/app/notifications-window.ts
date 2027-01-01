@@ -1,11 +1,13 @@
-import { type ComponentRef, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { TokenStore } from '@core/auth/token-store';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { NotificationNumber } from '@core/notifications/notification-number';
 import type { NotificationsWindow } from '@core/notifications/notifications-window';
-import { allowedActions, allowedInforms, type NotificationRow } from '@data/notifications/notification.model';
+import { LIST } from '@core/notifications/push-click';
+import { allowedActions, allowedInforms } from '@data/notifications/notification.model';
 import { NotificationsApiService } from '@data/notifications/notifications-api.service';
-import type { NotificationListWindow } from '@features/notifications/notification-list';
 import { notificationKinds } from './notification-kinds';
 import { sideWindowHost } from './window-host';
 
@@ -18,14 +20,15 @@ export function notificationsWindow(): NotificationsWindow {
   const api = inject(NotificationsApiService);
   const number = inject(NotificationNumber);
   const errors = inject(ErrorDisplayService);
+  const tokens = inject(TokenStore);
   const kinds = notificationKinds();
   const host = sideWindowHost();
   const changed = () => number.askAfterSave();
 
-  const pick = async (list: ComponentRef<NotificationListWindow>, { id, isUnread }: NotificationRow): Promise<void> => {
+  /** `wanted`: the person did not go on to something else while it was read. */
+  const openOne = async (id: string, isUnread: boolean, wanted: () => boolean): Promise<void> => {
     const [detail, { NotificationRecordsWindow }] = await Promise.all([firstValueFrom(api.get(id)), import('@features/notifications/notification-records')]);
-    // Closed, or another one was pressed first.
-    if (!host.isOpen(list)) return;
+    if (!wanted()) return;
     // Lost, it only stays unread.
     if (isUnread) api.markRead(id).subscribe({ next: () => number.ask(), error: () => undefined });
     const kind = kinds[detail.kind] ?? null;
@@ -47,7 +50,7 @@ export function notificationsWindow(): NotificationsWindow {
     const list = host.show(NotificationListWindow, { kinds });
     list.instance.closed.subscribe(() => host.close());
     list.instance.picked.subscribe((row) =>
-      pick(list, row).catch((error: unknown) => {
+      openOne(row.id, row.isUnread, () => host.isOpen(list)).catch((error: unknown) => {
         fail(error);
         if (host.isOpen(list)) list.instance.reload();
       }),
@@ -55,5 +58,28 @@ export function notificationsWindow(): NotificationsWindow {
   };
   const fail = (error: unknown) => errors.toastFailure(error, 'تعذّر فتح الإشعارات.');
 
-  return { open: () => void open().catch(fail) };
+  /** Signed out, here or in another window, or a password must be changed first. */
+  const sessionStopped = (error?: unknown) => !tokens.isAuthenticated() || tokens.changedElsewhere() || (error instanceof HttpErrorResponse && error.status === 401);
+
+  return {
+    open: () => void open().catch(fail),
+    close: () => host.close(),
+    async follow(target) {
+      const left = host.ask();
+      try {
+        // The list says itself what goes wrong with it, but not whether the session is over: that is asked first.
+        if (target === LIST) await firstValueFrom(api.list({ page: 0, pageSize: 1 }));
+        // Whether it is read already is not known here: marked again, it stays read.
+        else await openOne(target, true, () => !left());
+      } catch (error) {
+        if (sessionStopped(error)) return false;
+        if (left()) return true;
+        if (target !== LIST) fail(error);
+        await open().catch(fail);
+        return true;
+      }
+      if (target === LIST && !left()) await open().catch(fail);
+      return !sessionStopped();
+    },
+  };
 }

@@ -6,6 +6,7 @@ import { AmsDrawer, NOT_THE_PAGE } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { useTypedWork } from '@ui/overlay/typed-work';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 let reasonDialogIds = 0;
@@ -32,7 +33,7 @@ let reasonDialogIds = 0;
     @if (side) {
       <!-- BRD: the reason in the side window; the reason field takes the first focus. -->
       <div class="ams-side-window" [attr.data-testid]="open() ? 'reason-window' : null">
-        <ams-drawer [open]="open()" [title]="title()" sizeKey="reason" initialSize="s" [describedBy]="description() ? descId : null" (closed)="onDismiss()">
+        <ams-drawer [open]="open()" [title]="title()" sizeKey="reason" initialSize="s" [describedBy]="description() ? descId : null" [dirty]="typed()" (closed)="onDismiss()">
           <div class="ams-side-window__body">
             @if (description()) {
               <p class="ams-reason-dialog__desc" [id]="descId">{{ description() }}</p>
@@ -85,11 +86,14 @@ export class AmsReasonDialog {
   protected readonly descId = `ams-reason-dialog-desc-${reasonDialogIds}`;
   private readonly overlay = useOverlay(() => this.open() && !this.side, 'reason-dialog');
 
+  protected readonly text = signal('');
+  protected readonly typed = computed(() => this.text().trim() !== '');
+
   constructor() {
+    useTypedWork({ open: () => this.open() && !this.side, dirty: this.typed });
     useFocusReturn(() => this.open() && !this.side); // CW-6 / C-3
   }
 
-  protected readonly text = signal('');
   protected readonly touched = signal(false);
   protected readonly problem = computed(() => {
     const length = this.text().trim().length;

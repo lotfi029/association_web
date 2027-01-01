@@ -72,7 +72,7 @@
   </div>
 </ams-quick-create>
 
-<ams-drawer sizeKey="fin-category" [open]="drawer.id() !== null" [title]="drawerTitle()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="drawer.close()">
+<ams-drawer sizeKey="fin-category" [dirty]="editTyped()" [open]="drawer.id() !== null" [title]="drawerTitle()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="drawer.close()">
   @if (canManage() && selected(); as c) {
     <div amsDrawerFoot class="tx-foot">
       @if (error(); as msg) {

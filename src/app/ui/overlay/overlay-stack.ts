@@ -22,6 +22,11 @@ export class OverlayStack {
     if (i >= 0) this.stack.splice(i, 1);
   }
 
+  /** Nothing lies over the page. */
+  isEmpty(): boolean {
+    return this.stack.length === 0;
+  }
+
   isTop(id: symbol): boolean {
     return this.stack.length > 0 && this.stack[this.stack.length - 1] === id;
   }

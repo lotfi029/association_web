@@ -7,6 +7,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions as P } from '@core/permissions/permissions';
 import type { LoanWriteOffItem } from '@data/finance/models/loan.model';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { TypedWork } from '@ui/overlay/typed-work';
 import { LoanDrawer } from './loan-drawer';
 
 type Reply = Observable<HttpResponse<unknown>>;
@@ -306,6 +307,7 @@ describe('LoanDrawer', () => {
     expect(byId('loan-writeoff-form')).toBeNull();
     await choose('writeoff');
     await write('وفاة');
+    expect(TestBed.inject(TypedWork).any()).toBe(true);
     await press('drawer-close');
     expect(closed).toBe(0);
     [...root().querySelectorAll('button')].find((b) => words(b) === 'تجاهل التغييرات')!.click();

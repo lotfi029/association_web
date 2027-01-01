@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { BorrowerItem } from '@data/finance/models/loan-setup.model';
 import { AmsDrawer } from '@ui/drawer/drawer';
+import { TypedWork } from '@ui/overlay/typed-work';
 import { BorrowerEdit } from './borrower-edit';
 
 const BORROWER: BorrowerItem = {
@@ -227,6 +228,7 @@ describe('app-borrower-edit', () => {
   it('closing with something unsaved asks first', async () => {
     await open();
     await type('تليفون', '01000000000');
+    expect(TestBed.inject(TypedWork).any()).toBe(true);
     await press(byId('drawer-close')!);
     expect(words(byId('borrower-discard'))).toContain('تجاهل التغييرات؟');
     expect(host().closes).toBe(0);

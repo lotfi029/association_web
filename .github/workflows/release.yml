@@ -88,6 +88,25 @@ jobs:
           cache-from: type=gha,scope=ams-web
           cache-to: type=gha,scope=ams-web,mode=max
 
+  # The worktree commands on Windows, where links, paths and line endings differ (association_docs#166). Node and git are all they
+  # need, so there is no npm ci. No other job waits for this one.
+  worktrees-windows:
+    name: worktrees (windows)
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: worktree:make and worktree:remove
+        run: node --test scripts/worktree.test.mjs
+
   # Auto-deploy: after the image is pushed from master, deploy this sha on the VPS (api keeps its current tag).
   # The CI key can only run /opt/ams/ci-deploy.sh (forced command), which takes the shared lock with the api repo.
   # Secrets live in the `production` environment: VPS_HOST, VPS_SSH_KEY, VPS_KNOWN_HOSTS (api repo

@@ -8,7 +8,8 @@ import { delimiter, dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'worktree-')));
+// `native` also writes a short Windows name (RUNNER~1) in full, as git does in the paths it gives.
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'worktree-')));
 after(() => rmSync(root, { recursive: true, force: true }));
 const main = join(root, 'web');
 const SETS = ['node_modules', 'e2e/cloud/node_modules'];
@@ -100,6 +101,19 @@ for (const [branch, file, own, linked] of [
   put(join(other, file), before);
   commit(other, `put ${file} back`);
   git(other, 'push', 'origin', 'master');
+});
+
+test('make: other line endings are not another package set: git on Windows writes CRLF into the new worktree', () => {
+  git(main, 'config', 'core.autocrlf', 'true');
+  try {
+    const { status, said } = run('make', 'claude/crlf');
+    assert.equal(status, 0, said);
+    const made = join(root, 'web-claude-crlf');
+    assert.equal(readFileSync(join(made, 'package.json'), 'utf8'), '{}\r\n');
+    for (const set of SETS) assert.ok(isLink(join(made, set)), said);
+  } finally {
+    git(main, 'config', '--unset', 'core.autocrlf');
+  }
 });
 
 /** Every file and folder in the two shared package sets. */

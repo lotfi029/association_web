@@ -28,10 +28,13 @@ git('fetch', 'origin', '+refs/heads/master:refs/remotes/origin/master');
 // It follows origin/master until its first `git push -u`: worktree:remove needs an upstream to see what is not pushed.
 git('worktree', 'add', '--track', '-b', branch, made, 'origin/master');
 
+/** A file without its line endings: git on Windows may write CRLF in the new worktree where the main checkout still has LF. */
+const text = (path) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
+
 /** Why the set of `dir` cannot be the main checkout's; nothing when it can. */
 function whyInstall(dir) {
   for (const name of ['package.json', 'package-lock.json']) {
-    if (!readFileSync(join(main, dir, name)).equals(readFileSync(join(made, dir, name)))) return `${posix.join(dir, name)} is not the same as in ${main}`;
+    if (text(join(main, dir, name)) !== text(join(made, dir, name))) return `${posix.join(dir, name)} is not the same as in ${main}`;
   }
   return existsSync(join(main, dir, 'node_modules')) ? '' : `${main} has none`;
 }

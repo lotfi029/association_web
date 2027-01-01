@@ -9,6 +9,7 @@
 //   7. The old address of the insights opens the report, and «المطبخ» still shows what waits with no insight on it.
 //   node e2e/cloud/krep.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
+import { must } from './api.mjs';
 import { foreignDates, latinWords, launch, log, login, Proof, settled, tokenClaims, visibleGuids, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -102,20 +103,22 @@ async function names(s, name) {
   }
 }
 
-async function period(s, name) {
+async function period(s, role, name) {
   const { page } = s;
   await openReport(page);
-  // Its first read has to end: the app cancels it when a period is chosen, and a cancelled answer can't be read (association_docs#167).
+  // Its first read has to end: the app cancels it when a period is chosen, and the new one could not be told from it (association_docs#167).
   await settled(page);
   const asked = [];
-  const note = (r) => isOverview(r) && asked.push(new URL(r.url()).searchParams);
+  const note = (r) => isOverview(r) && asked.push(new URL(r.url()));
   page.on('request', note);
-  const answer = page.waitForResponse((r) => isOverview(r));
+  const sent = page.waitForRequest((r) => isOverview(r));
   await page.locator('[data-testid="report-preset"] [data-segment="last30"]').click();
-  const body = await (await answer).json();
+  await sent;
   await settled(page);
   page.off('request', note);
-  proof.check(`${name}: a ready period is one request, by week`, asked.length === 1 && asked[0].get('groupBy') === 'week', String(asked.length));
+  proof.check(`${name}: a ready period is one request, by week`, asked.length === 1 && asked[0].searchParams.get('groupBy') === 'week', String(asked.length));
+  // Asked of the API itself: the browser can drop an answer's body before it is read (association_docs#167).
+  const body = await must(role, 'GET', asked.at(-1).pathname + asked.at(-1).search);
   const day = (iso) => iso.split('-').reverse().join('/');
   const basis = (await page.getByTestId('report-basis').innerText()).replace(/[\u2066-\u2069]/g, '');
   proof.check(`${name}: the days shown are the API's`, basis.includes(day(body.from)) && basis.includes(day(body.to)), basis);
@@ -148,7 +151,7 @@ try {
       const { permissions } = await tokenClaims(s.page);
       await reads(s, name, permissions);
       if (size === 'desktop') {
-        await period(s, name);
+        await period(s, role, name);
         await paper(s, name, permissions);
         await names(s, name);
       }

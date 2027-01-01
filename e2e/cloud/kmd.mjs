@@ -37,18 +37,22 @@ async function clean(s, name, from, refused = 0) {
   if (shots) await s.page.screenshot({ path: `${shots}/kmd-${s.role}-${name.replace(/\s+/g, '-')}.png` });
 }
 
-/** Fills the open window as «عام» and presses «حفظ وصرف»; the answers of the save and of the hand-out. */
+/** Fills the open window as «عام» and presses «حفظ وصرف»; the answers of the save and of the hand-out, and why it was refused. */
 async function saveAndHandOut(page, receiver, servings) {
   const win = page.getByTestId('hand-out-create');
   await win.locator('[data-segment="Bulk"]').click();
   await win.getByLabel('المستلم', { exact: true }).fill(receiver);
   await win.getByLabel('الحصص', { exact: true }).fill(String(servings));
-  const answers = Promise.all([page.waitForResponse(isCreate), page.waitForResponse((r) => isStep(r, 'dispatch'))]);
+  // The refusal is read as it comes: the browser drops an answer that the page is done with.
+  const answers = Promise.all([
+    page.waitForResponse(isCreate),
+    page.waitForResponse((r) => isStep(r, 'dispatch')).then(async (r) => ({ handedOut: r, detail: r.ok() ? null : (await r.json()).detail })),
+  ]);
   await win.getByTestId('quick-second').click();
-  const [created, handedOut] = await answers;
+  const [created, { handedOut, detail }] = await answers;
   await page.getByTestId('hand-out-window').waitFor();
   await settled(page);
-  return { created: created.status(), handedOut };
+  return { created: created.status(), handedOut, detail };
 }
 
 /** Opens the window from the address another screen uses, with the meal and, when named, the batch. */
@@ -136,7 +140,7 @@ async function refusedAndCancelled(browser, batch, more) {
   await openNew(page, batch, false);
   const made = await saveAndHandOut(page, `${TAG} أكثر من المتاح`, more);
   proof.check('refused: the draft is saved and nothing is handed out', made.created === 201 && made.handedOut.status() >= 400 && made.handedOut.status() < 500, `${made.created} ${made.handedOut.status()}`);
-  const { detail } = await made.handedOut.json();
+  const { detail } = made;
   const why = await page.getByTestId('hand-out-refused').innerText();
   proof.check("refused: the window says why, in the server's words", !!detail && why.includes(detail), why);
   const again = page.waitForResponse((r) => isStep(r, 'dispatch'));

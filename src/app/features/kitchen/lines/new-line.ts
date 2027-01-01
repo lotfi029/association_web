@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom, switchMap, timer } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { mayBeMade, NO_ANSWER, noAnswer, SAFE_TO_REPEAT } from '@core/errors/lost-answer';
+import { mayBeMade, NO_ANSWER, noAnswer, safeToRepeat } from '@core/errors/lost-answer';
 import { RequestKey } from '@core/errors/request-key';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -18,6 +18,7 @@ import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-loo
 import { countAr, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
+import { BUY_ACTION } from './line-now';
 import { KitchenPurchaseRows, type PurchaseEntry, type PurchaseFill, type PurchaseTarget } from './purchase-rows';
 import type { SentPurchase } from './sent-purchase';
 import type { LineArrival } from './window/line-store';
@@ -331,9 +332,10 @@ export class NewLine {
       return { lineId: id, missing: null, joining: { orderId: bought.purchaseOrderId, total: bought.lines.reduce((sum, l) => sum + l.quantity, sent.alreadyOrdered) }, purchase: null };
     } catch (e) {
       // With this page gone no window holds the number, so nothing says that trying again is safe.
-      const why = noAnswer(e) && !this.gone ? SAFE_TO_REPEAT : this.wordsOf(e);
+      const missing =
+        noAnswer(e) && !this.gone ? `أُنشئ البند وفُعّل. ${safeToRepeat(BUY_ACTION.label)}` : `أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${this.wordsOf(e)}`;
       const done = purchase.purchaseOrderId ? 'طلب المواد أُضيف إلى أمر الشراء' : 'أمر الشراء أُنشئ';
-      return { lineId: id, missing: `أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${why}`, joining: null, purchase: { once, sent, done, lost: noAnswer(e) } };
+      return { lineId: id, missing, joining: null, purchase: { once, sent, done, lost: noAnswer(e) } };
     }
   }
 

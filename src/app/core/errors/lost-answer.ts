@@ -16,5 +16,8 @@ export const mayBeDone = (done: string): string => `${NO_ANSWER}، وقد يكو
  * is open: the same press never does it twice. */
 export const SAFE_TO_REPEAT = `${NO_ANSWER}. أعد المحاولة، ولن يتكرر الطلب.`;
 
+/** The same where the sentence may stand beside the button of another step: `button` is the words of its own («شراء المواد»). */
+export const safeToRepeat = (button: string): string => `${button}: ${SAFE_TO_REPEAT}`;
+
 /** Takes the place of `SAFE_TO_REPEAT` once the step is seen to be done: the next press would be a new one. */
 export const wasDone = (done: string): string => `${NO_ANSWER}، ثم تبيّن أن ${done}. لا حاجة إلى إعادة المحاولة.`;

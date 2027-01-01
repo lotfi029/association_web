@@ -101,6 +101,8 @@ export async function kitchenLine(status, { name = 'بند', servings = 10, fini
 
 /** What the page says when no answer came to a request that carries its one-time number. */
 export const SAFE_TO_REPEAT = 'أعد المحاولة، ولن يتكرر الطلب.';
+/** The same where a line says it: it names the step by the words of its button (association_docs#274). */
+export const safeToRepeat = (button) => `${button}: انقطع الاتصال قبل وصول الرد. ${SAFE_TO_REPEAT}`;
 
 /**
  * The next POST to `path` is done by the API, and its answer never reaches the page. Until the page sends it again, the reads

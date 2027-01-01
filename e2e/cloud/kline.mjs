@@ -13,7 +13,7 @@
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kline.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { must } from './api.mjs';
-import { kitchenLine, loseAnswer, SAFE_TO_REPEAT } from './klib.mjs';
+import { kitchenLine, loseAnswer, SAFE_TO_REPEAT, safeToRepeat } from './klib.mjs';
 import { latinWords, launch, log, login, Proof, settled, tokenClaims, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -224,7 +224,7 @@ async function make(browser, device, lineId) {
     // The API returns it, its answer is lost, and the line does not show it until the button is pressed again.
     const lost = await loseAnswer(page, `/api/kitchen/production-lines/${lineId}/return-leftover`, [`/api/kitchen/production-lines/${lineId}`]);
     await main.click();
-    const said = await page.locator(id('drawer-window')).getByText(SAFE_TO_REPEAT).waitFor({ timeout: 15000 }).then(() => true, () => false);
+    const said = await page.locator(id('drawer-window')).getByText(safeToRepeat('إرجاع للمخزن')).waitFor({ timeout: 15000 }).then(() => true, () => false);
     await settled(page);
     proof.check(`${who}: a lost answer: the line says that returning again is safe`, said);
     await press('a part of what is left goes back', 'إرجاع للمخزن', 'return-leftover', 'return');

@@ -6,7 +6,7 @@ import { mayBeDone, noAnswer, SAFE_TO_REPEAT, wasDone } from '@core/errors/lost-
 import { savedBefore } from '@core/errors/request-key';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
-import { LineStore, type OnceId, type SentRow } from './line-store';
+import { LineStore, ROW_LABELS, type SentRow } from './line-store';
 
 /** The key of the row that adds. */
 export const NEW_ROW = 'new';
@@ -23,7 +23,7 @@ export function lineRead<T>(read: (lineId: string) => Observable<T>, on: () => b
 
 /** The row that adds: its one-time number, the list it adds to, and what is chosen beside its draft (`put(null)` empties it). */
 interface AddingRow<B> {
-  readonly once: OnceId;
+  readonly once: keyof typeof ROW_LABELS;
   readonly rows: () => readonly { readonly id: string }[] | undefined;
   readonly beside?: { get(): B; put(value: B | null): void };
 }
@@ -127,7 +127,7 @@ export class RowEdits<D extends object, B = never> {
   /** Makes the row's call; true when it went through. A refused row keeps what was typed. */
   async send(id: string, call: Observable<unknown>, success: string, sent?: SentRow): Promise<boolean> {
     if (this.busy()) return false;
-    const step = sent ? { id: this.adding.once, number: this.store.once(this.adding.once).number } : null;
+    const step = sent ? { id: this.adding.once, number: this.store.once(this.adding.once).number, button: ROW_LABELS[this.adding.once] } : null;
     return this.store.calls.run(async (here) => {
       this.refuse(id, null);
       this.store.nextAction();

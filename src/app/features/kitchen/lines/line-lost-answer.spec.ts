@@ -11,6 +11,8 @@ const RECEIPT = 'POST /api/kitchen/purchase-orders/po1/receive';
 const maybe = (done: string) => `انقطع الاتصال قبل وصول الرد، وقد يكون ${done}. راجع حالته قبل المحاولة مرة أخرى.`;
 /** Buying, receiving and returning carry a one-time number: pressing again is safe, until the line shows that it was done. */
 const SAFE = 'انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.';
+/** The line says it with the words of the step's button: it may stand beside the button of another step (association_docs#274). */
+const SAFE_BUY = 'شراء المواد: انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.';
 const wasDone = (done: string) => `انقطع الاتصال قبل وصول الرد، ثم تبيّن أن ${done}. لا حاجة إلى إعادة المحاولة.`;
 const ORDERED = wasDone('أمر الشراء أُنشئ');
 const JOINED = wasDone('طلب المواد أُضيف إلى أمر الشراء');
@@ -70,7 +72,7 @@ describe('a step whose answer is lost', () => {
       const line = await open({ status: 'AwaitingMaterials', toBuy: 3, lose: { [BUY]: status } });
       await line.fill('الكمية', '4');
       await line.click('line-main');
-      expect([line.step(), line.alerts(), line.input('الكمية')!.value]).toEqual(['buy', [SAFE], '4']);
+      expect([line.step(), line.alerts(), line.input('الكمية')!.value]).toEqual(['buy', [SAFE_BUY], '4']);
       expect(writes(line.w).length).toBe(1);
       line.w.lose = {};
       line.w.orders = [{ id: 'po1', number: null, status: 'Pending' }];
@@ -112,7 +114,7 @@ describe('a step whose answer is lost', () => {
       await line.click('line-buy-rest');
       await line.fill('الكمية', '1');
       await line.click('line-main');
-      expect([line.main(), line.input('الكمية')!.value, line.alerts()]).toEqual(['شراء المواد', '1', [SAFE]]);
+      expect([line.main(), line.input('الكمية')!.value, line.alerts()]).toEqual(['شراء المواد', '1', [SAFE_BUY]]);
       expect(writes(line.w).length).toBe(1);
     });
   });
@@ -122,13 +124,13 @@ describe('a step whose answer is lost', () => {
     const line = await open({ status: 'AwaitingMaterials', toBuy: 3, lose: { [BUY]: 0 } });
     line.w.hold = { [`GET ${L1}`]: reading };
     await line.click('line-main');
-    expect([line.alerts(), line.mainButton().disabled]).toEqual([[SAFE], true]);
+    expect([line.alerts(), line.mainButton().disabled]).toEqual([[SAFE_BUY], true]);
     line.mainButton().click();
     await line.settle();
     expect(writes(line.w).length).toBe(1);
     reading.next();
     await line.settle();
-    expect([line.alerts(), line.mainButton().disabled]).toEqual([[SAFE], false]);
+    expect([line.alerts(), line.mainButton().disabled]).toEqual([[SAFE_BUY], false]);
   });
 
   it('is said also when the line cannot be read, and the purchase is recognised once it can', async () => {
@@ -137,7 +139,7 @@ describe('a step whose answer is lost', () => {
     line.w.lose = { [BUY]: 0, [`GET ${L1}`]: 0 };
     await line.click('line-main');
     expect(line.byId('line-step')).toBeNull();
-    expect(line.alerts()).toContain(SAFE);
+    expect(line.alerts()).toContain(SAFE_BUY);
     line.w.lose = {};
     line.w.orders = [{ id: 'po1', number: 'PO_1', status: 'InProgress', lines: [{ purchaseQty: 2 }] }];
     await line.click('load-retry');
@@ -158,16 +160,16 @@ describe('a step whose answer is lost', () => {
     expect(reads()).toBe(before + 1);
   });
 
-  it.each<[string, string, Partial<LineWorld>]>([
-    ['receiving', RECEIPT, { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }] }],
-    ['returning', `POST ${L1}/return-leftover`, { status: 'Produced', runCount: 1, retained: 2 }],
-  ])('%s says that pressing again is safe, and reads the line again', async (_, call, world) => {
+  it.each<[string, string, Partial<LineWorld>, string]>([
+    ['receiving', RECEIPT, { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }] }, 'استلام'],
+    ['returning', `POST ${L1}/return-leftover`, { status: 'Produced', runCount: 1, retained: 2 }, 'إرجاع للمخزن'],
+  ])('%s says that pressing again is safe, and reads the line again', async (_, call, world, button) => {
     const line = await open({ ...world, lose: { [call]: 504 } });
     const reads = () => line.w.calls.filter((c) => c.method === 'GET' && c.url === L1).length;
     const before = reads();
     await line.click('line-main');
     expect(writes(line.w).map((c) => `${c.method} ${c.url}`)).toEqual([call]);
-    expect(line.alerts()).toEqual([SAFE]);
+    expect(line.alerts()).toEqual([`${button}: ${SAFE}`]);
     expect(reads()).toBe(before + 1);
   });
 
@@ -200,7 +202,7 @@ describe('a step whose answer is lost', () => {
   });
 
   it('a receipt that was made empties what was typed; one that was not keeps it', async () => {
-    for (const [received, shows, says] of [[2, '3', wasDone('الاستلام سُجّل')], [0, '2', SAFE]] as const) {
+    for (const [received, shows, says] of [[2, '3', wasDone('الاستلام سُجّل')], [0, '2', `استلام: ${SAFE}`]] as const) {
       const line = await open({ status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }], lose: { [RECEIPT]: 0 } });
       await line.type('المستلم', '2', 'أرز');
       line.w.order = { lines: [orderLine({ receivedQuantity: received })] };
@@ -212,7 +214,7 @@ describe('a step whose answer is lost', () => {
   });
 
   it('a return that was made empties what was typed; one that was not keeps it', async () => {
-    for (const [left, shows, says] of [[1.5, '1.5', wasDone('الإرجاع تم')], [2, '0.5', SAFE]] as const) {
+    for (const [left, shows, says] of [[1.5, '1.5', wasDone('الإرجاع تم')], [2, '0.5', `إرجاع للمخزن: ${SAFE}`]] as const) {
       const line = await open({ status: 'Produced', runCount: 1, retained: 2, lose: { [`POST ${L1}/return-leftover`]: 0 } });
       await line.type('يُرجع', '0.5', 'أرز');
       line.w.retained = left;
@@ -258,7 +260,7 @@ describe('a step whose answer is lost', () => {
   it('is not said on another line opened after it', async () => {
     const line = await open({ status: 'AwaitingMaterials', toBuy: 3, lose: { [BUY]: 0 } });
     await line.click('line-main');
-    expect(line.alerts()).toEqual([SAFE]);
+    expect(line.alerts()).toEqual([SAFE_BUY]);
     await line.show('l2');
     expect(line.alerts()).toEqual([]);
   });
@@ -284,7 +286,7 @@ describe('a step whose answer is lost', () => {
       const line = await open({ status: 'Ready', toBuy: 2, lose: { [BUY]: 0 } });
       await line.choose('purchase');
       await line.click('line-main');
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([SAFE_BUY]);
       line.w.lose = {};
       const go = async (tab: string) => {
         line.el.querySelector<HTMLElement>(`[data-inner-tab-id="${tab}"]`)!.click();
@@ -305,14 +307,14 @@ describe('a step whose answer is lost', () => {
       await line.addMaterial();
       expect(writes(line.w).map((c) => `${c.method} ${c.url}`)).toEqual([BUY, EXTRA]);
       await line.go('now');
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([SAFE_BUY]);
     });
 
     it('goes when the same purchase is pressed again and answered', async () => {
       const line = await lostPurchase();
       await line.addMaterial();
       await line.go('now');
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([SAFE_BUY]);
       await line.click('line-main');
       expect(writes(line.w).map((c) => `${c.method} ${c.url}`)).toEqual([BUY, EXTRA, BUY]);
       expect(line.alerts()).toEqual([]);
@@ -321,7 +323,7 @@ describe('a step whose answer is lost', () => {
     it('says that the purchase was made once a read after another action shows it', async () => {
       const line = await lostPurchase();
       await line.click('line-buying-back');
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([SAFE_BUY]);
       line.w.orders = [ORDER];
       line.w.status = 'InProduction';
       await line.click('line-main');
@@ -346,10 +348,10 @@ describe('a step whose answer is lost', () => {
       await line.click('line-buying-back');
       line.w.refuse = { [`POST ${L1}/start`]: 'المواد لا تكفي.' };
       await line.click('line-main');
-      expect(line.alerts()).toEqual(['المواد لا تكفي.', SAFE]);
+      expect(line.alerts()).toEqual(['المواد لا تكفي.', SAFE_BUY]);
       line.w.refuse = {};
       await line.click('line-main');
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([SAFE_BUY]);
     });
 
     it('a refusal of the same purchase takes its place', async () => {
@@ -365,12 +367,45 @@ describe('a step whose answer is lost', () => {
       await line.addMaterial();
       expect(line.alerts()).toEqual([SAFE]);
       await line.go('now');
-      expect(line.alerts()).toEqual([SAFE]);
+      expect(line.alerts()).toEqual([SAFE_BUY]);
       line.w.lose = {};
       await line.click('line-main');
       expect(line.alerts()).toEqual([]);
       await line.go('materials');
       expect(line.alerts()).toEqual([SAFE]);
+    });
+
+    it('a purchase that joins a draft is named by what its button says then, beside the button of another step', async () => {
+      const draft = { id: 'po7', number: 'PO_7', status: 'Draft', supplierId: 's2', supplierNameAr: 'شركة الوادي', orderedQuantity: 10 };
+      const line = await open({ status: 'Ready', toBuy: 2, drafts: [draft], lose: { [BUY]: 0 } });
+      await line.choose('purchase');
+      await line.click('purchase-more');
+      await line.fill('أمر الشراء', 'po7');
+      await line.click('line-main');
+      await line.click('line-buying-back');
+      expect([line.main(), line.alerts()]).toEqual(['بدء الإنتاج', ['إضافة إلى أمر الشراء: انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.']]);
+    });
+
+    it.each([
+      ['a material', 'materials', EXTRA, 'مادة إضافية: انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.'],
+      ['another cost', 'cost', `POST ${L1}/other-costs`, 'تكلفة أخرى: انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.'],
+    ])('%s whose row is gone, for the line cannot be read, is named on the line', async (_, tab, call, says) => {
+      const line = await open({});
+      const go = line.el.querySelector<HTMLElement>(`[data-inner-tab-id="${tab}"]`)!;
+      go.click();
+      await line.settle();
+      const add = reader(() => line.byId(tab === 'cost' ? 'other-cost-add' : 'extra-add')!, line.settle);
+      if (tab === 'cost') {
+        await add.type(add.field('البيان'), 'غاز');
+        await add.type(add.field('المبلغ'), '20');
+      } else {
+        await add.choose('الصنف', 0);
+        await add.type(add.field('الكمية (كجم)'), '4');
+      }
+      line.w.lose = { [call]: 0, [`GET ${L1}`]: 0 };
+      await add.press('إضافة');
+      expect(line.byId('line-step')).toBeNull();
+      expect(line.alerts()).toContain(says);
     });
 
     it('lost after the window was closed and opened again, then seen: what is being bought now stays open', async () => {

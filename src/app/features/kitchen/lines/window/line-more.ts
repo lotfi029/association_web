@@ -18,7 +18,7 @@ export class LineMore {
   /** EXP-K: the line's card as one file. */
   private readonly exporting = injectDocumentsExport('production-lines', true);
   protected readonly items = computed<readonly MenuItem[]>(() => [
-    ...this.store.menu().map((m) => ({ ...m, path: null, query: null })),
+    ...this.store.menu().map((m) => ({ ...m, path: null, query: null, disabled: m.id === 'print' && this.exporting.printing() })),
     ...this.exporting.items().map((i) => ({ ...i, disabled: this.exporting.busy(), group: 'تصدير' })),
   ]);
 
@@ -41,7 +41,7 @@ export class LineMore {
         store.goTo('log');
         return store.openMove(id === 'meals-out' ? 'out' : 'back');
       case 'print':
-        return this.paper.print();
+        return this.paper.print(() => void this.exporting.print(store.line()!.id));
       case 'cancel':
         return this.onTop().askCancel();
       case 'delete':

@@ -1,9 +1,10 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, viewChildren } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import type { ReportCellVm, ReportLinkVm, ReportSortVm, ReportTableVm } from '@ui/report-shell/report-view-model';
+import type { PrintedTable } from '@util/printed-report';
 import { sortRows } from '@util/sort-rows';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from './table';
 /** One row of a group table, wrapped with its position so two identical rows still get distinct ids. */
@@ -28,6 +29,54 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
   const value = (row as Record<string, unknown> | null)?.[key];
   return { text: value === null || value === undefined ? '' : String(value) };
 };
+
+/** How a group orders its tables: see its inputs of the same names. */
+export interface GroupOrder {
+  readonly sortable: boolean;
+  readonly serverSort: readonly string[] | null;
+  readonly sort: ReportSortVm | null;
+}
+
+/** The tables as they are drawn, and as they are sent to be printed: the rows in order, the cells and the texts. */
+function groupTables(tables: readonly ReportTableVm[], order: GroupOrder): readonly GroupTable[] {
+  return tables.map((t, table) => {
+    const cellOf = t.cell ?? textCell;
+    const cell = (r: IndexedRow, key: string) => cellOf(r.row, key);
+    const served = table === 0 ? order.serverSort : null;
+    const valueOf = order.sortable && !served ? t.sortValue : undefined;
+    const sorts = (key: string) => (served ? served.includes(key) : !!valueOf);
+    const asked = order.sort;
+    const sort = asked?.table === table && t.columns.some((c) => c.key === asked.key && sorts(c.key)) ? asked : null;
+    const rows = t.rows.map((row, i) => ({ i, row }));
+    return {
+      title: t.title || null,
+      columns: t.columns.map((c) => (sorts(c.key) ? { ...c, sortable: true } : c)),
+      rows: valueOf && sort ? sortRows(rows, (r) => valueOf(r.row, sort.key), sort.descending) : rows,
+      cell,
+      cellText: (r: IndexedRow, key: string) => cell(r, key).text,
+      sort,
+      footer: t.footer ?? null,
+      empty: t.empty ?? 'لا توجد بيانات مطابقة.',
+      link: t.link ?? null,
+    };
+  });
+}
+
+/** The tables for the server's PDF (association_docs#260), with the columns that `group` shows: the person may have left some out. */
+export function printedTables(tables: readonly ReportTableVm[], order: GroupOrder, group?: AmsTableGroup): readonly PrintedTable[] {
+  return groupTables(tables, order).map((t, table) => {
+    const shown = group?.shownColumns(table);
+    const columns = t.columns.filter((c) => (shown ? shown.has(c.key) : c.visible !== false));
+    const text = ({ text: name, code }: ReportCellVm): string => (code ? `${name}\n${code}` : name);
+    return {
+      title: t.title,
+      columns: columns.map((c) => c.label),
+      rows: t.rows.map((row) => columns.map((c) => text(t.cell(row, c.key)))),
+      footer: t.footer && columns.map((c) => t.footer?.[c.key] ?? ''),
+      empty: t.empty,
+    };
+  });
+}
 
 /**
  * UIA-R: one or several titled `ams-table`s, each with its own totals row and empty text — a report's body (finance's
@@ -155,27 +204,12 @@ export class AmsTableGroup {
   /** A text of up to 24 letters is never cut (`ams-table` in a list). */
   protected readonly isShort = (text: string | null | undefined): boolean => (text ?? '').length <= 24;
 
-  protected readonly groups = computed<readonly GroupTable[]>(() =>
-    this.tables().map((t, table) => {
-      const cellOf = t.cell ?? textCell;
-      const cell = (r: IndexedRow, key: string) => cellOf(r.row, key);
-      const served = table === 0 ? this.serverSort() : null;
-      const valueOf = this.sortable() && !served ? t.sortValue : undefined;
-      const sorts = (key: string) => (served ? served.includes(key) : !!valueOf);
-      const asked = this.sort();
-      const sort = asked?.table === table && t.columns.some((c) => c.key === asked.key && sorts(c.key)) ? asked : null;
-      const rows = t.rows.map((row, i) => ({ i, row }));
-      return {
-        title: t.title || null,
-        columns: t.columns.map((c) => (sorts(c.key) ? { ...c, sortable: true } : c)),
-        rows: valueOf && sort ? sortRows(rows, (r) => valueOf(r.row, sort.key), sort.descending) : rows,
-        cell,
-        cellText: (r: IndexedRow, key: string) => cell(r, key).text,
-        sort,
-        footer: t.footer ?? null,
-        empty: t.empty ?? 'لا توجد بيانات مطابقة.',
-        link: t.link ?? null,
-      };
-    }),
-  );
+  protected readonly groups = computed(() => groupTables(this.tables(), { sortable: this.sortable(), serverSort: this.serverSort(), sort: this.sort() }));
+
+  private readonly drawn = viewChildren<AmsTable<IndexedRow>>(AmsTable);
+  /** The keys of the columns its `table`-th table shows. */
+  shownColumns(table: number): ReadonlySet<string> | undefined {
+    const columns = this.drawn()[table]?.effectiveColumns();
+    return columns && new Set(columns.map((c) => c.key));
+  }
 }

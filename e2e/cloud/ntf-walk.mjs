@@ -12,8 +12,10 @@
 //      question. The switch in the settings turns it off (`pushlib.mjs`).
 //   6. An iPhone (association_docs#312): in its browser the list offers «الطريقة», the five steps; the app on its home screen, opened with the
 //      cookie that Safari copied, shows the sign-in page and asks for no session, the one in Safari goes on, and after the sign-in both do;
-//      there an export waits for «حفظ الملف», which gives it to the share sheet. It is Chromium that says it is an iPhone: it proves what
-//      our page does, not what iOS does with it (the copied cookie, the sheet, `standalone`).
+//      there an export waits for «حفظ الملف», which gives it to the share sheet. «طباعة» on a report and on a document (association_docs#260),
+//      in the browser and in that app, makes a PDF that waits for «طباعة», which gives it to the share sheet; `window.print` is never
+//      called. It is Chromium that says it is an iPhone: it proves what our page does, not what iOS does with it (the copied cookie, the
+//      sheet, `standalone`, the printing).
 //   7. The newest that waits of every kind the person has (on a phone, of every module) opens what it is about.
 // Everywhere: Arabic only, no id, nothing beside the screen, no refused call. It is meant for a stack where the other proofs of the center
 // already ran, so that 2 and 7 meet every module; it passes on an empty one too.
@@ -74,8 +76,9 @@ async function seed() {
   const group = await same('/api/inventory/item-groups', { nameAr: 'KPROOF-NTW قسم', parentId: null });
   const vendor = await same('/api/suppliers', { nameAr: 'KPROOF-NTW مورد', supplierType: 'Vendor', phone: null, email: null, address: null, contactPerson: null, taxNumber: null, notes: 'KPROOF-NTW' });
   const { id: item } = await must('Admin', 'POST', '/api/inventory/items', { code: null, nameAr: `KPROOF-NTW بطانية ${run}`, itemGroupId: group, stockUomId: unit, isTemplate: false, attributeIds: null, description: null });
-  await must('Admin', 'POST', `/api/inventory/purchase-receipts/${await document('purchase-receipts', { targetWarehouseId: main, receiptKind: 'Purchase', supplierId: vendor }, item, { qty: 50, rate: 1 })}/submit`, {});
-  return { main, branch, item };
+  const receipt = await document('purchase-receipts', { targetWarehouseId: main, receiptKind: 'Purchase', supplierId: vendor }, item, { qty: 50, rate: 1 });
+  await must('Admin', 'POST', `/api/inventory/purchase-receipts/${receipt}/submit`, {});
+  return { main, branch, item, receipt };
 }
 /** Everything the person has, or what one filter leaves of it, newest first. */
 const mine = async (role, query = '') => items(await must(role, 'GET', `/api/notifications?${query}`));
@@ -465,24 +468,58 @@ async function guide(s, hand) {
   await hand.close(listWindow(page));
 }
 
+/** The share sheet of an iPhone, which this browser has none of, and a count of what the browser is asked to print. */
+function shareSheet() {
+  window.shared = [];
+  window.printed = 0;
+  window.print = () => (window.printed += 1);
+  navigator.canShare = () => true;
+  navigator.share = async ({ files }) => {
+    if (!navigator.userActivation.isActive) throw new DOMException('no press', 'NotAllowedError');
+    for (const f of files) window.shared.push({ name: f.name, type: f.type, starts: (await f.text()).slice(0, 4) });
+  };
+}
+
+/** «طباعة» of a report and of a finished document. */
+async function prints(s, receipt) {
+  const { page, who } = s;
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  for (const [name, path, button] of [
+    ['a report', '/reports?m=inventory&r=stock-balance', page.locator('.rshell__actions').getByRole('button', { name: 'طباعة', exact: true })],
+    ['a document', `/inventory/documents?open=${receipt}`, page.locator('[data-testid="doc-print"] button')],
+  ]) {
+    await visit(page, path);
+    await page.evaluate(() => ([window.shared, window.printed] = [[], 0]));
+    await button.filter({ visible: true }).first().tap();
+    const ready = dialog(page, 'الملف جاهز');
+    await ready.waitFor({ timeout: 60000 });
+    const said = spaces(await ready.locator('[data-testid="save-file"]').innerText());
+    proof.check(`${who}: «طباعة» of ${name} has a file ready, and says what to press`, said.endsWith('اضغط «طباعة»، ثم اختر الطباعة من قائمة الجهاز.'), said);
+    await looks(s, `${name} to print`, true, `print-${name.split(' ')[1]}`);
+    await proof.axe(s, `${name} to print`);
+    await ready.getByRole('button', { name: 'طباعة', exact: true }).tap();
+    await ready.waitFor({ state: 'detached', timeout: 10000 });
+    const { shared, printed } = await page.evaluate(() => ({ shared: window.shared, printed: window.printed }));
+    proof.check(
+      `${who}: and «طباعة» there gives one PDF of ${name} to the share sheet; the browser prints and saves nothing`,
+      shared.length === 1 && shared[0].type === 'application/pdf' && shared[0].starts === '%PDF' && printed === 0 && downloads === 0,
+      `${JSON.stringify(shared)} ${printed} ${downloads}`,
+    );
+  }
+}
+
 /** The app on the home screen of that iPhone, with the cookies of the browser. */
-async function homeScreen(safari, transfer) {
+async function homeScreen(safari, transfer, receipt) {
   const cookies = await safari.context.cookies();
   if (!cookies.some((c) => c.httpOnly)) throw new Error('the browser holds no cookie of a sign-in to copy');
   const s = await openLogin(browser, 'Admin', {
     ...IPHONE,
     prepare: async (context) => {
       await context.addCookies(cookies);
-      await context.addInitScript(() => {
-        // As iOS says it of an app on the home screen; and the share sheet, which this browser has none of.
-        Object.defineProperty(navigator, 'standalone', { value: true });
-        window.shared = [];
-        navigator.canShare = () => true;
-        navigator.share = async ({ files }) => {
-          if (!navigator.userActivation.isActive) throw new DOMException('no press', 'NotAllowedError');
-          for (const f of files) window.shared.push({ name: f.name, type: f.type, starts: (await f.text()).slice(0, 4) });
-        };
-      });
+      // As iOS says it of an app on the home screen.
+      await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+      await context.addInitScript(shareSheet);
     },
   });
   s.who = 'Admin home screen';
@@ -522,17 +559,19 @@ async function homeScreen(safari, transfer) {
   const shared = await page.evaluate(() => window.shared);
   proof.check(`${who}: «حفظ الملف» gives the export to the share sheet, and the browser saves nothing`, shared.length === 1 && shared[0].name.endsWith('.pdf') && shared[0].starts === '%PDF' && downloads === 0, `${JSON.stringify(shared)} ${downloads}`);
   proof.check(`${who}: and the person is where they were`, page.url().includes(transfer) && (await page.getByRole('dialog').count()) === 1, page.url());
+  await prints(s, receipt);
   const failed = failedCalls(s.net);
   proof.check(`${who}: no refused call`, failed.length === 0, failed.join(' '));
   await s.context.close();
 }
 
 async function iphone(d) {
-  const safari = await login(browser, 'Admin', IPHONE);
+  const safari = await login(browser, 'Admin', { ...IPHONE, prepare: (context) => context.addInitScript(shareSheet) });
   safari.who = 'Admin iPhone';
   await visit(safari.page, '/home');
   await guide(safari, hands(safari, true));
-  await homeScreen(safari, await document('stock-transfers', { sourceWarehouseId: d.main, targetWarehouseId: d.branch }, d.item, { qty: 1 }));
+  await prints(safari, d.receipt);
+  await homeScreen(safari, await document('stock-transfers', { sourceWarehouseId: d.main, targetWarehouseId: d.branch }, d.item, { qty: 1 }), d.receipt);
   const failed = failedCalls(safari.net);
   proof.check(`${safari.who}: no refused call`, failed.length === 0, failed.join(' '));
   await safari.context.close();

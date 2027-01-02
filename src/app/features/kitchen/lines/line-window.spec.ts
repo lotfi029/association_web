@@ -1,6 +1,9 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GETS_A_PDF, onDevice, PRINTS_ITSELF } from '@util/apple-device.fixture';
+import { fileToSave } from '@util/file-to-save';
 import { COOK, MANAGER, lineProviders, newWorld, writes, type LineWorld } from './line.fixture';
 import { KitchenLineWindow } from './line-window';
 
@@ -56,6 +59,40 @@ describe('KitchenLineWindow', () => {
     field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input'));
     await settle();
   };
+
+  describe('«طباعة البطاقة»', () => {
+    const EXPORT = '/api/kitchen/production-lines/export';
+    let restore: () => void;
+    let printed: number;
+    beforeEach(() => {
+      printed = 0;
+      vi.stubGlobal('print', () => printed++);
+    });
+    afterEach(() => {
+      restore();
+      vi.unstubAllGlobals();
+      fileToSave.set(null);
+    });
+
+    it.each(GETS_A_PDF)('%s, from the home screen %s: the server makes the PDF once, and it waits for the share sheet', async (device, fromHomeScreen) => {
+      ({ restore } = onDevice(device, { fromHomeScreen }));
+      const made = new Subject<void>();
+      await open({ hold: { [`POST ${EXPORT}`]: made }, reply: { [`POST ${EXPORT}`]: new Blob(['%PDF'], { type: 'application/pdf' }) } });
+      await choose('print');
+      await choose('print');
+      expect(writes(w)).toEqual([{ method: 'POST', url: EXPORT, body: { ids: ['l1'], format: 'pdf' } }]);
+      made.next();
+      await settle();
+      expect([fileToSave()?.use, fileToSave()?.file.type, printed]).toEqual(['print', 'application/pdf', 0]);
+    });
+
+    it.each(PRINTS_ITSELF)('%s, from the home screen %s: the browser prints, as before', async (device, fromHomeScreen) => {
+      ({ restore } = onDevice(device, { fromHomeScreen }));
+      await open({});
+      await choose('print');
+      expect([printed, writes(w), fileToSave()]).toEqual([1, [], null]);
+    });
+  });
 
   describe('the frame', () => {
     it('is one side window with the name, the status and four tabs, opened on «الآن»', async () => {

@@ -211,7 +211,7 @@ describe('HandOutWindow', () => {
       http.expectOne({ method: 'GET', url: `${ONE}/proof` }).flush(new Blob(['x']));
       await settle();
       expect(tab).not.toHaveBeenCalled();
-      expect(fileToSave()?.name).toBe('proof.png');
+      expect(fileToSave()?.file.name).toBe('proof.png');
     } finally {
       fileToSave.set(null);
       phone.restore();

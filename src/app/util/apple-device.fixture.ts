@@ -11,6 +11,10 @@ const DEVICES = {
 } as const;
 export type FakeDevice = keyof typeof DEVICES;
 
+/** Each device of `Paper.print`, and whether it was opened from the home screen: those that get a PDF, and those whose browser prints. */
+export const GETS_A_PDF: readonly (readonly [FakeDevice, boolean])[] = [['iPhone', false], ['iPhone', true], ['iPad as a Mac', false]];
+export const PRINTS_ITSELF: readonly (readonly [FakeDevice, boolean])[] = [['Mac', false], ['Android', false], ['Android', true]];
+
 /** What a browser says of the device it runs on, faked at its edge: which one it is, and whether the app was opened from its home screen.
  * Put back with `vi.unstubAllGlobals()` and `restore()`. */
 export function onDevice(device: FakeDevice, { fromHomeScreen = false } = {}): { restore(): void } {

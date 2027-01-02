@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { computed, inject, signal, type Signal } from '@angular/core';
+import { computed, DestroyRef, inject, signal, type Signal } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { withParsedBlobError } from '@core/http/blob-error';
-import { downloadPosted } from '@core/http/download';
+import { downloadPosted, printPosted } from '@core/http/download';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { ToastBus } from '@util/toast-bus';
@@ -38,6 +38,11 @@ export interface DocumentsExport {
   readonly busy: Signal<boolean>;
   /** One file of these documents, in this order. */
   readonly run: (ids: Iterable<string>, format: string) => Promise<void>;
+  /** What `Paper.print` does with one document on an iPhone or an iPad: its PDF waits for the share sheet. Nothing is started while
+   * another file is made. A window that shows its refusals itself gives `refused`; a file that is not `wanted` any more, or whose window is gone, is dropped. */
+  readonly print: (id: string, on?: { readonly wanted?: () => boolean; readonly refused?: (why: string) => void }) => Promise<void>;
+  /** The file for `print` is being made. */
+  readonly printing: Signal<boolean>;
 }
 
 const item = (id: string, label: string, detail?: string) => ({ id, label, detail, path: null, query: null });
@@ -49,7 +54,23 @@ export function injectDocumentsExport(list: ExportList, one = false): DocumentsE
   const errors = inject(ErrorDisplayService);
   const toast = inject(ToastBus);
   const permissions = inject(PermissionService);
-  const busy = signal(false);
+  const window = inject(DestroyRef);
+  const making = signal<'file' | 'print' | null>(null);
+  const busy = computed(() => making() !== null);
+  const make = async (use: 'file' | 'print', work: () => Promise<void>, otherwise: string, refused = (why: string): void => toast.show(why, 'danger')): Promise<void> => {
+    if (busy()) return;
+    making.set(use);
+    toast.show('جارٍ إعداد الملف…', 'info');
+    try {
+      await work();
+    } catch (error: unknown) {
+      const readable = await withParsedBlobError(error);
+      refused(readable instanceof HttpErrorResponse ? errors.refusalFor(readable) : otherwise);
+    } finally {
+      making.set(null);
+    }
+  };
+  const url = `${LISTS[list].path}/export`;
   return {
     items: computed(() => [
       item('pdf', 'بي دي إف', one ? undefined : 'كل مستند في صفحة جديدة'),
@@ -58,17 +79,11 @@ export function injectDocumentsExport(list: ExportList, one = false): DocumentsE
     busy,
     run: async (ids, format) => {
       const chosen = [...ids];
-      if (busy() || !chosen.length) return;
-      busy.set(true);
-      toast.show('جارٍ إعداد الملف…', 'info');
-      try {
-        await downloadPosted(http, `${LISTS[list].path}/export`, { ids: chosen, format }, `مستندات.${format}`);
-      } catch (error: unknown) {
-        const readable = await withParsedBlobError(error);
-        toast.show(readable instanceof HttpErrorResponse ? errors.refusalFor(readable) : 'تعذّر التصدير.', 'danger');
-      } finally {
-        busy.set(false);
-      }
+      if (!chosen.length) return;
+      await make('file', () => downloadPosted(http, url, { ids: chosen, format }, `مستندات.${format}`), 'تعذّر التصدير.');
     },
+    print: (id, { wanted = () => true, refused } = {}) =>
+      make('print', () => printPosted(http, url, { ids: [id], format: 'pdf' }, 'مستند.pdf', () => wanted() && !window.destroyed), 'تعذّرت الطباعة.', refused),
+    printing: computed(() => making() === 'print'),
   };
 }

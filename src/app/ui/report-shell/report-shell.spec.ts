@@ -1,9 +1,10 @@
 import { Component, TemplateRef, computed, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { onDevice } from '@util/apple-device.fixture';
-import { Paper, PRINTS_FROM_HOME_SCREEN } from '@util/paper';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GETS_A_PDF, onDevice, PRINTS_ITSELF } from '@util/apple-device.fixture';
+import type { PrintedReport } from '@util/printed-report';
+import { AMS_PRINT_REPORT } from './report-print';
 import { AmsReportShell, ReportExportInfo, ReportStatus } from './report-shell';
 import { readAllRows } from './read-all-rows';
 import { ReadAllRows, ReportFilterEditorCtx, ReportQueryState, ReportViewModel } from './report-view-model';
@@ -775,22 +776,6 @@ describe('ams-report-shell (UIA-R)', () => {
       expect(button('طباعة')!.disabled).toBe(false);
     });
 
-    it('where nothing can be printed, it reads nothing and the page stays as it is', async () => {
-      TestBed.overrideProvider(PRINTS_FROM_HOME_SCREEN, { useValue: false });
-      const phone = onDevice('iPhone', { fromHomeScreen: true });
-      onTestFinished(() => {
-        phone.restore();
-        vi.unstubAllGlobals();
-      });
-      const { el, render, button, bodyRows } = paged();
-      button('طباعة')!.click();
-      await render();
-      expect(el.querySelector('[data-testid="report-print-progress"]')).toBeNull();
-      expect([bodyRows().length, button('طباعة')!.disabled]).toEqual([3, false]);
-      expect(TestBed.inject(Paper).elsewhere()).toBe(true);
-      expect(print).not.toHaveBeenCalled();
-    });
-
     it('a failed reading shows the server\'s message and prints nothing', async () => {
       const { el, button, finish } = paged();
       button('طباعة')!.click();
@@ -873,6 +858,212 @@ describe('ams-report-shell (UIA-R)', () => {
       fixture.destroy();
       expect(progress(3)).toBe(false);
       expect(print).not.toHaveBeenCalled();
+    });
+
+    describe('on a device that gets a PDF', () => {
+      let device: ReturnType<typeof onDevice> | undefined;
+      let sent: PrintedReport[];
+      /** Whether the last file is still wanted. */
+      let wanted: () => boolean;
+      /** Ends the making of the file, with what was refused. */
+      let made: (refused: string | null) => void;
+      beforeEach(() => {
+        sent = [];
+        const send = (report: PrintedReport, still: () => boolean) => {
+          sent.push(report);
+          wanted = still;
+          return new Promise<string | null>((done) => (made = done));
+        };
+        TestBed.overrideProvider(AMS_PRINT_REPORT, { useValue: send });
+      });
+      afterEach(() => {
+        device?.restore();
+        vi.unstubAllGlobals();
+      });
+
+      it.each(GETS_A_PDF)('%s, from the home screen %s: sends what the paper shows, and the browser prints nothing', async (name, fromHomeScreen) => {
+        device = onDevice(name, { fromHomeScreen });
+        const { el, button, render } = setup();
+        button('طباعة')!.click();
+        await render();
+        expect(sent).toEqual([{
+          title: 'كشف الصندوق',
+          fileName: 'كشف الصندوق',
+          meta: [{ key: 'من تاريخ', value: '2026-10-01' }, { key: 'إلى تاريخ', value: '2026-10-22' }, { key: 'الحساب', value: 'الخزينة' }, { key: 'صفحة', value: '1 من 3' }],
+          metrics: [{ label: 'رصيد أول الفترة', value: '100.00', detail: null }],
+          notes: ['ملاحظة'],
+          tables: [
+            { title: 'الأول', columns: ['البند', 'المبلغ'], rows: [['أ', '1'], ['أ', '1']], footer: ['الإجمالي', '2'], empty: 'لا توجد بيانات مطابقة.' },
+            { title: 'الثاني', columns: ['البند'], rows: [], footer: null, empty: 'لا شيء.' },
+          ],
+          sections: [],
+        }]);
+        expect(print).not.toHaveBeenCalled();
+        expect(sub(el)).not.toContain('طُبع في');
+      });
+
+      it.each(PRINTS_ITSELF)('%s, from the home screen %s: the browser prints, and nothing is sent', async (name, fromHomeScreen) => {
+        device = onDevice(name, { fromHomeScreen });
+        const { button, render } = setup();
+        button('طباعة')!.click();
+        await render();
+        expect(print).toHaveBeenCalledTimes(1);
+        expect(sent).toEqual([]);
+      });
+
+      it('a paged report is read first and sent whole, with no page; the page stays as it is, and the button is busy until the file is there', async () => {
+        device = onDevice('iPhone');
+        const { el, render, button, progress, finish, bodyRows } = paged();
+        button('طباعة')!.click();
+        expect(progress(3)).toBe(true);
+        await render();
+        expect(el.querySelector('[data-testid="report-print-progress"]')!.textContent).toContain('3 / 5');
+        expect(sent).toEqual([]);
+        await finish(whole);
+        expect(sent.map((r) => r.tables[0].rows)).toEqual([[['صف 1'], ['صف 2'], ['صف 3'], ['صف 4'], ['صف 5']]]);
+        expect(sent[0].meta.map((m) => m.key)).toEqual(['من تاريخ', 'إلى تاريخ', 'الحساب']);
+        expect(bodyRows()).toEqual(['صف 1', 'صف 2', 'صف 3']);
+        expect(button('طباعة')!.getAttribute('aria-busy')).toBe('true');
+        button('طباعة')!.click();
+        expect(sent.length).toBe(1);
+        expect(wanted()).toBe(true);
+        made(null);
+        await render();
+        expect(button('طباعة')!.getAttribute('aria-busy')).toBeNull();
+        expect(el.querySelector('[data-testid="report-print-error"]')).toBeNull();
+        expect(print).not.toHaveBeenCalled();
+      });
+
+      it('what the server refuses is said where a failed reading is, and it can be pressed again', async () => {
+        device = onDevice('iPhone');
+        const { el, render, button } = setup();
+        button('طباعة')!.click();
+        made('التقرير أكبر من أن يُطبع.');
+        await render();
+        expect(el.querySelector('[data-testid="report-print-error"]')!.textContent).toBe('التقرير أكبر من أن يُطبع.');
+        button('طباعة')!.click();
+        await render();
+        expect(el.querySelector('[data-testid="report-print-error"]')).toBeNull();
+        expect(sent.length).toBe(2);
+      });
+
+      it('a reading that failed or stopped early says so, and nothing is sent', async () => {
+        device = onDevice('iPhone');
+        const { el, button, finish } = paged();
+        const said = () => el.querySelector('[data-testid="report-print-error"]')!.textContent;
+        button('طباعة')!.click();
+        await finish({ error: 'الخدمة غير متاحة الآن.' });
+        expect(said()).toBe('الخدمة غير متاحة الآن.');
+        button('طباعة')!.click();
+        await finish({ ...whole, loaded: 4 });
+        expect(said()).toContain('قُرئ 4 صف من 5');
+        expect(sent).toEqual([]);
+      });
+
+      it.each<[string, (h: Host, next: () => void) => void]>([
+        ['filter', (h) => h.query.set('warehouseId', 'w1')],
+        ['report', (h) => h.model.set({ ...h.model(), key: 'other' })],
+        ['order', (h) => h.query.sent.set({ sort: 'item' })],
+        ['page from the pager', (_, next) => next()],
+        ['page with the browser’s «back»', (h) => h.query.page.set(2)],
+      ])('another %s: nothing is sent while it is read, and the file is dropped while it is made', async (_, change) => {
+        device = onDevice('iPhone');
+        const read = paged();
+        read.button('طباعة')!.click();
+        change(read.host, () => read.button('التالي')!.click());
+        await read.render();
+        await read.finish(whole);
+        expect(sent).toEqual([]);
+        expect(read.button('طباعة')!.disabled).toBe(false);
+        read.fixture.destroy();
+
+        const { host, button, render, el } = setup();
+        button('طباعة')!.click();
+        await render();
+        expect(wanted()).toBe(true);
+        change(host, () => button('التالي')!.click());
+        await render();
+        expect(wanted()).toBe(false);
+        made('متأخر');
+        await render();
+        expect(el.querySelector('[data-testid="report-print-error"]')).toBeNull();
+        expect(button('طباعة')!.getAttribute('aria-busy')).toBeNull();
+      });
+
+      it('back at a filter that was left while its rows were read or its file was made: the button is free', async () => {
+        device = onDevice('iPhone');
+        const read = paged();
+        read.button('طباعة')!.click();
+        read.host.query.set('warehouseId', 'w1');
+        await read.finish(whole);
+        read.host.query.set('warehouseId', '');
+        await read.render();
+        expect(read.el.querySelector('[data-testid="report-print-progress"]')).toBeNull();
+        read.fixture.destroy();
+
+        const { host, button, render } = setup();
+        button('طباعة')!.click();
+        host.query.set('warehouseId', 'w1');
+        await render();
+        made(null);
+        await render();
+        host.query.set('warehouseId', '');
+        await render();
+        expect(button('طباعة')!.getAttribute('aria-busy')).toBeNull();
+      });
+
+      it('a page that was left drops the file', () => {
+        device = onDevice('iPhone');
+        const { button, fixture } = setup();
+        button('طباعة')!.click();
+        fixture.destroy();
+        expect(wanted()).toBe(false);
+      });
+
+      it('a code stands under its name, the rows are in the order on screen, and a column left out there is left out', async () => {
+        device = onDevice('iPhone');
+        const columns = [{ key: 'name', label: 'الصنف' }, { key: 'n', label: 'العدد', numeric: true }, { key: 'note', label: 'ملاحظة' }];
+        const data = [{ name: 'زيت', code: 'OIL-01', n: 9 }, { name: 'أرز', code: null, n: 10 }, { name: 'سكر', code: 'SUG-01', n: 2 }];
+        const cell = (row: unknown, key: string) => {
+          const r = row as (typeof data)[number];
+          return key === 'name' ? { text: r.name, code: r.code, open: () => undefined } : { text: key === 'n' ? `${r.n} كجم` : 'س' };
+        };
+        const sortValue = (row: unknown, key: string) => (key === 'n' ? (row as { n: number }).n : '');
+        const table = { columns, rows: data, cell, sortValue, footer: { name: 'الإجمالي', n: '21 كجم' } };
+        const { button, render, el, host } = setup((h) => h.model.set(vm({ totalCount: undefined, tables: [table] })));
+        host.query.sort.set({ table: 0, key: 'n', descending: false });
+        await render();
+        el.querySelector<HTMLElement>('button[aria-label="تخصيص الأعمدة"]')!.click();
+        await render();
+        el.querySelector<HTMLElement>('.ams-pop__item[aria-label="ملاحظة"]')!.click();
+        await render();
+        button('طباعة')!.click();
+        expect(sent[0].tables).toEqual([
+          { title: null, columns: ['الصنف', 'العدد'], rows: [['سكر\nSUG-01', '2 كجم'], ['زيت\nOIL-01', '9 كجم'], ['أرز', '10 كجم']], footer: ['الإجمالي', '21 كجم'], empty: 'لا توجد بيانات مطابقة.' },
+        ]);
+      });
+
+      it('each section goes with its figures, its notes and its tables in their own order, and with no link', async () => {
+        device = onDevice('iPhone');
+        const days = (title: string, values: readonly number[]) => ({
+          title, columns: [{ key: 'n', label: 'العدد' }], rows: values.map((n) => ({ n })), sortValue: (row: unknown) => (row as { n: number }).n,
+          empty: `لا ${title}.`, link: { label: 'كل الدفعات', path: '/reports' },
+        });
+        const sections = [
+          { key: 'made', title: 'المنتج', metrics: [{ label: 'أُنتج', value: '40', detail: 'من 50' }], tables: [days('أيام', [3, 1]), days('حالات', [2, 9, 1])] },
+          { key: 'late', title: 'المتأخر', notes: ['حتى اليوم'], tables: [days('بنود', [])] },
+        ];
+        const { button, host, render } = setup((h) => h.model.set(vm({ tables: [], metrics: undefined, notes: undefined, totalCount: undefined, sections })));
+        host.query.sort.set({ table: 1, key: 'n', descending: true });
+        await render();
+        button('طباعة')!.click();
+        const table = (title: string, rowsOf: string[][]) => ({ title, columns: ['العدد'], rows: rowsOf, footer: null, empty: `لا ${title}.` });
+        expect(sent[0]).toMatchObject({ metrics: [], notes: [], tables: [] });
+        expect(sent[0].sections).toEqual([
+          { title: 'المنتج', metrics: [{ label: 'أُنتج', value: '40', detail: 'من 50' }], notes: [], tables: [table('أيام', [['3'], ['1']]), table('حالات', [['9'], ['2'], ['1']])] },
+          { title: 'المتأخر', metrics: [], notes: ['حتى اليوم'], tables: [table('بنود', [])] },
+        ]);
+      });
     });
   });
 });

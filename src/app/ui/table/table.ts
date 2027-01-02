@@ -206,7 +206,8 @@ export class AmsTable<T> implements AfterContentInit, ListTable {
   private yieldedIn = 0;
   protected readonly popoverOpen = signal(false);
 
-  protected readonly effectiveColumns = computed(() => {
+  /** The columns it shows now. */
+  readonly effectiveColumns = computed(() => {
     const visible = this.visibleKeys();
     const all = this.columns();
     if (!visible) {

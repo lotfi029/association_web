@@ -2,12 +2,14 @@ import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse, provideHttpC
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER, Observable, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions as P } from '@core/permissions/permissions';
 import type { LoanWriteOffItem } from '@data/finance/models/loan.model';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { TypedWork } from '@ui/overlay/typed-work';
+import { GETS_A_PDF, onDevice, PRINTS_ITSELF } from '@util/apple-device.fixture';
+import { fileToSave } from '@util/file-to-save';
 import { LoanDrawer } from './loan-drawer';
 
 type Reply = Observable<HttpResponse<unknown>>;
@@ -139,6 +141,55 @@ describe('LoanDrawer', () => {
     expect([...root().querySelectorAll('[data-action-id]')].map((e) => e.getAttribute('data-action-id'))).toEqual(['pdf', 'print']);
     await choose('pdf');
     expect([posts(), sent]).toEqual([[`POST /api/finance/loans/export`], [{ ids: ['l1'], format: 'pdf' }]]);
+  });
+
+  describe('«طباعة الكشف»', () => {
+    let restore: () => void;
+    let printed: number;
+    beforeEach(() => {
+      printed = 0;
+      vi.stubGlobal('print', () => printed++);
+    });
+    afterEach(() => {
+      restore();
+      vi.unstubAllGlobals();
+      fileToSave.set(null);
+    });
+
+    it.each(GETS_A_PDF)('%s, from the home screen %s: the server makes the PDF once, and it waits for the share sheet', async (device, fromHomeScreen) => {
+      ({ restore } = onDevice(device, { fromHomeScreen }));
+      const answer = new Subject<HttpResponse<unknown>>();
+      answers[`POST ${LOAN.replace('/l1', '/export')}`] = () => answer;
+      await open();
+      await choose('print');
+      await choose('print');
+      expect([posts(), sent]).toEqual([['POST /api/finance/loans/export'], [{ ids: ['l1'], format: 'pdf' }]]);
+      answer.next(new HttpResponse({ body: new Blob(['%PDF'], { type: 'application/pdf' }) }));
+      answer.complete();
+      await settle();
+      expect([fileToSave()?.use, fileToSave()?.file.type, printed]).toEqual(['print', 'application/pdf', 0]);
+    });
+
+    it('a window closed while the PDF is made drops it', async () => {
+      ({ restore } = onDevice('iPhone', { fromHomeScreen: false }));
+      const answer = new Subject<HttpResponse<unknown>>();
+      answers[`POST ${LOAN.replace('/l1', '/export')}`] = () => answer;
+      await open();
+      await choose('print');
+      fixture.componentRef.setInput('loanId', null);
+      await settle();
+      answer.next(new HttpResponse({ body: new Blob(['%PDF'], { type: 'application/pdf' }) }));
+      answer.complete();
+      await settle();
+      expect(fileToSave()).toBeNull();
+    });
+
+    it.each(PRINTS_ITSELF)('%s, from the home screen %s: the browser prints, as before', async (device, fromHomeScreen) => {
+      ({ restore } = onDevice(device, { fromHomeScreen }));
+      await open();
+      await choose('print');
+      expect([printed, posts(), fileToSave()]).toEqual([1, [], null]);
+    });
   });
 
   it('a waiting payout is posted by «صرف القرض», once, and the loan is read again', async () => {

@@ -58,6 +58,7 @@
           variant="secondary"
          
           [disabled]="status() !== 'ready' || !!printing()"
+          [busy]="sending()"
           (click)="print()"
           ><ams-icon name="printer" [size]="18" />طباعة</ams-button
         >

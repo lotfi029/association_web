@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RefreshCoordinator } from '@core/auth/refresh-coordinator';
 import { downloadCsv } from '@core/csv/csv';
 import { authInterceptor } from '@core/http/auth.interceptor';
-import { downloadFile, downloadPosted } from '@core/http/download';
+import { downloadFile, downloadPosted, printPosted } from '@core/http/download';
 import { authGuard } from '@core/permissions/permission.guard';
 import { openBlob } from '@data/inventory/lending-api.service';
 import { LoginPage } from '@features/auth/login/login';
@@ -15,20 +15,21 @@ import { NotAuthorizedPage } from '@features/auth/not-authorized/not-authorized'
 import { DesignSystemPage } from '@features/design-system/design-system-page';
 import { SearchDialog } from '@layout/search/search-dialog';
 import { type FakeDevice, onDevice } from '@util/apple-device.fixture';
-import { Paper, PRINTS_FROM_HOME_SCREEN } from '@util/paper';
+import { Paper } from '@util/paper';
 import { App } from './app';
 
 @Component({ template: '<p>الرئيسية</p>' })
 class Home {}
 
 const SHEET = 'text/plain';
+const PDF = 'application/pdf';
 /** Every way a page makes a file, each behind a button. */
 @Component({ template: '@for (way of ways; track way.name) {<button (click)="way.press()">{{ way.name }}</button>}' })
 class Files {
   private readonly http = inject(HttpClient);
   private readonly paper = inject(Paper);
   protected readonly ways = [
-    { name: 'طباعة', press: () => void this.paper.print() },
+    { name: 'printed', press: () => this.paper.print(() => void printPosted(this.http, '/api/pdf', {}, 'كشف.pdf')) },
     { name: 'made on the page', press: () => downloadCsv('أصناف.csv', 'x') },
     { name: 'read', press: () => downloadFile(this.http, '/api/file', { fallbackName: 'ملف.txt' }) },
     { name: 'made of what is sent', press: () => downloadPosted(this.http, '/api/file', {}, 'ملف.txt') },
@@ -60,6 +61,7 @@ describe('the app on the home screen of an iPhone', () => {
       const { method, url } = request.request;
       calls.push(`${method} ${url}`);
       if (url === '/api/file') request.flush(new Blob(['x'], { type: SHEET }));
+      else if (url === '/api/pdf') request.flush(new Blob(['x'], { type: PDF }));
       else request.flush((url === '/api/auth/refresh' || url === '/api/auth/login' ? session() : null) as never);
     }
   };
@@ -72,7 +74,7 @@ describe('the app on the home screen of an iPhone', () => {
   };
 
   /** The app opens. The browser has the cookie of a sign-in: the API renews whatever session it is asked for. */
-  async function open(at = '/', { prints = null as boolean | null } = {}): Promise<void> {
+  async function open(at = '/'): Promise<void> {
     TestBed.resetTestingModule();
     document.body.innerHTML = '';
     calls = [];
@@ -90,7 +92,6 @@ describe('the app on the home screen of an iPhone', () => {
         provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
         // As `app.config.ts`.
         provideAppInitializer(() => inject(RefreshCoordinator).restore()),
-        ...(prints === null ? [] : [{ provide: PRINTS_FROM_HOME_SCREEN, useValue: prints }]),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -281,41 +282,49 @@ describe('the app on the home screen of an iPhone', () => {
       await settle();
       expect(ready()).toBeNull();
     });
-  });
 
-  describe('printing', () => {
-    let printed: number;
-    const press = async (): Promise<void> => {
-      printed = 0;
-      vi.stubGlobal('print', () => printed++);
-      [...document.querySelectorAll('button')].find((b) => words(b) === 'طباعة')!.click();
-      await settle();
-    };
-    const note = () => {
-      const at = document.querySelector('[data-testid="print-elsewhere"]');
-      return at && words(at);
-    };
+    describe('made for printing', () => {
+      const HOW = 'اضغط «طباعة»، ثم اختر الطباعة من قائمة الجهاز.';
+      const waits = ['الملف جاهز', 'كشف.pdf', HOW, 'طباعة'];
+      let printed: number;
+      beforeEach(() => {
+        printed = 0;
+        vi.stubGlobal('print', () => printed++);
+      });
 
-    it('goes on as before until it is known that an iPhone cannot', async () => {
-      on('iPhone', true);
-      await open('/files');
-      await press();
-      expect([printed, note()]).toEqual([1, null]);
-    });
+      it.each<[FakeDevice, boolean]>([['iPhone', false], ['iPhone', true], ['iPad', false], ['iPad as a Mac', false]])('%s, from the home screen %s: «طباعة» in the window gives it to the share sheet', async (name, fromHomeScreen) => {
+        on(name, fromHomeScreen);
+        await open('/files');
+        await press('printed');
+        await vi.waitFor(() => expect(ready()).toEqual(waits));
+        expect(shared).toEqual([]);
+        await press('طباعة');
+        expect(shared).toEqual([['كشف.pdf', PDF, 'x']]);
+        expect([ready(), saved, printed]).toEqual([null, [], 0]);
+      });
 
-    it('told that it cannot: the button says where it can be printed', async () => {
-      on('iPhone', true);
-      await open('/files', { prints: false });
-      await press();
-      await vi.waitFor(() => expect(note()).toBe('للطباعة، افتح النظام في متصفح Safari.'));
-      expect(printed).toBe(0);
-    });
+      it.each<[FakeDevice, boolean]>([['Mac', false], ['Mac', true], ['Android', false], ['Android', true]])('%s, from the home screen %s: the browser prints, and no file is asked for', async (name, fromHomeScreen) => {
+        on(name, fromHomeScreen);
+        await open('/files');
+        await press('printed');
+        expect([printed, calls.filter((c) => c.endsWith('/api/pdf')), ready(), saved]).toEqual([1, [], null, []]);
+      });
 
-    it.each<[FakeDevice, boolean]>([['iPhone', false], ['Mac', true], ['Android', true]])('told that it cannot, %s from the home screen %s still prints', async (name, fromHomeScreen) => {
-      on(name, fromHomeScreen);
-      await open('/files', { prints: false });
-      await press();
-      expect([printed, note()]).toEqual([1, null]);
+      it('the sheet does not open: the window says so, and it can be tried again; a sheet closed with nothing chosen is no failure', async () => {
+        on('iPhone', false);
+        sheet = () => Promise.reject(new DOMException('', 'NotAllowedError'));
+        await open('/files');
+        await press('printed');
+        await vi.waitFor(() => expect(ready()).toEqual(waits));
+        await press('طباعة');
+        expect(ready()).toEqual(['الملف جاهز', 'كشف.pdf', HOW, 'تعذّر فتح قائمة الطباعة. حاول مرة أخرى.', 'طباعة']);
+        sheet = () => Promise.reject(new DOMException('', 'AbortError'));
+        await press('طباعة');
+        expect(ready()).toEqual(waits);
+        sheet = async () => undefined;
+        await press('طباعة');
+        expect(ready()).toBeNull();
+      });
     });
   });
 
